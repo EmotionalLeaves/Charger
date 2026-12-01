@@ -1,0 +1,6 @@
+{"413150": {"success": true, "data": {"type": "game", "name": "Stardew Valley", "is_free": false,
+ "short_description": "You&#39;ve inherited your grandfather&#39;s old farm plot in <b>Stardew Valley</b>.",
+ "header_image": "https://cdn.example/header.jpg",
+ "genres": [{"id": "23", "description": "Indie"}, {"id": "28", "description": "Simulation"}, {"id": "3", "description": "RPG"}],
+ "categories": [{"id": 2, "description": "Single-player"}, {"id": 38, "description": "Online Co-op"}],
+ "dlc": [123, 456]}}}

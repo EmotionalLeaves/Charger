@@ -1,0 +1,5 @@
+{"playerstats": {"steamID": "1", "gameName": "Stardew Valley", "achievements": [
+ {"apiname": "Achievement_0", "achieved": 1, "unlocktime": 1},
+ {"apiname": "Achievement_1", "achieved": 0, "unlocktime": 0},
+ {"apiname": "Achievement_2", "achieved": 1, "unlocktime": 2},
+ {"apiname": "Achievement_3", "achieved": 0, "unlocktime": 0}], "success": true}}

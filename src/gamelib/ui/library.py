@@ -1,0 +1,322 @@
+"""Library screen: header, search, Map | Web | Shelf, Go to, Pick, zoom buttons."""
+from __future__ import annotations
+
+import flet as ft
+import flet.canvas as cv
+
+from .. import genres, steam
+from ..logic import fmt_hours
+from . import layout as L
+from .theme import (ACCENT, BG, CARD, CARD_HI, LINE, MUTED, SOFT, TEXT, card, cover, dot, glow, h1, h2,
+                    header_img, muted)
+
+
+def _gradient_paint(x1, y1, x2, y2, c1, c2, width=3.0, opacity=0.85) -> ft.Paint:
+    return ft.Paint(
+        style=ft.PaintingStyle.STROKE, stroke_width=width, stroke_cap=ft.StrokeCap.ROUND,
+        gradient=ft.PaintLinearGradient(begin=ft.Offset(x1, y1), end=ft.Offset(x2, y2),
+                                        colors=[ft.Colors.with_opacity(opacity, c1),
+                                                ft.Colors.with_opacity(opacity, c2)]),
+    )
+
+
+class LibraryScreen:
+    def __init__(self, app):
+        self.app = app
+        self.mode = app.db.get("library_mode", "map")
+        self.expanded: set[str] = set(app.db.get("map_expanded", []) or [])
+        self.query = ""
+        self.viewer: ft.InteractiveViewer | None = None
+        self.body = ft.Container(left=0, top=0, right=0, bottom=0)
+        self.zoom_col = ft.Column(spacing=10)
+        self.progress = muted("", size=12)
+        self.root = self._build()
+
+    # ------------------------------------------------------------ frame
+    def _stats_line(self) -> str:
+        games = self.app.games
+        n_groups = len({(g.root, g.group) for g in games if g.group != genres.UNSORTED})
+        dlc = self.app.dlc_total
+        return f"{len(games)} games & apps · {dlc} DLC available · {n_groups} genres"
+
+    def _build(self) -> ft.Control:
+        name = self.app.persona or "Your"
+        self.title = h1(f"{name}'s library" if self.app.persona else "Your library", 24)
+        self.stats = muted(self._stats_line())
+        self.search = ft.TextField(
+            hint_text="Find a game or DLC", prefix_icon=ft.Icons.SEARCH, border_radius=28, filled=True,
+            fill_color=CARD, border_color=ft.Colors.with_opacity(0.5, LINE), dense=False,
+            on_change=self._on_search, text_size=16, content_padding=ft.Padding.symmetric(horizontal=16, vertical=14),
+        )
+        self.seg = ft.SegmentedButton(
+            segments=[ft.Segment(value="map", label="Map"), ft.Segment(value="web", label="Web"),
+                      ft.Segment(value="shelf", label="Shelf")],
+            selected=[self.mode], show_selected_icon=False, on_change=self._on_mode,
+        )
+        goto = ft.PopupMenuButton(
+            content=ft.Container(ft.Row([ft.Text("Go to", color=TEXT), ft.Icon(ft.Icons.ARROW_DROP_DOWN, color=MUTED)],
+                                        spacing=2, tight=True),
+                                 padding=ft.Padding.symmetric(horizontal=12, vertical=10), border_radius=20,
+                                 bgcolor=CARD),
+            items=self._goto_items(),
+        )
+        self.goto = goto
+        pick = ft.Container(
+            content=ft.Text("🎲 Pick", size=15, weight=ft.FontWeight.BOLD, color=TEXT),
+            padding=ft.Padding.symmetric(horizontal=16, vertical=10), border_radius=20,
+            gradient=ft.LinearGradient(colors=[ACCENT, "#db2777"]), shadow=glow(ACCENT, 0.5),
+            on_click=lambda e: self.app.start_pick(None), ink=True,
+        )
+        controls_row = ft.Row([self.seg, goto, pick], spacing=8, scroll=ft.ScrollMode.HIDDEN)
+        header = ft.Container(
+            ft.Column([self.title, self.stats, self.progress, self.search, controls_row], spacing=10),
+            padding=ft.Padding.only(left=16, right=16, top=12, bottom=8),
+        )
+        self._render_body()
+        zoom = ft.Container(self.zoom_col, right=16, bottom=16)
+        return ft.Column([header, ft.Stack([self.body, zoom], expand=True)], spacing=0, expand=True)
+
+    def _goto_items(self):
+        items = [ft.PopupMenuItem(content="All games (sort & filter)", on_click=lambda e: self.app.open_group(None, None))]
+        for root, groups in L.tree(self.app.games).items():
+            for group, games in groups.items():
+                items.append(ft.PopupMenuItem(
+                    content=f"{group} ({len(games)})",
+                    on_click=lambda e, r=root, g=group: self.app.open_group(r, g)))
+        return items
+
+    def refresh(self):
+        self.title.value = f"{self.app.persona}'s library" if self.app.persona else "Your library"
+        self.stats.value = self._stats_line()
+        self.goto.items = self._goto_items()
+        self._render_body()
+        self.app.page.update()
+
+    def set_progress(self, text: str):
+        self.progress.value = text
+        self.progress.visible = bool(text)
+
+    # ------------------------------------------------------------ events
+    def _on_mode(self, e):
+        sel = list(self.seg.selected or [])
+        self.mode = sel[0] if sel else "map"
+        self.app.db.set("library_mode", self.mode)
+        self._render_body()
+        self.app.page.update()
+
+    def _on_search(self, e):
+        self.query = (self.search.value or "").strip()
+        self._render_body()
+        self.app.page.update()
+
+    async def _zoom(self, factor):
+        if self.viewer:
+            try:
+                await self.viewer.zoom(factor)
+            except Exception:
+                pass
+
+    async def _fit(self, e=None):
+        if self.viewer:
+            try:
+                await self.viewer.reset()
+            except Exception:
+                pass
+
+    def _zoom_buttons(self, show: bool):
+        def b(icon, handler):
+            return ft.Container(ft.Icon(icon, color=TEXT), width=48, height=48, border_radius=24, bgcolor=CARD_HI,
+                                alignment=ft.Alignment.CENTER, on_click=handler, ink=True, shadow=glow(ACCENT, 0.3))
+        async def zin(e):
+            await self._zoom(1.25)
+        async def zout(e):
+            await self._zoom(0.8)
+        self.zoom_col.controls = [b(ft.Icons.ADD, zin), b(ft.Icons.REMOVE, zout), b(ft.Icons.FIT_SCREEN, self._fit)] if show else []
+
+    # ------------------------------------------------------------ body
+    def _render_body(self):
+        if not self.app.games:
+            self._zoom_buttons(False)
+            self.body.content = ft.Container(
+                card(ft.Column([h2("Nothing here yet"),
+                                muted("Pull down on the Today tab to sync, or check Settings → Steam account.")]),
+                     ), padding=16)
+            return
+        if self.query:
+            self._zoom_buttons(False)
+            self.body.content = self._search_results()
+            return
+        if self.mode == "web":
+            self.body.content = self._web()
+            self._zoom_buttons(True)
+        elif self.mode == "shelf":
+            self.viewer = None
+            self._zoom_buttons(False)
+            self.body.content = self._shelf()
+        else:
+            self.body.content = self._map()
+            self._zoom_buttons(True)
+
+    # ---- search
+    def _search_results(self) -> ft.Control:
+        q = self.query.lower()
+        games = [g for g in self.app.games if q in g.name.lower()][:60]
+        dlc = self.app.db.q("SELECT d.appid, d.name, d.parent, g.name AS pname FROM dlc_names d "
+                            "LEFT JOIN games g ON g.appid=d.parent WHERE d.name LIKE ? LIMIT 30", (f"%{self.query}%",))
+        rows: list[ft.Control] = []
+        for g in games:
+            rows.append(ft.ListTile(
+                leading=header_img(g.appid, g.name, 92, 43, 6), title=ft.Text(g.name, color=TEXT),
+                subtitle=ft.Text(f"{g.group} · {fmt_hours(g.playtime)}" if g.playtime else g.group, color=MUTED),
+                on_click=lambda e, a=g.appid: self.app.open_game(a)))
+        if dlc:
+            rows.append(ft.Container(muted("DLC (available for games you own)"), padding=ft.Padding.only(left=16, top=8)))
+            for d in dlc:
+                rows.append(ft.ListTile(
+                    leading=ft.Icon(ft.Icons.EXTENSION, color=SOFT), title=ft.Text(d["name"], color=TEXT),
+                    subtitle=ft.Text(f"for {d['pname'] or 'a game'}", color=MUTED),
+                    on_click=lambda e, a=d["parent"]: self.app.open_game(a)))
+        if not rows:
+            rows.append(ft.Container(muted("No matches. Some DLC names only show up after you open the game once."),
+                                     padding=16))
+        return ft.ListView(rows, expand=True, padding=ft.Padding.only(bottom=24))
+
+    # ---- map
+    def _toggle(self, gid):
+        if gid in self.expanded:
+            self.expanded.discard(gid)
+        else:
+            self.expanded.add(gid)
+        self.app.db.set("map_expanded", sorted(self.expanded))
+        self._render_body()
+        self.app.page.update()
+
+    def _map(self) -> ft.Control:
+        nodes, edges, w, h = L.map_layout(self.app.games, self.expanded)
+        by_id = {n.id: n for n in nodes}
+        shapes = []
+        for e in edges:
+            a, b = by_id[e.a], by_id[e.b]
+            p0, p1, p2, p3 = L.curve(a, b)
+            shapes.append(cv.Path([cv.Path.MoveTo(*p0), cv.Path.CubicTo(*p1, *p2, *p3)],
+                                  paint=_gradient_paint(p0[0], p0[1], p3[0], p3[1], e.color_a, e.color_b,
+                                                        2.5 if b.kind == "game" else 3.5)))
+        items: list[ft.Control] = [cv.Canvas(shapes=shapes, width=w, height=h, left=0, top=0)]
+        for n in nodes:
+            items.append(self._map_node(n))
+        stack = ft.Stack(items, width=w, height=h)
+        self.viewer = ft.InteractiveViewer(content=stack, constrained=False, min_scale=0.25, max_scale=3.0,
+                                           boundary_margin=ft.Margin.all(400), expand=True)
+        return self.viewer
+
+    def _map_node(self, n: L.Node) -> ft.Control:
+        if n.kind == "root":
+            return ft.Container(ft.Icon(ft.Icons.SPORTS_ESPORTS, color=TEXT, size=40), left=n.x, top=n.y,
+                                width=n.w, height=n.h, border_radius=n.w, alignment=ft.Alignment.CENTER,
+                                gradient=ft.RadialGradient(colors=["#a78bfa", "#5b21b6"]), shadow=glow(ACCENT, 0.7))
+        if n.kind == "branch":
+            return ft.Container(
+                ft.Row([dot(n.color, 12), ft.Text(n.label, color=TEXT, weight=ft.FontWeight.BOLD, size=14,
+                                                  expand=True, max_lines=2), ft.Text(str(n.count), color=MUTED)],
+                       spacing=8),
+                left=n.x, top=n.y, width=n.w, height=n.h, padding=ft.Padding.symmetric(horizontal=12),
+                bgcolor=CARD_HI, border_radius=n.h / 2, border=ft.Border.all(1.5, n.color), shadow=glow(n.color, 0.35))
+        if n.kind == "game":
+            return ft.Container(
+                ft.Row([header_img(n.appid, n.label, 56, 26, 5),
+                        ft.Text(n.label, color=TEXT, size=13, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)],
+                       spacing=8),
+                left=n.x, top=n.y, width=n.w, height=n.h, padding=ft.Padding.symmetric(horizontal=7),
+                bgcolor=CARD, border_radius=n.h / 2, border=ft.Border.all(1, ft.Colors.with_opacity(0.6, n.color)),
+                on_click=lambda e, a=n.appid: self.app.open_game(a), ink=True)
+        # group pill
+        expanded = n.id in self.expanded
+        thumbs = ft.Stack([ft.Container(header_img(a, "", 44, 21, 4), left=i * 14, top=i * 3,
+                                        border=ft.Border.all(1, BG), border_radius=5)
+                           for i, a in enumerate(n.appids[:3])], width=44 + 14 * 2, height=27)
+        return ft.Container(
+            ft.Row([dot(n.color), ft.Column([ft.Text(n.label, color=TEXT, size=14, weight=ft.FontWeight.W_600,
+                                                     max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                                             ft.Text(f"{n.count}", color=MUTED, size=12)], spacing=0, expand=True),
+                    thumbs,
+                    ft.Icon(ft.Icons.ARROW_DROP_DOWN if expanded else ft.Icons.ARROW_RIGHT, color=MUTED)],
+                   spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            left=n.x, top=n.y, width=n.w, height=n.h, padding=ft.Padding.only(left=12, right=4),
+            bgcolor=CARD, border_radius=n.h / 2, border=ft.Border.all(1.5, ft.Colors.with_opacity(0.8, n.color)),
+            shadow=glow(n.color, 0.25), on_click=lambda e, gid=n.id: self._toggle(gid),
+            on_long_press=lambda e, r=n.root, g=n.group: self.app.open_group(r, g), ink=True,
+        )
+
+    # ---- web
+    def _web(self) -> ft.Control:
+        nodes, edges, size = L.web_layout(self.app.games)
+        by_id = {n.id: n for n in nodes}
+        shapes = []
+        for e in edges:
+            (x1, y1), (x2, y2) = L.center(by_id[e.a]), L.center(by_id[e.b])
+            shapes.append(cv.Line(x1, y1, x2, y2, paint=_gradient_paint(x1, y1, x2, y2, e.color_a, e.color_b, 2.5, 0.7)))
+        items: list[ft.Control] = [cv.Canvas(shapes=shapes, width=size, height=size, left=0, top=0)]
+        for n in nodes:
+            items.append(self._web_node(n))
+        stack = ft.Stack(items, width=size, height=size)
+        self.viewer = ft.InteractiveViewer(content=stack, constrained=False, min_scale=0.2, max_scale=3.0,
+                                           boundary_margin=ft.Margin.all(400), expand=True)
+        return self.viewer
+
+    def _web_node(self, n: L.Node) -> ft.Control:
+        if n.kind == "user":
+            avatar = self.app.db.get("avatar", "")
+            inner = (ft.Image(src=avatar, width=n.w, height=n.h, fit=ft.BoxFit.COVER, border_radius=n.w,
+                              error_content=ft.Icon(ft.Icons.PERSON, color=TEXT, size=48))
+                     if avatar else ft.Icon(ft.Icons.PERSON, color=TEXT, size=48))
+            return ft.Container(inner, left=n.x, top=n.y, width=n.w, height=n.h, border_radius=n.w,
+                                alignment=ft.Alignment.CENTER, bgcolor="#5b21b6",
+                                border=ft.Border.all(3, ACCENT), shadow=glow(ACCENT, 0.8))
+        if n.kind == "hub":
+            return ft.Container(ft.Text(n.label, color=TEXT, size=11, weight=ft.FontWeight.BOLD,
+                                        text_align=ft.TextAlign.CENTER, max_lines=2),
+                                left=n.x, top=n.y, width=n.w, height=n.h, border_radius=n.h / 2,
+                                alignment=ft.Alignment.CENTER, bgcolor=CARD_HI, border=ft.Border.all(1.5, n.color),
+                                padding=ft.Padding.symmetric(horizontal=6), shadow=glow(n.color, 0.4))
+        # group bubble: circular collage of covers + count, label underneath
+        d = n.w
+        ids = n.appids[:4] or [0]
+        if len(ids) == 1:
+            collage = header_img(ids[0], n.label, d * 1.8, d, 0)
+        else:
+            half = d / 2
+            tiles = [ft.Container(header_img(a, "", half * 1.6, half, 0), left=(i % 2) * half - half * 0.3,
+                                  top=(i // 2) * half) for i, a in enumerate(ids[:4])]
+            collage = ft.Stack(tiles, width=d, height=d)
+        bubble = ft.Container(collage, width=d, height=d, border_radius=d, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                              border=ft.Border.all(2.5, n.color), shadow=glow(n.color, 0.6))
+        badge = ft.Container(ft.Text(str(n.count), size=11, color=TEXT, weight=ft.FontWeight.BOLD),
+                             bgcolor=n.color, border_radius=10, padding=ft.Padding.symmetric(horizontal=6, vertical=1),
+                             right=0, top=0)
+        label = ft.Text(n.label, size=11, color=TEXT, text_align=ft.TextAlign.CENTER, max_lines=2, width=d + 60)
+        return ft.Container(
+            ft.Column([ft.Stack([bubble, badge], width=d, height=d), label], spacing=4,
+                      horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+            left=n.x - 30, top=n.y, width=d + 60,
+            on_click=lambda e, r=n.root, g=n.group: self.app.open_group(r, g))
+
+    # ---- shelf
+    def _shelf(self) -> ft.Control:
+        shelves: list[ft.Control] = []
+        for root, groups in L.tree(self.app.games).items():
+            shelves.append(ft.Container(muted(root.upper(), 12), padding=ft.Padding.only(left=16, top=12)))
+            for group, games in groups.items():
+                color = genres.COLORS.get(group, "#94a3b8")
+                head = ft.Row([dot(color), ft.Text(group, color=TEXT, size=16, weight=ft.FontWeight.W_600, expand=True),
+                               ft.TextButton(f"See all {len(games)}",
+                                             on_click=lambda e, r=root, g=group: self.app.open_group(r, g))],
+                              spacing=8)
+                tiles = [ft.Container(ft.Column([cover(g.appid, g.name, 104, 156),
+                                                 ft.Text(g.name, size=12, color=MUTED, width=104, max_lines=1,
+                                                         overflow=ft.TextOverflow.ELLIPSIS)], spacing=4),
+                                      on_click=lambda e, a=g.appid: self.app.open_game(a))
+                         for g in sorted(games, key=lambda g: (-g.playtime, g.name.lower()))]
+                shelves.append(ft.Container(ft.Column([head, ft.ListView(tiles, horizontal=True, height=184, spacing=10)],
+                                                      spacing=6),
+                                            padding=ft.Padding.symmetric(horizontal=16, vertical=6)))
+        return ft.ListView(shelves, expand=True, padding=ft.Padding.only(bottom=24))

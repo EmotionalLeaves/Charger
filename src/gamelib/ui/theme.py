@@ -1,0 +1,109 @@
+"""Colours and small reusable widgets. Dark navy/purple, rounded, soft glow."""
+from __future__ import annotations
+
+import flet as ft
+
+from .. import steam
+
+BG = "#0d0a22"
+SURFACE = "#15112f"
+CARD = "#1e1844"
+CARD_HI = "#2a2160"
+LINE = "#3a2f7a"
+ACCENT = "#8b5cf6"
+ACCENT_2 = "#22d3ee"
+WARM = "#fbbf24"
+TEXT = "#ffffff"
+MUTED = "#b4add6"
+SOFT = "#7d76a6"
+
+
+def theme() -> ft.Theme:
+    return ft.Theme(color_scheme_seed=ACCENT, use_material3=True)
+
+
+def glow(color: str = ACCENT, strength: float = 0.35) -> list[ft.BoxShadow]:
+    return [ft.BoxShadow(blur_radius=18, spread_radius=0, color=ft.Colors.with_opacity(strength, color),
+                         offset=ft.Offset(0, 4))]
+
+
+def card(content: ft.Control, *, padding: int = 16, color: str = CARD, glow_color: str | None = None,
+         on_click=None, radius: int = 20, margin=None, expand=None) -> ft.Container:
+    return ft.Container(
+        content=content, padding=padding, bgcolor=color, border_radius=radius,
+        shadow=glow(glow_color) if glow_color else None, on_click=on_click, margin=margin,
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.35, LINE)), expand=expand,
+        ink=on_click is not None,
+    )
+
+
+def h1(text: str, size: int = 26) -> ft.Text:
+    return ft.Text(text, size=size, weight=ft.FontWeight.BOLD, color=TEXT)
+
+
+def h2(text: str, size: int = 18) -> ft.Text:
+    return ft.Text(text, size=size, weight=ft.FontWeight.W_600, color=TEXT)
+
+
+def muted(text: str, size: int = 14, **kw) -> ft.Text:
+    return ft.Text(text, size=size, color=MUTED, **kw)
+
+
+def dot(color: str, size: int = 10) -> ft.Container:
+    return ft.Container(width=size, height=size, border_radius=size, bgcolor=color,
+                        shadow=glow(color, 0.6))
+
+
+def primary_button(text: str, on_click, icon=None, expand=False, height: int = 54) -> ft.Container:
+    return ft.Container(
+        content=ft.Row(
+            ([ft.Icon(icon, color=TEXT, size=22)] if icon else []) +
+            [ft.Text(text, size=17, weight=ft.FontWeight.BOLD, color=TEXT)],
+            spacing=8, alignment=ft.MainAxisAlignment.CENTER),
+        height=height, border_radius=height // 2, on_click=on_click, ink=True, expand=expand,
+        gradient=ft.LinearGradient(begin=ft.Alignment.CENTER_LEFT, end=ft.Alignment.CENTER_RIGHT,
+                                   colors=[ACCENT, "#6d28d9"]),
+        shadow=glow(ACCENT, 0.5), padding=ft.Padding.symmetric(horizontal=20),
+    )
+
+
+def soft_button(text: str, on_click, icon=None, expand=False) -> ft.Container:
+    return ft.Container(
+        content=ft.Row(([ft.Icon(icon, color=MUTED, size=20)] if icon else []) +
+                       [ft.Text(text, size=15, color=TEXT)], spacing=6,
+                       alignment=ft.MainAxisAlignment.CENTER),
+        height=48, border_radius=24, bgcolor=CARD_HI, on_click=on_click, ink=True, expand=expand,
+        padding=ft.Padding.symmetric(horizontal=16),
+    )
+
+
+def chip(text: str, *, selected: bool = False, on_click=None, color: str = ACCENT) -> ft.Container:
+    return ft.Container(
+        content=ft.Text(text, size=14, color=TEXT if selected else MUTED,
+                        weight=ft.FontWeight.W_600 if selected else None),
+        padding=ft.Padding.symmetric(horizontal=14, vertical=10), border_radius=20,
+        bgcolor=ft.Colors.with_opacity(0.35, color) if selected else CARD,
+        border=ft.Border.all(1, color if selected else ft.Colors.with_opacity(0.4, LINE)),
+        on_click=on_click, ink=on_click is not None,
+    )
+
+
+def fallback_tile(name: str, w: float, h: float, color: str = CARD_HI) -> ft.Container:
+    return ft.Container(width=w, height=h, bgcolor=color, border_radius=10, padding=6,
+                        alignment=ft.Alignment.CENTER,
+                        content=ft.Text(name, size=11, color=MUTED, text_align=ft.TextAlign.CENTER,
+                                        max_lines=4, overflow=ft.TextOverflow.ELLIPSIS))
+
+
+def cover(appid: int, name: str, w: float = 100, h: float = 150, radius: int = 12) -> ft.Image:
+    """Portrait cover, falling back to the wide header, then to the name."""
+    return ft.Image(
+        src=steam.cover_url(appid), width=w, height=h, fit=ft.BoxFit.COVER, border_radius=radius,
+        error_content=ft.Image(src=steam.header_url(appid), width=w, height=h, fit=ft.BoxFit.COVER,
+                               border_radius=radius, error_content=fallback_tile(name, w, h)),
+    )
+
+
+def header_img(appid: int, name: str, w: float, h: float, radius: int = 10) -> ft.Image:
+    return ft.Image(src=steam.header_url(appid), width=w, height=h, fit=ft.BoxFit.COVER, border_radius=radius,
+                    error_content=fallback_tile(name, w, h))

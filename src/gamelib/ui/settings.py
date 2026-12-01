@@ -1,0 +1,119 @@
+"""Settings: Steam account, soft goal, optional reminder, updates."""
+from __future__ import annotations
+
+import time
+from datetime import datetime, time as dtime
+
+import flet as ft
+
+from version import APP_NAME, APP_VERSION
+
+from . import theme as T
+
+REMINDER_ID = 2001
+REMINDER_TEXTS = "Fancy a little game? No pressure, just an invitation."
+
+
+async def set_reminder(app, on: bool, hour: int | None = None, minute: int | None = None):
+    r = app.db.get("reminder", {}) or {}
+    hour = r.get("hour", 19) if hour is None else hour
+    minute = r.get("minute", 0) if minute is None else minute
+    n = app.notifications
+    if n:
+        try:
+            await n.cancel(REMINDER_ID)
+        except Exception:
+            pass
+    if on and n:
+        try:
+            import flet_notifications as ftn
+            if not await n.request_permissions():
+                app.toast("Notifications are off for this app in Android settings.")
+                on = False
+            else:
+                now = datetime.now()
+                when = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+                if when <= now:
+                    from datetime import timedelta
+                    when += timedelta(days=1)
+                await n.schedule(REMINDER_ID, when=when, title="Game time?", body=REMINDER_TEXTS,
+                                 match_components=ftn.DateTimeComponents.TIME)
+        except Exception:
+            app.toast("Couldn't set the reminder on this phone.")
+            on = False
+    app.db.set("reminder", {"on": on, "hour": hour, "minute": minute, "since": int(time.time()) if on else 0})
+
+
+def build_settings(app) -> ft.Control:
+    r = app.db.get("reminder", {}) or {}
+    goal = int(app.db.get("weekly_goal", 0) or 0)
+
+    def set_goal(v):
+        app.db.set("weekly_goal", v)
+        app.toast("Goal off. Play whenever you like." if v == 0 else f"Soft goal: {v} play days a week. Missing it is fine.")
+        app._show_tab()
+        app.page.update()
+
+    goal_row = ft.Row([T.chip("Off" if v == 0 else f"{v}×", selected=goal == v, on_click=lambda e, v=v: set_goal(v))
+                       for v in (0, 1, 2, 3, 5)], spacing=8, wrap=True)
+
+    time_label = ft.Text(f"{r.get('hour', 19):02d}:{r.get('minute', 0):02d}", color=T.TEXT, size=16)
+
+    async def toggle(e):
+        await set_reminder(app, e.control.value)
+        app._show_tab()
+        app.page.update()
+
+    async def picked(e):
+        t = tp.value
+        if t:
+            await set_reminder(app, True, t.hour, t.minute)
+            app._show_tab()
+            app.page.update()
+
+    tp = ft.TimePicker(value=dtime(r.get("hour", 19), r.get("minute", 0)), on_change=picked,
+                       help_text="When should the invitation come?")
+
+    def pick_time(e):
+        app.page.show_dialog(tp)
+
+    async def check(e):
+        await app.check_updates(manual=True)
+
+    last = app.db.get("last_sync", 0) or 0
+    synced = datetime.fromtimestamp(last).strftime("%-d %b, %H:%M") if last else "not yet"
+
+    c = [
+        T.h1("Settings", 24),
+        T.card(ft.Column([
+            T.h2("Steam account"),
+            T.muted(f"{app.persona or 'Connected'} · last synced {synced}", 14),
+            T.soft_button("Change key or profile", lambda e: app.show_setup(editing=True), ft.Icons.EDIT),
+        ], spacing=10)),
+        T.card(ft.Column([
+            T.h2("Soft weekly goal"),
+            T.muted("Play days per week. No streaks, nothing resets loudly, nothing red.", 14),
+            goal_row,
+        ], spacing=10)),
+    ]
+    if app.notifications:
+        c.append(T.card(ft.Column([
+            ft.Row([T.h2("Daily invitation"), ft.Switch(value=bool(r.get("on")), on_change=toggle)],
+                   alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            T.muted("A gentle nudge, once a day. Off unless you turn it on.", 14),
+            ft.Row([T.muted("Time", 14), time_label, ft.TextButton("Change", on_click=pick_time)], spacing=10),
+        ], spacing=10)))
+    c += [
+        T.card(ft.Column([
+            T.h2("Updates"),
+            T.muted(f"{APP_NAME} {APP_VERSION}", 14),
+            ft.Row([T.soft_button("Check for updates", check, ft.Icons.SYSTEM_UPDATE),
+                    ft.TextButton("How installing works", on_click=lambda e: app.show_install_help())], wrap=True),
+        ], spacing=10)),
+        T.card(ft.Column([
+            T.h2("Privacy"),
+            T.muted("Everything stays on this phone. Your Steam key only goes to Steam. Mood check-ins never leave "
+                    "the app.", 14),
+        ], spacing=8)),
+    ]
+    return ft.ListView(c, spacing=14, padding=16, expand=True)

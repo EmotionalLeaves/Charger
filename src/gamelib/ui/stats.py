@@ -1,0 +1,91 @@
+"""Stats: neutral numbers, simple bars. No money, no shaming."""
+from __future__ import annotations
+
+import time
+from datetime import date, timedelta
+
+import flet as ft
+
+from .. import genres, logic, sync
+from ..logic import fmt_hours
+from . import theme as T
+
+
+def _bar(label: str, value: float, maxv: float, color: str, right: str) -> ft.Control:
+    frac = 0 if maxv <= 0 else max(0.02, value / maxv)
+    return ft.Column([
+        ft.Row([ft.Text(label, color=T.TEXT, size=14, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                T.muted(right, 13)]),
+        ft.ProgressBar(value=frac, color=color, bgcolor=ft.Colors.with_opacity(0.12, T.SOFT), bar_height=10,
+                       border_radius=5),
+    ], spacing=4)
+
+
+def build_stats(app) -> ft.Control:
+    games = [g for g in app.games if g.root != genres.ROOT_TOOLS]
+    now = int(time.time())
+    total = sum(g.playtime for g in games)
+    snaps = sync.snapshots(app.db, 0)
+    ws, we = logic.week_bounds(now)
+    month_start = int(time.mktime(date.today().replace(day=1).timetuple()))
+    week = sum(logic.played_minutes_between(snaps, ws, we).values())
+    month = sum(logic.played_minutes_between(snaps, month_start, now + 1).values())
+    started = sum(1 for g in games if g.playtime > 0)
+    untouched = len(games) - started
+    since = app.db.one("SELECT MIN(taken_at) FROM snapshots")[0]
+
+    def tile(label, value):
+        return T.card(ft.Column([T.muted(label, 13), ft.Text(value, size=24, weight=ft.FontWeight.BOLD, color=T.TEXT)],
+                                spacing=2), expand=True, padding=14)
+
+    c: list[ft.Control] = [T.h1("Your play", 24)]
+    c.append(ft.Row([tile("All time", fmt_hours(total)), tile("This week", fmt_hours(week))], spacing=12))
+    c.append(ft.Row([tile("This month", fmt_hours(month)), tile("Games started", f"{started}")], spacing=12))
+    c.append(T.muted(f"{started} played at least once · {untouched} still to discover", 14))
+    if since:
+        c.append(T.muted(f"Weekly and monthly hours count from {date.fromtimestamp(since):%-d %b %Y}, "
+                         "when this app first synced.", 12))
+
+    # last 8 weeks
+    weeks = []
+    for i in range(7, -1, -1):
+        s = ws - i * 7 * 86400
+        weeks.append((date.fromtimestamp(s), sum(logic.played_minutes_between(snaps, s, s + 7 * 86400).values())))
+    mx = max([m for _, m in weeks] + [1])
+    bars = ft.Row([ft.Column([ft.Container(height=max(4, 110 * m / mx), width=22, border_radius=6,
+                                           bgcolor=T.ACCENT_2 if m else ft.Colors.with_opacity(0.2, T.SOFT),
+                                           tooltip=fmt_hours(m)),
+                              T.muted(f"{d:%-d/%-m}", 10)], spacing=4,
+                             horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.END)
+                   for d, m in weeks], alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                  vertical_alignment=ft.CrossAxisAlignment.END, height=140)
+    c.append(T.card(ft.Column([T.h2("Recent weeks"), bars], spacing=12)))
+
+    # hours by genre
+    by = {}
+    for g in games:
+        by[g.group] = by.get(g.group, 0) + g.playtime
+    top = sorted(((k, v) for k, v in by.items() if v > 0), key=lambda kv: -kv[1])[:8]
+    if top:
+        mxg = top[0][1]
+        c.append(T.card(ft.Column([T.h2("Where your hours went")] +
+                                  [_bar(k, v, mxg, genres.COLORS.get(k, T.SOFT), fmt_hours(v)) for k, v in top],
+                                  spacing=12)))
+
+    # statuses
+    counts = {}
+    for g in games:
+        s = g.status or "Backlog"
+        counts[s] = counts.get(s, 0) + 1
+    c.append(T.card(ft.Column([T.h2("Your shelves")] + [
+        ft.Row([ft.Text(s, color=T.TEXT, expand=True), T.muted(str(counts.get(s, 0)))]) for s in logic.STATUSES],
+        spacing=8)))
+
+    pairs = [(r[0], r[1]) for r in app.db.q(
+        "SELECT mood_before, mood_after FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL")]
+    insight = logic.mood_insight(pairs)
+    n_sessions = app.db.one("SELECT COUNT(*) FROM sessions")[0]
+    if n_sessions:
+        c.append(T.card(ft.Column([T.h2("Little sessions"), T.muted(f"{n_sessions} started from this app.", 14)] +
+                                  ([T.muted(insight, 14)] if insight else []), spacing=6)))
+    return ft.ListView(c, spacing=14, padding=16, expand=True)

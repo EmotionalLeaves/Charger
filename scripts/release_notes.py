@@ -11,4 +11,4 @@ for line in open("CHANGELOG.md", encoding="utf-8"):
         continue
     if on and line.strip():
         lines.append(line.rstrip())
-print("\n".join(lines) or f"Pilot Light {version}")
+print("\n".join(lines) or f"Game Library {version}")

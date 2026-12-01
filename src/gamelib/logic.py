@@ -1,0 +1,229 @@
+"""Pure logic: mood picker, soft goals, mood insights, snapshot diffs, rediscovery.
+
+Everything here is side-effect free so it can be unit-tested without Steam or Flet.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+
+# ------------------------------------------------------------------ games
+ACTIVE_STATUSES = (None, "Backlog", "Playing")
+STATUSES = ["Backlog", "Playing", "Finished", "Dropped", "Not for me"]
+
+
+@dataclass
+class GameView:
+    appid: int
+    name: str
+    playtime: int  # minutes
+    last_played: int  # unix seconds, 0 = never
+    root: str
+    group: str
+    status: str | None = None
+    first_seen: int = 0
+
+    @property
+    def hours(self) -> float:
+        return self.playtime / 60.0
+
+
+# ------------------------------------------------------------------ picker
+MOODS = {
+    "cozy": "Something cozy",
+    "short": "Something short",
+    "known": "Something I already know",
+    "new": "Something new",
+}
+COZY_GROUPS = {"Farming & Life Sims", "Puzzle & Platformers", "Arcade & Casual", "Idle & Incremental",
+               "City/Colony & Management", "Story & Narrative", "Sandbox & Physics", "Factory & Automation"}
+SHORT_GROUPS = {"Arcade & Casual", "Roguelikes & Roguelites", "Puzzle & Platformers", "Shooters",
+                "Idle & Incremental", "Co-op/Heist & Party"}
+
+
+def eligible(g: GameView) -> bool:
+    from .genres import ROOT_TOOLS, ROOT_DEMOS
+    return g.root not in (ROOT_TOOLS, ROOT_DEMOS) and g.status in ACTIVE_STATUSES
+
+
+def mood_filter(games: list[GameView], mood: str | None) -> list[GameView]:
+    pool = [g for g in games if eligible(g)]
+    if mood == "cozy":
+        pool = [g for g in pool if g.group in COZY_GROUPS]
+    elif mood == "short":
+        pool = [g for g in pool if g.group in SHORT_GROUPS]
+    elif mood == "known":
+        pool = [g for g in pool if g.playtime >= 120]
+    elif mood == "new":
+        pool = [g for g in pool if g.playtime < 30]
+    return pool
+
+
+def pick(games: list[GameView], mood: str | None = None, *, rng: random.Random | None = None,
+         avoid: set[int] | None = None) -> GameView | None:
+    """One gentle pick. Falls back to the whole backlog if a mood has no matches,
+    so the button never feels like it failed."""
+    rng = rng or random.Random()
+    pool = mood_filter(games, mood) or mood_filter(games, None)
+    if avoid:
+        pool = [g for g in pool if g.appid not in avoid] or pool
+    if not pool:
+        return None
+    # Light weighting: games marked Playing and games with a little history come up a bit more.
+    weights = []
+    for g in pool:
+        w = 1.0
+        if g.status == "Playing":
+            w += 1.0
+        if 0 < g.playtime < 600:
+            w += 0.5
+        weights.append(w)
+    return rng.choices(pool, weights=weights, k=1)[0]
+
+
+# ------------------------------------------------------------------ rediscovery
+def rediscovery(games: list[GameView], now: int, *, limit: int = 3, rng: random.Random | None = None) -> list[tuple[str, GameView]]:
+    """At most `limit` gentle suggestions: ("revisit", g) or ("untouched", g)."""
+    rng = rng or random.Random(date.fromtimestamp(now).toordinal())  # stable for the day
+    pool = [g for g in games if eligible(g)]
+    revisit = [g for g in pool if g.playtime >= 600 and g.last_played and now - g.last_played > 60 * 86400]
+    untouched = [g for g in pool if g.playtime == 0 and (not g.first_seen or now - g.first_seen > 14 * 86400)]
+    rng.shuffle(revisit)
+    rng.shuffle(untouched)
+    revisit.sort(key=lambda g: -g.playtime)
+    out: list[tuple[str, GameView]] = []
+    for g in revisit[:2]:
+        out.append(("revisit", g))
+    for g in untouched:
+        if len(out) >= limit:
+            break
+        out.append(("untouched", g))
+    return out[:limit]
+
+
+# ------------------------------------------------------------------ snapshots
+def snapshot_rows(current: dict[int, int], last: dict[int, int]) -> list[tuple[int, int]]:
+    """Which (appid, playtime) to store: new games and games whose playtime changed."""
+    return [(a, p) for a, p in current.items() if last.get(a) != p]
+
+
+def played_minutes_between(snaps: list[tuple[int, int, int]], start: int, end: int) -> dict[int, int]:
+    """snaps: (appid, taken_at, playtime) sorted by appid, taken_at.
+    Minutes gained per app with the later snapshot inside [start, end)."""
+    out: dict[int, int] = {}
+    prev: dict[int, tuple[int, int]] = {}
+    for appid, t, p in sorted(snaps, key=lambda s: (s[0], s[1])):
+        if appid in prev:
+            gain = p - prev[appid][1]
+            if gain > 0 and start <= t < end:
+                out[appid] = out.get(appid, 0) + gain
+        prev[appid] = (t, p)
+    return out
+
+
+def play_days(snaps: list[tuple[int, int, int]], session_starts: list[int], start: int, end: int) -> set[date]:
+    """Days in [start, end) with any playtime gain or an in-app session."""
+    days: set[date] = set()
+    prev: dict[int, int] = {}
+    for appid, t, p in sorted(snaps, key=lambda s: (s[0], s[1])):
+        if appid in prev and p > prev[appid] and start <= t < end:
+            days.add(date.fromtimestamp(t))
+        prev[appid] = p
+    for s in session_starts:
+        if start <= s < end:
+            days.add(date.fromtimestamp(s))
+    return days
+
+
+# ------------------------------------------------------------------ goals
+def week_start(d: date) -> date:
+    return d - timedelta(days=d.weekday())
+
+
+def week_bounds(now: int) -> tuple[int, int]:
+    ws = week_start(date.fromtimestamp(now))
+    start = int(datetime.combine(ws, datetime.min.time()).timestamp())
+    return start, start + 7 * 86400
+
+
+@dataclass
+class GoalState:
+    target: int
+    done: int
+    message: str
+
+    @property
+    def met(self) -> bool:
+        return self.target > 0 and self.done >= self.target
+
+
+def goal_state(target: int, days_played: int) -> GoalState:
+    """Soft weekly goal. Never negative wording. A new week simply starts at zero."""
+    if target <= 0:
+        return GoalState(0, days_played, "")
+    if days_played == 0:
+        msg = "A fresh week. Any little session counts."
+    elif days_played < target:
+        msg = f"{days_played} of {target} this week. Nice."
+    elif days_played == target:
+        msg = f"{target} of {target} this week. That's lovely."
+    else:
+        msg = f"{days_played} play days this week. Enjoy it."
+    return GoalState(target, days_played, msg)
+
+
+CELEBRATIONS = [
+    "Nice, you played. That counts.",
+    "A little session is still a session.",
+    "Good on you for starting.",
+    "That's one nice moment for today.",
+    "You showed up for some fun.",
+]
+
+
+def celebration(rng: random.Random | None = None) -> str:
+    return (rng or random.Random()).choice(CELEBRATIONS)
+
+
+# ------------------------------------------------------------------ mood
+MOOD_FACES = ["😞", "🙁", "😐", "🙂", "😄"]
+
+
+def mood_insight(pairs: list[tuple[int, int]]) -> str | None:
+    """pairs: (before, after) 1–5. Gentle line once there's a little data."""
+    pairs = [(b, a) for b, a in pairs if b and a]
+    if len(pairs) < 3:
+        return None
+    up = sum(1 for b, a in pairs if a > b)
+    same = sum(1 for b, a in pairs if a == b)
+    n = len(pairs)
+    if up / n >= 0.5:
+        return "Sessions often ended a bit better than they started."
+    if (up + same) / n >= 0.6:
+        return "Most sessions left you feeling the same or a little better."
+    return "Some sessions help more than others. That's normal. Cozy picks might be worth a try."
+
+
+# ------------------------------------------------------------------ reminders
+def ignored_reminders(enabled_since: int, last_open: int, now: int, hour: int, minute: int) -> int:
+    """How many reminders fired since the app was last opened."""
+    if not enabled_since:
+        return 0
+    start = max(enabled_since, last_open)
+    count = 0
+    d = date.fromtimestamp(start)
+    end = date.fromtimestamp(now)
+    while d <= end:
+        fire = int(datetime(d.year, d.month, d.day, hour, minute).timestamp())
+        if start < fire <= now:
+            count += 1
+        d += timedelta(days=1)
+    return count
+
+
+def fmt_hours(minutes: int) -> str:
+    if minutes < 60:
+        return f"{minutes} min"
+    h = minutes / 60
+    return f"{h:.1f} h" if h < 10 else f"{round(h)} h"

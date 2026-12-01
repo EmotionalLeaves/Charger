@@ -44,7 +44,7 @@ jobs:
         run: |
           V=$(python -c "import sys; sys.path.insert(0,'src'); import version; print(version.APP_VERSION)")
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "Pilot Light $V (build ${{ github.run_number }})"
+          echo "Game Library $V (build ${{ github.run_number }})"
 
       - name: Bake build config
         env:
@@ -72,17 +72,17 @@ jobs:
           FLET_ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           flet build apk . --yes --no-rich-output \
-            --project pilotlight --product "Pilot Light" --org com.emotionalleaves \
+            --project gamelibrary --product "Game Library" --org com.emotionalleaves \
             --build-number ${{ github.run_number }} \
             --build-version ${{ steps.ver.outputs.version }} \
-            --arch arm64-v8a armeabi-v7a
+            --arch arm64-v8a
           ls -la build/apk
 
       - name: Check signing certificate
         id: apk
         run: |
           APK=$(ls build/apk/*.apk | head -1)
-          OUT="pilot-light-v${{ steps.ver.outputs.version }}-${{ github.run_number }}.apk"
+          OUT="game-library-v${{ steps.ver.outputs.version }}-${{ github.run_number }}.apk"
           cp "$APK" "$OUT"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
           sha256sum "$OUT" | awk '{print $1}' > "$OUT.sha256"
@@ -114,7 +114,7 @@ jobs:
           TAG="v$V"
           if gh release view "$TAG" > /dev/null 2>&1; then
             TAG="v$V-build.${{ github.run_number }}"
-            gh release create "$TAG" "$APK" --prerelease --target "$GITHUB_SHA" --title "Pilot Light $V (build ${{ github.run_number }})" --notes-file notes.md
+            gh release create "$TAG" "$APK" --prerelease --target "$GITHUB_SHA" --title "Game Library $V (build ${{ github.run_number }})" --notes-file notes.md
           else
-            gh release create "$TAG" "$APK" --latest --target "$GITHUB_SHA" --title "Pilot Light $V" --notes-file notes.md
+            gh release create "$TAG" "$APK" --latest --target "$GITHUB_SHA" --title "Game Library $V" --notes-file notes.md
           fi
