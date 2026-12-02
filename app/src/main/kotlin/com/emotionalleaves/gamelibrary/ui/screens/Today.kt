@@ -91,6 +91,7 @@ import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.XpBar
 import com.emotionalleaves.gamelibrary.ui.XpPill
 import com.emotionalleaves.gamelibrary.ui.pressable
+import com.emotionalleaves.gamelibrary.ui.holoFoil
 import com.emotionalleaves.gamelibrary.update.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -270,8 +271,11 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
         Modifier.fillMaxWidth().shadow(22.dp, RoundedCornerShape(24.dp), ambientColor = color, spotColor = color).clip(RoundedCornerShape(24.dp))
             .background(p.card).border(1.5.dp, color.copy(alpha = 0.7f), RoundedCornerShape(24.dp)),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).pressable { state.push(Screen.Game(g.appid)) }) {
-            KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
+        val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).pressable { state.push(Screen.Game(g.appid)) }
+            .then(Modifier.holoFoil(false))) {
+            // Parallax: the art drifts against your phone's tilt, like looking through a window.
+            KenBurns(Modifier.fillMaxSize().graphicsLayer { translationX = -tilt.value.x * 22.dp.toPx(); translationY = -tilt.value.y * 14.dp.toPx(); scaleX = 1.08f; scaleY = 1.08f }) { m -> HeroArt(g, m) }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x330D0A22), Color(0xEE0D0A22)))))
             Row(Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x8C000000)).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

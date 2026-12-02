@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import kotlin.math.PI
@@ -133,6 +134,11 @@ fun Modifier.holoFoil(shiny: Boolean, extraTilt: Offset = Offset.Zero): Modifier
         return this.drawWithContent {
             drawContent()
             val tv = tilt.value + extraTilt
+            // Shaders only run on the GPU; a software canvas (screenshots, some edge cases) gets the simple version.
+            if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                if (shiny) drawRect(Brush.linearGradient(RAINBOW, start = Offset(tv.x * size.width, 0f), end = Offset(size.width * (1 + tv.x), size.height)), blendMode = BlendMode.Screen)
+                return@drawWithContent
+            }
             if (shiny) {
                 shaders.holo.setFloatUniform("size", size.width, size.height)
                 shaders.holo.setFloatUniform("tilt", tv.x, tv.y)
@@ -211,6 +217,7 @@ fun Nebula(modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "nebula")
     val time by t.animateFloat(0f, 1000f, infiniteRepeatable(tween(1_000_000, easing = LinearEasing), RepeatMode.Restart), label = "t")
     Canvas(modifier.fillMaxSize()) {
+        if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) { drawRect(p.bg); return@Canvas }
         sh.s.setFloatUniform("size", size.width, size.height)
         sh.s.setFloatUniform("time", time)
         fun col(name: String, c: Color) { val a = c.toArgb(); sh.s.setFloatUniform(name, ((a shr 16) and 255) / 255f, ((a shr 8) and 255) / 255f, (a and 255) / 255f, 1f) }

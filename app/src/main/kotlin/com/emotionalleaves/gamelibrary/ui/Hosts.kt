@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -86,11 +87,15 @@ fun ToastHost(state: AppState) {
 fun CelebrationHost(state: AppState) {
     val c = state.celebrations.firstOrNull() ?: return
     val p = LocalPalette.current
-    Dialog(onDismissRequest = { state.celebrations.removeAt(0) }) {
+    val glow = when (c) { is Celebration.LevelUp -> Gold; is Celebration.Badge -> Color(c.badge.color); else -> p.accent2 }
+    Dialog(onDismissRequest = { state.celebrations.removeAt(0) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         val pop = remember(c) { Animatable(0.6f) }
         LaunchedEffect(c) { pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 300f)) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // God-rays behind every celebration, in its colour.
+        LightRays(glow, Modifier.size(560.dp).graphicsLayer { alpha = ((pop.value - 0.6f) / 0.4f).coerceIn(0f, 1f) }, intensity = if (c is Celebration.Message) 0.5f else 1f)
         Column(
-            Modifier.scale(pop.value).shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = p.accent, spotColor = p.accent)
+            Modifier.padding(horizontal = 28.dp).widthIn(max = 380.dp).scale(pop.value).shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = p.accent, spotColor = p.accent)
                 .clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
                 .border(1.5.dp, p.accent.copy(alpha = 0.6f), RoundedCornerShape(28.dp)).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -98,9 +103,12 @@ fun CelebrationHost(state: AppState) {
             when (c) {
                 is Celebration.LevelUp -> {
                     Text("LEVEL UP!", style = MaterialTheme.typography.headlineLarge, color = Gold)
+                    val spin = remember(c) { Animatable(-360f) }
+                    LaunchedEffect(c) { spin.animateTo(0f, tween(1100, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
                     Box(
-                        Modifier.size(120.dp).shadow(28.dp, CircleShape, ambientColor = Gold, spotColor = Gold).clip(CircleShape)
-                            .background(Brush.radialGradient(listOf(Color(0xFFFDE68A), Gold, Color(0xFFD97706)))),
+                        Modifier.size(120.dp).graphicsLayer { rotationY = spin.value; cameraDistance = 12f * density }
+                            .shadow(28.dp, CircleShape, ambientColor = Gold, spotColor = Gold).clip(CircleShape)
+                            .background(Brush.radialGradient(listOf(Color(0xFFFDE68A), Gold, Color(0xFFD97706)))).holoFoil(true),
                         contentAlignment = Alignment.Center,
                     ) { Text("${c.level.level}", style = MaterialTheme.typography.displayLarge, color = Color(0xFF1A1033)) }
                     Text(c.level.title, style = MaterialTheme.typography.headlineSmall, color = TextMain)
@@ -127,6 +135,7 @@ fun CelebrationHost(state: AppState) {
             }
             PrimaryButton(if (c is Celebration.LevelUp) "Yay!" else "Nice!", Modifier.fillMaxWidth()) { state.celebrations.removeAt(0) }
         }
+        }
     }
 }
 
@@ -136,7 +145,8 @@ fun Medal(b: com.emotionalleaves.gamelibrary.domain.Gamify.Badge, earned: Boolea
     Box(
         Modifier.size(size.dp).then(if (earned) Modifier.shadow(14.dp, CircleShape, ambientColor = c, spotColor = c) else Modifier).clip(CircleShape)
             .background(if (earned) Brush.radialGradient(listOf(c, c.copy(alpha = 0.35f))) else Brush.radialGradient(listOf(Color.White.copy(0.08f), Color.White.copy(0.04f))))
-            .border(3.dp, if (earned) TIER_COLORS.getValue(b.tier) else Soft.copy(alpha = 0.3f), CircleShape),
+            .border(3.dp, if (earned) TIER_COLORS.getValue(b.tier) else Soft.copy(alpha = 0.3f), CircleShape)
+            .then(if (earned) Modifier.holoFoil(b.tier == "Gold") else Modifier),
         contentAlignment = Alignment.Center,
     ) { Text(b.emoji, fontSize = (size * 0.48f).sp, modifier = Modifier.graphicsLayer { alpha = if (earned) 1f else 0.35f }) }
 }

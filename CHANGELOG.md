@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.1
+- Cinematic celebrations and a living Today card
+- 🎉 Level-ups, trophies and news now burst in with light rays behind them; the level medallion spins in and shimmers. Gold trophies are holographic.
+- 🪟 Today's pick moves with your phone like a window (parallax), with a soft glare.
+- 🛠️ The new shimmer effects fall back safely on any screen that can't run them. Includes everything from 2.5.0.
+
 ## 2.5.0
 - Holographic cards, cinematic packs, living sky
 - 🌈 Real holographic foil: Legendary and foil cards shimmer with a rainbow, glitter and a glare that follow you as you tilt your phone. Every card leans with your phone too.
