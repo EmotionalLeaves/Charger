@@ -153,7 +153,7 @@ fun ProgressScreen(state: AppState) {
 }
 
 /** Shares a picture of [layer] (the profile card) through Android's share sheet. Nothing is uploaded by the app. */
-private fun shareCard(state: AppState, layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
+internal fun shareCard(state: AppState, layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
     state.scope.launch {
         val bmp = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull() ?: return@launch
         val uri = withContext(Dispatchers.IO) {

@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -100,8 +101,9 @@ fun WrappedScreen(state: AppState) {
         add { Slide("Your collection", data.cards, "cards collected", "${data.foils} shiny foils · level ${data.level} · ${data.trophies} trophies.") }
     }
     val pager = rememberPagerState { slides.size }
+    val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     Box(Modifier.fillMaxSize()) {
-        HorizontalPager(pager, Modifier.fillMaxSize()) { i ->
+        HorizontalPager(pager, Modifier.fillMaxSize().drawWithContent { drawContent(); runCatching { layer.record { this@drawWithContent.drawContent() } } }) { i ->
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(SLIDE_COLORS[i % SLIDE_COLORS.size])).statusBarsPadding().navigationBarsPadding().padding(28.dp),
                 contentAlignment = Alignment.Center) { if (pager.currentPage == i) slides[i]() }
         }
@@ -111,8 +113,11 @@ fun WrappedScreen(state: AppState) {
             }
             Box(Modifier.size(36.dp).clip(CircleShape).pressable { state.pop() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, "Back", tint = Color.White) }
         }
-        Text(if (pager.currentPage < slides.size - 1) "Swipe →" else "That's you ✨", color = Color.White.copy(alpha = 0.8f),
+        if (pager.currentPage < slides.size - 1) Text("Swipe →", color = Color.White.copy(alpha = 0.8f),
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp))
+        else Text("📤 Share this", color = Color.White, style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp).clip(RoundedCornerShape(24.dp))
+                .background(Color.Black.copy(alpha = 0.3f)).pressable { shareCard(state, layer) }.padding(horizontal = 22.dp, vertical = 10.dp))
     }
 }
 
