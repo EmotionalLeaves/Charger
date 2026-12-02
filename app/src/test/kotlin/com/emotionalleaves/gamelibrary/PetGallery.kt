@@ -63,4 +63,36 @@ class PetGallery {
             System.getProperty("gl.screens")?.let { d -> File(d, "pet_widget_${m.name}.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
         }
     }
+
+    /** The Today board widget's data loading and companion bitmap: a fresh install, then a library with a plan. */
+    @Test fun todayBoardWidgetLoads() = kotlinx.coroutines.runBlocking {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val W = com.emotionalleaves.gamelibrary.widget.TodayWidget
+        val repo = com.emotionalleaves.gamelibrary.data.Repo(com.emotionalleaves.gamelibrary.data.Db(ctx, null))
+        // Fresh install, no account: the friendly set-up state and nothing else.
+        val fresh = W.load(ctx, repo)
+        org.junit.Assert.assertEquals(W.SETUP, fresh.setup)
+        org.junit.Assert.assertNull(fresh.pick)
+
+        repo.storeOwned(com.emotionalleaves.gamelibrary.data.SteamParse.parse(fixture("owned_games.json")))
+        repo.reload()
+        val today = java.time.LocalDate.now()
+        val appid = repo.games.value.first().appid
+        repo.plans.add(com.emotionalleaves.gamelibrary.domain.Plan.Item(today, appid))
+        val b = W.load(ctx, repo, today)
+        org.junit.Assert.assertNull(b.setup)
+        org.junit.Assert.assertEquals("today's plan is today's pick", appid, b.pick?.appid)
+        org.junit.Assert.assertEquals(7, b.strip.size)
+        val t = b.strip.single { it.today }
+        org.junit.Assert.assertEquals(today, t.date)
+        org.junit.Assert.assertNotEquals(com.emotionalleaves.gamelibrary.domain.TodayBoard.Mark.None, t.mark)
+        org.junit.Assert.assertNotNull(b.journey); org.junit.Assert.assertNotNull(b.level); org.junit.Assert.assertNotNull(b.quests)
+        org.junit.Assert.assertTrue(b.cheer.isNotBlank())
+        val bmp = b.petBitmap!!
+        // RemoteViews carry bitmaps across processes: keep the companion well under 1 MB.
+        org.junit.Assert.assertTrue(bmp.byteCount in 1 until 1_000_000)
+        org.junit.Assert.assertTrue(android.graphics.Color.alpha(bmp.getPixel(bmp.width / 2, (bmp.height * 0.7f).toInt())) > 0)
+        // Without the companion (and the same repo again) still fine.
+        org.junit.Assert.assertNull(W.load(ctx, repo, today, withPet = false).petBitmap)
+    }
 }

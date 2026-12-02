@@ -9,6 +9,7 @@ import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
 import com.emotionalleaves.gamelibrary.domain.Plan
+import com.emotionalleaves.gamelibrary.domain.TodayBoard
 import com.emotionalleaves.gamelibrary.domain.MapLayout
 import com.emotionalleaves.gamelibrary.domain.World
 import com.emotionalleaves.gamelibrary.update.UpdateCheck
@@ -592,5 +593,51 @@ class DomainTest {
         // The shipped file parses too.
         val shipped = java.io.File("src/main/assets/changelog.md").takeIf { it.exists() }?.readText()
         if (shipped != null) assertTrue(C.parse(shipped).size >= 5)
+    }
+
+    // ------------------------------------------------------------ Today board widget
+    @Test fun todayBoardStripShowsPlannedPlayedAndNeverMisses() {
+        val T = com.emotionalleaves.gamelibrary.domain.TodayBoard
+        val mon = LocalDate.of(2026, 11, 30); val wed = mon.plusDays(2)
+        val zone = java.time.ZoneId.systemDefault()
+        fun at(d: LocalDate, h: Int) = d.atTime(h, 0).atZone(zone).toEpochSecond()
+        val kept = Plan.Item(mon, 1, madeAt = at(mon, 8))
+        val missed = Plan.Item(mon.plusDays(1), 2, madeAt = at(mon, 8))          // Tuesday, not played
+        val todayOpen = Plan.Item(wed, 3)
+        val friday = Plan.Item(mon.plusDays(4), 4)
+        val sunday2 = listOf(Plan.Item(mon.plusDays(6), 5), Plan.Item(mon.plusDays(6), 6))
+        val played: com.emotionalleaves.gamelibrary.domain.Played = mapOf(mon to mapOf(1 to at(mon, 20)))
+        val s = T.strip(listOf(kept, missed, todayOpen, friday) + sunday2, mon, wed, played, java.util.Locale.UK)
+        assertEquals(7, s.size)
+        assertEquals(listOf("M", "T", "W", "T", "F", "S", "S"), s.map { it.letter })
+        assertEquals(listOf(TodayBoard.Mark.Played, TodayBoard.Mark.None, TodayBoard.Mark.Planned, TodayBoard.Mark.None, TodayBoard.Mark.Planned, TodayBoard.Mark.None, TodayBoard.Mark.Planned), s.map { it.mark })
+        assertEquals(listOf(false, false, true, false, false, false, false), s.map { it.today })
+        assertEquals("a past plan that didn't happen isn't counted", 0, s[1].planned)
+        assertEquals(2, s[6].planned)
+        // Played today: ✓ instead of the ring.
+        val s2 = T.strip(listOf(todayOpen), mon, wed, mapOf(wed to mapOf(3 to at(wed, 18))))
+        assertEquals(TodayBoard.Mark.Played, s2[2].mark)
+        // Empty plan: a quiet strip, today still highlighted.
+        val e = T.strip(emptyList(), mon, mon.plusDays(6), emptyMap())
+        assertTrue(e.all { it.mark == TodayBoard.Mark.None }); assertTrue(e.last().today)
+    }
+
+    @Test fun todayBoardSegmentsQuestsAndKindWords() {
+        val T = com.emotionalleaves.gamelibrary.domain.TodayBoard
+        assertEquals(0, T.segments(0f)); assertEquals(0, T.segments(Float.NaN)); assertEquals(1, T.segments(0.01f))
+        assertEquals(5, T.segments(0.55f)); assertEquals(9, T.segments(0.999f)); assertEquals(10, T.segments(1f)); assertEquals(10, T.segments(3f))
+        val q = Gamify.DAILY_POOL
+        val none = T.quests(emptyList())
+        assertEquals("No quests today. Play whatever you like.", none.line)
+        val some = T.quests(listOf(q[0] to true, q[1] to false, q[2] to false))
+        assertEquals(1, some.done); assertEquals(3, some.total); assertEquals(q[1], some.next)
+        assertTrue(some.line.startsWith("1/3 quests · next: ${q[1].emoji}"))
+        val all = T.quests(listOf(q[0] to true, q[1] to true))
+        assertEquals("All 2 quests done today ✨", all.line); assertNull(all.next)
+        // Kind words: the week's own line wins; otherwise nothing ever sounds like a telling-off.
+        assertEquals("Planned 2, played 2 🎯", T.cheer("Planned 2, played 2 🎯", some, 9))
+        val lines = listOf(T.cheer(null, null, 8), T.cheer(null, null, 14), T.cheer(null, null, 21), T.cheer(null, some, 21), T.cheer(null, all, 21))
+        assertEquals(5, lines.distinct().size)
+        for (l in lines) for (bad in listOf("streak", "missed", "behind", "failed", "lost")) assertFalse(l, l.lowercase().contains(bad))
     }
 }
