@@ -173,6 +173,19 @@ class DataTest {
         assertFalse("not watched long enough", r.isLowestSeen(hit(999, 50)))
     }
 
+    @Test fun inviteNamesSomethingReal() {
+        val r = repo().withLibrary()
+        val nov = java.time.LocalDate.of(2026, 11, 20)
+        val a = r.gameMap().keys.first()
+        r.db.set("today_pick", "$nov:$a")
+        r.db.set("packs_available", 0)
+        assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, nov).first.contains(r.gameMap()[a]!!.name))
+        r.db.set("packs_available", 2)
+        assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, nov).first.contains("2 card packs"))
+        val dec = java.time.LocalDate.of(2026, 12, 4)
+        assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, dec).first.contains("Door 4"))
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

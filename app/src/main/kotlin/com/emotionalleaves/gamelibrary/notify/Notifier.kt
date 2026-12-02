@@ -77,12 +77,28 @@ object Notifier {
         runCatching { NotificationManagerCompat.from(ctx).notify(id, n) }
     }
 
+    /** The daily invitation names something real: today's advent door, waiting packs, or the pick itself. */
+    internal fun inviteText(repo: com.emotionalleaves.gamelibrary.data.Repo, today: java.time.LocalDate = java.time.LocalDate.now()): Pair<String, String> {
+        val pick = repo.db.str("today_pick").split(':').takeIf { it.size == 2 && it[0] == today.toString() }?.get(1)?.toIntOrNull()
+            ?.let { a -> repo.games.value.ifEmpty { repo.loadGames() }.firstOrNull { it.appid == a } }
+        val pickLine = pick?.let { "Your pick today is ${it.name}." } ?: "Your pick of the day is waiting."
+        val packs = repo.progress.packsAvailable()
+        return when {
+            com.emotionalleaves.gamelibrary.domain.Advent.unlocked(today.dayOfMonth, today) && today.dayOfMonth !in repo.progress.adventOpened(today.year) ->
+                "🎄 Door ${today.dayOfMonth} is waiting" to "Open today's advent door. $pickLine"
+            packs > 0 -> "🃏 ${if (packs == 1) "A card pack is" else "$packs card packs are"} waiting" to "Rip ${if (packs == 1) "it" else "them"} open whenever you like. $pickLine"
+            pick != null -> "Fancy a little ${pick.name}?" to "No pressure. A short session earns a card pack."
+            else -> "Fancy a little game?" to "No pressure. Your pick of the day is waiting, with a pack to earn."
+        }
+    }
+
     internal fun fire(ctx: Context, kind: String) {
         when (kind) {
             "timer" -> show(ctx, ID_TIMER, CHANNEL_TIMER, "Time's up ✨", "Nice! Open Game Library to collect your XP and a card pack.")
             "invite" -> {
-                show(ctx, ID_INVITE, CHANNEL_INVITE, "Fancy a little game?", "No pressure. Your pick of the day is waiting, with a pack to earn.")
                 val repo = (ctx.applicationContext as GameLibraryApp).repo
+                val (title, text) = runCatching { inviteText(repo) }.getOrDefault("Fancy a little game?" to "No pressure. Your pick of the day is waiting, with a pack to earn.")
+                show(ctx, ID_INVITE, CHANNEL_INVITE, title, text)
                 if (repo.db.bool("invite_on")) scheduleInvite(ctx, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
             }
         }

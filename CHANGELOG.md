@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.21.1
+- A more personal invitation
+- 🔔 The optional daily invitation now names something real: today's advent door (in December), card packs waiting for you, or your actual pick, like 'Fancy a little Hades?'.
+
 ## 2.21.0
 - Wrapped, now with your year
 - 🎁 Your Wrapped (Progress → 🎁) has new slides: your busiest month of the year, achievements you earned while using the app (with your rarest), and your card duels and Bingo lines.
