@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.24.1
+- Polish
+- 🏅 The Achievements screen opens on the band that actually has something in it, and no longer says 'Nothing easy left' before anything has synced.
+- 📔 Journal mood arrows are readable now.
+
 ## 2.24.0
 - Frost
 - ❄️ A seasonal theme, Frost, can be picked in Settings → Theme during December only (it stays if you choose it).

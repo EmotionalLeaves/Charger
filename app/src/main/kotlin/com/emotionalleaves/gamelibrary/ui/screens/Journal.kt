@@ -69,7 +69,7 @@ fun JournalScreen(state: AppState) {
                                             color = Muted, style = MaterialTheme.typography.labelSmall)
                                     }
                                     val faces = listOfNotNull(e.before, e.after).map { Logic.MOOD_FACES.getOrElse(it - 1) { "" } }
-                                    if (faces.isNotEmpty()) Text(faces.joinToString(" → "), fontSize = 18.sp)
+                                    if (faces.isNotEmpty()) Text(faces.joinToString(" → "), fontSize = 18.sp, color = Muted)
                                 }
                                 e.note?.takeIf { it.isNotBlank() }?.let { Text("📌 $it", color = Muted, style = MaterialTheme.typography.bodySmall) }
                             }

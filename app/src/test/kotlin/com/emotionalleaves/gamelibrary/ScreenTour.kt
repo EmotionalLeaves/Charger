@@ -131,6 +131,9 @@ class ScreenTour {
         val now = ProgressStore.now()
         db.set("steam_key", "test"); db.set("steamid", "76561197960287930"); db.set("persona", "DaffyDerp")
         db.set("last_sync", now); db.set("auto_update", false); db.set("sound", false); db.set("onboarded", true)
+        // Some achievements, so the achievements screen and game pages have something to show.
+        val det = (1..12).joinToString(",", "[", "]") { i -> "{\"name\":\"Trophy $i\",\"achieved\":${i <= 7},\"icon\":\"\",\"at\":${now - i * 3600},\"desc\":\"Do thing $i\",\"pct\":${(95 - i * 7).coerceAtLeast(1)},\"api\":\"T$i\"}" }
+        db.exec("INSERT OR REPLACE INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(?,?,?,?,?,?)", 1145360, now, 7, 12, 58, det)
         // No real network from tests: seed a few game lengths instead of asking SteamSpy, and skip friends.
         db.set("game_lengths", false); db.set("show_friends", false)
         listOf(413150 to 1680, 1145360 to 1320, 367520 to 1800, 620 to 480).forEach { (a, m) ->
@@ -195,6 +198,8 @@ class ScreenTour {
             runCatching { tap("⚔️ Duel"); settle(); shot("05c_duel_lobby"); tap("⚔️ Quick duel"); settle(); shot("05c_duel"); runCatching { tap("⚡ Power") }; settle(); shot("05d_duel_reveal"); back(); back() }
             tap("Progress", last = true); shot("06_progress")
             tap("Your Wrapped"); shot("06b_wrapped"); back()
+            runCatching { tap("📔 Journal"); shot("06c_journal"); back() }
+            runCatching { tap("🏅 Achievements"); shot("06d_achievements"); back() }
             tap("Settings", last = true); shot("07_settings")
             tap("Library", last = true); tap("Shelf")
             tap("Stardew Valley"); shot("08_game")

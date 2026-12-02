@@ -56,6 +56,8 @@ fun EasyWinsScreen(state: AppState) {
     var band by remember { mutableStateOf(50) }
     val rare by rememberIO(version, emptyList<Repo.EasyWin>()) { repo.rarestOwned() }
     val p = LocalPalette.current
+    // Start on the narrowest band that actually has something in it.
+    androidx.compose.runtime.LaunchedEffect(wins) { wins?.let { w -> band = listOf(50, 30, 20).firstOrNull { b -> w.any { it.ach.pct >= b } } ?: 50 } }
     val shown = wins.orEmpty().filter { it.ach.pct >= band }
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, "🏅 Achievements")
@@ -70,7 +72,7 @@ fun EasyWinsScreen(state: AppState) {
                             Box(Modifier.fillMaxWidth(s.got.toFloat() / s.total).height(8.dp).clip(RoundedCornerShape(4.dp))
                                 .background(Brush.horizontalGradient(listOf(p.accent, Gold))))
                         }
-                        Text("Across ${s.games} games" + if (s.perfect > 0) " · ${s.perfect} at 100% 🏆" else "", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Across ${s.games} game${if (s.games == 1) "" else "s"}" + if (s.perfect > 0) " · ${s.perfect} at 100% 🏆" else "", color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -103,6 +105,7 @@ fun EasyWinsScreen(state: AppState) {
             }
             when {
                 wins == null -> item { Glass { Text("Gathering your achievements…", color = Muted) } }
+                (sum?.total ?: 0) == 0 -> {}   // nothing synced yet: the card at the top already says so
                 shown.isEmpty() -> item { Glass { Text(if (wins!!.isEmpty()) "Nothing easy left. You're thorough! 🏆" else "None at this level. Try a wider band above.", color = Muted) } }
                 else -> items(shown) { w -> WinRow(state, w) }
             }
