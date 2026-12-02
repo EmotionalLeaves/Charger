@@ -293,6 +293,32 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         if (todo.isNotEmpty()) bump()
     }
 
+    data class EasyWin(val game: GameView, val ach: Achievement)
+    data class AchSummary(val got: Int, val total: Int, val games: Int, val perfect: Int)
+
+    /** Achievements you don't have yet that lots of players do: the easiest wins first, at most [perGame] per game. */
+    fun easyWins(minPct: Float = 20f, perGame: Int = 4): List<EasyWin> {
+        val gm = gameMap()
+        return db.query("SELECT appid, detail FROM achievements WHERE achieved < total") { it.getInt(0) to (it.getStringOrNull(1) ?: "[]") }
+            .flatMap { (a, detail) ->
+                val g = gm[a] ?: return@flatMap emptyList()
+                parseAchievements(detail).filter { !it.achieved && it.pct >= minPct }.sortedByDescending { it.pct }.take(perGame).map { EasyWin(g, it) }
+            }.sortedByDescending { it.ach.pct }
+    }
+
+    fun achSummary(): AchSummary = db.one("SELECT COALESCE(SUM(achieved),0), COALESCE(SUM(total),0), COUNT(*), SUM(CASE WHEN achieved=total AND total>0 THEN 1 ELSE 0 END) FROM achievements WHERE total>0") {
+        AchSummary(it.getInt(0), it.getInt(1), it.getInt(2), it.getInt(3))
+    } ?: AchSummary(0, 0, 0, 0)
+
+    private fun parseAchievements(s: String): List<Achievement> = runCatching {
+        (Json.parseToJsonElement(s) as JsonArray).map { e ->
+            val o = e as kotlinx.serialization.json.JsonObject
+            Achievement(o["name"]?.jsonPrimitive?.content ?: "", o["achieved"]?.jsonPrimitive?.content == "true",
+                o["icon"]?.jsonPrimitive?.content ?: "", o["at"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
+                o["desc"]?.jsonPrimitive?.content ?: "", o["pct"]?.jsonPrimitive?.content?.toFloatOrNull() ?: -1f)
+        }
+    }.getOrDefault(emptyList())
+
     /** Games where you're close to every achievement: worth a short session. */
     fun nearlyThere(limit: Int = 10): List<Triple<GameView, Int, Int>> {
         val gm = gameMap()

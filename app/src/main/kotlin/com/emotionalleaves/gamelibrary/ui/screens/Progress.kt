@@ -207,6 +207,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
         SoftButton("🎁 Your Wrapped", Modifier.weight(1f)) { state.push(Screen.Wrapped) }
         SoftButton("Share my card", Modifier.weight(1f)) { shareCard(state, layer) }
     }
+    SoftButton("🏅 Easy achievements", Modifier.fillMaxWidth()) { state.push(Screen.EasyWins) }
     }
 }
 

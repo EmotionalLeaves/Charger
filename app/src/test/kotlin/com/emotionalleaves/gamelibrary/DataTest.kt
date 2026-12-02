@@ -107,6 +107,20 @@ class DataTest {
         assertEquals(packs0, r.progress.packsAvailable())
     }
 
+    @Test fun easyWinsAreUnearnedCommonAchievements() {
+        val r = repo().withLibrary()
+        val appid = r.gameMap().keys.first()
+        val detail = """[{"name":"A","achieved":"true","icon":"","at":"1","desc":"","pct":"90"},
+            {"name":"B","achieved":"false","icon":"","at":"0","desc":"do b","pct":"70"},
+            {"name":"C","achieved":"false","icon":"","at":"0","desc":"","pct":"5"}]"""
+        r.db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(?,?,?,?,?,?)", appid, 1, 1, 3, 33, detail)
+        val w = r.easyWins()
+        assertEquals(listOf("B"), w.map { it.ach.name })
+        assertEquals(70f, w[0].ach.pct)
+        val s = r.achSummary()
+        assertEquals(1, s.got); assertEquals(3, s.total); assertEquals(1, s.games); assertEquals(0, s.perfect)
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

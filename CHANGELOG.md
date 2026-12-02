@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.15.0
+- Easy achievements
+- 🏅 New on Progress: Easy achievements. Every achievement across your library that lots of players have but you don't yet, easiest first, with what to do and which game it's in. Tap one to open the game.
+- Filter by Most players (50%+), Many (30%+) or Some (20%+). The top shows your total, like 412 of 1,380, and how many games you have at 100%.
+- 🎯 Bingo squares that take a few steps now show progress, like 1/3.
+
 ## 2.14.0
 - Weekly Bingo
 - 🎯 New on Today: a Weekly Bingo card. Nine small, optional goals (spin the wheel, play something cozy, play on 3 days, two from your own favourite genres...), with a free space in the middle and a new card every Monday.
