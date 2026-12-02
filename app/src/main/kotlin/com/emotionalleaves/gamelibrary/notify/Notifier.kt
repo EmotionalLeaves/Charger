@@ -21,6 +21,7 @@ object Notifier {
     private const val CHANNEL_INVITE = "invite"
     private const val ID_TIMER = 1501
     private const val CHANNEL_RUNNING = "running"
+    const val CHANNEL_SALES = "sales"
     private const val ID_INVITE = 2001
     const val EXTRA_KIND = "kind"
 
@@ -29,6 +30,7 @@ object Notifier {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_TIMER, "Session timer", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_INVITE, "Daily invitation", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_SALES, "Wishlist sales", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_RUNNING, "Session countdown", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
     }
 

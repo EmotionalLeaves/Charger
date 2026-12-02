@@ -113,6 +113,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.hls)
     implementation(libs.media3.ui)
+    implementation(libs.work.runtime)
     // Installs Compose's ahead-of-time compiled code paths for sideloaded installs: much less jank in the first minutes.
     implementation(libs.profileinstaller)
     debugImplementation(libs.compose.ui.tooling)

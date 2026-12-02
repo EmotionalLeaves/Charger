@@ -180,7 +180,17 @@ private fun repo(state: AppState) = state.repo
 private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibrary.data.StoreHit>) {
     val sales = wish.count { it.discount > 0 }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (sales > 0) "💜 Your wishlist · $sales on sale now" else "💜 Your wishlist", style = MaterialTheme.typography.titleMedium, color = TextMain)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (sales > 0) "💜 Your wishlist · $sales on sale now" else "💜 Your wishlist", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f))
+            var on by remember { mutableStateOf(state.repo.db.bool("sale_alerts")) }
+            val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+            Chip(if (on) "🔔 Sale alerts on" else "🔕 Sale alerts", on) {
+                on = !on; state.repo.db.set("sale_alerts", on)
+                com.emotionalleaves.gamelibrary.notify.SaleWorker.schedule(state.context, on)
+                if (on && android.os.Build.VERSION.SDK_INT >= 33) perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                state.toast(if (on) "I'll tell you (at most twice a day) when something on your wishlist goes on sale." else "Sale alerts off.")
+            }
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             wish.take(30).forEach { h ->
                 Column(Modifier.width(150.dp).pressable { state.openUrl(SteamUrls.store(h.appid)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
