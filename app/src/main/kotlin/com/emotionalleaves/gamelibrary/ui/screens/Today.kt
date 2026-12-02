@@ -165,6 +165,7 @@ fun TodayScreen(state: AppState) {
 
     val rediscover = remember(games) { Logic.rediscovery(games, ProgressStore.now()) }   // not reshuffled on every rebuild
     val friendsPlaying = rememberFriendsPlaying(state)
+    val memory by rememberIO(LocalDate.now(), null as Triple<String, GameView, Int>?) { repo.onThisDay() }
     val treasureWaiting by rememberIO(repo.version.collectAsState().value, false) { repo.games.value.isNotEmpty() && !repo.treasureFound() && repo.db.long("SELECT COUNT(*) FROM world") > 0 }
     val target by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.AchTarget?) { repo.target() }
     // No target yet? Offer the easiest achievement you're missing as one.
@@ -243,6 +244,17 @@ fun TodayScreen(state: AppState) {
                     }
                     SoftButton("Make it my target", Modifier.fillMaxWidth()) {
                         state.scope.launch { if (withContext(Dispatchers.IO) { repo.setTargetIfNone(w.game.appid, w.ach) }) state.toast("🎯 Target set. It's at the top of Today now.") }
+                    }
+                }
+            } }
+            memory?.let { (label, g, mins) -> extra("x:memory") {
+                Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        com.emotionalleaves.gamelibrary.ui.Cover(g.appid, g.name, Modifier.width(92.dp).height(43.dp), wide = true, radius = 8.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("📅 $label this week", color = Gold, style = MaterialTheme.typography.labelLarge)
+                            Text("you were playing ${g.name} (${Logic.fmtHours(mins)}).", color = TextMain, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        }
                     }
                 }
             } }

@@ -372,6 +372,19 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return out
     }
 
+    /** "On this day": the game you played most in the week around this date a year, six months or a month ago. */
+    fun onThisDay(today: java.time.LocalDate = java.time.LocalDate.now()): Triple<String, GameView, Int>? {
+        val gm = gameMap()
+        for ((label, back) in listOf("A year ago" to today.minusYears(1), "Six months ago" to today.minusMonths(6), "A month ago" to today.minusMonths(1))) {
+            val from = Logic.dayStart(back.minusDays(3)); val to = Logic.dayStart(back.plusDays(4))
+            // Per game: minutes added between the last snapshot before the window and the last one inside it.
+            val best = db.query("SELECT s.appid, MAX(s.playtime_forever) - COALESCE((SELECT MAX(p.playtime_forever) FROM snapshots p WHERE p.appid = s.appid AND p.taken_at < ?), MIN(s.playtime_forever)) AS gained " +
+                "FROM snapshots s WHERE s.taken_at >= ? AND s.taken_at < ? GROUP BY s.appid ORDER BY gained DESC LIMIT 1", from, from, to) { it.getInt(0) to it.getInt(1) }.firstOrNull()
+            if (best != null && best.second >= 30) gm[best.first]?.let { return Triple(label, it, best.second) }
+        }
+        return null
+    }
+
     /** Minutes played in this game per month over the last [months] months (from Steam's playtime at each sync). */
     fun gameMonthly(appid: Int, months: Int = 6, today: java.time.LocalDate = java.time.LocalDate.now()): List<Pair<java.time.YearMonth, Int>> {
         val zone = java.time.ZoneId.systemDefault()

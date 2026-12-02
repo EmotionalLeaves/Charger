@@ -281,6 +281,17 @@ class DataTest {
         assertTrue(r.snoozed(d).isEmpty())
     }
 
+    @Test fun onThisDayFindsLastMonthsGame() {
+        val r = repo().withLibrary()
+        val a = r.gameMap().keys.first()
+        val today = java.time.LocalDate.of(2026, 12, 2)
+        val z = java.time.ZoneId.systemDefault()
+        fun at(d: java.time.LocalDate) = d.atTime(20, 0).atZone(z).toEpochSecond()
+        r.db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(?,?,1000),(?,?,1090)", a, at(today.minusMonths(1).minusDays(10)), a, at(today.minusMonths(1)))
+        val m = r.onThisDay(today)!!
+        assertEquals("A month ago", m.first); assertEquals(a, m.second.appid); assertEquals(90, m.third)
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

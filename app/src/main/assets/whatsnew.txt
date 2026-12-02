@@ -1,3 +1,2 @@
-2.38.1
-🎨 Today's pick now glows in the colours of the game's own artwork (its shadow and border pick them up from the picture), and game pages get a soft wash of those colours rising from the art.
-📤 Share your gaming DNA as a picture. Settings sections got icons so they're quicker to scan.
+2.38.2
+📅 'More for today' remembers what you were playing this week a month, six months or a year ago (from Steam playtime), with a tap to revisit it.

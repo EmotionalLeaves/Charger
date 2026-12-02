@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.38.2
+- On this day
+- 📅 'More for today' remembers what you were playing this week a month, six months or a year ago (from Steam playtime), with a tap to revisit it.
+
 ## 2.38.1
 - Colours from the art
 - 🎨 Today's pick now glows in the colours of the game's own artwork (its shadow and border pick them up from the picture), and game pages get a soft wash of those colours rising from the art.
