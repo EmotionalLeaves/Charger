@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.22.2
+- Fixes from a review
+- 🏅 New achievements are now matched by Steam's own id, so a Steam hiccup or a game with hundreds of achievements can't report fake 'new' ones. If you leave a session or game page early, the news still arrives as a toast.
+- ⏱️ Settings → Game lengths: a switch for the SteamSpy lookups, and the privacy note now says what they send (only game ids). Lengths never get wiped by a blank answer and apply to Today's pick straight away.
+- 🏆 Trophy names line up again under their progress rings. The game page says 'you've played 5× that' instead of '540%'.
+- ⚡ Shareable cards (profile, Wrapped, binder) are now drawn once per frame instead of twice.
+
 ## 2.22.1
 - Near the finish
 - 🏁 New Library shelf, Near the finish: games where you're 70% or more through a typical playthrough. Today's pick also says so ('You're 84% through a typical playthrough'), and unplayed picks mention how long most people spend in them.

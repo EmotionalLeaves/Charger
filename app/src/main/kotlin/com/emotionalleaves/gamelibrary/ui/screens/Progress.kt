@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.recordInto
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -119,7 +120,7 @@ fun ProgressScreen(state: AppState) {
         val sorted = Gamify.BADGES.sortedWith(compareBy({ it.id !in data.earned }, { -(data.earned[it.id] ?: 0) }))
         items(sorted, key = { it.id }) { b ->
             Column(Modifier.pressable { badge = b }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {   // fixed size, so names line up with or without a ring
                     Medal(b, b.id in data.earned, 58)
                     // Unearned trophies show how close you are with a thin ring.
                     if (b.id !in data.earned) {
@@ -186,7 +187,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
     val p = LocalPalette.current
     val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Box(Modifier.fillMaxWidth().drawWithContent { drawContent(); runCatching { layer.record { this@drawWithContent.drawContent() } } }
+    Box(Modifier.fillMaxWidth().recordInto(layer)
         .clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(p.accentDeep, p.card, p.accent2.copy(alpha = 0.5f)))).holoFoil(d.level.level >= 10).padding(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

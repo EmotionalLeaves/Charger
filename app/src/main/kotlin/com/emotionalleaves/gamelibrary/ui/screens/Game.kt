@@ -110,20 +110,22 @@ fun GameScreen(state: AppState, appid: Int) {
             repo.db.one("SELECT note FROM sessions WHERE appid=? AND note IS NOT NULL ORDER BY started_at DESC LIMIT 1", appid) { it.getString(0) },
             repo.dlcFor(appid), repo.cards()[appid], repo.db.long("SELECT COUNT(*) FROM sessions WHERE appid=?", appid).toInt())
     }
-    val ach by androidx.compose.runtime.produceState(null as Repo.AchState?, appid) { value = repo.achievements(appid) ?: Repo.AchState(0, 0, emptyList(), null) }
+    var ach by remember(appid) { mutableStateOf<Repo.AchState?>(null) }
+    // Fetched in the app's scope: leaving the page early can't swallow new achievements or a level-up.
+    LaunchedEffect(appid) { state.scope.launch {
+        val a = runCatching { repo.achievements(appid) }.getOrNull() ?: Repo.AchState(0, 0, emptyList(), null)
+        ach = a
+        if (a.unlocked > 0) state.toast("🏅 ${a.unlocked} new achievement${if (a.unlocked > 1) "s" else ""} in ${g?.name ?: "this game"} since last time!")
+        a.milestone?.let { m -> if (a.xp > 0) state.celebrations += Celebration.Message("$m% of achievements", "You've reached $m% in ${g?.name}. Lovely.") }
+        state.reward(a.rewards)
+    } }
     var picker by remember { mutableStateOf(false) }
     val length by rememberIO(appid, 0) { repo.lengths()[appid] ?: 0 }
     val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, appid) { value = repo.media(appid) }
     val autoplayOk = remember { trailerAutoplayOk(state.context) }
     var playTrailer by remember { mutableStateOf(false) }
     val autoplay = autoplayOk || playTrailer
-    LaunchedEffect(ach) {
-        val a = ach ?: return@LaunchedEffect
-        // XP for these was already given (once) when they were fetched; this just tells you about it.
-        if (a.unlocked > 0) state.toast("🏅 ${a.unlocked} new achievement${if (a.unlocked > 1) "s" else ""} since last time!")
-        a.milestone?.let { m -> if (a.xp > 0) state.celebrations += Celebration.Message("$m% of achievements", "You've reached $m% in ${g?.name}. Lovely.") }
-        state.reward(a.rewards)
-    }
+
     LaunchedEffect(appid) { if (repo.fillDlcNames(appid)) dlcTick++ }
     if (g == null) { Column { ScreenBar(state, "Game"); Text("This game isn't in your library any more.", color = Muted, modifier = Modifier.padding(20.dp)) }; return }
     val p = LocalPalette.current
@@ -182,7 +184,9 @@ fun GameScreen(state: AppState, appid: Int) {
                     if (g.recent > 0) Stat("2 weeks", Logic.fmtHours(g.recent), Modifier.weight(1f)) else Stat("Sessions", "${ex?.sessions ?: 0}", Modifier.weight(1f))
                 }
                 if (length > 0) Text("⏱️ Most players spend about ${Logic.fmtHours(length)} in it" +
-                    if (g.playtime > 0) " · you're at ${(g.playtime * 100 / length).coerceAtMost(999)}%" else "", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    when { g.playtime <= 0 -> ""; g.playtime < length -> " · you're ${g.playtime * 100 / length}% of the way"
+                        g.playtime < length * 2 -> " · you've gone past that"; else -> " · you've played ${"%.0f".format(g.playtime.toFloat() / length)}× that 💜" },
+                    color = Muted, style = MaterialTheme.typography.bodySmall)
                 PrimaryButton("Play for ${repo.db.int("session_minutes", DURATION_DEFAULT)} minutes", Modifier.fillMaxWidth(), Icons.Rounded.PlayArrow) { state.push(Screen.Play(null, appid)) }
                 val onGfn = appid in state.gfn; val onBoost = appid in state.boost
                 if (onGfn || onBoost) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

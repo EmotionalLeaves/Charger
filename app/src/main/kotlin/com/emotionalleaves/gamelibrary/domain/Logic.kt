@@ -161,18 +161,17 @@ object Logic {
         else -> 0
     }
 
-    fun pickReason(g: GameView, mood: String?, lastNote: String? = null): String = when {
+    fun pickReason(g: GameView, mood: String?, lastNote: String? = null): String { val len = lengthHints[g.appid] ?: 0; return when {
         !lastNote.isNullOrBlank() -> "Last time: $lastNote"
         g.recent > 0 -> "You've been playing this lately"
-        g.playtime == 0 -> "Never played · +40 XP discovery bonus" + (lengthHints[g.appid]?.takeIf { it > 0 }?.let { " · about ${fmtHours(it)} for most" } ?: "")
+        g.playtime == 0 -> "Never played · +40 XP discovery bonus" + (if (len > 0) " · about ${fmtHours(len)} for most" else "")
         mood == "cozy" -> "Cozy and low-key"
         mood == "short" -> "Good for a short session"
         // Close to the usual finish line: worth saying so.
-        (lengthHints[g.appid] ?: 0).let { len -> len >= 120 && g.playtime in (len * 7 / 10) until len } ->
-            "You're ${g.playtime * 100 / lengthHints.getValue(g.appid)}% through a typical playthrough"
+        len >= 120 && g.playtime in (len * 7 / 10) until len -> "You're ${g.playtime * 100 / len}% through a typical playthrough"
         g.playtime >= 600 -> "An old favourite · ${fmtHours(g.playtime)} played"
         else -> "${fmtHours(g.playtime)} played · worth another look"
-    }
+    } }
 
     private fun norm(t: String) = t.lowercase().replace("™", "").replace("®", "").replace("’", "'").replace(Regex("[^a-z0-9' ]+"), " ")
 

@@ -407,17 +407,20 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
         cardNew = withContext(Dispatchers.IO) { state.repo.sessionCard(g.appid, sid) }
     }
     // Did you earn any achievements while you played? Steam usually knows within seconds.
-    LaunchedEffect(Unit) {
-        if (!state.repo.hasAccount) return@LaunchedEffect
+    // Runs in the app's scope, so tapping a face and leaving straight away doesn't lose the news (it arrives as a toast instead).
+    var left by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { left = true } }
+    LaunchedEffect(Unit) { if (state.repo.hasAccount) state.scope.launch {
         kotlinx.coroutines.delay(1500)
-        val st = runCatching { state.repo.achievements(g.appid, force = true) }.getOrNull() ?: return@LaunchedEffect
+        val st = runCatching { state.repo.achievements(g.appid, force = true) }.getOrNull() ?: return@launch
         if (st.newOnes.isNotEmpty()) {
-            newAch = st.newOnes; newAchXp = st.xp
+            if (left) state.toast("🏅 ${st.newOnes.size} new achievement${if (st.newOnes.size > 1) "s" else ""} in ${g.name}!")
+            else { newAch = st.newOnes; newAchXp = st.xp }
             state.sfx.play("legendary", 0.5f); state.confetti.burst(70)
         }
         st.milestone?.let { m -> if (st.xp > 0) state.celebrations += com.emotionalleaves.gamelibrary.ui.Celebration.Message("$m% of achievements", "You've reached $m% in ${g.name}. Lovely.") }
         state.reward(st.rewards)
-    }
+    } }
     fun complete(mood: Int?, then: () -> Unit) {
         if (claimed) return
         claimed = true

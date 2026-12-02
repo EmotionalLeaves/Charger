@@ -290,7 +290,9 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
         val player = runCatching { api("ISteamUserStats/GetPlayerAchievements/v1/", "steamid" to steamid, "appid" to "$appid", "l" to "english") }
             // 400/404 means the game has no achievements. Anything else (rate limit, Steam down) is an error, never "zero".
             .getOrElse { e -> if (e is SteamError && (e.code == 400 || e.code == 404)) return emptyList() else throw e }
-        val schema = runCatching { api("ISteamUserStats/GetSchemaForGame/v2/", "appid" to "$appid", "l" to "english") }.getOrNull()
+        // Without the schema, names fall back to internal ids, so a hiccup here is an error rather than a half answer.
+        val schema = try { api("ISteamUserStats/GetSchemaForGame/v2/", "appid" to "$appid", "l" to "english") }
+            catch (e: SteamError) { if (e.code == 400 || e.code == 404) null else throw e }
         val list = SteamParse.achievements(player, schema)
         // How rare each one is (public stats, no key needed).
         val pct = runCatching { SteamParse.globalPercents(get("https://$API_HOST/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/", mapOf("gameid" to "$appid"), false)) }.getOrDefault(emptyMap())

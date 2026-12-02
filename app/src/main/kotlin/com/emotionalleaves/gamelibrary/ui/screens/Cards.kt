@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.recordInto
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.zIndex
@@ -499,7 +500,7 @@ private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onCl
                     scaleX = 0.6f + 0.4f * enter.value; scaleY = 0.6f + 0.4f * enter.value; cameraDistance = 12f * density
                 }.pointerInput(Unit) { detectDragGestures(onDragEnd = { tilt = Offset.Zero }) { ch, d -> ch.consume(); tilt += d } }
                     .pressable { back = !back; state.sfx.play("flip", 0.6f) }) {
-                    if (flip <= 90f) Box(Modifier.drawWithContent { drawContent(); runCatching { shot.record { this@drawWithContent.drawContent() } } }) {
+                    if (flip <= 90f) Box(Modifier.recordInto(shot)) {
                         GameCard(g, foil = card?.foil == true, copies = card?.copies ?: 0, width = 270.dp, tilt = tilt)
                     }
                     else Box(Modifier.graphicsLayer { rotationY = 180f }) { CardStats(g, card, 270.dp) }

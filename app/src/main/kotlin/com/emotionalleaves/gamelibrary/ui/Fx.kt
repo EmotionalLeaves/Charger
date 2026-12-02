@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.layout.requiredSize
@@ -303,4 +304,16 @@ fun LightRays(color: Color, modifier: Modifier = Modifier, rays: Int = 14, inten
             drawCircle(core, r * 0.45f, c, alpha = pulse)
         }
     })
+}
+
+
+/**
+ * Draws the content once into [layer] (so it can be saved as a picture to share) and shows that layer.
+ * Software canvases (tests) can't draw layers, so there it just draws normally.
+ */
+fun Modifier.recordInto(layer: androidx.compose.ui.graphics.layer.GraphicsLayer): Modifier = this.drawWithContent {
+    if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+        layer.record { this@drawWithContent.drawContent() }
+        drawLayer(layer)
+    } else drawContent()
 }

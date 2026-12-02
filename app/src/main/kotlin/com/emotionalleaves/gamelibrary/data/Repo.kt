@@ -203,7 +203,8 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
                 val o = e as kotlinx.serialization.json.JsonObject
                 Achievement(o["name"]?.jsonPrimitive?.content ?: "", o["achieved"]?.jsonPrimitive?.content == "true",
                     o["icon"]?.jsonPrimitive?.content ?: "", o["at"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
-                    o["desc"]?.jsonPrimitive?.content ?: "", o["pct"]?.jsonPrimitive?.content?.toFloatOrNull() ?: -1f)
+                    o["desc"]?.jsonPrimitive?.content ?: "", o["pct"]?.jsonPrimitive?.content?.toFloatOrNull() ?: -1f,
+                    o["api"]?.jsonPrimitive?.content ?: "")
             }
         }.getOrDefault(emptyList())
         if (!force && cached != null && ProgressStore.now() - cached.first[0] < 6 * 3600) {
@@ -217,17 +218,21 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val pct = if (items.isEmpty()) 0 else got * 100 / items.size
         val best = cached?.first?.get(3)?.toInt()
         val milestone = if (best == null) null else listOf(100, 75, 50, 25).firstOrNull { best < it && it <= pct }
-        val detail = JsonArray(items.take(300).map {
+        val detail = JsonArray(items.map {   // all of them: comparing against a partial list would invent "new" ones
             kotlinx.serialization.json.JsonObject(mapOf("name" to JsonPrimitive(it.name), "achieved" to JsonPrimitive(it.achieved),
-                "icon" to JsonPrimitive(it.icon), "at" to JsonPrimitive(it.at), "desc" to JsonPrimitive(it.desc), "pct" to JsonPrimitive(it.pct)))
+                "icon" to JsonPrimitive(it.icon), "at" to JsonPrimitive(it.at), "desc" to JsonPrimitive(it.desc), "pct" to JsonPrimitive(it.pct),
+                "api" to JsonPrimitive(it.api)))
         }).toString()
         db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(?,?,?,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
             "fetched_at=excluded.fetched_at, achieved=excluded.achieved, total=excluded.total, best_seen_pct=MAX(best_seen_pct, excluded.best_seen_pct), detail=excluded.detail",
             appid, ProgressStore.now(), got, items.size, pct, detail)
         // Achievements you earned in the game since we last looked (compared by name, not by count): they count here too.
         val name = gameMap()[appid]?.name ?: "a game"
-        val hadBefore = cachedState?.items?.filter { it.achieved }?.map { it.name }?.toSet()
-        val newOnes = if (hadBefore == null || cachedState.total == 0) emptyList() else items.filter { it.achieved && it.name !in hadBefore }
+        // Compared by Steam's own id. Older saved lists have no ids (or were cut at 300), so those just become the new baseline.
+        val prev = cachedState?.items.orEmpty()
+        val comparable = cachedState != null && cachedState.total > 0 && prev.size == cachedState.total && prev.all { it.api.isNotEmpty() }
+        val hadBefore = prev.filter { it.achieved }.map { it.api }.toSet()
+        val newOnes = if (!comparable) emptyList() else items.filter { it.achieved && it.api.isNotEmpty() && it.api !in hadBefore }
         val xpBefore = progress.totalXp()
         var xp = 0
         if (newOnes.isNotEmpty()) xp += progress.achievementsUnlocked(appid, newOnes.size, got, name)
@@ -308,7 +313,6 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     /** Returns achievements newly earned in your games since the last check: (game, how many, XP given). */
     suspend fun achievementsPass(max: Int = 25): Pair<List<Triple<GameView, Int, Int>>, Rewards?> = withContext(Dispatchers.IO) {
         if (!hasAccount) return@withContext emptyList<Triple<GameView, Int, Int>>() to null
-        val xpBefore = progress.totalXp()
         // Weekly for everything, but games you've played since the last check are looked at again within the hour.
         val now = ProgressStore.now()
         val todo = db.query("SELECT g.appid FROM games g LEFT JOIN achievements a ON a.appid=g.appid WHERE g.has_stats=1 AND g.playtime_forever>=60 " +
@@ -323,7 +327,8 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             if (st.unlocked > 0) gm[a]?.let { out += Triple(it, st.unlocked, st.xp) }
         }
         if (todo.isNotEmpty()) bump()
-        out to (if (gained > 0) progress.evaluate(gameMap(), xpBefore).also { it.xp += gained } else null)
+        // Measured from now, so a level-up already shown by another screen meanwhile isn't celebrated twice.
+        out to (if (gained > 0) progress.evaluate(gameMap(), progress.totalXp() - gained).also { it.xp += gained } else null)
     }
 
     /** Minutes played per day, from the playtime Steam reports at each sync (so it includes play outside the app).
@@ -370,16 +375,20 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     /** Quietly learns how long games usually take, a few dozen per launch, unplayed and recent games first. */
     suspend fun lengthPass(max: Int = 40) = withContext(Dispatchers.IO) {
+        if (!db.bool("game_lengths", true)) return@withContext   // Settings → Game lengths (asks SteamSpy about your games)
         val now = ProgressStore.now()
         val todo = db.query("SELECT g.appid FROM games g LEFT JOIN game_length l ON l.appid=g.appid WHERE l.appid IS NULL OR l.fetched_at < ? " +
             "ORDER BY (g.playtime_forever = 0) DESC, g.rtime_last_played DESC LIMIT ?", now - 60 * 86400, max) { it.getInt(0) }
         var n = 0
         for (a in todo) {
             val len = try { steam.spyLength(a) } catch (e: SteamError) { if (e.kind == "offline") break; continue } catch (e: Exception) { continue }
-            db.exec("INSERT OR REPLACE INTO game_length(appid, median, average, fetched_at) VALUES(?,?,?,?)", a, len?.first ?: 0, len?.second ?: 0, now)
+            // A zero answer never wipes a length we already know.
+            db.exec("INSERT INTO game_length(appid, median, average, fetched_at) VALUES(?,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
+                "median=CASE WHEN excluded.median>0 THEN excluded.median ELSE median END, average=CASE WHEN excluded.average>0 THEN excluded.average ELSE average END, " +
+                "fetched_at=excluded.fetched_at", a, len?.first ?: 0, len?.second ?: 0, now)
             n++
         }
-        if (n > 0) { lengthCache = null; bump() }
+        if (n > 0) { lengthCache = null; lengths(); bump() }   // republish the hints for Today's pick right away
     }
 
     // ------------------------------------------------------------------ card duel
@@ -439,7 +448,8 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             val o = e as kotlinx.serialization.json.JsonObject
             Achievement(o["name"]?.jsonPrimitive?.content ?: "", o["achieved"]?.jsonPrimitive?.content == "true",
                 o["icon"]?.jsonPrimitive?.content ?: "", o["at"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
-                o["desc"]?.jsonPrimitive?.content ?: "", o["pct"]?.jsonPrimitive?.content?.toFloatOrNull() ?: -1f)
+                o["desc"]?.jsonPrimitive?.content ?: "", o["pct"]?.jsonPrimitive?.content?.toFloatOrNull() ?: -1f,
+                    o["api"]?.jsonPrimitive?.content ?: "")
         }
     }.getOrDefault(emptyList())
 

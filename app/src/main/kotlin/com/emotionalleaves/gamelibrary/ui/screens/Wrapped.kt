@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.recordInto
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -119,8 +120,8 @@ fun WrappedScreen(state: AppState) {
             y.busiest?.takeIf { it.second > 0 }?.let { (m, h) ->
                 add { Slide("Your busiest month", h, "hours in ${m.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())}", "That's when you played the most this year.") }
             }
-            if (y.achievements > 0 || y.rarest != null) add {
-                Slide("Achievements", y.achievements, "earned while using the app", y.rarest?.let { "Your rarest: ${it.ach.name} in ${it.game.name}, which only ${"%.1f".format(it.ach.pct)}% of players have." } ?: "Every one counted.")
+            if (y.achievements > 0) add {
+                Slide("Achievements", y.achievements, "earned while using the app", y.rarest?.let { "Your rarest ever: ${it.ach.name} in ${it.game.name}, which only ${"%.1f".format(it.ach.pct)}% of players have." } ?: "Every one counted.")
             }
             if (y.duels + y.bingo > 0) add { Slide("Just for fun", y.duels, "card duels won", "and ${y.bingo} Bingo line${if (y.bingo == 1) "" else "s"} finished.") }
         }
@@ -128,7 +129,7 @@ fun WrappedScreen(state: AppState) {
     val pager = rememberPagerState { slides.size }
     val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     Box(Modifier.fillMaxSize()) {
-        HorizontalPager(pager, Modifier.fillMaxSize().drawWithContent { drawContent(); runCatching { layer.record { this@drawWithContent.drawContent() } } }) { i ->
+        HorizontalPager(pager, Modifier.fillMaxSize().recordInto(layer)) { i ->
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(SLIDE_COLORS[i % SLIDE_COLORS.size])).statusBarsPadding().navigationBarsPadding().padding(28.dp),
                 contentAlignment = Alignment.Center) {
                 RisingSparks(Modifier.fillMaxSize())
