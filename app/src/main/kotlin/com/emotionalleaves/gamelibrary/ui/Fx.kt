@@ -237,8 +237,16 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     val timeAnim = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     androidx.compose.runtime.LaunchedEffect(animate, calm) {
         if (!animate || calm) return@LaunchedEffect
-        val start = System.nanoTime() / 1e9f - timeAnim.floatValue
-        while (true) { timeAnim.floatValue = System.nanoTime() / 1e9f - start; kotlinx.coroutines.delay(50) }
+        // Frame-clock based (not delay()), so tests and the system see normal animation, but only every 50 ms is drawn.
+        var last = 0L
+        var startNs = -1L
+        val base = timeAnim.floatValue
+        while (true) {
+            androidx.compose.animation.core.withInfiniteAnimationFrameNanos { now ->
+                if (startNs < 0) startNs = now
+                if (now - last >= 50_000_000L) { last = now; timeAnim.floatValue = base + (now - startNs) / 1e9f }
+            }
+        }
     }
     // Drawn at half resolution and scaled up: a quarter of the pixels to shade, and the soft clouds look the same.
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {

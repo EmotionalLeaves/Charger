@@ -124,14 +124,13 @@ private fun Modifier.composedPress(onClick: () -> Unit): Modifier = composed {
 @Composable
 fun Modifier.sheen(periodMs: Int = 3400, strength: Float = 0.28f): Modifier {
     if (LocalCalm.current) return this
-    val ph = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(periodMs) {
-        kotlinx.coroutines.delay((periodMs * kotlin.random.Random.nextFloat()).toLong())
-        while (true) { ph.snapTo(0f); ph.animateTo(1f, tween(periodMs * 45 / 100, easing = LinearEasing)); kotlinx.coroutines.delay(periodMs * 55L / 100) }
-    }
+    // Sweeps in the first 45% of each cycle, then holds still (no redraws) until the next one.
+    val ph by rememberInfiniteTransition(label = "sheen").animateFloat(0f, 1f, infiniteRepeatable(androidx.compose.animation.core.keyframes {
+        durationMillis = periodMs; 0f at 0 using LinearEasing; 1f at periodMs * 45 / 100; 1f at periodMs
+    }, initialStartOffset = androidx.compose.animation.core.StartOffset((periodMs * kotlin.random.Random.nextFloat()).toInt())), label = "ph")
     return this.drawWithContent {
         drawContent()
-        val k = ph.value
+        val k = ph
         if (k < 1f) {
             val w = size.width
             val x = -w * 0.4f + k * w * 1.8f
