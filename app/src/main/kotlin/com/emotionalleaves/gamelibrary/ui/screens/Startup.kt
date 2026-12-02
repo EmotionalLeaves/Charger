@@ -40,6 +40,7 @@ suspend fun startupWork(state: AppState, app: GameLibraryApp) {
         state.reward(withContext(Dispatchers.IO) { repo.welcomeBonus() })
         syncNow(state)
     }
+    if (com.emotionalleaves.gamelibrary.data.AutoBackup.due(repo.db)) withContext(Dispatchers.IO) { com.emotionalleaves.gamelibrary.data.AutoBackup.write(app, repo.db) }
     checkUpdates(state, app)
 }
 

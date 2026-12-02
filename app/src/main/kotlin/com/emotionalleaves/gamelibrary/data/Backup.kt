@@ -68,3 +68,35 @@ object Backup {
         return n
     }
 }
+
+/**
+ * Weekly safety copy in Downloads/Game Library (no Steam key inside), so an uninstall or a new phone never loses
+ * your progress. It stays on the phone; restore it from Settings → Backup → Restore.
+ */
+object AutoBackup {
+    const val FILE = "game-library-backup.json"
+    const val EVERY_SECONDS = 7 * 86400L
+
+    fun due(db: Db, now: Long = ProgressStore.now()): Boolean = db.bool("auto_backup", true) && now - db.lng("auto_backup_at") >= EVERY_SECONDS
+
+    /** Writes (or overwrites) the backup. Returns true on success. */
+    fun write(context: android.content.Context, db: Db): Boolean = android.os.Build.VERSION.SDK_INT >= 29 && runCatching {
+        val text = Backup.export(db).toByteArray()
+        val resolver = context.contentResolver
+        val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val existing = db.str("auto_backup_uri").takeIf { it.isNotEmpty() }?.let { android.net.Uri.parse(it) }
+        val ok = existing?.let { uri -> runCatching { resolver.openOutputStream(uri, "wt")!!.use { it.write(text) }; true }.getOrDefault(false) } ?: false
+        if (!ok) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, FILE)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Game Library")
+            }
+            val uri = resolver.insert(collection, values)!!
+            resolver.openOutputStream(uri, "wt")!!.use { it.write(text) }
+            db.set("auto_backup_uri", uri.toString())
+        }
+        db.set("auto_backup_at", ProgressStore.now())
+        true
+    }.getOrDefault(false)
+}

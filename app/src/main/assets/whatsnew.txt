@@ -1,2 +1,2 @@
-2.1.4
-🃏 Finishing a session now also gives you a copy of that game's card (new for your binder, or one step closer to foil).
+2.1.5
+💾 Your progress (XP, cards, notes, moods) is now saved once a week to Downloads/Game Library, so it survives an uninstall or a new phone. No Steam key inside. You can turn it off in Settings.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.5
+- Weekly backup to Downloads
+- 💾 Your progress (XP, cards, notes, moods) is now saved once a week to Downloads/Game Library, so it survives an uninstall or a new phone. No Steam key inside. You can turn it off in Settings.
+
 ## 2.1.4
 - Every session earns that game's card
 - 🃏 Finishing a session now also gives you a copy of that game's card (new for your binder, or one step closer to foil).

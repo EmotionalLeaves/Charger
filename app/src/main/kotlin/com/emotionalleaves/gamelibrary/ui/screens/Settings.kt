@@ -213,6 +213,10 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         Glass {
             SectionTitle("Backup")
             Text("Save your statuses, notes, feelings, moods, XP, trophies and cards to a file (no Steam key inside).", color = Muted, style = MaterialTheme.typography.bodySmall)
+            SwitchRow("Weekly backup to Downloads", "A copy in Downloads/Game Library, kept up to date once a week. It survives uninstalling.", db().bool("auto_backup", true)) {
+                repo.db.set("auto_backup", it); tick++
+                if (it) state.scope.launch { if (withContext(Dispatchers.IO) { com.emotionalleaves.gamelibrary.data.AutoBackup.write(ctx, repo.db) }) state.toast("Backed up to Downloads/Game Library.") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SoftButton("Save backup", Modifier.weight(1f)) { exportDoc.launch("game-library-backup.json") }
                 SoftButton("Restore", Modifier.weight(1f)) { importDoc.launch(arrayOf("application/json", "text/*", "*/*")) }
