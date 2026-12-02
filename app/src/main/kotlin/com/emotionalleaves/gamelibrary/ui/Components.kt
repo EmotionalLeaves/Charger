@@ -120,10 +120,9 @@ private fun pressScale(source: MutableInteractionSource): Float {
 /** Same press feel, plus a long-press action (with a stronger buzz). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.pressable(onLongClick: () -> Unit, onClick: () -> Unit): Modifier = composed {
-    val source = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
-    val s = pressScale(source)
-    this.scale(s).combinedClickable(interactionSource = source, indication = null,
+    // Same squish node as the plain version: drawn, not recomposed, so long grids of long-pressable tiles stay smooth.
+    this.combinedClickable(interactionSource = null, indication = PressScale,
         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() }) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
 }
 
