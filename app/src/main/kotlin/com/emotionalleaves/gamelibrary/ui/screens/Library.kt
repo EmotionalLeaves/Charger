@@ -88,6 +88,7 @@ import com.emotionalleaves.gamelibrary.ui.Screen
 import com.emotionalleaves.gamelibrary.ui.SectionTitle
 import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.pressable
+import com.emotionalleaves.gamelibrary.ui.holoFoil
 import kotlinx.coroutines.launch
 
 private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to Gold, "Dropped" to Color(0xFF94A3B8), "Not for me" to Color(0xFF64748B))
@@ -97,7 +98,7 @@ private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to Gol
 fun CoverTile(state: AppState, g: GameView, width: Dp = 112.dp, modifier: Modifier = Modifier) {
     Column(modifier.width(width).pressable { state.push(Screen.Game(g.appid)) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
-            Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f), radius = 14.dp)
+            Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).holoFoil(false), radius = 14.dp)
             STATUS_DOT[g.status]?.let { c -> Box(Modifier.padding(6.dp).align(Alignment.TopEnd)) { Dot(c, 10.dp) } }
             if (g.playtime == 0) Text("NEW", color = Color(0xFF1A1033), fontSize = 9.sp, style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF34D399)).padding(horizontal = 5.dp, vertical = 1.dp))
