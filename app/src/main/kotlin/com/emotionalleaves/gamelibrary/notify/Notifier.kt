@@ -20,6 +20,7 @@ object Notifier {
     private const val CHANNEL_TIMER = "timer"
     private const val CHANNEL_INVITE = "invite"
     private const val ID_TIMER = 1501
+    private const val CHANNEL_RUNNING = "running"
     private const val ID_INVITE = 2001
     const val EXTRA_KIND = "kind"
 
@@ -28,6 +29,7 @@ object Notifier {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_TIMER, "Session timer", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_INVITE, "Daily invitation", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_RUNNING, "Session countdown", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
     }
 
     private fun pending(ctx: Context, kind: String, req: Int): PendingIntent =
@@ -37,6 +39,17 @@ object Notifier {
     fun scheduleTimer(ctx: Context, atMillis: Long) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending(ctx, "timer", ID_TIMER))
+    }
+
+    /** A quiet countdown in the notification shade while you play; the "time's up" one replaces it. */
+    fun showCountdown(ctx: Context, game: String, endMillis: Long) {
+        val open = PendingIntent.getActivity(ctx, ID_TIMER, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(ctx, CHANNEL_RUNNING).setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Playing $game").setContentText("Come back when the timer ends for your XP and a pack ✨")
+            .setWhen(endMillis).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+            .setOngoing(false).setSilent(true).setContentIntent(open).setTimeoutAfter(endMillis - System.currentTimeMillis()).build()
+        runCatching { NotificationManagerCompat.from(ctx).notify(ID_TIMER, n) }
     }
 
     fun cancelTimer(ctx: Context) {

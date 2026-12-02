@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1
+- Countdown in your notifications
+- ⏳ While you play, a quiet countdown sits in your notifications so you can see how much of your session is left without leaving the game.
+
 ## 2.2.0
 - Almost-100% achievement hunts
 - 🏅 The app now quietly checks achievements for games you've played. Games where you're a few achievements from 100% show on Today and in a new Library shelf.

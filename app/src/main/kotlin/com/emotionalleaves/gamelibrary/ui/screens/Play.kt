@@ -135,6 +135,14 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
     var minutes by remember { mutableIntStateOf(running?.minutes ?: repo.db.int("session_minutes", DURATION_DEFAULT)) }
     var moodBefore by remember { mutableStateOf<Int?>(null) }
     var landed by remember { mutableStateOf(false) }
+    val notifPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        // Ask once, the first time you play: the timer needs it to tell you when time's up.
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !repo.db.bool("asked_notif") &&
+            state.context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            repo.db.set("asked_notif", true); notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, when (phase) { Phase.WHEEL -> "Spin the wheel"; Phase.PICK -> "Let's play"; Phase.TIMER -> "Playing"; Phase.AFTER -> "Nice!" })
@@ -157,6 +165,7 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
                                 sid = id; startedAt = now
                                 state.record("session_start", g.appid, "session:$id:start", mapOf("minutes" to minutes), "Started ${g.name}")
                                 runCatching { Notifier.scheduleTimer(state.context, (now + minutes * 60) * 1000) }
+                                Notifier.showCountdown(state.context, g.name, (now + minutes * 60) * 1000)
                                 phase = Phase.TIMER
                                 state.launchGame(g.appid)
                             }
