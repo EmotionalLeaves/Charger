@@ -134,8 +134,19 @@ fun DiscoverScreen(state: AppState) {
                         friendFavs.firstOrNull { it.first.appid == h.appid }?.second?.let { "$it friends" } ?: ""
                     }
                     if (wish.isNotEmpty()) WishlistRow(state, wish)
-                    else if (!repo.storeConnected) Glass(padding = 12.dp, onClick = { state.go(4) }) {
-                        Text("💜 Connect the Steam store in Settings to see your wishlist here, with sales first.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    else {
+                        // Without a wishlist there's still something to be told about: free-to-keep games.
+                        var on by remember { mutableStateOf(repo.db.bool("sale_alerts")) }
+                        val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+                        Chip(if (on) "🔔 Free game alerts on" else "🔕 Tell me when a game is free to keep", on) {
+                            on = !on; val v = on
+                            state.scope.launch(Dispatchers.IO) { repo.db.set("sale_alerts", v) }
+                            com.emotionalleaves.gamelibrary.notify.SaleWorker.schedule(state.context, v)
+                            if (v && android.os.Build.VERSION.SDK_INT >= 33) perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        if (!repo.storeConnected) Glass(padding = 12.dp, onClick = { state.go(4) }) {
+                            Text("💜 Connect the Steam store in Settings to see your wishlist here, with sales first.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf("match" to "✨ Best match", "sale" to "🏷️ On sale", "cheap" to "💸 Under $10") +
