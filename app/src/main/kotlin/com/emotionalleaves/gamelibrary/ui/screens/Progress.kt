@@ -31,6 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -146,10 +152,29 @@ fun ProgressScreen(state: AppState) {
     badge?.let { b -> BadgeDialog(b, data.earned[b.id], data.totals) { badge = null } }
 }
 
+/** Shares a picture of [layer] (the profile card) through Android's share sheet. Nothing is uploaded by the app. */
+private fun shareCard(state: AppState, layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
+    state.scope.launch {
+        val bmp = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull() ?: return@launch
+        val uri = withContext(Dispatchers.IO) {
+            val dir = java.io.File(state.context.cacheDir, "share").apply { mkdirs() }
+            val f = java.io.File(dir, "game-library-card.png")
+            f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            androidx.core.content.FileProvider.getUriForFile(state.context, state.context.packageName + ".files", f)
+        }
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/png").putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        state.context.startActivity(android.content.Intent.createChooser(send, "Share your Game Library card").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
 @Composable
 private fun ProfileCard(state: AppState, d: ProgressData) {
     val p = LocalPalette.current
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(p.accentDeep, p.card, p.accent2.copy(alpha = 0.5f)))).padding(18.dp)) {
+    val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Box(Modifier.fillMaxWidth().drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }
+        .clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(p.accentDeep, p.card, p.accent2.copy(alpha = 0.5f)))).padding(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 LevelRing(d.level.into.toFloat() / d.level.needed.coerceAtLeast(1), 84.dp) {
@@ -167,6 +192,8 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
             }
             Text("XP only ever goes up. Nothing resets.", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
+    }
+    SoftButton("Share my card", Modifier.fillMaxWidth()) { shareCard(state, layer) }
     }
 }
 
