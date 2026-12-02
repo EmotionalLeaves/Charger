@@ -94,7 +94,7 @@ def build_game_view(app, appid: int) -> ft.View:
                        for i, f in enumerate(logic.MOOD_FACES)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
         color = genres.COLORS.get(group, T.ACCENT)
         hero = ft.Container(ft.Stack([
-            T.header_img(appid, name, 1000, 210, 0),
+            T.breathe(ft.Container(T.header_img(appid, name, 1000, 210, 0), left=0, top=0, right=0, bottom=0)),
             ft.Container(left=0, right=0, top=0, bottom=0,
                          gradient=ft.LinearGradient(begin=ft.Alignment.TOP_CENTER, end=ft.Alignment.BOTTOM_CENTER,
                                                     colors=["#00000000", "#ee0d0a22"])),

@@ -52,9 +52,9 @@ class LibraryScreen:
         import time as _t
         last = self.app.db.get("last_sync", 0) or 0
         mins = int((_t.time() - last) / 60) if last else None
-        synced = "" if mins is None else (" · synced just now" if mins < 2 else
-                                          f" · synced {mins} min ago" if mins < 120 else f" · synced {mins // 60} h ago")
-        return f"{len(games)} games & apps · {dlc} DLC available · {n_groups} genres{synced}"
+        synced = "" if mins is None else (" · synced now" if mins < 2 else
+                                          f" · synced {mins}m ago" if mins < 120 else f" · synced {mins // 60}h ago")
+        return f"{len(games)} games · {dlc} DLC · {n_groups} genres{synced}"
 
     def _build(self) -> ft.Control:
         name = self.app.persona or "Your"
@@ -65,16 +65,13 @@ class LibraryScreen:
             fill_color=T.CARD, border_color=ft.Colors.with_opacity(0.5, T.LINE), dense=False,
             on_change=self._on_search, text_size=16, content_padding=ft.Padding.symmetric(horizontal=16, vertical=14),
         )
-        self.seg = ft.SegmentedButton(
-            segments=[ft.Segment(value="map", label="Map"), ft.Segment(value="web", label="Web"),
-                      ft.Segment(value="shelf", label="Shelf")],
-            selected=[self.mode], show_selected_icon=False, on_change=self._on_mode,
-        )
+        self.seg = fx.Toggle([("map", "Map"), ("web", "Web"), ("shelf", "Shelf")], self.mode, self._on_mode)
         goto = ft.PopupMenuButton(
             content=ft.Container(ft.Row([ft.Text("Go to", color=T.TEXT), ft.Icon(ft.Icons.ARROW_DROP_DOWN, color=T.MUTED)],
                                         spacing=2, tight=True),
                                  padding=ft.Padding.symmetric(horizontal=12, vertical=10), border_radius=20,
-                                 bgcolor=T.CARD),
+                                 bgcolor=ft.Colors.with_opacity(0.7, T.CARD),
+                                 border=ft.Border.all(1, ft.Colors.with_opacity(0.5, T.LINE))),
             items=self._goto_items(),
         )
         self.goto = goto
@@ -84,9 +81,10 @@ class LibraryScreen:
             gradient=ft.LinearGradient(colors=[T.ACCENT, "#db2777"]), shadow=glow(T.ACCENT, 0.5),
             on_click=lambda e: self.app.start_pick(None), ink=True,
         )
-        controls_row = ft.Row([self.seg, goto, pick], spacing=8, scroll=ft.ScrollMode.HIDDEN)
+        controls_row = ft.Row([self.seg.root, goto, pick], spacing=8, scroll=ft.ScrollMode.HIDDEN)
         header = ft.Container(
-            ft.Column([self.title, self.stats, self.progress, self.search, controls_row], spacing=10),
+            ft.Column([self.title, self.stats, self.progress, self.search, controls_row], spacing=10,
+                      horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
             padding=ft.Padding.only(left=16, right=16, top=12, bottom=8),
         )
         zoom = ft.Container(self.zoom_col, right=16, bottom=16)
@@ -129,9 +127,8 @@ class LibraryScreen:
         self.progress.visible = bool(text)
 
     # ------------------------------------------------------------ events
-    def _on_mode(self, e):
-        sel = list(self.seg.selected or [])
-        self.mode = sel[0] if sel else "map"
+    def _on_mode(self, key):
+        self.mode = key or "map"
         self.app.db.set("library_mode", self.mode)
         self._render_body()
         self._update()

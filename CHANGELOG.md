@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1
+- Smoother and more alive
+- Today's cards fade and rise in when you open the app, and cover art slowly drifts and zooms in the background.
+- The timer screen puts the game's art behind a glass blur.
+- The Library toggle (Map / Web / Shelf) and buttons got a matching glossy style, and the header is tidier.
+
 ## 1.7.0
 - New look: custom font, glass cards, aurora glow, sounds
 - Fresh look: a custom font (Plus Jakarta Sans), see-through glass cards, and a soft aurora glow drifting behind every main screen. Your avatar now has a gold level ring.

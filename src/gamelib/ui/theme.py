@@ -56,6 +56,17 @@ GLASS_OPACITY = 0.72
 GLASS_BLUR = 14
 
 
+BREATHERS: list = []  # controls that slowly zoom in and out with the aurora (cover art "Ken Burns")
+
+
+def breathe(control: ft.Control) -> ft.Control:
+    control.scale = 1.0
+    control.animate_scale = ft.Animation(9000, ft.AnimationCurve.EASE_IN_OUT_SINE)
+    BREATHERS.append(control)
+    del BREATHERS[:-6]
+    return control
+
+
 class Aurora:
     """Slow-drifting coloured light behind the main screens. Three soft orbs, moved every few seconds."""
 
@@ -79,6 +90,9 @@ class Aurora:
         for o in self.orbs:
             o.left = self._r.uniform(-200, 260)
             o.top = self._r.uniform(-160, 640)
+        self.flip = not getattr(self, "flip", False)
+        for c in list(BREATHERS):
+            c.scale = 1.08 if self.flip else 1.0
 
     async def run(self, page):
         import asyncio as _a
@@ -90,6 +104,11 @@ class Aurora:
                 self.root.update()
             except Exception:
                 return
+            for c in list(BREATHERS):
+                try:
+                    c.update()
+                except Exception:
+                    BREATHERS.remove(c)
 
 
 def glow(color: str | None = None, strength: float = 0.35) -> list[ft.BoxShadow]:

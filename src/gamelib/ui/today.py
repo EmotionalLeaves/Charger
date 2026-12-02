@@ -18,6 +18,8 @@ class TodayScreen:
         self.app = app
         self.mood: str | None = app.db.get("last_mood")
         self.pick_id: int | None = None
+        self._shown_once = False
+        self._pending_intro = None
         self.col = ft.ListView(spacing=16, padding=ft.Padding.only(left=16, right=16, top=12, bottom=32), expand=True)
         self.root = ft.RefreshIndicator(content=self.col, on_refresh=self._on_refresh, expand=True)
 
@@ -137,12 +139,34 @@ class TodayScreen:
         pause = self._reminder_pause_card()
         if pause:
             c.append(pause)
+        if not self._shown_once:
+            # First time on screen: cards fade and rise in, one after another.
+            for ctl in c:
+                ctl.opacity = 0
+                ctl.offset = ft.Offset(0, 0.08)
+                ctl.animate_opacity = ft.Animation(380, ft.AnimationCurve.EASE_OUT)
+                ctl.animate_offset = ft.Animation(420, ft.AnimationCurve.EASE_OUT_CUBIC)
+            self._shown_once = True
+            self._pending_intro = c
+            app.page.run_task(self._intro)
         self.col.controls = c
         if update:
             try:
                 self.col.update()
             except Exception:
                 app.page.update()
+
+    async def _intro(self):
+        import asyncio
+        await asyncio.sleep(0.2)
+        for ctl in self._pending_intro or []:
+            ctl.opacity = 1
+            ctl.offset = ft.Offset(0, 0)
+            try:
+                ctl.update()
+            except Exception:
+                pass
+            await asyncio.sleep(0.06)
 
     def _set_simple(self, on: bool):
         self.app.db.set("simple_mode", on)

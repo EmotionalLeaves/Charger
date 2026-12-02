@@ -277,7 +277,7 @@ def hero_card(appid: int, name: str, group: str, sub: str, on_play, on_spin, on_
     """Big cover-art card for today's pick."""
     color = genres.COLORS.get(group, T.ACCENT)
     art = ft.Stack([
-        T.header_img(appid, name, 1000, 200, 0),
+        T.breathe(ft.Container(T.header_img(appid, name, 1000, 200, 0), left=0, top=0, right=0, bottom=0)),
         ft.Container(left=0, right=0, top=0, bottom=0,
                      gradient=ft.LinearGradient(begin=ft.Alignment.TOP_CENTER, end=ft.Alignment.BOTTOM_CENTER,
                                                 colors=["#00000000", "#cc0d0a22"])),
@@ -314,3 +314,38 @@ def cover_card(g, w: float, h: float, on_click) -> ft.Control:
     return ft.Container(ft.Column([art, ft.Text(g.name, size=12, color=T.MUTED, width=w, max_lines=1,
                                                 overflow=ft.TextOverflow.ELLIPSIS)], spacing=4),
                         on_click=on_click)
+
+
+class Toggle:
+    """Pill-shaped segmented toggle in the app's own style (Material's looked out of place)."""
+
+    def __init__(self, options: list[tuple[str, str]], value: str, on_change):
+        self.options, self.value, self.on_change = options, value, on_change
+        self.row = ft.Row(spacing=0, tight=True)
+        self.root = ft.Container(self.row, padding=4, border_radius=22,
+                                 bgcolor=ft.Colors.with_opacity(0.7, T.CARD),
+                                 border=ft.Border.all(1, ft.Colors.with_opacity(0.5, T.LINE)))
+        self._build()
+
+    def _build(self):
+        self.row.controls = [
+            ft.Container(ft.Text(label, size=13, color=T.TEXT if key == self.value else T.MUTED,
+                                 weight=ft.FontWeight.BOLD if key == self.value else None,
+                                 font_family=T.F_BOLD if key == self.value else None),
+                         padding=ft.Padding.symmetric(horizontal=14, vertical=8), border_radius=18,
+                         gradient=ft.LinearGradient(colors=[T.ACCENT, T.ACCENT_DEEP]) if key == self.value else None,
+                         shadow=T.glow(T.ACCENT, 0.4) if key == self.value else None,
+                         on_click=lambda e, k=key: self._pick(k), ink=True,
+                         animate=ft.Animation(200, ft.AnimationCurve.EASE_OUT))
+            for key, label in self.options]
+
+    def _pick(self, key):
+        if key == self.value:
+            return
+        self.value = key
+        self._build()
+        try:
+            self.root.update()
+        except Exception:
+            pass
+        self.on_change(key)

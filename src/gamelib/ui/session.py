@@ -197,11 +197,18 @@ class Session:
 
         async def reopen(e):
             await self.app.launch_game(g.appid)
-        self.content.controls = [
-            T.h2(g.name, 20),
+        art = ft.Stack([
+            T.breathe(ft.Container(T.header_img(g.appid, g.name, 900, 320, 0), left=0, top=0, right=0, bottom=0)),
+            ft.Container(left=0, top=0, right=0, bottom=0, blur=18,
+                         bgcolor=ft.Colors.with_opacity(0.45, T.BG)),
             ft.Container(ft.Stack([self.ring, ft.Container(self.timer_text, alignment=ft.Alignment.CENTER,
                                                            width=230, height=230)], width=230, height=230),
-                         alignment=ft.Alignment.CENTER, padding=10),
+                         alignment=ft.Alignment.CENTER, left=0, top=0, right=0, bottom=0),
+        ], height=320)
+        self.content.controls = [
+            T.h2(g.name, 20),
+            ft.Container(art, border_radius=24, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                         border=ft.Border.all(1, ft.Colors.with_opacity(0.5, T.LINE))),
             ft.Text("Enjoy it. When the timer ends, come back to collect your XP.", size=15, color=T.MUTED,
                     text_align=ft.TextAlign.CENTER),
             T.soft_button("Open the game again", reopen, ft.Icons.OPEN_IN_NEW),
