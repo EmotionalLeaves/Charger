@@ -1,4 +1,4 @@
-2.48.1
-Journey rewards are saved all-or-nothing, so closing the app mid-claim can never lose one; the screen refreshes properly around the 1st of the month, and finished seasons are wrapped up even if the app was left open.
-Your week no longer switches weeks by itself if a sync lands while you're watching.
-Smoother: the nav bar, Cards and Settings no longer do database work while drawing, Journey stays still with Calm visuals, and the Moon hat is lighter to draw.
+2.49.0
+New: 🗓️ Play plan. Put up to two games on any day this week or next, each with a length and an optional morning, afternoon or evening — or tap "Plan my week for me" to fill a few evenings and the weekend, with rest days in between.
+Today's pick follows your plan (📅 Planned for today), and a small Today card shows what's next. Games you actually play get a ✓ and +15 XP.
+Plans that don't happen just quietly slide off — no red, no "missed". At most a gentle "Want to move it to another day?". Find it in Progress, on Today, or by searching "plan".
