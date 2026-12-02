@@ -194,6 +194,12 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     val version by state.repo.version.collectAsState()
     val nearly by rememberIO(version, emptyList<Triple<GameView, Int, Int>>()) { state.repo.nearlyThere() }
     val collections by rememberIO(version, LinkedHashMap<String, List<Int>>()) { state.repo.collections() }
+    // Games that arrived in the last 30 days (bought, gifted, claimed free). Not shown on the very first sync, when everything is "new".
+    val newlyAdded = remember(games) {
+        val now = com.emotionalleaves.gamelibrary.data.ProgressStore.now()
+        val oldest = games.minOfOrNull { it.firstSeen } ?: now
+        games.filter { it.firstSeen > oldest + 86400 && now - it.firstSeen < 30 * 86400 && Logic.eligible(it) }.sortedByDescending { it.firstSeen }.take(20)
+    }
     // Games most people finish in an evening or two, that you haven't spent that long on yet.
     val shortOnes by rememberIO(version to games.size, emptyList<GameView>()) {
         val len = state.repo.lengths()
@@ -208,6 +214,7 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         if (playing.isNotEmpty()) item { ShelfRow(state, "▶ Continue", null, playing) }
         if (pinned.isNotEmpty()) item { ShelfRow(state, "📌 Up next", null, pinned) }
+        if (newlyAdded.isNotEmpty()) item { ShelfRow(state, "🆕 New in your library", null, newlyAdded) }
         // Your own collections, in the order you made them.
         collections.forEach { (name, ids) ->
             val list = ids.mapNotNull { a -> games.firstOrNull { it.appid == a } }
