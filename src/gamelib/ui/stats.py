@@ -59,7 +59,12 @@ def build_stats(app) -> ft.Control:
                              horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.END)
                    for d, m in weeks], alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                   vertical_alignment=ft.CrossAxisAlignment.END, height=140)
-    c.append(T.card(ft.Column([T.h2("Recent weeks"), bars], spacing=12)))
+    if any(m for _, m in weeks):
+        c.append(T.card(ft.Column([T.h2("Recent weeks"), bars], spacing=12)))
+    else:
+        c.append(T.card(ft.Column([T.h2("Recent weeks"),
+                                   T.muted("This fills in by itself as you play. Nothing to do here.", 14)],
+                                  spacing=8)))
 
     # hours by genre
     by = {}

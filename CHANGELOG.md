@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+- A map that fits your phone
+- Map view opens zoomed to fit your screen. Expanding a genre lists its games right underneath (no sideways scrolling), and it keeps your zoom.
+- The Web view's centre labels no longer overlap.
+- Stats shows a friendly note instead of empty bars while your play history builds up.
+
 ## 1.2.0
 - Pick your session length, plus backups
 - Just 15 minutes now has 5 / 15 / 30 minute options. 5 minutes is there for days when 15 feels like a lot.

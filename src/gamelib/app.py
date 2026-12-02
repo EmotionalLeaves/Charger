@@ -116,6 +116,7 @@ class App:
             self.body.content = self.today.root
         elif self.tab == 1:
             self.body.content = self.library.root
+            self.library.on_show()
         elif self.tab == 2:
             from .ui.stats import build_stats
             self.body.content = build_stats(self)

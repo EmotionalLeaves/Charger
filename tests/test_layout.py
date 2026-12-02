@@ -22,7 +22,7 @@ def test_map_layout_no_overlap_and_edges_resolve():
     nodes, edges, w, h = L.map_layout(gs, {f"g:{genres.ROOT_GAMES}:RPGs"})
     ids = {n.id for n in nodes}
     assert all(e.a in ids and e.b in ids for e in edges)
-    same_col = [n for n in nodes if n.kind in ("group",)]
+    same_col = [n for n in nodes if n.kind in ("group", "game")]
     for i, a in enumerate(same_col):
         for b in same_col[i + 1:]:
             assert not overlaps(a, b)

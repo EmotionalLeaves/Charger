@@ -1,6 +1,8 @@
 """Library screen: header, search, Map | Web | Shelf, Go to, Pick, zoom buttons."""
 from __future__ import annotations
 
+import asyncio
+
 import flet as ft
 import flet.canvas as cv
 
@@ -30,6 +32,10 @@ class LibraryScreen:
         self.body = ft.Container(left=0, top=0, right=0, bottom=0)
         self.zoom_col = ft.Column(spacing=10)
         self.progress = muted("", size=12)
+        self._fit_factor = 1.0
+        self._viewers: dict = {}
+        self._shown_mode = ""
+        self._needs_fit = False
         self.root = self._build()
 
     # ------------------------------------------------------------ frame
@@ -116,12 +122,36 @@ class LibraryScreen:
             except Exception:
                 pass
 
-    async def _fit(self, e=None):
+    async def _fit(self, e=None, delay: float = 0.0):
         if self.viewer:
             try:
+                if delay:
+                    await asyncio.sleep(delay)
                 await self.viewer.reset()
+                if self._fit_factor and abs(self._fit_factor - 1) > 0.02:
+                    await self.viewer.zoom(self._fit_factor)
             except Exception:
                 pass
+
+    def _viewport_w(self) -> float:
+        try:
+            return float(self.app.page.width or 400)
+        except Exception:
+            return 400.0
+
+    def _schedule_fit(self):
+        """Zoom to fit once the viewer is actually on screen (zooming a hidden viewer is lost)."""
+        self._needs_fit = True
+        if self.app.tab == 1 and len(self.app.page.views) == 1:
+            self._needs_fit = False
+            try:
+                self.app.page.run_task(self._fit, None, 0.35)
+            except Exception:
+                pass
+
+    def on_show(self):
+        if self._needs_fit and self.viewer:
+            self._schedule_fit()
 
     def _zoom_buttons(self, show: bool):
         def b(icon, handler):
@@ -143,6 +173,7 @@ class LibraryScreen:
                      ), padding=16)
             return
         if self.query:
+            self._shown_mode = "search"
             self._zoom_buttons(False)
             self.body.content = self._search_results()
             return
@@ -151,6 +182,7 @@ class LibraryScreen:
             self._zoom_buttons(True)
         elif self.mode == "shelf":
             self.viewer = None
+            self._shown_mode = "shelf"
             self._zoom_buttons(False)
             self.body.content = self._shelf()
         else:
@@ -197,21 +229,51 @@ class LibraryScreen:
         shapes = []
         for e in edges:
             a, b = by_id[e.a], by_id[e.b]
-            p0, p1, p2, p3 = L.curve(a, b)
-            shapes.append(cv.Path([cv.Path.MoveTo(*p0), cv.Path.CubicTo(*p1, *p2, *p3)],
-                                  paint=_gradient_paint(p0[0], p0[1], p3[0], p3[1], e.color_a, e.color_b,
-                                                        2.5 if b.kind == "game" else 3.5)))
+            ops = L.drop(a, b) if b.kind == "game" else L.elbow(a, b)
+            elems = []
+            for op in ops:
+                if op[0] == "M":
+                    elems.append(cv.Path.MoveTo(op[1], op[2]))
+                elif op[0] == "L":
+                    elems.append(cv.Path.LineTo(op[1], op[2]))
+                elif op[0] == "Q":
+                    elems.append(cv.Path.QuadraticTo(op[1], op[2], op[3], op[4]))
+                else:
+                    elems.append(cv.Path.CubicTo(*op[1:]))
+            (x1, y1), (x2, y2) = (ops[0][1], ops[0][2]), L.anchor_in(b)
+            shapes.append(cv.Path(elems, paint=_gradient_paint(x1, y1, x2, y2, e.color_a, e.color_b,
+                                                               2.0 if b.kind == "game" else 3.0)))
         items: list[ft.Control] = [cv.Canvas(shapes=shapes, width=w, height=h, left=0, top=0)]
         for n in nodes:
             items.append(self._map_node(n))
-        stack = ft.Stack(items, width=w, height=h)
-        self.viewer = ft.InteractiveViewer(content=stack, constrained=False, min_scale=0.25, max_scale=3.0,
-                                           boundary_margin=ft.Margin.all(400), expand=True)
-        return self.viewer
+        return self._viewer_for("map", items, w, h, L.fit_scale(w, self._viewport_w(), lo=0.55))
+
+    def _viewer_for(self, mode: str, items, w, h, fit: float) -> ft.InteractiveViewer:
+        """Reuse one viewer per mode so expanding a genre keeps your zoom and position."""
+        cached = self._viewers.get(mode)
+        if cached:
+            viewer, stack = cached
+            stack.controls = items
+            stack.width, stack.height = w, h
+        else:
+            stack = ft.Stack(items, width=w, height=h)
+            viewer = ft.InteractiveViewer(content=stack, constrained=False, min_scale=0.2, max_scale=3.0,
+                                          boundary_margin=ft.Margin.all(400), expand=True)
+            self._viewers[mode] = (viewer, stack)
+            self._fit_factor = fit
+            self.viewer = viewer
+            self._schedule_fit()
+        self.viewer = viewer
+        if mode != self._shown_mode:
+            self._fit_factor = fit
+            if cached:
+                self._schedule_fit()
+        self._shown_mode = mode
+        return viewer
 
     def _map_node(self, n: L.Node) -> ft.Control:
         if n.kind == "root":
-            return ft.Container(ft.Icon(ft.Icons.SPORTS_ESPORTS, color=TEXT, size=40), left=n.x, top=n.y,
+            return ft.Container(ft.Icon(ft.Icons.SPORTS_ESPORTS, color=TEXT, size=32), left=n.x, top=n.y,
                                 width=n.w, height=n.h, border_radius=n.w, alignment=ft.Alignment.CENTER,
                                 gradient=ft.RadialGradient(colors=["#a78bfa", "#5b21b6"]), shadow=glow(ACCENT, 0.7))
         if n.kind == "branch":
@@ -233,7 +295,7 @@ class LibraryScreen:
         expanded = n.id in self.expanded
         thumbs = ft.Stack([ft.Container(header_img(a, "", 44, 21, 4), left=i * 14, top=i * 3,
                                         border=ft.Border.all(1, BG), border_radius=5)
-                           for i, a in enumerate(n.appids[:3])], width=44 + 14 * 2, height=27)
+                           for i, a in enumerate(n.appids[:2])], width=44 + 14, height=24)
         return ft.Container(
             ft.Row([dot(n.color), ft.Column([ft.Text(n.label, color=TEXT, size=14, weight=ft.FontWeight.W_600,
                                                      max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
@@ -258,10 +320,7 @@ class LibraryScreen:
         items: list[ft.Control] = [cv.Canvas(shapes=shapes, width=size, height=size, left=0, top=0)]
         for n in nodes:
             items.append(self._web_node(n))
-        stack = ft.Stack(items, width=size, height=size)
-        self.viewer = ft.InteractiveViewer(content=stack, constrained=False, min_scale=0.2, max_scale=3.0,
-                                           boundary_margin=ft.Margin.all(400), expand=True)
-        return self.viewer
+        return self._viewer_for("web", items, size, size, L.fit_scale(size, self._viewport_w(), lo=0.25))
 
     def _web_node(self, n: L.Node) -> ft.Control:
         if n.kind == "user":
