@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.1
+- A calmer Today
+- 🧘 Today shows just the essentials up front (your pick, daily card, packs and quests). Everything else waits behind More for today, so it never feels like a wall of stuff.
+- 🎨 On Android 13+ the app icon follows your themed icons setting.
+
 ## 2.10.0
 - Achievement hunting
 - 🏅 Game pages show the easiest achievements you haven't got yet (the ones most players have), with descriptions and how many players have each one. Rare ones (under 5%) get a 💎.
