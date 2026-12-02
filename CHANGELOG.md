@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0
+- Home-screen widget
+- 📱 New home-screen widget: today's pick with its art and a ▶ Play button that starts a session in one tap. Long-press your home screen → Widgets → Game Library.
+
 ## 2.0.7
 - Wheel names always read the right way up
 - 🎡 Game names on the wheel no longer show upside down on the left side.

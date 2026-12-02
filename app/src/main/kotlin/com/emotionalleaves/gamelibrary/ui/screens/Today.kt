@@ -142,6 +142,8 @@ fun TodayScreen(state: AppState) {
         )
     }
     val pick = remember(games, mood, reroll, data?.recentMood) { todaysPick(state, games, mood, reroll, data?.recentMood) }
+    // The home-screen widget shows the same pick.
+    LaunchedEffect(pick?.appid) { pick?.let { repo.db.set("today_pick", "${LocalDate.now()}:${it.appid}") } }
     LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("pick:${LocalDate.now()}", it.appid) } } }
     val app = state.context.applicationContext as GameLibraryApp
     val upd by app.updater.state.collectAsState()

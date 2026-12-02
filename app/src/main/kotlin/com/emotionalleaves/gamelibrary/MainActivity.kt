@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.emotionalleaves.gamelibrary.ui.AppState
 import com.emotionalleaves.gamelibrary.ui.AppTheme
@@ -76,15 +77,28 @@ import com.emotionalleaves.gamelibrary.ui.screens.startupWork
 import com.emotionalleaves.gamelibrary.ui.screens.resumeWork
 
 class MainActivity : ComponentActivity() {
+    /** Set when the home-screen widget's Play button opened the app. */
+    private val widgetPlay = androidx.compose.runtime.mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as GameLibraryApp
+        if (savedInstanceState == null) widgetPlay.intValue = intent?.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0) ?: 0
         setContent {
             val scope = rememberCoroutineScope()
             val state = remember { AppState(this, app.repo, scope) }
+            val play = widgetPlay.intValue
+            LaunchedEffect(play) {
+                if (play != 0) { state.stack.clear(); state.push(Screen.Play(null, play)); widgetPlay.intValue = 0 }
+            }
             App(state, app)
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        widgetPlay.intValue = intent.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0)
     }
 }
 
@@ -92,7 +106,10 @@ class MainActivity : ComponentActivity() {
 fun App(state: AppState, app: GameLibraryApp) {
     LaunchedEffect(Unit) { startupWork(state, app) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeWork(state, app) }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        state.scope.launch { com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(app) }
+        com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
+    }
     AppTheme(state.palette) {
         BackHandler(enabled = state.stack.isNotEmpty() || state.tab != 0) { if (!state.pop()) state.tab = 0 }
         Box(Modifier.fillMaxSize()) {
