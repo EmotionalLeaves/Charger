@@ -159,7 +159,7 @@ class ScreenTour {
             scenario = it
             settle()
             // Clear any welcome celebration.
-            repeat(3) { runCatching { val n = rule.onAllNodes(hasText("Nice") or hasText("Lovely") or hasText("Yay") or hasText("Continue")); if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performClick() }; settle() }
+            repeat(4) { runCatching { val n = rule.onAllNodes((hasText("Yay", substring = true) or hasText("Nice", substring = true) or hasText("Lovely", substring = true) or hasText("Got it", substring = true)) and hasClickAction()); if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performSemanticsAction(SemanticsActions.OnClick) }; settle() }
             shot("01_today")
             tap("Library", last = true); shot("02_library_shelf")
             tap("Map"); shot("03_library_map")
