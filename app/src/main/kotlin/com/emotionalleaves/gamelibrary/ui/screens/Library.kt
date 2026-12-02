@@ -206,7 +206,7 @@ private fun Shelf(state: AppState, games: List<GameView>) {
         // Your own collections, in the order you made them.
         collections.forEach { (name, ids) ->
             val list = ids.mapNotNull { a -> games.firstOrNull { it.appid == a } }
-            if (list.isNotEmpty()) item(key = "coll:$name") { ShelfRow(state, "📁 $name", null, list) }
+            if (list.isNotEmpty()) item(key = "coll:$name") { ShelfRow(state, "📁 $name", null, list, spin = "coll:$name") }
         }
         if (nearly.isNotEmpty()) item { ShelfRow(state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
         if (fresh.isNotEmpty()) item {
@@ -239,13 +239,16 @@ private fun Shelf(state: AppState, games: List<GameView>) {
 }
 
 @Composable
-private fun ShelfRow(state: AppState, title: String, more: Screen?, games: List<GameView>, total: Int = games.size, color: Color? = null) {
+private fun ShelfRow(state: AppState, title: String, more: Screen?, games: List<GameView>, total: Int = games.size, color: Color? = null, spin: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(if (more != null) Modifier.pressable { state.push(more) } else Modifier),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (color != null) Dot(color)
             Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (more != null) Text("$total  ›", color = Muted, style = MaterialTheme.typography.labelLarge)
+            // Let the wheel choose from just this shelf.
+            if (spin != null && games.size >= 2) Text("🎡 Spin", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.pressable { state.push(Screen.Play(spin, null)) })
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(games, key = { it.appid }) { g -> CoverTile(state, g, 108.dp) }

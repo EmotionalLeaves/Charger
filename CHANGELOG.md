@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.27.1
+- Spin a collection
+- 🎡 Each collection shelf in your Library has a 🎡 Spin button: the wheel picks only from that list. Can't decide what to play on couch co-op night? Spin it.
+
 ## 2.27.0
 - Your own collections
 - 📁 Make your own lists of games, like 'Couch co-op', 'With my boyfriend' or 'Rainy day': on a game page tap 📁 Add to a collection, then tick lists or create a new one.

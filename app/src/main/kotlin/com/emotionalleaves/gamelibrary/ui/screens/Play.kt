@@ -188,7 +188,9 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     val all by state.repo.games.collectAsState()
     val games = state.cloudFilter(all)
     var wMood by remember { mutableStateOf(mood) }
-    val slices = remember(wMood) { (Logic.moodFilter(games, wMood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games.filter(Logic::eligible) }.shuffled().take(8) }
+    // "coll:<name>" spins only that collection (from its Library shelf).
+    val collIds = remember(wMood) { wMood?.takeIf { it.startsWith("coll:") }?.let { state.repo.collections()[it.removePrefix("coll:")] }?.toSet() }
+    val slices = remember(wMood) { collIds?.let { ids -> games.filter { it.appid in ids }.takeIf { it.size >= 2 }?.shuffled()?.take(8) } ?: (Logic.moodFilter(games, wMood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games.filter(Logic::eligible) }.shuffled().take(8) }
     val rot = remember { Animatable(0f) }
     var spinning by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
