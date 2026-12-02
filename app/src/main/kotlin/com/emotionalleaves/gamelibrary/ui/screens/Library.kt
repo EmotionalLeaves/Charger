@@ -194,6 +194,11 @@ private fun Shelf(state: AppState, games: List<GameView>) {
         games.filter { Logic.eligible(it) && (len[it.appid] ?: 0) in 1..Logic.SHORT_MINUTES && it.playtime < (len[it.appid] ?: 0) }
             .sortedBy { len[it.appid] }.take(20)
     }
+    val closeOnes by rememberIO(version to games.size, emptyList<GameView>()) {
+        val len = state.repo.lengths()
+        games.filter { g -> val l = len[g.appid] ?: 0; Logic.eligible(g) && g.status != "Finished" && l >= 120 && g.playtime in (l * 7 / 10) until l }
+            .sortedByDescending { it.playtime * 100 / (len[it.appid] ?: 1) }.take(20)
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         if (playing.isNotEmpty()) item { ShelfRow(state, "▶ Continue", null, playing) }
         if (pinned.isNotEmpty()) item { ShelfRow(state, "📌 Up next", null, pinned) }
@@ -210,6 +215,7 @@ private fun Shelf(state: AppState, games: List<GameView>) {
             }
         }
         if (fresh.isNotEmpty()) item { ShelfRow(state, "✨ Never tried · +40 XP each", null, fresh) }
+        if (closeOnes.isNotEmpty()) item { ShelfRow(state, "🏁 Near the finish · 70%+ of a typical playthrough", null, closeOnes) }
         if (shortOnes.isNotEmpty()) item { ShelfRow(state, "⏱️ Short & sweet · under 5 h for most players", null, shortOnes) }
         tree.forEach { (root, groups) ->
             item(key = "root:$root") {

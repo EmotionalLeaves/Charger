@@ -1,5 +1,2 @@
-2.22.0
-⏱️ Game pages now say how long most players spend in a game (median playtime, from SteamSpy), and how far along you are.
-📚 New Library shelf, Short & sweet: games most people finish in under 5 hours that you haven't spent that long on yet. Great for a free evening.
-🎡 The Short mood (Today and the wheel) now uses real game lengths, so long games never sneak in just because of their genre.
-Lengths are learned quietly in the background, a few dozen games per launch.
+2.22.1
+🏁 New Library shelf, Near the finish: games where you're 70% or more through a typical playthrough. Today's pick also says so ('You're 84% through a typical playthrough'), and unplayed picks mention how long most people spend in them.

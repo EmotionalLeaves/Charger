@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.22.1
+- Near the finish
+- 🏁 New Library shelf, Near the finish: games where you're 70% or more through a typical playthrough. Today's pick also says so ('You're 84% through a typical playthrough'), and unplayed picks mention how long most people spend in them.
+
 ## 2.22.0
 - How long games take
 - ⏱️ Game pages now say how long most players spend in a game (median playtime, from SteamSpy), and how far along you are.
