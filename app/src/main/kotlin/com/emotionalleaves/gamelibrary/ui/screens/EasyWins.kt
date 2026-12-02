@@ -55,6 +55,7 @@ fun EasyWinsScreen(state: AppState) {
     val sum by rememberIO(version, null as Repo.AchSummary?) { repo.achSummary() }
     var band by remember { mutableStateOf(50) }
     val rare by rememberIO(version, emptyList<Repo.EasyWin>()) { repo.rarestOwned() }
+    val recent by rememberIO(version, emptyList<Repo.EasyWin>()) { repo.recentlyEarned() }
     val p = LocalPalette.current
     // Start on the narrowest band that actually has something in it.
     androidx.compose.runtime.LaunchedEffect(wins) { wins?.let { w -> band = listOf(50, 30, 20).firstOrNull { b -> w.any { it.ach.pct >= b } } ?: 50 } }
@@ -73,6 +74,21 @@ fun EasyWinsScreen(state: AppState) {
                                 .background(Brush.horizontalGradient(listOf(p.accent, Gold))))
                         }
                         Text("Across ${s.games} game${if (s.games == 1) "" else "s"}" + if (s.perfect > 0) " · ${s.perfect} at 100% 🏆" else "", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (recent.isNotEmpty()) item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🕒 Recently earned", style = MaterialTheme.typography.titleMedium, color = TextMain)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        recent.forEach { w ->
+                            Column(Modifier.width(92.dp).pressable { state.push(Screen.Game(w.game.appid)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                AsyncImage(w.ach.icon, w.ach.name, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                                Text(w.ach.name, color = TextMain, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(java.time.Instant.ofEpochSecond(w.ach.at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM")),
+                                    color = Muted, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
                 }
             }
