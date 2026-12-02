@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.36.2
+- Pack shockwave
+- 💥 Ripping a pack open is bigger: a double shockwave ring bursts out in the colour of your best card, with a spray of light shards that fly out and fall, and the cards spin out of the pack each from its own angle.
+
 ## 2.36.1
 - 3D card carousel
 - 🎠 The Cards tab opens with a 3D carousel of your best cards (up to 12): swipe and they swing round in depth, the front one glows in its rarity colour over a mirror-like reflection, and the light rays change colour to match. Tap the front card to pick it up.

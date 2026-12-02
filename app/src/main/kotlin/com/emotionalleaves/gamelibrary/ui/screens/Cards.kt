@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
@@ -233,6 +234,8 @@ fun PacksScreen(state: AppState) {
         else -> 0.35f
     }, tween(600), label = "rays")
 
+    // The burst: a shockwave ring and a spray of light shards flying out from the pack.
+    val wave = remember { Animatable(1f) }
     suspend fun quake(power: Float) {
         shake.snapTo(power)
         shake.animateTo(0f, tween(450, easing = LinearEasing))
@@ -275,6 +278,7 @@ fun PacksScreen(state: AppState) {
                                     flashColor = if (top >= Cards.Rarity.EPIC) Color(top.color) else Color.White
                                     launch { flash.snapTo(1f); flash.animateTo(0f, tween(650)) }
                                     launch { quake(if (top >= Cards.Rarity.EPIC) 1f else 0.6f) }
+                                    launch { wave.snapTo(0f); wave.animateTo(1f, tween(if (top >= Cards.Rarity.EPIC) 1400 else 1000, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
                                     state.confetti.burst(if (top >= Cards.Rarity.EPIC) 90 else 40)
                                     tear.animateTo(1.35f, tween(160)); tear.animateTo(2.2f, tween(200))
                                     pulls = res.first; fresh = res.second; flipped.clear()
@@ -329,6 +333,27 @@ fun PacksScreen(state: AppState) {
                 }
             }
         }
+        Canvas(Modifier.fillMaxSize()) {
+            val t = wave.value
+            if (t >= 1f) return@Canvas
+            val c = Offset(size.width / 2, size.height * 0.48f)
+            val maxR = size.maxDimension * 0.75f
+            // Two rings, the second a beat behind.
+            for (k in 0..1) {
+                val tk = ((t - k * 0.12f) / (1f - k * 0.12f)).coerceIn(0f, 1f)
+                if (tk <= 0f) continue
+                drawCircle(flashColor.copy(alpha = (1f - tk) * 0.9f), maxR * tk, c, style = androidx.compose.ui.graphics.drawscope.Stroke((26f - 20f * tk) * density))
+            }
+            // Shards: each flies out on its own angle and speed, slows, and falls a little.
+            for (i in 0 until 48) {
+                val ang = (i * 137.508f) * (Math.PI / 180f).toFloat()
+                val sp = 0.35f + ((i * 7919) % 100) / 100f * 0.65f
+                val d = maxR * 0.9f * sp * (1f - (1f - t) * (1f - t))
+                val p = Offset(c.x + kotlin.math.cos(ang) * d, c.y + kotlin.math.sin(ang) * d + t * t * 160f * density)
+                val r = (2.5f + (i % 4)) * density * (1f - t * 0.6f)
+                drawCircle(if (i % 3 == 0) Color.White.copy(alpha = 1f - t) else flashColor.copy(alpha = (1f - t) * 0.95f), r, p)
+            }
+        }
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = flash.value }.background(Brush.radialGradient(listOf(Color.White, flashColor, flashColor.copy(alpha = 0.6f)))))
     }
 }
@@ -369,7 +394,8 @@ private fun FlipCard(pull: Cards.Pull, flipped: Boolean, isNew: Boolean, delayMs
     Box(
         Modifier.zIndex(if (hero) 1f else 0f).graphicsLayer {
             rotationY = rot; cameraDistance = 14f * density; scaleX = enter.value * heroScale; scaleY = enter.value * heroScale; translationY = (1f - enter.value) * 300f
-            rotationZ = if (shake) tremble * (if (pull.rarity == Cards.Rarity.LEGENDARY) 2.5f else 1.2f) else 0f
+            // They fly out of the pack spinning (each from its own angle), then rare ones tremble until flipped.
+            rotationZ = (1f - enter.value) * ((delayMs / 90) - 2) * 35f + if (shake) tremble * (if (pull.rarity == Cards.Rarity.LEGENDARY) 2.5f else 1.2f) else 0f
         }.pressable(onFlip),
         contentAlignment = Alignment.Center,
     ) {
