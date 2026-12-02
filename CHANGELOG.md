@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.56.0
+- Theme from a game
+- New: 🎨 Theme from a game. Any game's page can turn the whole app into that game's colours, picked from its Steam art — with a live preview first, and text that always stays easy to read.
+- Your game theme sits first in Settings' theme row (with the game's art) so you can switch back and forth; long-press it to remove it. Open to everyone.
+- Long-pressable tiles (Library, Cases) press more smoothly.
+
 ## 2.55.0
 - Trophy room
 - New: 🏛️ Trophy room. A museum hall of everything you've earned — medals on velvet, finished games as golden plaques, your rarest Steam achievements in glass cases, Journey season stars and Showdown champions.

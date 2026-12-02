@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.56.0
+- Theme from a game
+- New: 🎨 Theme from a game. Any game's page can turn the whole app into that game's colours, picked from its Steam art — with a live preview first, and text that always stays easy to read.
+- Your game theme sits first in Settings' theme row (with the game's art) so you can switch back and forth; long-press it to remove it. Open to everyone.
+- Long-pressable tiles (Library, Cases) press more smoothly.
+
 ## 2.55.0
 - Trophy room
 - New: 🏛️ Trophy room. A museum hall of everything you've earned — medals on velvet, finished games as golden plaques, your rarest Steam achievements in glass cases, Journey season stars and Showdown champions.
@@ -63,9 +69,3 @@
 - Journey rewards are saved all-or-nothing, so closing the app mid-claim can never lose one; the screen refreshes properly around the 1st of the month, and finished seasons are wrapped up even if the app was left open.
 - Your week no longer switches weeks by itself if a sync lands while you're watching.
 - Smoother: the nav bar, Cards and Settings no longer do database work while drawing, Journey stays still with Calm visuals, and the Moon hat is lighter to draw.
-
-## 2.48.0
-- Journey + Your week
-- New: ❄️ Journey, a free monthly reward track. All the XP you earn moves you along 30 tiers of card packs, shards and seasonal keepsakes: each month has its own look, an exclusive companion hat and card back that are yours forever, and a Season Star at tier 30. Reached rewards wait all month, and anything unclaimed is given to you when the season ends. Find it on Today and in Progress.
-- New: 📅 Your week. A full-screen story of your week you tap through: hours (with a little day-by-day chart), your game of the week, sessions and moods, cards, XP, achievements and your companion. It ends with one game to try next and a card you can share. Progress → Your week, or tap Monday's recap on Today.
-- Also: cover tiles show how far through a typical playthrough you are, the Library map no longer starts under its hint, and search finds the new screens.
