@@ -90,7 +90,7 @@ object Gamify {
         var knownSessions: Int = 0, var newGames: Int = 0, var organized: Int = 0, var spins: Int = 0,
         var playDays: Int = 0, var genresPlayed: Int = 0, var pickSessions: Int = 0, var packs: Int = 0, var draws: Int = 0,
         val groups: MutableSet<String> = mutableSetOf(),
-        var duelWins: Int = 0, var achUnlocks: Int = 0,
+        var duelWins: Int = 0, var achUnlocks: Int = 0, var treasures: Int = 0,
     )
 
     fun questDone(q: QuestDef, f: Facts): Boolean = when (q.id) {

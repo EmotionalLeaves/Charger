@@ -88,6 +88,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                 "pack" -> f.packs++
                 "daily_draw" -> f.draws++
                 "duel_win" -> f.duelWins++
+                "treasure" -> f.treasures++
                 "ach_unlock" -> f.achUnlocks += metaInt(meta, "n") ?: 1
             }
             if (kind in PLAY_KINDS) {

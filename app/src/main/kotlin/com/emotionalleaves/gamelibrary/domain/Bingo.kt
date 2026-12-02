@@ -34,9 +34,10 @@ object Bingo {
         Cell("genres3", "🎨", "Play 3 different genres", 3),
         Cell("duel", "⚔️", "Win a card duel"),
         Cell("ach", "🏅", "Earn a Steam achievement"),
+        Cell("treasure2", "🎁", "Find 2 world treasures", 2),
     )
 
-    private val SINCE = mapOf("duel" to LocalDate.of(2026, 12, 7), "ach" to LocalDate.of(2026, 12, 7))
+    private val SINCE = mapOf("duel" to LocalDate.of(2026, 12, 7), "ach" to LocalDate.of(2026, 12, 7), "treasure2" to LocalDate.of(2026, 12, 14))
 
     private fun seed(vararg parts: Any): java.math.BigInteger =
         java.math.BigInteger(1, MessageDigest.getInstance("SHA-256").digest(parts.joinToString("|").toByteArray()))
@@ -66,7 +67,7 @@ object Bingo {
         else -> when (c.id) {
             "s3" -> f.sessions; "days3" -> f.playDays; "new" -> f.newGames; "cozy" -> f.cozySessions
             "known" -> f.knownSessions; "short" -> f.shortSessions; "spin" -> f.spins; "pick" -> f.pickSessions
-            "pack" -> f.packs; "draw2" -> f.draws; "mood2" -> f.moodChecks; "sort2" -> f.organized; "genres3" -> f.genresPlayed; "duel" -> f.duelWins; "ach" -> f.achUnlocks
+            "pack" -> f.packs; "draw2" -> f.draws; "mood2" -> f.moodChecks; "sort2" -> f.organized; "genres3" -> f.genresPlayed; "duel" -> f.duelWins; "ach" -> f.achUnlocks; "treasure2" -> f.treasures
             else -> 0
         }
     }.coerceAtMost(c.goal)
