@@ -80,12 +80,13 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
                 val next = Pet.toNextStage(pet.level)
                 Text(
                     (if (next != null) "Grows into a ${Pet.STAGES[pet.stage + 1]} in $next level${if (next > 1) "s" else ""}" else "Fully grown ✨") +
-                        if (!pet.pettedToday) "  ·  tap for a pat" else "",
-                    color = Muted, style = MaterialTheme.typography.labelSmall)
-                if (pet.stage > 0) Text("🌟 Play Star Catch together", color = p.accent2, style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable { state.push(Screen.StarCatch) }.padding(vertical = 4.dp))
-                Text("🏠 Visit their room", color = p.accent2, style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable { state.push(Screen.Room) }.padding(vertical = 4.dp))
+                        if (!pet.pettedToday) " · tap for a pat" else "",
+                    color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                // Two small pills instead of two long links.
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    if (pet.stage > 0) PetPill("🌟 Star Catch") { state.push(Screen.StarCatch) }
+                    PetPill("🏠 Their room") { state.push(Screen.Room) }
+                }
             }
         }
     }
@@ -413,4 +414,12 @@ private fun DrawScope.drawHat(hat: String, cx: Float, top: Float, bw: Float, bh:
         }
         else -> drawJourneyHat(hat, cx, top, bw, bh, t)
     }
+}
+
+
+@Composable
+private fun PetPill(text: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Text(text, color = TextMain, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(p.accent2.copy(alpha = 0.16f)).pressable(onClick).padding(horizontal = 10.dp, vertical = 6.dp))
 }

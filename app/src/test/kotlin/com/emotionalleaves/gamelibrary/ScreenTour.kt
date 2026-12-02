@@ -206,8 +206,8 @@ class ScreenTour {
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("tap for a pat", substring = true)); shot("01a_pet") }
             runCatching { tap("Star Catch"); shot("01d_starcatch"); tap("Start"); settle(); settle(); shot("01e_starcatch_play"); back() }
             runCatching {
-                rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Visit their room", substring = true))
-                tap("Visit their room"); shot("01f_room")
+                rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Their room", substring = true))
+                tap("Their room"); shot("01f_room")
                 tap("Decorate"); shot("01g_room_decorate")
                 tap("Done"); back()
             }
