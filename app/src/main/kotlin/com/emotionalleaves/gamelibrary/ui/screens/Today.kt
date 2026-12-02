@@ -305,6 +305,12 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
             .then(Modifier.holoFoil(false))) {
             // Parallax: the art drifts against your phone's tilt, like looking through a window.
             KenBurns(Modifier.fillMaxSize().graphicsLayer { translationX = -tilt.value.x * 22.dp.toPx(); translationY = -tilt.value.y * 14.dp.toPx(); scaleX = 1.08f; scaleY = 1.08f }) { m -> HeroArt(g, m) }
+            // Like a console dashboard: on Wi-Fi the pick's trailer quietly plays behind it.
+            val autoplay = remember { trailerAutoplayOk(state.context) }
+            if (autoplay) {
+                val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, g.appid) { value = state.repo.media(g.appid) }
+                media?.trailers?.firstOrNull()?.let { TrailerLayer(it.third, Modifier.fillMaxSize()) }
+            }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x330D0A22), Color(0xEE0D0A22)))))
             Row(Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x8C000000)).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -143,10 +143,16 @@ fun DiscoverScreen(state: AppState) {
 @Composable
 private fun RecCard(state: AppState, r: Rec, modifier: Modifier) {
     val p = LocalPalette.current
+    var trailer by remember { mutableStateOf(false) }
     Glass(modifier, padding = 0.dp) {
         Box(Modifier.fillMaxWidth().aspectRatio(460f / 215f).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).holoFoil(false)
-            .pressable { state.openUrl(SteamUrls.store(r.hit.appid)) }) {
+            .pressable { trailer = !trailer }) {
             Cover(r.hit.appid, r.hit.name, Modifier.fillMaxSize(), wide = true, radius = 0.dp)
+            if (trailer) {
+                val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, r.hit.appid) { value = state.repo.media(r.hit.appid) }
+                media?.trailers?.firstOrNull()?.let { TrailerLayer(it.third, Modifier.fillMaxSize()) }
+            } else Text("▶", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.Center).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color(0x88000000)).padding(horizontal = 16.dp, vertical = 6.dp))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xCC0D0A22)))))
             if (r.hit.discount > 0) Text("-${r.hit.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(8.dp)).background(Green).padding(horizontal = 8.dp, vertical = 2.dp))
