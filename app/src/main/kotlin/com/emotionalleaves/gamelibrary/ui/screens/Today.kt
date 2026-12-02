@@ -240,7 +240,7 @@ fun TodayScreen(state: AppState) {
                     // A tiny label so it's clear what the icon does.
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Rounded.SelfImprovement, "Low-energy mode", tint = if (simple) p.accent2 else Muted, modifier = Modifier.size(20.dp))
-                        Text("Calm", color = if (simple) p.accent2 else Muted, fontSize = 9.sp, lineHeight = 10.sp)
+                        Text("Simple", color = if (simple) p.accent2 else Muted, fontSize = 9.sp, lineHeight = 10.sp)
                     }
                 }
                 TextButton({ reroll++; val r = reroll; state.scope.launch(Dispatchers.IO) { repo.db.set("reroll", r) } }) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
