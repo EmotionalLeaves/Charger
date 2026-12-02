@@ -209,16 +209,21 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
             Text("XP only ever goes up. Nothing resets.", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SoftButton("🧬 Your DNA", Modifier.weight(1f)) { state.push(Screen.Dna) }
-        SoftButton("🎁 Wrapped", Modifier.weight(1f)) { state.push(Screen.Wrapped) }
-        SoftButton("📤 Share", Modifier.weight(1f)) { shareCard(state, layer) }
+    // Everything else about your progress, as a tidy grid of tiles (no squashed labels).
+    val tiles = buildList<Triple<String, String, () -> Unit>> {
+        add(Triple("🧬", "Your DNA") { state.push(Screen.Dna) })
+        add(Triple("🎁", "Wrapped") { state.push(Screen.Wrapped) })
+        add(Triple("🏅", "Achievements") { state.push(Screen.EasyWins) })
+        add(Triple("📔", "Journal") { state.push(Screen.Journal) })
+        if (state.repo.db.bool("show_friends", true)) add(Triple("👥", "Friends") { state.push(Screen.Friends) })
+        add(Triple("📤", "Share card") { shareCard(state, layer) })
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SoftButton("🏅 Achievements", Modifier.weight(1f)) { state.push(Screen.EasyWins) }
-        SoftButton("📔 Journal", Modifier.weight(1f)) { state.push(Screen.Journal) }
+    tiles.chunked(3).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { (e, label, go) -> ActionTile(e, label, Modifier.weight(1f), go) }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
     }
-    if (state.repo.db.bool("show_friends", true)) SoftButton("👥 Compare with friends", Modifier.fillMaxWidth()) { state.push(Screen.Friends) }
     }
 }
 
@@ -367,5 +372,16 @@ private fun BadgeDialog(b: Gamify.Badge, earnedAt: Long?, totals: Gamify.Totals,
             if (b.xp > 0) Text("+${b.xp} XP · +1 🃏 pack", color = TextMain, style = MaterialTheme.typography.labelLarge)
             SoftButton("Close", Modifier.fillMaxWidth(), onClick = onClose)
         }
+    }
+}
+
+@Composable
+private fun ActionTile(emoji: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
+        .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable(onClick).padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(emoji, fontSize = 26.sp)
+        Text(label, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

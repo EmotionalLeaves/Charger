@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.41.0
+- Companion widget
+- New home-screen widget: your companion. Tap it right on your home screen to give it a pat (the day's XP counts); tap the words to open the app. Long-press your home screen → Widgets → Game Library → Companion.
+- Progress has a tidier grid of shortcuts (DNA, Wrapped, Achievements, Journal, Friends, Share) — no more cut-off labels.
+
 ## 2.40.0
 - Showdown
 - New: ⚔️ Showdown. Eight of your games face off two at a time — tap the one you'd rather play. Seven taps later you have a champion, pinned to the top of Up next.

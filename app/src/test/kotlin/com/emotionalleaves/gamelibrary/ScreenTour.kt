@@ -213,8 +213,8 @@ class ScreenTour {
             tap("Progress", last = true); shot("06_progress")
             tap("Wrapped"); shot("06b_wrapped"); back()
             runCatching { tap("Your DNA"); shot("06e_dna"); back() }
-            runCatching { tap("📔 Journal"); shot("06c_journal"); back() }
-            runCatching { tap("🏅 Achievements"); shot("06d_achievements"); back() }
+            runCatching { tap("Journal"); shot("06c_journal"); back() }
+            runCatching { tap("Achievements"); shot("06d_achievements"); back() }
             tap("Settings", last = true); shot("07_settings")
             tap("Library", last = true); tap("Shelf")
             tap("Stardew Valley"); shot("08_game")
