@@ -1,6 +1,3 @@
-2.29.1
-🏁 Marking a game Finished from the long-press menu now pays out (+100 XP, celebration) just like on its page, and other statuses can be undone.
-👆 The long-press menu stays open even if the tile moves (for example after unticking its collection), and Up next updates straight away when you pin.
-🃏 Triage: a quick double tap can't skip a card, and 'want' never pushes out games you pinned yourself.
-🔎 Store search never shows the previous search's results under new typing, and it no longer queues dozens of slow lookups.
-📁 Deleting a collection can be undone, the dialog scrolls when you have lots, and a collection with fewer than 2 games tells you why the wheel uses your whole library.
+2.30.0
+⚔️ Card Duel against a friend's deck: open Progress → Compare with friends → a friend → Card duel. Their deck is the games you share, powered by their hours, so their favourites hit hard.
+🎨 Level-ups that unlock a colour theme let you try it on with one tap, right from the celebration.

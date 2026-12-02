@@ -69,10 +69,10 @@ private enum class DuelPhase { CHOOSE, RIVAL_THINKING, REVEAL, DONE }
 
 /** Five quick rounds against a rival deck from your own library. You call the stat on rounds 1, 3 and 5. */
 @Composable
-fun DuelScreen(state: AppState) {
+fun DuelScreen(state: AppState, friend: com.emotionalleaves.gamelibrary.ui.Screen.DuelFriend? = null) {
     val repo = state.repo
     var game by remember { mutableIntStateOf(0) }   // bump to deal a new duel
-    var mode by remember { mutableStateOf<String?>(null) }   // null = choosing, "quick" or "boss"
+    var mode by remember { mutableStateOf<String?>(if (friend != null) "friend" else null) }   // null = choosing, "quick", "boss" or "friend"
     val boss = remember { Duel.bossFor(java.time.LocalDate.now()) }
     // Counted the same way the deal is (cards for tools/demos don't play), and re-checked once games load.
     val gamesNow by repo.games.collectAsState()
@@ -83,15 +83,22 @@ fun DuelScreen(state: AppState) {
         if (mode == null) return@withContext null
         val (mine, lib) = repo.duelFighters()
         val d = Duel.deal(mine, lib) ?: return@withContext null
-        if (mode == "boss") Duel.bossDeck(boss, mine, lib, hand = d.first)?.let { d.first to it } else d
+        when (mode) {
+            "boss" -> Duel.bossDeck(boss, mine, lib, hand = d.first)?.let { d.first to it }
+            // Their deck: shared games at their hours, the strongest ones they have.
+            "friend" -> repo.friendFighters(friend!!.steamid).filter { f -> d.first.none { it.game.appid == f.game.appid } }
+                .sortedByDescending { it.stats.values.sum() }.take(Duel.HAND * 2).shuffled().take(Duel.HAND).takeIf { it.size == Duel.HAND }?.let { d.first to it }
+            else -> d
+        }
     }
     }
     val dealt = dealState.second
     val ownedCount by rememberIO(gamesNow.size, -1) { if (gamesNow.isEmpty()) -1 else repo.duelFighters().first.size }
     val beaten by rememberIO(game to mode, false) { repo.bossBeaten() }
-    androidx.activity.compose.BackHandler(enabled = mode != null) { mode = null }
+    androidx.activity.compose.BackHandler(enabled = mode != null && friend == null) { mode = null }
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, if (mode == "boss") "${boss.emoji} ${boss.name}" else "⚔️ Card Duel", onBack = { if (mode != null) mode = null else state.pop() })
+        ScreenBar(state, when { friend != null -> "⚔️ vs ${friend.name}"; mode == "boss" -> "${boss.emoji} ${boss.name}"; else -> "⚔️ Card Duel" },
+            onBack = { if (mode != null && friend == null) mode = null else state.pop() })
         val d = dealt
         when {
             mode == null && ownedCount >= Duel.HAND -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -119,16 +126,17 @@ fun DuelScreen(state: AppState) {
                 PrimaryButton("Open packs", Modifier.fillMaxWidth()) { state.push(com.emotionalleaves.gamelibrary.ui.Screen.Packs) }
             }
             d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(if (!dealState.first || ownedCount < 0) "Shuffling…" else "Not enough games to build a rival deck yet. Sync your library and try again.", color = Muted,
+                Text(if (!dealState.first || ownedCount < 0) "Shuffling…" else if (friend != null) "You and ${friend.name} need at least ${Duel.HAND * 2} games in common (not in your hand) for a duel."
+                    else "Not enough games to build a rival deck yet. Sync your library and try again.", color = Muted,
                     textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
             }
-            else -> androidx.compose.runtime.key(d) { DuelTable(state, d.first, d.second, if (mode == "boss") boss else null) { game++ } }
+            else -> androidx.compose.runtime.key(d) { DuelTable(state, d.first, d.second, if (mode == "boss") boss else null, friend?.name?.take(10)) { game++ } }
         }
     }
 }
 
 @Composable
-private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Duel.Fighter>, boss: Duel.Boss?, onAgain: () -> Unit) {
+private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Duel.Fighter>, boss: Duel.Boss?, rivalName: String? = null, onAgain: () -> Unit) {
     val p = LocalPalette.current
     var round by remember { mutableIntStateOf(0) }
     var me by remember { mutableIntStateOf(0) }
@@ -198,7 +206,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
                     }))
                 }
             }
-            Text("$them ${boss?.emoji ?: "Rival"}", color = TextMain, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("$them ${boss?.emoji ?: rivalName ?: "Rival"}", color = TextMain, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         if (phase == DuelPhase.DONE) {
             DuelResult(state, me, them, paid, onAgain)

@@ -230,6 +230,15 @@ class DataTest {
         assertFalse(r.createCollection("   ", 1))
     }
 
+    @Test fun friendDeckUsesTheirHours() {
+        val r = repo().withLibrary()
+        val a = r.gameMap().values.first { it.root != com.emotionalleaves.gamelibrary.domain.Genres.ROOT_TOOLS }
+        r.db.exec("INSERT INTO friend_games(steamid, appid, minutes) VALUES('9',?,18000),('9',424242,50)", a.appid)
+        val f = r.friendFighters("9")
+        assertEquals(1, f.size)
+        assertEquals(100, f[0][com.emotionalleaves.gamelibrary.domain.Duel.Stat.POWER])
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

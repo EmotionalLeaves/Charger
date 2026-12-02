@@ -92,6 +92,9 @@ private fun Compare(state: AppState, f: Repo.FriendRow) {
             Glass {
                 Text("${list.size} games in common", style = MaterialTheme.typography.titleLarge, color = TextMain)
                 Text("In those: you ${Logic.fmtHours(you)} · ${f.name} ${Logic.fmtHours(them)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (list.size >= 10) com.emotionalleaves.gamelibrary.ui.SoftButton("⚔️ Card duel vs ${f.name}'s deck", Modifier.fillMaxWidth()) {
+                    state.push(Screen.DuelFriend(f.steamid, f.name))
+                }
             }
         }
         if (tips.isNotEmpty()) {

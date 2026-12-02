@@ -34,6 +34,7 @@ sealed interface Screen {
     data object Discover : Screen
     data object EasyWins : Screen
     data object Duel : Screen
+    data class DuelFriend(val steamid: String, val name: String) : Screen
     data object Advent : Screen
     data object Journal : Screen
     data object Friends : Screen

@@ -184,6 +184,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.Triage -> com.emotionalleaves.gamelibrary.ui.screens.TriageScreen(state)
                     Screen.EasyWins -> com.emotionalleaves.gamelibrary.ui.screens.EasyWinsScreen(state)
                     Screen.Duel -> com.emotionalleaves.gamelibrary.ui.screens.DuelScreen(state)
+                    is Screen.DuelFriend -> com.emotionalleaves.gamelibrary.ui.screens.DuelScreen(state, screen)
                     Screen.Advent -> com.emotionalleaves.gamelibrary.ui.screens.AdventScreen(state)
                     Screen.Journal -> com.emotionalleaves.gamelibrary.ui.screens.JournalScreen(state)
                     Screen.Friends -> com.emotionalleaves.gamelibrary.ui.screens.FriendsScreen(state)

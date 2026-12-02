@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.30.0
+- Duel a friend
+- ⚔️ Card Duel against a friend's deck: open Progress → Compare with friends → a friend → Card duel. Their deck is the games you share, powered by their hours, so their favourites hit hard.
+- 🎨 Level-ups that unlock a colour theme let you try it on with one tap, right from the celebration.
+
 ## 2.29.1
 - Review fixes
 - 🏁 Marking a game Finished from the long-press menu now pays out (+100 XP, celebration) just like on its page, and other statuses can be undone.

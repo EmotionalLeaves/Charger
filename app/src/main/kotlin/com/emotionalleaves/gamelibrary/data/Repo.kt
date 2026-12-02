@@ -439,6 +439,15 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return mine to pool.map { D.fighter(it, false, ach[it.appid], week) }
     }
 
+    /** A friend's deck: the games you share, powered by *their* hours (achievements unknown, so Mastery is luck-free 1). */
+    fun friendFighters(steamid: String, today: java.time.LocalDate = java.time.LocalDate.now()): List<com.emotionalleaves.gamelibrary.domain.Duel.Fighter> {
+        val week = com.emotionalleaves.gamelibrary.domain.Bingo.weekStart(today)
+        val gm = gameMap()
+        return db.query("SELECT appid, minutes FROM friend_games WHERE steamid=?", steamid) { it.getInt(0) to it.getInt(1) }
+            .mapNotNull { (a, m) -> gm[a]?.takeIf { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS }?.copy(playtime = m, status = null) }
+            .map { com.emotionalleaves.gamelibrary.domain.Duel.fighter(it, false, null, week) }
+    }
+
     fun duelWinsToday(): Int = db.long("SELECT COUNT(*) FROM activity WHERE kind='duel_win' AND at>=?", Logic.dayStart(java.time.LocalDate.now())).toInt()
 
     /** A win's shards, for the first few wins each day. Returns true if this win paid out (the caller then records it for XP). */
