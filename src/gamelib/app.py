@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import random
 import time
 import traceback
@@ -10,9 +11,9 @@ import flet as ft
 
 from version import APP_NAME, APP_VERSION
 
-from . import steam, sync, updater
+from . import android_install, steam, sync, updater
 from .db import DB
-from .logic import GameView, ignored_reminders
+from .logic import GameView, ignored_reminders, played_message
 from .steam import SteamClient, SteamError
 from .ui import theme as T
 
@@ -40,6 +41,7 @@ class App:
         self.pending_celebration: str | None = None
         self.last_pick: set[int] = set()
         self._enriching = False
+        self._updating = False
         self.update_banner = ft.Container(visible=False)
         self.body = ft.Container(expand=True)
         self.status_line = ft.Text("", size=12, color=T.MUTED)
@@ -222,6 +224,9 @@ class App:
             elif res.ran:
                 self.db.set("library_hidden", False)
             self.refresh_all()
+            msg = played_message(res.gains or {}, {g.appid: g.name for g in self.games})
+            if msg:
+                self.toast(msg)
             if res.error and res.error.kind == "auth":
                 self.toast("Steam didn't accept the API key. You can update it in Settings.")
             if not self._enriching:
@@ -235,11 +240,18 @@ class App:
         """Fetch store details + tags in the background, gently, so games sort into genres."""
         self._enriching = True
         try:
+            # 1) Official store tags in a few batched requests: shelves fill in within seconds.
+            try:
+                if await asyncio.to_thread(sync.tags_pass, self.db, self.client):
+                    self.refresh_all()
+            except SteamError:
+                pass
+            # 2) Store details (descriptions, DLC) slowly, one game at a time.
             todo = await asyncio.to_thread(sync.pending_details, self.db)
             total = len(todo)
             for i, appid in enumerate(todo, 1):
                 if self.library:
-                    self.library.set_progress(f"Sorting games onto shelves… {i}/{total}")
+                    self.library.set_progress(f"Fetching game details… {i}/{total}")
                     if i % 5 == 1:
                         self.page.update()
                 try:
@@ -263,11 +275,12 @@ class App:
 
     # ------------------------------------------------------------------ updates
     async def check_updates(self, manual: bool = False):
+        self.db.set("last_update_check", int(time.time()))
         status, upd = await asyncio.to_thread(updater.check, APP_VERSION)
         if status == updater.UpdateStatus.OK and upd:
-            if not manual and self.db.get("dismissed_update") == upd.version:
+            if not manual and self.db.get("dismissed_update") == upd.version and not self.db.get("auto_update", True):
                 return
-            self._show_update(upd)
+            await self._auto_update(upd, manual)
         elif manual:
             if status == updater.UpdateStatus.NONE:
                 self.toast(f"You're on the newest version ({APP_VERSION}).")
@@ -276,18 +289,114 @@ class App:
             else:
                 self.toast("Couldn't check right now. No worries, it'll try again later.")
 
+    async def _on_wifi(self) -> bool:
+        try:
+            kinds = await ft.Connectivity().get_connectivity()
+            return any(k in (ft.ConnectivityType.WIFI, ft.ConnectivityType.ETHERNET) for k in kinds)
+        except Exception:
+            return False
+
+    async def _auto_update(self, upd: updater.Update, manual: bool):
+        """Download in the background and hand it to Android's installer.
+        Falls back to the browser link if in-app install isn't available."""
+        if self._updating:
+            return
+        if not await asyncio.to_thread(android_install.available):
+            self._show_update(upd)
+            return
+        cache = await asyncio.to_thread(android_install.cache_dir) or os.getenv("FLET_APP_STORAGE_CACHE") or "/tmp"
+        path = os.path.join(cache, f"game-library-{upd.version}.apk")
+        self._cleanup_old_apks(cache, path)
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            self._show_ready(upd, path, auto=not manual)
+            return
+        auto = bool(self.db.get("auto_update", True))
+        wifi_only = bool(self.db.get("update_wifi_only", True))
+        if manual or (auto and (not wifi_only or await self._on_wifi())):
+            await self._download(upd, path, auto=auto and not manual)
+        else:
+            async def dl(e):
+                await self._download(upd, path, auto=False)
+
+            def close(e):
+                self.db.set("dismissed_update", upd.version)
+                self.update_banner.visible = False
+                self.page.update()
+            self._banner(f"Version {upd.version} is ready", (upd.note or "") + " It'll download on Wi-Fi.",
+                         "Get it now", dl, close)
+
+    def _cleanup_old_apks(self, cache: str, keep: str):
+        try:
+            for f in os.listdir(cache):
+                full = os.path.join(cache, f)
+                if f.startswith("game-library-") and f.endswith(".apk") and full != keep:
+                    os.remove(full)
+        except OSError:
+            pass
+
+    async def _download(self, upd: updater.Update, path: str, auto: bool):
+        self._updating = True
+        try:
+            self._banner(f"Getting version {upd.version}…", "Downloading in the background. Keep using the app.",
+                         "", None, None)
+            tmp = path + ".part"
+            ok = await asyncio.to_thread(updater.download, upd, tmp)
+            if not ok:
+                self._show_update(upd)
+                return
+            os.replace(tmp, path)
+            self._show_ready(upd, path, auto=auto)
+        except Exception:
+            traceback.print_exc()
+            self._show_update(upd)
+        finally:
+            self._updating = False
+
+    def _show_ready(self, upd: updater.Update, path: str, auto: bool):
+        async def install(e=None):
+            await self._install(path)
+
+        def close(e):
+            self.update_banner.visible = False
+            self.page.update()
+        self._banner(f"Version {upd.version} is ready to install", upd.note or "Tap Install. Your data stays.",
+                     "Install", install, close)
+        if auto and self.db.get("auto_install_prompted") != upd.version:
+            self.db.set("auto_install_prompted", upd.version)
+            self.page.run_task(install)
+
+    async def _install(self, path: str):
+        if not await asyncio.to_thread(android_install.can_install):
+            def go(e):
+                self.page.pop_dialog()
+                android_install.open_install_permission_settings()
+            self.page.show_dialog(ft.AlertDialog(
+                title=ft.Text("One-time permission", color=T.TEXT), bgcolor=T.CARD,
+                content=ft.Text("To update itself, Game Library needs “Install unknown apps”.\n\n"
+                                "1. Tap Open settings.\n2. Turn on “Allow from this source”.\n"
+                                "3. Come back and tap Install on the banner.", color=T.MUTED, size=15),
+                actions=[ft.TextButton("Not now", on_click=lambda e: self.page.pop_dialog()),
+                         ft.TextButton("Open settings", on_click=go)]))
+            return
+        if not await asyncio.to_thread(android_install.install, path):
+            self.toast("Couldn't open the installer. Opening the Releases page instead.")
+            await self.open_url(updater.releases_page())
+
     def _banner(self, text: str, sub: str, action: str, on_action, on_close):
-        self.update_banner.content = ft.Container(
-            ft.Row([ft.Icon(ft.Icons.SYSTEM_UPDATE, color=T.ACCENT_2),
-                    ft.Column([ft.Text(text, color=T.TEXT, weight=ft.FontWeight.W_600),
-                               ft.Text(sub, color=T.MUTED, size=12, max_lines=2)], spacing=2, expand=True),
-                    ft.TextButton(action, on_click=on_action),
-                    ft.IconButton(ft.Icons.CLOSE, icon_color=T.SOFT, on_click=on_close)], spacing=8),
-            bgcolor=T.CARD_HI, padding=ft.Padding.only(left=14, right=4, top=8, bottom=8))
+        row = [ft.Icon(ft.Icons.SYSTEM_UPDATE, color=T.ACCENT_2),
+               ft.Column([ft.Text(text, color=T.TEXT, weight=ft.FontWeight.W_600),
+                          ft.Text(sub, color=T.MUTED, size=12, max_lines=2)], spacing=2, expand=True)]
+        if action and on_action:
+            row.append(ft.TextButton(action, on_click=on_action))
+        if on_close:
+            row.append(ft.IconButton(ft.Icons.CLOSE, icon_color=T.SOFT, on_click=on_close))
+        self.update_banner.content = ft.Container(ft.Row(row, spacing=8), bgcolor=T.CARD_HI,
+                                                  padding=ft.Padding.only(left=14, right=4, top=8, bottom=8))
         self.update_banner.visible = True
         self.page.update()
 
     def _show_update(self, upd: updater.Update):
+        """Fallback: open the APK link in the browser."""
         async def install(e):
             if not self.db.get("install_help_seen"):
                 self.db.set("install_help_seen", True)
@@ -331,6 +440,8 @@ class App:
             if self.today and self.tab == 0 and len(self.page.views) == 1:
                 self.today.refresh()
             self.page.run_task(self.background_sync)
+            if time.time() - (self.db.get("last_update_check", 0) or 0) > 3600:
+                self.page.run_task(self.check_updates, False)
 
     def note_open(self):
         """Track app opens for the 'ignored reminders' check. Returns ignored count before this open."""

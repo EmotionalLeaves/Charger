@@ -390,3 +390,53 @@ def test_rediscovery_continue_first_and_no_duplicates():
     assert out[0] == ("continue", recent)
     ids = [g.appid for _, g in out]
     assert len(ids) == len(set(ids)) <= 3
+
+
+def test_gains_and_played_message(tmp_path):
+    db = DB(tmp_path / "g.db")
+    sync.store_owned(db, fx("owned_games.json"), now=1000)
+    raw = fx("owned_games.json")
+    raw["response"]["games"][1]["playtime_forever"] = 45
+    r = sync.store_owned(db, raw, now=2000)
+    assert r.gains == {1145360: 45}
+    assert logic.played_message(r.gains, {1145360: "Hades"}) == "Nice, you played Hades since last time (45 min)."
+    assert logic.played_message({1: 2}, {}) is None
+    assert "and 1 other game" in logic.played_message({1: 30, 2: 10}, {1: "A"})
+
+
+def test_real_library_sample_classifies():
+    """Tags/genres captured from a real 187-game library (Dec 2026)."""
+    wrong = []
+    for r in fx("real_library_sample.json"):
+        _, group = genres.classify(r["name"], app_type=r["type"], is_free=r["is_free"], genres=r["genres"],
+                                   tags=r["tags"])
+        if group != r["expected"]:
+            wrong.append((r["name"], group, r["expected"]))
+    assert not wrong
+
+
+def test_store_items_parsing():
+    names = steam.parse_tag_list(fx("real_taglist.json"))
+    assert len(names) > 300 and names[19] == "Action"
+    items = steam.parse_store_items(fx("real_store_items.json"), names)
+    assert items[431960]["type"] == "software"
+    assert items[730]["is_free"] and "FPS" in items[730]["tags"][:3]
+    assert genres.root_for("Wallpaper Engine", app_type=items[431960]["type"]) == genres.ROOT_TOOLS
+    assert genres.classify("Hades", app_type="game", tags=items[1145360]["tags"])[1] == "Roguelikes & Roguelites"
+
+
+def test_tags_pass_batches(tmp_path):
+    db = DB(tmp_path / "t.db")
+    sync.store_owned(db, fx("owned_games.json"), now=1000)
+
+    class C:
+        calls = 0
+        def tag_names(self):
+            return {1: "Farming Sim", 2: "FPS"}
+        def store_items(self, ids, names):
+            C.calls += 1
+            return {413150: {"tags": ["Farming Sim"], "type": "game", "is_free": False}}
+    assert sync.tags_pass(db, C()) == 4 and C.calls == 1
+    assert sync.pending_tags(db) == []
+    g = {x.appid: x for x in sync.load_games(db)}
+    assert g[413150].group == "Farming & Life Sims"

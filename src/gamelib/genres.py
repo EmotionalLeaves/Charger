@@ -16,7 +16,7 @@ GROUPS: list[tuple[str, str, list[str]]] = [
     ("Roguelikes & Roguelites", "#ff6b9d", ["roguelike", "roguelite", "rogue-like", "rogue-lite", "action roguelike", "roguelike deckbuilder"]),
     ("Looter Shooters", "#ffb020", ["looter shooter", "loot"]),
     ("Tactical & Military Shooters", "#8fb339", ["tactical", "military", "realistic", "milsim", "war"]),
-    ("Shooters", "#ff7849", ["fps", "shooter", "third-person shooter", "first-person", "arena shooter", "hero shooter", "bullet hell"]),
+    ("Shooters", "#ff7849", ["fps", "shooter", "extraction shooter", "sniper", "third-person shooter", "first-person", "arena shooter", "hero shooter", "bullet hell"]),
     ("Co-op/Heist & Party", "#c084fc", ["heist", "party game", "party", "local co-op", "online co-op", "co-op", "social deduction"]),
     ("Factory & Automation", "#f59e0b", ["automation", "factory", "logistics", "base building"]),
     ("City/Colony & Management", "#60a5fa", ["city builder", "colony sim", "management", "god game", "building", "economy", "tycoon"]),
@@ -28,9 +28,9 @@ GROUPS: list[tuple[str, str, list[str]]] = [
     ("Strategy & Tower Defense", "#fb923c", ["tower defense", "strategy", "rts", "turn-based strategy", "grand strategy", "4x", "card game", "deckbuilding", "wargame", "auto battler"]),
     ("RPGs", "#a78bfa", ["rpg", "jrpg", "crpg", "action rpg", "party-based rpg", "souls-like", "mmorpg", "dungeon crawler"]),
     ("Story & Narrative", "#f472b6", ["story rich", "visual novel", "narrative", "interactive fiction", "walking simulator", "choices matter", "point & click", "detective", "mystery"]),
-    ("Puzzle & Platformers", "#2dd4bf", ["puzzle", "platformer", "puzzle platformer", "2d platformer", "3d platformer", "metroidvania", "precision platformer"]),
+    ("Puzzle & Platformers", "#2dd4bf", ["puzzle", "logic", "platformer", "puzzle platformer", "2d platformer", "3d platformer", "metroidvania", "precision platformer"]),
     ("Simulation", "#22d3ee", ["simulation", "driving", "racing", "flight", "sports", "space sim", "job simulator"]),
-    ("Arcade & Casual", "#facc15", ["casual", "arcade", "rhythm", "match 3", "minigames", "hidden object", "beat 'em up"]),
+    ("Arcade & Casual", "#facc15", ["casual", "arcade", "rhythm", "match 3", "minigames", "hidden object", "beat 'em up", "fighting", "3d fighter", "2d fighter"]),
     ("Action-Adventure", "#f87171", ["action-adventure", "adventure", "action", "hack and slash", "open world", "exploration", "horror"]),
 ]
 GROUP_NAMES = [g[0] for g in GROUPS]
@@ -53,7 +53,7 @@ TOOL_GENRES = {"utilities", "software training", "video production", "animation 
                "game development", "education", "accounting"}
 DEMO_RE = re.compile(r"\b(demo|prologue|playtest|trial|test server|public test|beta)\b", re.I)
 AIM_RE = re.compile(r"aim ?lab|kovaak|aimbeast|aim hero|aim trainer|3d aim", re.I)
-STREAM_RE = re.compile(r"wallpaper engine|obs|streamlabs|voicemod|soundpad|desktop|overlay|lossless scaling|vtube", re.I)
+STREAM_RE = re.compile(r"wallpaper engine|\\bobs\\b|streamlabs|voicemod|soundpad|lossless scaling|vtube", re.I)
 
 
 def root_for(name: str, *, app_type: str = "", is_free: bool = False, genres: list[str] | None = None,
@@ -63,7 +63,7 @@ def root_for(name: str, *, app_type: str = "", is_free: bool = False, genres: li
     if app_type in ("demo", "advertising") or DEMO_RE.search(name or ""):
         return ROOT_DEMOS
     if app_type in ("tool", "application", "software") or genres_l & TOOL_GENRES or AIM_RE.search(name or "") \
-            or STREAM_RE.search(name or "") or "utilities" in tags_l:
+            or STREAM_RE.search(name or "") or {"utilities", "software"} & {t.lower() for t in (tags or [])[:2]}:
         return ROOT_TOOLS
     if is_free or "free to play" in genres_l or "free to play" in tags_l:
         return ROOT_FREE
@@ -79,13 +79,25 @@ def tool_subgroup(name: str, tags: list[str] | None = None) -> str:
     return "Utilities"
 
 
+# Tags are ordered by how many players applied them; the first few describe a game best.
+TAG_DECAY = 0.78
+MAX_TAGS = 12
+# Niche tags say more than broad ones: one "Looter Shooter" or "Stealth" tag should beat a pile of
+# "Action", "Adventure", "Open World" tags.
+SPECIFIC = {"looter shooter", "stealth", "roguelike", "roguelite", "action roguelike", "tower defense",
+            "farming sim", "life sim", "colony sim", "city builder", "automation", "idler", "incremental",
+            "heist", "open world survival craft", "souls-like", "visual novel", "precision platformer",
+            "puzzle platformer", "extraction shooter", "assassin"}
+SPECIFIC_BOOST = 1.5
+
+
 def group_for(*, genres: list[str] | None = None, categories: list[str] | None = None,
               tags: list[str] | None = None) -> str:
     """Best gameplay group. Tags (ordered by votes) weigh most, then genres, then categories."""
     scores: dict[str, float] = {}
     weighted: list[tuple[str, float]] = []
-    for i, t in enumerate(tags or []):
-        weighted.append((t.lower(), 3.0 / (1 + i * 0.25)))
+    for i, t in enumerate((tags or [])[:MAX_TAGS]):
+        weighted.append((t.lower().strip(), 3.0 * TAG_DECAY ** i))
     for g in genres or []:
         weighted.append((g.lower(), GENRE_WEIGHT))
     for c in categories or []:
@@ -93,10 +105,13 @@ def group_for(*, genres: list[str] | None = None, categories: list[str] | None =
         if "co-op" in cl or "multi-player" in cl and "pvp" not in cl:
             weighted.append(("co-op", 0.3))
     for word, w in weighted:
-        for idx, (group, _, keys) in enumerate(GROUPS):
+        if word in ("assassins",):
+            word = "assassin"
+        for group, _, keys in GROUPS:
             if word in keys:
-                # more specific keywords (earlier in list) count a bit more
                 bonus = 1.0 + 0.3 * (len(keys) - keys.index(word)) / len(keys)
+                if word in SPECIFIC:
+                    bonus *= SPECIFIC_BOOST
                 scores[group] = scores.get(group, 0.0) + w * bonus
     if not scores:
         return UNSORTED

@@ -1,6 +1,6 @@
 [project]
 name = "gamelibrary"
-version = "1.0.1"
+version = "1.1.0"
 description = "Your Steam library, and a gentle nudge to play"
 requires-python = ">=3.10"
 dependencies = [
@@ -21,9 +21,12 @@ path = "src"
 
 [tool.flet.android]
 adaptive_icon_background = "#14102a"
+# pyjnius lets the app hand a downloaded update to Android's installer.
+dependencies = ["pyjnius"]
 
 [tool.flet.android.permission]
 "android.permission.POST_NOTIFICATIONS" = true
+"android.permission.REQUEST_INSTALL_PACKAGES" = true
 
 [tool.flet.android.queries]
 packages = ["com.valvesoftware.android.steam.community"]

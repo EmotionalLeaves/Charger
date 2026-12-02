@@ -126,6 +126,28 @@ def parse_appdetails(appid: int, data: dict) -> AppDetails:
     )
 
 
+STORE_TYPE = {0: "game", 1: "demo", 4: "dlc", 6: "software", 7: "video", 8: "hardware", 11: "music"}
+
+
+def parse_tag_list(data: dict) -> dict[int, str]:
+    tags = ((data or {}).get("response") or {}).get("tags") or []
+    return {int(t["tagid"]): str(t["name"]).strip() for t in tags if "tagid" in t and t.get("name")}
+
+
+def parse_store_items(data: dict, tag_names: dict[int, str]) -> dict[int, dict]:
+    """IStoreBrowseService/GetItems -> {appid: {tags:[names by weight], type, is_free}}."""
+    out = {}
+    for it in ((data or {}).get("response") or {}).get("store_items") or []:
+        appid = it.get("appid") or it.get("id")
+        if not appid or not it.get("success", 1) == 1:
+            continue
+        tags = sorted(it.get("tags") or [], key=lambda t: -int(t.get("weight", 0)))
+        names = [tag_names[int(t["tagid"])] for t in tags if int(t.get("tagid", -1)) in tag_names]
+        out[int(appid)] = {"tags": names, "type": STORE_TYPE.get(it.get("type"), ""),
+                           "is_free": bool(it.get("is_free", False))}
+    return out
+
+
 def parse_steamspy_tags(data: dict) -> list[str]:
     tags = (data or {}).get("tags") or {}
     if isinstance(tags, dict):
@@ -258,6 +280,20 @@ class SteamClient:
         self._store_wait()
         data = self._get(f"https://{STORE_HOST}/api/appdetails", {"appids": appid, "l": "english"}, with_key=False)
         return parse_appdetails(appid, data)
+
+    def tag_names(self) -> dict[int, str]:
+        return parse_tag_list(self._get(f"https://{API_HOST}/IStoreService/GetTagList/v1/",
+                                        {"language": "english"}, with_key=False))
+
+    def store_items(self, appids: list[int], tag_names: dict[int, str]) -> dict[int, dict]:
+        """Official store tags for up to ~50 apps in one request. No key needed."""
+        q = {"ids": [{"appid": int(a)} for a in appids],
+             "context": {"language": "english", "country_code": "US"},
+             "data_request": {"include_tag_count": 20}}
+        import json as _json
+        data = self._get(f"https://{API_HOST}/IStoreBrowseService/GetItems/v1/",
+                         {"input_json": _json.dumps(q, separators=(",", ":"))}, with_key=False)
+        return parse_store_items(data, tag_names)
 
     def steamspy_tags(self, appid: int) -> list[str]:
         try:

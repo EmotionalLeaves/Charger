@@ -123,3 +123,22 @@ def test_everything_serializes(app):
         _pack(d)
     app.show_setup(editing=True)
     _pack(app.page.views[0])
+
+
+def test_auto_update_falls_back_to_browser_off_android(app):
+    import asyncio
+    from gamelib import updater
+    upd = updater.Update("9.9.9", "note", "https://x/y.apk", False, None, "p")
+    asyncio.run(app._auto_update(upd, manual=False))
+    assert app.update_banner.visible
+    _pack(app.update_banner)
+
+
+def test_ready_banner(app, tmp_path):
+    from gamelib import updater
+    upd = updater.Update("9.9.9", "note", "https://x/y.apk", False, None, "p")
+    app._show_ready(upd, str(tmp_path / "a.apk"), auto=True)
+    _pack(app.update_banner)
+    app.tab = 3
+    app._show_tab()
+    _pack(app.body)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+- Updates install themselves, and shelves fill in seconds
+- Auto-update: new versions download in the background (on Wi-Fi by default) and Android's installer opens by itself. You just tap Install. Install this version once by hand; after that it updates itself.
+- Genres now come from Steam's official store tags, so your whole library sorts onto shelves in a few seconds instead of minutes, and more accurately (Dishonored → Stealth, Borderlands → Looter Shooters).
+- When you've played something outside the app, you get a small warm note about it on the next sync.
+
 ## 1.0.1
 - Smarter genres and a 'pick up where you left off' card
 - Today now offers the game you're already playing first: one tap to pick it back up.

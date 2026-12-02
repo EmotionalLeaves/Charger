@@ -21,6 +21,7 @@ class SyncResult:
     count: int = 0
     hidden: bool = False
     error: SteamError | None = None
+    gains: dict | None = None  # appid -> minutes played since the previous sync
 
 
 def store_owned(db: DB, raw: dict, now: int | None = None) -> SyncResult:
@@ -48,7 +49,8 @@ def store_owned(db: DB, raw: dict, now: int | None = None) -> SyncResult:
         db.xmany("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(?,?,?)",
                  [(a, now, p) for a, p in changed])
     db.set("last_sync", now)
-    return SyncResult(ran=True, count=len(games))
+    gains = {a: p - last[a] for a, p in changed if a in last and p > last[a]}
+    return SyncResult(ran=True, count=len(games), gains=gains)
 
 
 def sync_library(db: DB, client: SteamClient, steamid: str, *, force: bool = False) -> SyncResult:
@@ -86,9 +88,52 @@ def save_details(db: DB, details, tags: list[str], now: int | None = None) -> No
 
 
 def enrich_one(db: DB, client: SteamClient, appid: int) -> None:
-    d = client.appdetails(appid)
-    tags = client.steamspy_tags(appid)
-    save_details(db, d, tags)
+    """Store details (description, DLC, genres). Tags come from the batched tags pass."""
+    save_details(db, client.appdetails(appid), [])
+
+
+TAG_BATCH = 50  # GetItems handles this many ids per request comfortably
+TAGS_MAX_AGE = 30 * 86400
+
+
+def pending_tags(db: DB, now: int | None = None) -> list[int]:
+    now = now or int(time.time())
+    return [r[0] for r in db.q(
+        "SELECT g.appid FROM games g LEFT JOIN store_tags t ON t.appid=g.appid "
+        "WHERE t.appid IS NULL OR t.fetched_at < ? ORDER BY g.playtime_forever DESC", (now - TAGS_MAX_AGE,))]
+
+
+def save_store_items(db: DB, appids: list[int], items: dict[int, dict], now: int | None = None) -> None:
+    now = now or int(time.time())
+    rows = []
+    for a in appids:
+        it = items.get(a) or {"tags": [], "type": "", "is_free": False}
+        rows.append((a, now, it["type"], int(it["is_free"]), json.dumps(it["tags"])))
+    db.xmany("INSERT INTO store_tags(appid,fetched_at,type,is_free,tags) VALUES(?,?,?,?,?) ON CONFLICT(appid) DO "
+             "UPDATE SET fetched_at=excluded.fetched_at,type=excluded.type,is_free=excluded.is_free,tags=excluded.tags",
+             rows)
+
+
+def tags_pass(db: DB, client: SteamClient) -> int:
+    """Fetch official tags for every game that lacks them. Returns how many apps were updated."""
+    todo = pending_tags(db)
+    if not todo:
+        return 0
+    names = db.get("tag_names_cache") or {}
+    if not names or time.time() - (db.get("tag_names_at", 0) or 0) > TAGS_MAX_AGE:
+        fresh = client.tag_names()
+        if fresh:
+            names = {str(k): v for k, v in fresh.items()}
+            db.set("tag_names_cache", names)
+            db.set("tag_names_at", int(time.time()))
+    tag_names = {int(k): v for k, v in names.items()}
+    done = 0
+    for i in range(0, len(todo), TAG_BATCH):
+        chunk = todo[i:i + TAG_BATCH]
+        items = client.store_items(chunk, tag_names)
+        save_store_items(db, chunk, items)
+        done += len(chunk)
+    return done
 
 
 def _j(s):
@@ -100,18 +145,24 @@ def _j(s):
 
 def load_games(db: DB) -> list[GameView]:
     rows = db.q(
-        "SELECT g.*, d.ok, d.type, d.is_free, d.genres, d.categories, d.tags, u.status, u.group_override "
-        "FROM games g LEFT JOIN appdetails d ON d.appid=g.appid LEFT JOIN user_game u ON u.appid=g.appid")
+        "SELECT g.*, d.ok, d.type, d.is_free, d.genres, d.categories, d.tags, u.status, u.group_override, "
+        "t.tags AS stags, t.type AS stype, t.is_free AS sfree "
+        "FROM games g LEFT JOIN appdetails d ON d.appid=g.appid LEFT JOIN user_game u ON u.appid=g.appid "
+        "LEFT JOIN store_tags t ON t.appid=g.appid")
     out = []
     for r in rows:
-        if r["ok"] is None and not r["group_override"]:
+        stags = _j(r["stags"])
+        tags = stags or _j(r["tags"])
+        app_type = (r["type"] if r["ok"] else "") or r["stype"] or ""
+        is_free = bool(r["is_free"]) if r["ok"] else bool(r["sfree"])
+        if r["ok"] is None and not stags and not r["group_override"]:
             root = genres.root_for(r["name"])
             group = genres.tool_subgroup(r["name"]) if root == genres.ROOT_TOOLS else (
                 "Demos & Prologues" if root == genres.ROOT_DEMOS else genres.UNSORTED)
         else:
-            root, group = genres.classify(r["name"], app_type=r["type"] or "", is_free=bool(r["is_free"]),
+            root, group = genres.classify(r["name"], app_type=app_type, is_free=is_free,
                                           genres=_j(r["genres"]), categories=_j(r["categories"]),
-                                          tags=_j(r["tags"]), override=r["group_override"])
+                                          tags=tags, override=r["group_override"])
         out.append(GameView(appid=r["appid"], name=r["name"], playtime=r["playtime_forever"],
                             last_played=r["rtime_last_played"], root=root, group=group, status=r["status"],
                             first_seen=r["first_seen"], recent=r["playtime_2weeks"]))

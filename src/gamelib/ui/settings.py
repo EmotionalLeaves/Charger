@@ -107,6 +107,14 @@ def build_settings(app) -> ft.Control:
         T.card(ft.Column([
             T.h2("Updates"),
             T.muted(f"{APP_NAME} {APP_VERSION}", 14),
+            ft.Row([ft.Text("Update automatically", color=T.TEXT, expand=True),
+                    ft.Switch(value=bool(app.db.get("auto_update", True)),
+                              on_change=lambda e: app.db.set("auto_update", e.control.value))]),
+            ft.Row([ft.Text("Only download on Wi-Fi", color=T.TEXT, expand=True),
+                    ft.Switch(value=bool(app.db.get("update_wifi_only", True)),
+                              on_change=lambda e: app.db.set("update_wifi_only", e.control.value))]),
+            T.muted("New versions download in the background and the installer opens by itself. "
+                    "Android always asks you to tap Install, that part can't be skipped.", 13),
             ft.Row([T.soft_button("Check for updates", check, ft.Icons.SYSTEM_UPDATE),
                     ft.TextButton("How installing works", on_click=lambda e: app.show_install_help())], wrap=True),
         ], spacing=10)),

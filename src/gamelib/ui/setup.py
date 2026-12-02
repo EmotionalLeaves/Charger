@@ -76,7 +76,7 @@ def build_setup(app, editing: bool = False) -> ft.Control:
             else:
                 app.reload_games()
                 app.show_shell()
-                app.toast(f"Found {res.count} games. Sorting them into shelves in the background.")
+                app.toast(f"Found {res.count} games. Sorting them onto shelves now.")
                 app.page.run_task(app.enrich_loop)
                 return
         busy.visible = False

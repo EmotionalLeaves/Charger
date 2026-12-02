@@ -82,6 +82,16 @@ MIGRATIONS: list[str] = [
         name TEXT NOT NULL
     );
     """,
+    # 2: official Steam store tags, fetched in batches (fast genre sorting)
+    """
+    CREATE TABLE IF NOT EXISTS store_tags (
+        appid INTEGER PRIMARY KEY,
+        fetched_at INTEGER NOT NULL,
+        type TEXT,
+        is_free INTEGER NOT NULL DEFAULT 0,
+        tags TEXT
+    );
+    """,
 ]
 
 

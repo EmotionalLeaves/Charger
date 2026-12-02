@@ -1,0 +1,487 @@
+[
+{
+"name": "Dishonored",
+"type": "game",
+"is_free": false,
+"tags": [
+"Stealth",
+"First-Person",
+"Assassins",
+"Action",
+"Steampunk",
+"Singleplayer",
+"Atmospheric",
+"Story Rich",
+"Multiple Endings",
+"Adventure",
+"Dark",
+"Magic"
+],
+"genres": [
+"Action",
+"Adventure"
+],
+"expected": "Stealth"
+},
+{
+"name": "Borderlands® 4",
+"type": "game",
+"is_free": false,
+"tags": [
+"FPS",
+"Looter Shooter",
+"Open World",
+"PvE",
+"Loot",
+"Co-op",
+"Action RPG",
+"First-Person",
+"Action-Adventure",
+"RPG",
+"Multiplayer",
+"Action"
+],
+"genres": [
+"Action",
+"Adventure",
+"RPG"
+],
+"expected": "Looter Shooters"
+},
+{
+"name": "Stardew Valley",
+"type": "game",
+"is_free": false,
+"tags": [
+"Farming Sim",
+"Pixel Graphics",
+"Multiplayer",
+"Life Sim",
+"Relaxing",
+"RPG",
+"Simulation",
+"Agriculture",
+"Sandbox",
+"Crafting",
+"Indie",
+"Building"
+],
+"genres": [
+"Indie",
+"RPG",
+"Simulation"
+],
+"expected": "Farming & Life Sims"
+},
+{
+"name": "Satisfactory",
+"type": "game",
+"is_free": false,
+"tags": [
+"Base Building",
+"Automation",
+"Open World",
+"Crafting",
+"Multiplayer",
+"Co-op",
+"Building",
+"Resource Management",
+"Sandbox",
+"Exploration",
+"Open World Survival Craft",
+"Adventure"
+],
+"genres": [
+"Adventure",
+"Indie",
+"Simulation",
+"Strategy"
+],
+"expected": "Factory & Automation"
+},
+{
+"name": "Cities: Skylines",
+"type": "game",
+"is_free": false,
+"tags": [
+"City Builder",
+"Simulation",
+"Building",
+"Management",
+"Strategy",
+"Sandbox",
+"Singleplayer",
+"Economy",
+"Moddable",
+"Resource Management",
+"Mod",
+"Realistic"
+],
+"genres": [
+"Simulation",
+"Strategy"
+],
+"expected": "City/Colony & Management"
+},
+{
+"name": "Valheim",
+"type": "game",
+"is_free": false,
+"tags": [
+"Open World Survival Craft",
+"Survival",
+"Online Co-Op",
+"Open World",
+"Multiplayer",
+"Building",
+"Crafting",
+"Base Building",
+"Exploration",
+"Co-op",
+"Adventure",
+"Difficult"
+],
+"genres": [
+"Action",
+"Adventure",
+"Indie",
+"RPG"
+],
+"expected": "Survival & Crafting"
+},
+{
+"name": "Ready or Not",
+"type": "game",
+"is_free": false,
+"tags": [
+"Tactical",
+"Realistic",
+"FPS",
+"Shooter",
+"Multiplayer",
+"Singleplayer",
+"Horror",
+"Co-op",
+"First-Person",
+"Psychological Horror",
+"Action",
+"Violent"
+],
+"genres": [
+"Action",
+"Adventure",
+"Indie"
+],
+"expected": "Tactical & Military Shooters"
+},
+{
+"name": "Celeste",
+"type": "game",
+"is_free": false,
+"tags": [
+"Precision Platformer",
+"Difficult",
+"Pixel Graphics",
+"Great Soundtrack",
+"Indie",
+"Platformer",
+"2D Platformer",
+"Female Protagonist",
+"Singleplayer",
+"2D",
+"Story Rich",
+"Adventure"
+],
+"genres": [
+"Action",
+"Adventure",
+"Indie"
+],
+"expected": "Puzzle & Platformers"
+},
+{
+"name": "The Binding of Isaac: Rebirth",
+"type": "game",
+"is_free": false,
+"tags": [
+"Action Roguelike",
+"Roguelike",
+"Indie",
+"Replay Value",
+"Difficult",
+"Pixel Graphics",
+"Dungeon Crawler",
+"Great Soundtrack",
+"Singleplayer",
+"Dark",
+"2D",
+"Local Co-Op"
+],
+"genres": [
+"Action"
+],
+"expected": "Roguelikes & Roguelites"
+},
+{
+"name": "Bloons TD 6",
+"type": "game",
+"is_free": false,
+"tags": [
+"Tower Defense",
+"Strategy",
+"Multiplayer",
+"Singleplayer",
+"Online Co-Op",
+"Co-op",
+"Family Friendly",
+"Casual",
+"3D",
+"Cartoony",
+"Sandbox",
+"Great Soundtrack"
+],
+"genres": [
+"Strategy"
+],
+"expected": "Strategy & Tower Defense"
+},
+{
+"name": "PAYDAY 2",
+"type": "game",
+"is_free": false,
+"tags": [
+"Co-op",
+"Action",
+"FPS",
+"Heist",
+"Multiplayer",
+"Looter Shooter",
+"Online Co-Op",
+"Stealth",
+"Crime",
+"Shooter",
+"Team-Based",
+"First-Person"
+],
+"genres": [
+"Action",
+"RPG"
+],
+"expected": "Co-op/Heist & Party"
+},
+{
+"name": "Garry's Mod",
+"type": "game",
+"is_free": false,
+"tags": [
+"Sandbox",
+"Moddable",
+"Multiplayer",
+"Physics",
+"Building",
+"Funny",
+"Casual",
+"First-Person",
+"Singleplayer",
+"FPS",
+"Simulation",
+"Comedy"
+],
+"genres": [
+"Casual",
+"Indie",
+"Simulation"
+],
+"expected": "Sandbox & Physics"
+},
+{
+"name": "Detroit: Become Human",
+"type": "game",
+"is_free": false,
+"tags": [
+"Choices Matter",
+"Story Rich",
+"Multiple Endings",
+"Cinematic",
+"Singleplayer",
+"Emotional",
+"Robots",
+"Futuristic",
+"Sci-fi",
+"Adventure",
+"Beautiful",
+"Atmospheric"
+],
+"genres": [
+"Action",
+"Adventure"
+],
+"expected": "Story & Narrative"
+},
+{
+"name": "Cyberpunk 2077",
+"type": "game",
+"is_free": false,
+"tags": [
+"Cyberpunk",
+"Open World",
+"Nudity",
+"RPG",
+"Singleplayer",
+"Story Rich",
+"FPS",
+"Sci-fi",
+"Futuristic",
+"First-Person",
+"Atmospheric",
+"Exploration"
+],
+"genres": [
+"RPG"
+],
+"expected": "RPGs"
+},
+{
+"name": "Leaf Blower Revolution - Idle Game",
+"type": "game",
+"is_free": true,
+"tags": [
+"Incremental",
+"Idler",
+"Indie",
+"Casual",
+"Free to Play",
+"Crafting",
+"Pixel Graphics",
+"Collectathon",
+"Relaxing",
+"Funny",
+"2D",
+"Exploration"
+],
+"genres": [
+"Casual",
+"Indie",
+"Free To Play"
+],
+"expected": "Idle & Incremental"
+},
+{
+"name": "Peggle Deluxe",
+"type": "game",
+"is_free": false,
+"tags": [
+"Casual",
+"Puzzle",
+"Arcade",
+"Singleplayer",
+"Addictive",
+"2D",
+"Physics",
+"Family Friendly",
+"Classic",
+"Pinball",
+"Multiplayer",
+"Mouse Only"
+],
+"genres": [
+"Casual"
+],
+"expected": "Arcade & Casual"
+},
+{
+"name": "Metro Exodus",
+"type": "game",
+"is_free": false,
+"tags": [
+"Post-apocalyptic",
+"FPS",
+"Singleplayer",
+"Open World",
+"Story Rich",
+"Atmospheric",
+"Action",
+"Horror",
+"First-Person",
+"Survival",
+"Shooter",
+"Adventure"
+],
+"genres": [
+"Action"
+],
+"expected": "Shooters"
+},
+{
+"name": "Fallout: New Vegas",
+"type": "game",
+"is_free": false,
+"tags": [
+"Open World",
+"RPG",
+"Post-apocalyptic",
+"Singleplayer",
+"Moddable",
+"Story Rich",
+"Exploration",
+"First-Person",
+"Action",
+"Adventure",
+"FPS",
+"Sci-fi"
+],
+"genres": [
+"Action",
+"RPG"
+],
+"expected": "RPGs"
+},
+{
+"name": "STAR WARS Jedi: Fallen Order™ ",
+"type": "game",
+"is_free": false,
+"tags": [
+"Action-Adventure",
+"Souls-like",
+"Third Person",
+"Open World",
+"Story Rich",
+"Swordplay",
+"Sci-fi",
+"Exploration",
+"Action",
+"Platformer",
+"Space",
+"RPG"
+],
+"genres": [
+"Action",
+"Adventure"
+],
+"expected": "Action-Adventure"
+},
+{
+"name": "Slow Roads",
+"type": "game",
+"is_free": false,
+"tags": [
+"Driving",
+"Relaxing",
+"Procedural Generation",
+"Casual",
+"Atmospheric",
+"Automobile Sim",
+"Simulation",
+"Cinematic",
+"Nature",
+"Racing",
+"Realistic",
+"Offroad"
+],
+"genres": [
+"Casual",
+"Simulation"
+],
+"expected": "Simulation"
+}
+]

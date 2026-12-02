@@ -192,6 +192,18 @@ CELEBRATIONS = [
 ]
 
 
+def played_message(gains: dict[int, int], names: dict[int, str]) -> str | None:
+    """Warm one-liner for play that happened outside the app (seen on sync)."""
+    gains = {a: m for a, m in (gains or {}).items() if m >= 5}
+    if not gains:
+        return None
+    top = max(gains, key=gains.get)
+    name = names.get(top, "a game")
+    extra = len(gains) - 1
+    tail = f" and {extra} other game{'s' if extra > 1 else ''}" if extra else ""
+    return f"Nice, you played {name}{tail} since last time ({fmt_hours(sum(gains.values()))})."
+
+
 def celebration(rng: random.Random | None = None) -> str:
     return (rng or random.Random()).choice(CELEBRATIONS)
 
