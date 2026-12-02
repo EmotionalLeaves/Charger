@@ -1,3 +1,2 @@
-2.18.0
-📅 New on Progress: a Play calendar. 16 weeks of your Steam play as a heatmap, from the playtime Steam reports, so it counts play outside the app too. Tap a day to see how long you played. Gaps are fine; there's no streak to keep.
-⚔️ Duel cards now deal in from off the table each round.
+2.18.1
+📱 Long-press the app icon for shortcuts: Today's pick, Spin the wheel, Open packs and Card duel. You can drag them onto your home screen too.

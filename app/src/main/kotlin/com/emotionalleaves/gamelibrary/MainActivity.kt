@@ -84,21 +84,54 @@ import com.emotionalleaves.gamelibrary.ui.screens.WorldScreen
 import com.emotionalleaves.gamelibrary.ui.screens.startupWork
 import com.emotionalleaves.gamelibrary.ui.screens.resumeWork
 
+const val EXTRA_OPEN = "open"
+
 class MainActivity : ComponentActivity() {
     /** Set when the home-screen widget's Play button opened the app. */
     private val widgetPlay = androidx.compose.runtime.mutableIntStateOf(0)
+    /** Set when a long-press app shortcut opened the app ("spin", "packs", "duel", "today"). */
+    private val shortcut = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    private fun publishShortcuts() {
+        if (android.os.Build.VERSION.SDK_INT < 25) return
+        runCatching {
+            val sm = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
+            fun sc(id: String, label: String, icon: Int) = android.content.pm.ShortcutInfo.Builder(this, id).setShortLabel(label)
+                .setIcon(android.graphics.drawable.Icon.createWithResource(this, icon))
+                .setIntent(android.content.Intent(this, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra(EXTRA_OPEN, id)).build()
+            sm.dynamicShortcuts = listOf(
+                sc("today", "Today's pick", R.drawable.sc_today), sc("spin", "Spin the wheel", R.drawable.sc_spin),
+                sc("packs", "Open packs", R.drawable.sc_packs), sc("duel", "Card duel", R.drawable.sc_duel),
+            )
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as GameLibraryApp
-        if (savedInstanceState == null) widgetPlay.intValue = intent?.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0) ?: 0
+        if (savedInstanceState == null) {
+            widgetPlay.intValue = intent?.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0) ?: 0
+            shortcut.value = intent?.getStringExtra(EXTRA_OPEN)
+        }
+        publishShortcuts()
         setContent {
             val scope = rememberCoroutineScope()
             val state = remember { AppState(this, app.repo, scope) }
             val play = widgetPlay.intValue
             LaunchedEffect(play) {
                 if (play != 0) { state.stack.clear(); state.push(Screen.Play(null, play)); widgetPlay.intValue = 0 }
+            }
+            val sc = shortcut.value
+            LaunchedEffect(sc) {
+                if (sc == null) return@LaunchedEffect
+                state.stack.clear(); state.tab = 0
+                when (sc) {
+                    "spin" -> state.push(Screen.Play(null, null))
+                    "packs" -> state.push(Screen.Packs)
+                    "duel" -> state.push(Screen.Duel)
+                }
+                shortcut.value = null
             }
             App(state, app)
         }
@@ -107,6 +140,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         widgetPlay.intValue = intent.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0)
+        shortcut.value = intent.getStringExtra(EXTRA_OPEN)
     }
 }
 
