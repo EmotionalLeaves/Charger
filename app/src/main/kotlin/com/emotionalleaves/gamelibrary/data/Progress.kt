@@ -26,7 +26,7 @@ data class Rewards(
     var questReady: Boolean = false,
 ) {
     val leveledUp get() = levelAfter > levelBefore
-    val isEmpty get() = xp == 0 && badges.isEmpty() && packs == 0 && !questReady
+    val isEmpty get() = xp == 0 && badges.isEmpty() && packs == 0 && !questReady && note.isEmpty()
 }
 
 data class QuestState(val quest: Gamify.QuestDef, val done: Boolean, val have: Int, val goal: Int, val weekly: Boolean,

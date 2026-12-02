@@ -35,6 +35,7 @@ const val SHARDS_PER_PACK = 10
 
 class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))) {
     val progress = ProgressStore(db)
+    val journey = JourneyStore(db, progress)
 
     private val _games = MutableStateFlow<List<GameView>>(emptyList())
     val games: StateFlow<List<GameView>> = _games.asStateFlow()
@@ -653,7 +654,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     // ------------------------------------------------------------------ companion
     data class PetState(val name: String, val hue: Float, val level: Int, val stage: Int, val mood: com.emotionalleaves.gamelibrary.domain.Pet.Mood,
-                        val pettedToday: Boolean, val line: String, val hat: String = "none")
+                        val pettedToday: Boolean, val line: String, val hat: String = "none", val ownedHats: Set<String> = emptySet())
 
     fun pet(today: java.time.LocalDate = java.time.LocalDate.now()): PetState {
         val P = com.emotionalleaves.gamelibrary.domain.Pet
@@ -670,7 +671,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val stage = P.stage(lvl)
         val mood = P.mood(today, last, petted)
         return PetState(db.str("pet_name"), P.HUES[db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], lvl, stage, mood, petted,
-            P.line(mood, stage, (today.toEpochDay() * 31 + mood.ordinal).toInt()), P.wearing(db.str("pet_hat"), lvl, today))
+            P.line(mood, stage, (today.toEpochDay() * 31 + mood.ordinal).toInt()), P.wearing(db.str("pet_hat"), lvl, today, journey.ownedHats()), journey.ownedHats())
     }
 
     /** One pat a day earns a little XP; any pat after that is just for fun (null). */

@@ -228,6 +228,14 @@ class ScreenTour {
                 repeat(7) { k -> runCatching { rule.onNode(hasContentDescription("Next slide")).performClick() }; shot("06h_week_now_${k + 2}") }
                 back()
             }
+            runCatching {
+                // A good week of play this month, so the Journey has tiers reached and a reward waiting.
+                ApplicationProvider.getApplicationContext<GameLibraryApp>().repo.progress.award("quest", "seed:journey", amount = 1150, label = "Quest: Journey", at = ProgressStore.now())
+                tap("Journey"); shot("06h_journey")
+                tap("Claim all"); shot("06i_journey_claimed"); tap("Lovely"); shot("06j_journey_after")
+                runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performScrollToNode(hasText("Season star")); shot("06k_journey_finale") }
+                back()
+            }
             runCatching { tap("Journal"); shot("06c_journal"); back() }
             runCatching { tap("Achievements"); shot("06d_achievements"); back() }
             tap("Settings", last = true); shot("07_settings")

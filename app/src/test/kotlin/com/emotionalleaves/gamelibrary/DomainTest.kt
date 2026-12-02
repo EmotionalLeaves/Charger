@@ -4,6 +4,7 @@ import com.emotionalleaves.gamelibrary.data.SteamParse
 import com.emotionalleaves.gamelibrary.data.StoreParse
 import com.emotionalleaves.gamelibrary.domain.Cards
 import com.emotionalleaves.gamelibrary.domain.Gamify
+import com.emotionalleaves.gamelibrary.domain.Journey
 import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
@@ -393,5 +394,44 @@ class DomainTest {
         assertTrue("Card duel" in hits("duel")); assertTrue("Open packs" in hits("pack"))
         assertEquals(emptyList<String>(), hits("s"))   // one letter is too vague
         assertEquals(emptyList<String>(), hits("hollow knight"))
+    }
+
+    @Test fun journeySeasonsTiersAndRewards() {
+        val J = com.emotionalleaves.gamelibrary.domain.Journey
+        assertEquals(12, J.SEASONS.size)
+        assertEquals((1..12).toList(), J.SEASONS.map { it.month })
+        assertEquals(12, J.SEASONS.map { it.name }.toSet().size)
+        assertEquals("Winter Journey", J.season(LocalDate.of(2026, 12, 2)).name)
+        assertEquals("Fresh Start", J.season(LocalDate.of(2027, 1, 31)).name)
+        // Tiers: 100 XP each, capped at 30.
+        assertEquals(0, J.tierFor(0)); assertEquals(0, J.tierFor(99)); assertEquals(1, J.tierFor(100)); assertEquals(17, J.tierFor(1750))
+        assertEquals(30, J.tierFor(3000)); assertEquals(30, J.tierFor(99999)); assertEquals(0, J.tierFor(-5))
+        assertEquals(50 to 100, J.progress(750)); assertEquals(0 to 0, J.progress(3200))
+        // Casual (~1,500–2,000 XP) lands in tiers 15–20; keen (~100 XP a day) finishes.
+        assertTrue(J.tierFor(1500) in 15..20 && J.tierFor(2000) in 15..20)
+        assertEquals(J.TIERS, J.tierFor(100 * 30))
+        assertEquals(30, J.daysLeft(LocalDate.of(2026, 12, 2))); assertEquals(1, J.daysLeft(LocalDate.of(2026, 2, 28)))
+        // Rewards: every tier gives something, keepsakes in their place, a special tier 30.
+        for (s in J.SEASONS) {
+            val rs = (1..J.TIERS).map { J.reward(it, s) }
+            assertTrue(rs.last() is Journey.Reward.Finale)
+            assertEquals(Journey.Reward.CardBack(s.back), J.reward(J.BACK_TIER, s))
+            assertEquals(Journey.Reward.Hat(s.hat), J.reward(J.HAT_TIER, s))
+            assertTrue(rs.count { it is Journey.Reward.Packs } >= 15)   // mostly packs
+            assertTrue(rs.any { it is Journey.Reward.Shards })
+            rs.forEach { assertTrue(J.label(it, s).isNotBlank()); assertTrue(J.emoji(it, s).isNotBlank()) }
+            assertTrue(J.reward(J.HAT_TIER, s).let { (it as Journey.Reward.Hat).id } in com.emotionalleaves.gamelibrary.domain.Pet.HATS.map { it.id })
+        }
+    }
+
+    @Test fun journeyHatsOnlyUnlockWhenOwned() {
+        val P = com.emotionalleaves.gamelibrary.domain.Pet
+        val d = LocalDate.of(2026, 12, 2)
+        val muffs = P.HATS.first { it.id == "j_earmuffs" }
+        assertFalse(P.hatUnlocked(muffs, 99, d))                   // no level unlocks it
+        assertTrue(P.hatUnlocked(muffs, 1, d.withMonth(7), setOf("j_earmuffs")))   // owned: any month, any level
+        assertEquals("none", P.wearing("j_earmuffs", 50, d))
+        assertEquals("j_earmuffs", P.wearing("j_earmuffs", 1, d, setOf("j_earmuffs")))
+        assertEquals("wizard", P.wearing("wizard", 20, d, setOf("j_earmuffs")))     // normal hats unchanged
     }
 }

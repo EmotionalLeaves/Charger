@@ -198,7 +198,7 @@ val CARD_SKINS = listOf(
     CardSkin("forest", "Forest", 10, "🌿", listOf(Color(0xFF052E16), Color(0xFF15803D), Color(0xFF052E16)), 0xFF86EFAC),
     CardSkin("royal", "Royal", 14, "👑", listOf(Color(0xFF3B0764), Color(0xFF7E22CE), Color(0xFFA16207)), 0xFFFDE047),
     CardSkin("holo", "Holo", 20, "💎", listOf(Color(0xFF1E1B4B), Color(0xFF6D28D9), Color(0xFF0E7490)), 0xFFE9D5FF, holo = true),
-)
+) + JOURNEY_SKINS
 
 val LocalCardSkin = androidx.compose.runtime.staticCompositionLocalOf { CARD_SKINS[0] }
 
@@ -660,13 +660,13 @@ private fun SetRow(state: AppState, s: Cards.SetProgress, owned: Map<Int, Repo.O
 /** Pick the design on the back of your cards (new ones unlock as you level up). */
 @Composable
 private fun CardBackPicker(state: AppState) {
-    val lv by rememberIO(state.repo.version.collectAsState().value, null as Int?) { state.repo.progress.level().level }
-    val level = lv ?: return   // wait for your level, so nothing flashes as locked
+    val lv by rememberIO(state.repo.version.collectAsState().value, null as Pair<Int, Set<String>>?) { state.repo.progress.level().level to state.repo.journey.ownedBacks() }
+    val (level, ownedBacks) = lv ?: return   // wait for your level, so nothing flashes as locked
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Card backs", color = Muted, style = MaterialTheme.typography.labelLarge)
         Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CARD_SKINS.forEach { sk ->
-                val open = level >= sk.level
+            CARD_SKINS.filter { it.level < JOURNEY_ONLY || it.id in ownedBacks }.forEach { sk ->   // Journey backs show once earned
+                val open = level >= sk.level || sk.id in ownedBacks
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pressable {
                     if (!open) state.toast("${sk.name} unlocks at level ${sk.level}.")
                     else { state.cardSkin = sk.id; state.scope.launch(Dispatchers.IO) { state.repo.db.set("card_back", sk.id) }; state.sfx.play("flip", 0.5f) }
