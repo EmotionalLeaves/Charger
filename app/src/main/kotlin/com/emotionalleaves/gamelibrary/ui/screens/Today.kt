@@ -177,6 +177,7 @@ fun TodayScreen(state: AppState) {
         if (!com.emotionalleaves.gamelibrary.domain.Advent.season(t)) 0
         else repo.progress.adventOpened(t.year).let { o -> (1..minOf(t.dayOfMonth, com.emotionalleaves.gamelibrary.domain.Advent.DOORS)).count { it !in o } }
     }
+    val pet by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.PetState?) { if (repo.db.bool("pet_hidden")) null else repo.pet() }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     val items = buildList<Pair<String, @Composable () -> Unit>> {
         // Stable keys: cards appearing above the pick (a running session, a recap) mustn't rebuild the hero and its trailer.
@@ -225,6 +226,7 @@ fun TodayScreen(state: AppState) {
             }
         }
         if (!simple && d != null) {
+            pet?.let { pt -> item("pet") { PetCard(state, pt) } }
             if (friendsPlaying.isNotEmpty()) item("friends") { FriendsNowCard(state, friendsPlaying) }
             target?.let { t -> item("target") { TargetCard(state, t) } }
             if (adventWaiting > 0) item("advent") { AdventTeaser(state, adventWaiting) }

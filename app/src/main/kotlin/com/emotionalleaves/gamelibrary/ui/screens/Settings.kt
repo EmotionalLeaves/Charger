@@ -173,6 +173,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             SwitchRow("Low-energy mode", "Today shows just one thing to do.", db().bool("simple_mode")) { repo.db.set("simple_mode", it); repo.bump(); tick++ }
             SwitchRow("Calm visuals", "Fewer moving effects: smoother on older phones and easier on the battery. Turns on by itself in battery saver.",
                 state.calm) { repo.db.set("calm_visuals", it); state.calm = it; tick++ }
+            SwitchRow("Companion", "A little creature on Today that grows as you level up. Tap it for a pat; long-press to rename it.", !db().bool("pet_hidden")) { repo.db.set("pet_hidden", !it); repo.bump(); tick++ }
             SwitchRow("Friends", "Who's playing now on Today, which friends own a game, and Popular with your friends in Discover. Needs your friends list to be visible on Steam. Turning it off forgets your friends' data.",
                 db().bool("show_friends", true)) { on -> repo.db.set("show_friends", on); if (!on) state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.clearFriends() }; repo.bump(); tick++ }
         }

@@ -596,6 +596,45 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return label to progress.evaluate(gameMap(), before).also { it.xp += gained }
     }
 
+    // ------------------------------------------------------------------ companion
+    data class PetState(val name: String, val hue: Float, val level: Int, val stage: Int, val mood: com.emotionalleaves.gamelibrary.domain.Pet.Mood,
+                        val pettedToday: Boolean, val line: String)
+
+    fun pet(today: java.time.LocalDate = java.time.LocalDate.now()): PetState {
+        val P = com.emotionalleaves.gamelibrary.domain.Pet
+        // First look: give it a name and colour that stay put.
+        if (db.str("pet_name").isEmpty()) {
+            db.set("pet_name", P.NAMES.random())
+            db.set("pet_hue", P.HUES.indices.random())
+        }
+        val last = db.long("SELECT COALESCE(MAX(started_at),0) FROM sessions").takeIf { it > 0 }
+            ?.let { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
+        val petted = db.str("pet_pat") == today.toString()
+        val lvl = progress.level().level
+        val stage = P.stage(lvl)
+        val mood = P.mood(today, last, petted)
+        return PetState(db.str("pet_name"), P.HUES[db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], lvl, stage, mood, petted,
+            P.line(mood, stage, (today.toEpochDay() * 31 + mood.ordinal).toInt()))
+    }
+
+    /** One pat a day earns a little XP; any pat after that is just for fun (null). */
+    @Synchronized
+    fun patPet(today: java.time.LocalDate = java.time.LocalDate.now()): Rewards? {
+        if (db.str("pet_pat") == today.toString()) return null
+        db.set("pet_pat", today.toString())
+        val before = progress.totalXp()
+        val xp = progress.award("pet", "pet:$today", com.emotionalleaves.gamelibrary.domain.Pet.PET_XP, label = "Gave ${db.str("pet_name")} a pat")
+        bump()
+        if (xp <= 0) return null
+        return progress.evaluate(gameMap(), before).also { it.xp += xp; it.note = "${db.str("pet_name")} loved that" }
+    }
+
+    fun renamePet(name: String, hue: Int) {
+        db.set("pet_name", name.trim().take(16).ifEmpty { com.emotionalleaves.gamelibrary.domain.Pet.NAMES.first() })
+        db.set("pet_hue", hue)
+        bump()
+    }
+
     // ------------------------------------------------------------------ achievement target
     data class AchTarget(val appid: Int, val api: String, val name: String, val icon: String, val desc: String, val pct: Float)
 

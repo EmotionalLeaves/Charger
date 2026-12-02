@@ -46,6 +46,7 @@ sealed interface Celebration {
     data class LevelUp(val level: Gamify.Level, val unlockedThemes: List<String>, val packs: Int, val unlockedSkins: List<String> = emptyList()) : Celebration
     data class Badge(val badge: Gamify.Badge) : Celebration
     data class Message(val title: String, val text: String) : Celebration
+    data class PetGrew(val name: String, val hue: Float, val stage: Int, val level: Int) : Celebration
 }
 
 class Sfx(context: Context) {
@@ -110,6 +111,10 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
             val skins = com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS.filter { r.levelBefore < it.level && it.level <= r.levelAfter }.map { it.name }
             celebrations += Celebration.LevelUp(repo.progress.level(), unlocked, r.packs, skins)
             sfx.play("levelup"); confetti.burst(90)
+            val P = com.emotionalleaves.gamelibrary.domain.Pet
+            if (P.stage(r.levelBefore) < P.stage(r.levelAfter) && !repo.db.bool("pet_hidden") && repo.db.str("pet_name").isNotEmpty()) {
+                celebrations += Celebration.PetGrew(repo.db.str("pet_name"), P.HUES[repo.db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], P.stage(r.levelAfter), r.levelAfter)
+            }
         }
         r.badges.forEach { celebrations += Celebration.Badge(it) }
         if (!r.leveledUp && r.badges.isNotEmpty()) { sfx.play("chime"); confetti.burst(50) }

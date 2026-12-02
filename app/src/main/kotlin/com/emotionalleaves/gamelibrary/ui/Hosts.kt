@@ -148,6 +148,12 @@ fun CelebrationHost(state: AppState) {
                     Text(c.title, style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
                     Text(c.text, color = Muted, textAlign = TextAlign.Center)
                 }
+                is Celebration.PetGrew -> {
+                    val stageName = com.emotionalleaves.gamelibrary.domain.Pet.STAGES[c.stage]
+                    Text(if (c.stage == 1) "${c.name} hatched!" else "${c.name} grew!", style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
+                    com.emotionalleaves.gamelibrary.ui.screens.PetCreature(c.stage, c.hue, com.emotionalleaves.gamelibrary.domain.Pet.Mood.Happy, c.level, Modifier.size(150.dp))
+                    Text(if (c.stage == 1) "Say hello to your new $stageName. It grows as you keep playing." else "${c.name} is now a $stageName.", color = Muted, textAlign = TextAlign.Center)
+                }
             }
             PrimaryButton(if (c is Celebration.LevelUp) "Yay!" else "Nice!", Modifier.fillMaxWidth()) { state.celebrations.removeAt(0) }
         }

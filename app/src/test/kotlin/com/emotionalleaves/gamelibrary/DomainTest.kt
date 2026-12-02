@@ -338,4 +338,17 @@ class DomainTest {
         assertEquals(66, p.playedShare)
         assertEquals("Cozy Wanderer", D.of(emptyList(), 0).archetype.name)
     }
+
+    @Test fun petGrowsAndNeverGetsSad() {
+        val P = com.emotionalleaves.gamelibrary.domain.Pet
+        assertEquals(0, P.stage(1)); assertEquals(0, P.stage(2)); assertEquals(1, P.stage(3)); assertEquals(4, P.stage(60))
+        assertEquals(1, P.toNextStage(2)); assertEquals(null, P.toNextStage(25))
+        val d = java.time.LocalDate.of(2026, 12, 2)
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Pet.Mood.Happy, P.mood(d, d, false))
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Pet.Mood.Content, P.mood(d, d.minusDays(3), false))
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Pet.Mood.Sleepy, P.mood(d, d.minusDays(9), false))
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Pet.Mood.Sleepy, P.mood(d, null, false))
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Pet.Mood.Content, P.mood(d, null, true))   // a pat always perks it up
+        com.emotionalleaves.gamelibrary.domain.Pet.Mood.entries.forEach { m -> (0..4).forEach { st -> (-3..40).forEach { assertTrue(P.line(m, st, it).isNotBlank()) } } }
+    }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.39.0
+- Meet your companion
+- A little creature now lives on Today. It hatches at level 3 and grows ears, wings and finally a crown as you level up.
+- Tap it for a pat (a few XP once a day) — it bounces, blushes and sends hearts. Its eyes follow your finger.
+- It's happy on days you play and just dozes off if you don't — it never gets sad. Long-press to rename it and pick its colour; turn it off in Settings.
+
 ## 2.38.3
 - A livelier session timer
 - The play timer now glows in your game's own colours, with drifting embers, minute ticks that light up as you go, and the game's logo.
