@@ -58,7 +58,7 @@ val AppType = Typography(
 )
 
 @Composable
-fun AppTheme(target: Palette, content: @Composable () -> Unit) {
+fun AppTheme(target: Palette, calm: Boolean = false, content: @Composable () -> Unit) {
     // Switching themes morphs every colour smoothly instead of snapping.
     @Composable fun a(c: Color) = androidx.compose.animation.animateColorAsState(c, androidx.compose.animation.core.tween(700), label = "theme").value
     val p = target.copy(accent = a(target.accent), accentDeep = a(target.accentDeep), accent2 = a(target.accent2), bg = a(target.bg),
@@ -68,7 +68,7 @@ fun AppTheme(target: Palette, content: @Composable () -> Unit) {
         surfaceVariant = p.card, onSurface = TextMain, onSurfaceVariant = Muted, outline = p.line,
         surfaceContainer = p.surface, surfaceContainerHigh = p.card, surfaceContainerHighest = p.cardHi,
     )
-    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides p, LocalTilt provides rememberTilt()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides p, LocalTilt provides rememberTilt(!calm), LocalCalm provides calm) {
         MaterialTheme(colorScheme = scheme, typography = AppType, content = content)
     }
 }

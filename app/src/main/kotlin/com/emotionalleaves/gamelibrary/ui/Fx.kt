@@ -39,15 +39,19 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** Calm visuals: fewer moving things (for older phones, power saving, or if motion is just too much). */
+val LocalCalm = staticCompositionLocalOf { false }
+
 // ------------------------------------------------------------------ phone tilt
 /** Phone tilt from gravity, x/y in -1..1, smoothed. Zero when there is no sensor. */
 val LocalTilt = staticCompositionLocalOf<State<Offset>> { mutableStateOf(Offset.Zero) }
 
 @Composable
-fun rememberTilt(): State<Offset> {
+fun rememberTilt(enabled: Boolean = true): State<Offset> {
     val ctx = LocalContext.current
     val state = remember { mutableStateOf(Offset.Zero) }
-    DisposableEffect(Unit) {
+    DisposableEffect(enabled) {
+        if (!enabled) { state.value = Offset.Zero; return@DisposableEffect onDispose { } }
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val sensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         var base: Offset? = null
@@ -227,11 +231,15 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     if (sh == null || Build.VERSION.SDK_INT < 33) { Aurora(modifier); return }
     val p = LocalPalette.current
     val tilt = LocalTilt.current
-    val t = rememberInfiniteTransition(label = "nebula")
-    val timeAnim = t.animateFloat(0f, 1000f, infiniteRepeatable(tween(1_000_000, easing = LinearEasing), RepeatMode.Restart), label = "t")
-    // When another full-screen view covers it, the sky freezes instead of burning GPU time underneath.
-    val frozen = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    if (!animate) androidx.compose.runtime.LaunchedEffect(Unit) { frozen.floatValue = timeAnim.value }
+    // The clouds drift slowly, so 20 updates a second looks the same as 60 and costs a third. It stops entirely
+    // when something covers it or in calm mode.
+    val calm = LocalCalm.current
+    val timeAnim = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    androidx.compose.runtime.LaunchedEffect(animate, calm) {
+        if (!animate || calm) return@LaunchedEffect
+        val start = System.nanoTime() / 1e9f - timeAnim.floatValue
+        while (true) { timeAnim.floatValue = System.nanoTime() / 1e9f - start; kotlinx.coroutines.delay(50) }
+    }
     // Drawn at half resolution and scaled up: a quarter of the pixels to shade, and the soft clouds look the same.
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
     Canvas(Modifier.requiredSize(maxWidth / 2, maxHeight / 2).align(androidx.compose.ui.Alignment.TopStart).graphicsLayer {
@@ -239,7 +247,7 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     }) {
         if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) { drawRect(p.bg); return@Canvas }
         sh.s.setFloatUniform("size", size.width, size.height)
-        sh.s.setFloatUniform("time", if (animate) timeAnim.value else frozen.floatValue)
+        sh.s.setFloatUniform("time", timeAnim.floatValue)
         fun col(name: String, c: Color) { val a = c.toArgb(); sh.s.setFloatUniform(name, ((a shr 16) and 255) / 255f, ((a shr 8) and 255) / 255f, (a and 255) / 255f, 1f) }
         col("c1", p.accent); col("c2", p.accent2); col("c3", Color(0xFFF472B6)); col("bg", p.bg)
         sh.s.setFloatUniform("tilt", tilt.value.x, tilt.value.y)

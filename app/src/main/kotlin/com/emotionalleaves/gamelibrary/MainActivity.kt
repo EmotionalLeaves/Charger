@@ -118,7 +118,7 @@ fun App(state: AppState, app: GameLibraryApp) {
         state.scope.launch { com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(app) }
         com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
     }
-    AppTheme(state.palette) {
+    AppTheme(state.palette, state.calm) {
         BackHandler(enabled = state.stack.isNotEmpty() || state.tab != 0) { if (!state.pop()) state.tab = 0 }
         Box(Modifier.fillMaxSize()) {
             com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs })

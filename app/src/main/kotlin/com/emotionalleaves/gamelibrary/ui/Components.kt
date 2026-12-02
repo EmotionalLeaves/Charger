@@ -120,14 +120,18 @@ private fun Modifier.composedPress(onClick: () -> Unit): Modifier = composed {
     this.scale(s).clickable(source, null) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
 }
 
-/** A diagonal shine that sweeps across every few seconds, like light catching glossy plastic. */
+/** A diagonal shine that sweeps across every few seconds, like light catching glossy plastic. Idle between sweeps. */
 @Composable
 fun Modifier.sheen(periodMs: Int = 3400, strength: Float = 0.28f): Modifier {
-    val t = rememberInfiniteTransition(label = "sheen")
-    val ph by t.animateFloat(0f, 1f, infiniteRepeatable(tween(periodMs, easing = LinearEasing)), label = "ph")
+    if (LocalCalm.current) return this
+    val ph = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(periodMs) {
+        kotlinx.coroutines.delay((periodMs * kotlin.random.Random.nextFloat()).toLong())
+        while (true) { ph.snapTo(0f); ph.animateTo(1f, tween(periodMs * 45 / 100, easing = LinearEasing)); kotlinx.coroutines.delay(periodMs * 55L / 100) }
+    }
     return this.drawWithContent {
         drawContent()
-        val k = ph / 0.45f   // the shine crosses in the first ~45% of the cycle, then rests
+        val k = ph.value
         if (k < 1f) {
             val w = size.width
             val x = -w * 0.4f + k * w * 1.8f
@@ -278,10 +282,12 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, packs: Int, onC
         ) {
             Box(contentAlignment = Alignment.Center) {
                 // A soft halo slowly turns around your level ring.
+                if (!LocalCalm.current) {
                 val spin = rememberInfiniteTransition(label = "halo")
                 val ang by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "ang")
                 Canvas(Modifier.size(86.dp)) {
                     rotate(ang) { drawCircle(Brush.sweepGradient(listOf(Color.Transparent, p.accent2.copy(alpha = 0.55f), Color.Transparent, Gold.copy(alpha = 0.45f), Color.Transparent)), size.minDimension / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx())) }
+                }
                 }
                 LevelRing(lvl.frac, 70.dp) { Avatar(avatar, 56.dp) }
             }

@@ -66,6 +66,11 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     var lastPick: Set<Int> = emptySet()
     /** Cloud mode: "" (all games), "gfn", "boost" or "any". Filters the library, the wheel and today's pick. */
     var cloudMode by mutableStateOf(repo.db.str("cloud_mode"))
+    /** Calm visuals: on when chosen in Settings, or automatically in battery saver / on low-memory phones. */
+    var calm by mutableStateOf(repo.db.bool("calm_visuals") || runCatching {
+        context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode ||
+            context.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice
+    }.getOrDefault(false))
     var gfn by mutableStateOf(repo.gfnIds())
     var boost by mutableStateOf(repo.boosteroidIds())
     fun cloudOk(appid: Int) = repo.cloudOk(appid, cloudMode, gfn, boost)

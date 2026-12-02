@@ -282,6 +282,7 @@ private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, re
 
 @Composable
 fun KenBurns(modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
+    if (com.emotionalleaves.gamelibrary.ui.LocalCalm.current) { content(modifier.graphicsLayer { scaleX = 1.05f; scaleY = 1.05f }); return }
     val t = rememberInfiniteTransition(label = "kb")
     val s by t.animateFloat(1f, 1.1f, infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Reverse), label = "s")
     content(modifier.graphicsLayer { scaleX = s; scaleY = s })

@@ -161,6 +161,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             }
             SwitchRow("Sound effects", "Spin ticks, chimes and a level-up fanfare.", db().bool("sound", true)) { repo.db.set("sound", it); state.sfx.enabled = it; tick++ }
             SwitchRow("Low-energy mode", "Today shows just one thing to do.", db().bool("simple_mode")) { repo.db.set("simple_mode", it); repo.bump(); tick++ }
+            SwitchRow("Calm visuals", "Fewer moving effects: smoother on older phones and easier on the battery. Turns on by itself in battery saver.",
+                state.calm) { repo.db.set("calm_visuals", it); state.calm = it; tick++ }
         }
 
         Glass {
