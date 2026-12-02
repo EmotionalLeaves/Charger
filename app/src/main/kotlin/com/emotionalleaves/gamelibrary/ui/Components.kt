@@ -208,17 +208,21 @@ fun Cover(appid: Int, name: String, modifier: Modifier = Modifier, wide: Boolean
     val p = LocalPalette.current
     val urls = if (wide) listOf(if (small) SteamUrls.capsule(appid) else SteamUrls.header(appid)) else listOf(SteamUrls.cover(appid), SteamUrls.header(appid))
     var idx by remember(appid) { mutableStateOf(0) }
-    SubcomposeAsyncImage(
-        model = urls[idx], contentDescription = name, contentScale = ContentScale.Crop,
-        modifier = modifier.clip(RoundedCornerShape(radius)).background(p.cardHi),
-        loading = { Shimmer() },
-        error = {
-            if (idx < urls.lastIndex) LaunchedEffect(Unit) { idx++ }
-            else Box(Modifier.fillMaxSize().background(p.cardHi).padding(6.dp), contentAlignment = Alignment.Center) {
-                Text(name, color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
-            }
-        },
-    )
+    var failed by remember(appid) { mutableStateOf(false) }
+    var loaded by remember(appid) { mutableStateOf(false) }
+    // Plain AsyncImage (not the subcomposing one): much cheaper in long scrolling grids.
+    Box(modifier.clip(RoundedCornerShape(radius)).background(p.cardHi), contentAlignment = Alignment.Center) {
+        if (failed) Text(name, color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 4,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(6.dp))
+        else {
+            if (!loaded) Shimmer()
+            coil3.compose.AsyncImage(
+                model = urls[idx], contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                onSuccess = { loaded = true },
+                onError = { if (idx < urls.lastIndex) idx++ else failed = true },
+            )
+        }
+    }
 }
 
 @Composable
