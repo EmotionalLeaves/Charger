@@ -282,6 +282,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
             state.celebrations += com.emotionalleaves.gamelibrary.ui.Celebration.Message("Set complete! 📒",
                 "You collected every card in ${fresh.joinToString(", ")}. +${fresh.size * Cards.SET_PACKS} 🃏 packs")
             state.confetti.burst(100); state.sfx.play("levelup", 0.5f)
+            state.reward(withContext(Dispatchers.IO) { repo.progress.evaluate(repo.gameMap()) })
         }
     }
     var detail by remember { mutableStateOf<GameView?>(null) }
@@ -357,6 +358,7 @@ private fun CraftDialog(state: AppState, g: GameView, shards: Int, onClose: () -
                 state.scope.launch {
                     if (withContext(Dispatchers.IO) { state.repo.craft(g.appid) }) {
                         state.sfx.play("claim"); state.confetti.burst(50); state.goldToast = "Crafted ${g.name}! ✨"
+                        state.reward(withContext(Dispatchers.IO) { state.repo.progress.evaluate(state.repo.gameMap()) })
                         onClose()
                     }
                 }
@@ -412,6 +414,7 @@ fun DailyDrawCard(state: AppState) {
                         state.sfx.play(if (big) "levelup" else "chime", 0.5f)
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (big) state.confetti.burst(70)
+                        state.reward(withContext(Dispatchers.IO) { repo.progress.evaluate(repo.gameMap()) })
                     }
                 }) { CardBack(84.dp, p.accent2) }
             } else {

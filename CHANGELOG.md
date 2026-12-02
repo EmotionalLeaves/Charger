@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+- 5 new card trophies
+- 🏆 New trophies: Crafter, Set Collector, Set Master, Card a Day (7 daily draws, any days, no streak) and Shiny Collection (3 foils). Each one also gives a pack.
+
 ## 2.1.0
 - Home-screen widget
 - 📱 New home-screen widget: today's pick with its art and a ▶ Play button that starts a session in one tap. Long-press your home screen → Widgets → Game Library.

@@ -103,6 +103,9 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                 "organize" -> t.organized = n
                 "spin" -> t.spins = n
                 "pack" -> t.packs = n
+                "craft" -> t.crafted = n
+                "set" -> t.setsDone = n
+                "daily_draw" -> t.dailyDraws = n
             }
         }
         val groups = HashSet<String>()
@@ -121,6 +124,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         t.level = level().level
         t.uniqueCards = db.long("SELECT COUNT(*) FROM cards").toInt()
         t.legendaries = db.long("SELECT COUNT(*) FROM activity WHERE kind='legendary'").toInt()
+        t.foils = db.long("SELECT COUNT(*) FROM cards WHERE foil=1").toInt()
         return t
     }
 

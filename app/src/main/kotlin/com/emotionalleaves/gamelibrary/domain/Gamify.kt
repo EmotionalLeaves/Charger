@@ -133,6 +133,11 @@ object Gamify {
         Badge("pack_rat", "Pack Rat", "Open 10 card packs", "🃏", 150, 0xFF818CF8),
         Badge("holo_hunter", "Holo Hunter", "Pull a Legendary card", "✨", 250, 0xFFFDE68A),
         Badge("binder", "Full Binder Page", "Collect 25 different cards", "📒", 200, 0xFF5EEAD4),
+        Badge("crafter", "Crafter", "Craft a card with shards", "🔨", 80, 0xFFFCA5A5),
+        Badge("set_collector", "Set Collector", "Complete a genre set", "📚", 150, 0xFF93C5FD),
+        Badge("set_master", "Set Master", "Complete 5 genre sets", "🏛️", 300, 0xFFFDBA74),
+        Badge("daily_drawer", "Card a Day", "Flip 7 daily draws (any days, no streak)", "🎴", 120, 0xFFD8B4FE),
+        Badge("shiny", "Shiny Collection", "Own 3 foil cards", "💫", 150, 0xFFF9A8D4),
     )
     val BADGE_BY_ID = BADGES.associateBy { it.id }
 
@@ -141,6 +146,7 @@ object Gamify {
         var cozySessions: Int = 0, var moodChecks: Int = 0, var comebacks: Int = 0, var shortSessions: Int = 0,
         var quests: Int = 0, var organized: Int = 0, var spins: Int = 0, var level: Int = 1,
         var packs: Int = 0, var legendaries: Int = 0, var uniqueCards: Int = 0,
+        var crafted: Int = 0, var setsDone: Int = 0, var dailyDraws: Int = 0, var foils: Int = 0,
     )
 
     fun badgeProgress(b: Badge, t: Totals): Pair<Int, Int> {
@@ -166,6 +172,11 @@ object Gamify {
             "pack_rat" -> t.packs to 10
             "holo_hunter" -> t.legendaries to 1
             "binder" -> t.uniqueCards to 25
+            "crafter" -> t.crafted to 1
+            "set_collector" -> t.setsDone to 1
+            "set_master" -> t.setsDone to 5
+            "daily_drawer" -> t.dailyDraws to 7
+            "shiny" -> t.foils to 3
             else -> 0 to 1
         }
         return minOf(have, goal) to goal
