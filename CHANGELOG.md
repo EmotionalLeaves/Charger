@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.27.2
+- Review scores
+- 👍 Game pages show the Steam review score: how positive it is and across how many reviews.
+
 ## 2.27.1
 - Spin a collection
 - 🎡 Each collection shelf in your Library has a 🎡 Spin button: the wheel picks only from that list. Can't decide what to play on couch co-op night? Spin it.
