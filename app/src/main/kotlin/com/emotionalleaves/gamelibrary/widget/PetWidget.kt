@@ -109,6 +109,7 @@ class PatPetAction : ActionCallback {
         val app = context.applicationContext as GameLibraryApp
         withContext(Dispatchers.IO) { runCatching { app.repo.patPet() } }
         PetWidget.refresh(context)
+        TodayWidget.refresh(context)
     }
 }
 

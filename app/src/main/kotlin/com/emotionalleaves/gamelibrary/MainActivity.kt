@@ -89,7 +89,7 @@ const val EXTRA_OPEN = "open"
 class MainActivity : ComponentActivity() {
     /** Set when the home-screen widget's Play button opened the app. */
     private val widgetPlay = androidx.compose.runtime.mutableIntStateOf(0)
-    /** Set when a long-press app shortcut opened the app ("spin", "packs", "duel", "today"). */
+    /** Set when a long-press app shortcut or a widget opened the app ("spin", "packs", "duel", "today", "advent", "journey", "plan"). */
     private val shortcut = androidx.compose.runtime.mutableStateOf<String?>(null)
 
     private fun publishShortcuts() {
@@ -133,6 +133,8 @@ class MainActivity : ComponentActivity() {
                     "showdown" -> state.push(Screen.Showdown)
                     "starcatch" -> state.push(Screen.StarCatch)
                     "advent" -> state.push(Screen.Advent)
+                    "journey" -> state.push(Screen.Journey)
+                    "plan" -> state.push(Screen.Plan)
                 }
                 shortcut.value = null
             }
@@ -152,7 +154,7 @@ fun App(state: AppState, app: GameLibraryApp) {
     LaunchedEffect(Unit) { startupWork(state, app) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeWork(state, app) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        state.scope.launch { com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.BingoWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.PetWidget.refresh(app) }
+        state.scope.launch { com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.BingoWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.PetWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.TodayWidget.refresh(app) }
         com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
     }
     AppTheme(state.palette, state.calm) {
