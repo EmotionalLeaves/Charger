@@ -145,9 +145,11 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
 
         Glass {
             SectionTitle("🎨 Theme")
-            Text("New colours unlock as you level up. You're level $level.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("New colours unlock as you level up. You're level $level." +
+                if (state.artTheme == null) " Any game's page can lend the app its colours too (🎨 Theme from this game)." else "", color = Muted, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val month = java.time.LocalDate.now().monthValue
+                com.emotionalleaves.gamelibrary.ui.ArtThemeSwatch(state)
                 THEMES.filter { it.month == 0 || it.month == month || state.themeName == it.name }.forEach { t ->
                     val open = level >= t.level
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pressable {
