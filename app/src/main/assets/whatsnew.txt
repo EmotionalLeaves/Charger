@@ -1,7 +1,2 @@
-2.32.0
-⚡ A performance pass aimed at the lag you mentioned:
-• Tilting the phone no longer redraws every card and panel on screen many times a second (the biggest cause of stutter). Cards you open, packs and the hero still lean with your phone.
-• The nebula background is about 3× cheaper: drawn at a third of the resolution with simpler clouds, updated a bit less often, and no longer reacting to tilt.
-• The binder grid, trophy grid and game tiles stand still instead of each running its own animation; open a card to see it shine.
-• Library search runs off the main thread, the library map caches its lines (sparks only on main branches), the world map stops rebuilding towns and fog every frame, and bursts of background updates are merged into one refresh.
-🎡 The wheel also leans gently toward games you feel good after.
+2.32.1
+⚡ More smoothness: the level halo, light rays and celebration glows now just turn a pre-drawn layer instead of redrawing each frame; the trailer player is created a moment after Today appears (no hitch when it opens); the Play calendar uses one tap handler instead of 112; rerolling the pick and mood chips no longer touch the database on the main thread.

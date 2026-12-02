@@ -195,7 +195,7 @@ fun TodayScreen(state: AppState) {
                 IconButton({ repo.db.set("simple_mode", !simple); repo.bump(); if (!simple) state.toast("Low-energy mode: just one thing. Tap 🧘 again for everything.") }) {
                     Icon(Icons.Rounded.SelfImprovement, "Low-energy mode", tint = if (simple) p.accent2 else Muted)
                 }
-                TextButton({ reroll++; repo.db.set("reroll", reroll) }) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
+                TextButton({ reroll++; val r = reroll; state.scope.launch(Dispatchers.IO) { repo.db.set("reroll", r) } }) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
             }
         }
         if (state.cloudMode.isNotEmpty()) item("cloud") {
@@ -212,7 +212,7 @@ fun TodayScreen(state: AppState) {
         item("moods") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Logic.MOODS.forEach { (k, label) ->
-                    Chip(label, mood == k) { mood = if (mood == k) null else k; repo.db.set("last_mood", mood ?: "") }
+                    Chip(label, mood == k) { mood = if (mood == k) null else k; val m = mood ?: ""; state.scope.launch(Dispatchers.IO) { repo.db.set("last_mood", m) } }
                 }
             }
         }

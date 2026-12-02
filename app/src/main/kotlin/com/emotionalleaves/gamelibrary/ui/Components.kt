@@ -299,9 +299,12 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, packs: Int, onC
                 if (!LocalCalm.current) {
                 val spin = rememberInfiniteTransition(label = "halo")
                 val ang by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "ang")
-                Canvas(Modifier.size(86.dp)) {
-                    rotate(ang) { drawCircle(Brush.sweepGradient(listOf(Color.Transparent, p.accent2.copy(alpha = 0.55f), Color.Transparent, Gold.copy(alpha = 0.45f), Color.Transparent)), size.minDimension / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx())) }
-                }
+                // Drawn once; only the layer turns (no redraw per frame).
+                Spacer(Modifier.size(86.dp).graphicsLayer { rotationZ = ang }.drawWithCache {
+                    val b = Brush.sweepGradient(listOf(Color.Transparent, p.accent2.copy(alpha = 0.55f), Color.Transparent, Gold.copy(alpha = 0.45f), Color.Transparent))
+                    val st = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx())
+                    onDrawBehind { drawCircle(b, size.minDimension / 2, style = st) }
+                })
                 }
                 LevelRing(lvl.frac, 70.dp) { Avatar(avatar, 56.dp) }
             }

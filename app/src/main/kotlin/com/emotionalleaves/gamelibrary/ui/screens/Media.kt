@@ -76,37 +76,40 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
     if (LocalCalm.current) return
     var ready by remember(url) { mutableStateOf(false) }
     var muted by remember { mutableStateOf(true) }
-    val player = remember(url) {
-        ExoPlayer.Builder(ctx).build().apply {
+    // The player is made a moment after the screen appears (building it while the screen is laid out caused a hitch).
+    var player by remember(url) { mutableStateOf<ExoPlayer?>(null) }
+    LaunchedEffect(url) {
+        delay(900)
+        player = ExoPlayer.Builder(ctx).build().apply {
             // No audio focus while muted, so a silent trailer never pauses your music or podcast.
             setAudioAttributes(TRAILER_AUDIO, false)
             setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f; playWhenReady = true
             addListener(object : Player.Listener { override fun onRenderedFirstFrame() { ready = true } })
+            prepare()
         }
     }
-    LaunchedEffect(url) { delay(900); player.prepare() }
-    DisposableEffect(url) { onDispose { player.release() } }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { player.pause() }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { player.play() }
+    DisposableEffect(url) { onDispose { player?.release(); player = null } }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { player?.pause() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { player?.play() }
+    val pl = player
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (ready) 1f else 0f, tween(900), label = "trailer")
     Box(modifier) {
         // A TextureView always exists (so frames have somewhere to go) and fades in once the first one is drawn.
         AndroidView(factory = { c ->
             android.view.TextureView(c).also { tv ->
                 tv.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                player.setVideoTextureView(tv)
             }
-        }, update = { tv -> player.setVideoTextureView(tv) }, modifier = Modifier.fillMaxSize().graphicsLayer {
+        }, update = { tv -> pl?.setVideoTextureView(tv) }, modifier = Modifier.fillMaxSize().graphicsLayer {
             this.alpha = alpha
             // Crop-to-fill: scale the 16:9 video up to cover the box.
-            val vs = player.videoSize
+            val vs = pl?.videoSize ?: return@graphicsLayer
             if (vs.width > 0 && vs.height > 0 && size.width > 0 && size.height > 0) {
                 val videoAspect = vs.width.toFloat() / vs.height; val boxAspect = size.width / size.height
                 if (videoAspect > boxAspect) { scaleX = videoAspect / boxAspect } else { scaleY = boxAspect / videoAspect }
             }
         })
         if (ready) Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(40.dp).clip(CircleShape).background(Color(0x99000000))
-            .pressable { muted = !muted; player.volume = if (muted) 0f else 1f; player.setAudioAttributes(TRAILER_AUDIO, !muted) }, contentAlignment = Alignment.Center) {
+            .pressable { muted = !muted; pl?.volume = if (muted) 0f else 1f; pl?.setAudioAttributes(TRAILER_AUDIO, !muted) }, contentAlignment = Alignment.Center) {
             Text(if (muted) "🔇" else "🔊", fontSize = 18.sp)
         }
     }

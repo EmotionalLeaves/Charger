@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.32.1
+- Even smoother
+- ⚡ More smoothness: the level halo, light rays and celebration glows now just turn a pre-drawn layer instead of redrawing each frame; the trailer player is created a moment after Today appears (no hitch when it opens); the Play calendar uses one tap handler instead of 112; rerolling the pick and mood chips no longer touch the database on the main thread.
+
 ## 2.32.0
 - Smoother everywhere
 - ⚡ A performance pass aimed at the lag you mentioned:

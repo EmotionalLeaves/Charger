@@ -284,7 +284,8 @@ fun LightRays(color: Color, modifier: Modifier = Modifier, rays: Int = 14, inten
     val rot by t.animateFloat(0f, 360f, infiniteRepeatable(tween(24000, easing = LinearEasing)), label = "rot")
     val pulse by t.animateFloat(0.75f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "pulse")
     // Wedges and gradients are built once per size; each frame only rotates and fades them.
-    androidx.compose.foundation.layout.Spacer(modifier.drawWithCache {
+    // Built once per size; each frame the layer just turns and fades (no redraw).
+    androidx.compose.foundation.layout.Spacer(modifier.graphicsLayer { rotationZ = rot; alpha = pulse }.drawWithCache {
         val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
         val r = size.maxDimension * 0.75f
         val sweep = 360f / rays / 2
@@ -300,8 +301,8 @@ fun LightRays(color: Color, modifier: Modifier = Modifier, rays: Int = 14, inten
         val rayBrush = Brush.radialGradient(listOf(color.copy(alpha = 0.55f * intensity), Color.Transparent), c, r)
         val core = Brush.radialGradient(listOf(color.copy(alpha = 0.7f * intensity), Color.Transparent), c, r * 0.45f)
         onDrawBehind {
-            rotate(rot, c) { drawPath(wedges, rayBrush, alpha = pulse) }
-            drawCircle(core, r * 0.45f, c, alpha = pulse)
+            drawPath(wedges, rayBrush)
+            drawCircle(core, r * 0.45f, c)
         }
     })
 }

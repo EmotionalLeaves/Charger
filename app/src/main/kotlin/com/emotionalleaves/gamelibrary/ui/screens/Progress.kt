@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.emotionalleaves.gamelibrary.ui.recordInto
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.border
@@ -268,7 +270,16 @@ private fun PlayCalendar(state: AppState) {
     Glass {
         SectionTitle("Play calendar") { Text(Logic.fmtHours(total), color = Gold, style = MaterialTheme.typography.labelLarge) }
         if (total == 0) { Text("Fills in from Steam as you play (in or out of the app).", color = Muted); return@Glass }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        // One tap handler for the whole grid (instead of 112 separate ones): the cell is worked out from where you tapped.
+        Row(Modifier.fillMaxWidth().pointerInput(m) {
+            detectTapGestures { pos ->
+                val w = (pos.x / size.width * weeks).toInt().coerceIn(0, weeks - 1)
+                val d = (pos.y / size.height * 7).toInt().coerceIn(0, 6)
+                val day = firstMonday.plusWeeks(w.toLong()).plusDays(d.toLong())
+                if (!day.isAfter(today)) state.toast("${day.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))}: " +
+                    ((m[day] ?: 0).let { if (it > 0) Logic.fmtHours(it) else "no play, and that's fine" }))
+            }
+        }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             for (w in 0 until weeks) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     for (d in 0 until 7) {
@@ -276,11 +287,7 @@ private fun PlayCalendar(state: AppState) {
                         val min = m[day] ?: 0
                         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(3.dp))
                             .background(if (day.isAfter(today)) Color.Transparent else shades[level(min)])
-                            .then(if (day == today) Modifier.border(1.dp, TextMain, RoundedCornerShape(3.dp)) else Modifier)
-                            .pressable {
-                                if (!day.isAfter(today)) state.toast("${day.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))}: " +
-                                    if (min > 0) Logic.fmtHours(min) else "no play, and that's fine")
-                            })
+                            .then(if (day == today) Modifier.border(1.dp, TextMain, RoundedCornerShape(3.dp)) else Modifier))
                     }
                 }
             }
