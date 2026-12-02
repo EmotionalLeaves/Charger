@@ -80,6 +80,9 @@ import com.emotionalleaves.gamelibrary.ui.Screen
 import com.emotionalleaves.gamelibrary.ui.SoftButton
 import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.XpBar
+import com.emotionalleaves.gamelibrary.ui.holoFoil
+import com.emotionalleaves.gamelibrary.ui.LightRays
+import com.emotionalleaves.gamelibrary.ui.LocalTilt
 import com.emotionalleaves.gamelibrary.ui.pressable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -102,11 +105,14 @@ fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, 
     val rarity = Cards.rarity(g)
     val rc = Color(rarity.color)
     val shiny = foil || rarity == Cards.Rarity.LEGENDARY
-    val t = rememberInfiniteTransition(label = "holo")
-    val phase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "ph")
     val shape = RoundedCornerShape(width * 0.08f)
+    val phoneTilt = LocalTilt.current
     Box(
-        modifier.width(width).aspectRatio(0.69f).shadow(if (shiny) 22.dp else 10.dp, shape, ambientColor = rc, spotColor = rc).clip(shape)
+        modifier.graphicsLayer {
+            // Every card leans with your phone, like holding a real one under a light.
+            val t = phoneTilt.value
+            rotationY = t.x * 10f; rotationX = -t.y * 8f; cameraDistance = 16f * density
+        }.width(width).aspectRatio(0.69f).shadow(if (shiny) 22.dp else 10.dp, shape, ambientColor = rc, spotColor = rc).clip(shape)
             .background(Brush.verticalGradient(listOf(rc.copy(alpha = 0.95f), Color(0xFF15112F), rc.copy(alpha = 0.8f))))
             .padding(width * 0.035f),
     ) {
@@ -133,7 +139,7 @@ fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, 
         }
         if (copies > 1) Text("×$copies", color = Color.White, fontSize = (width.value * 0.07f).sp, style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.BottomStart).offset(width * 0.02f).clip(RoundedCornerShape(6.dp)).background(Color(0xCC000000)).padding(horizontal = 5.dp))
-        Box(Modifier.fillMaxSize().holo(shiny, phase, tilt.x * 0.002f))
+        Box(Modifier.fillMaxSize().holoFoil(shiny, Offset(tilt.x / 250f, tilt.y / 250f)))
     }
 }
 
@@ -167,61 +173,112 @@ fun PacksScreen(state: AppState) {
     val wiggle = rememberInfiniteTransition(label = "wiggle")
     val wob by wiggle.animateFloat(-3f, 3f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "w")
     val tear = remember { Animatable(1f) }
+    val charge = remember { Animatable(0f) }
+    val shake = remember { Animatable(0f) }
+    val flash = remember { Animatable(0f) }
+    var flashColor by remember { mutableStateOf(Color.White) }
+    val tilt = LocalTilt.current
+    // The rays behind the reveal take the colour of the best card you've flipped so far.
+    val best = pulls.filterIndexed { i, _ -> i in flipped }.maxByOrNull { it.rarity.ordinal }
+    val rayColor = best?.let { Color(it.rarity.color) } ?: Gold
+    val rayPower by animateFloatAsState(when {
+        stage != PackStage.REVEAL -> 0.45f
+        best == null -> 0.25f
+        best.rarity == Cards.Rarity.LEGENDARY -> 1.3f
+        best.rarity == Cards.Rarity.EPIC -> 1f
+        best.rarity == Cards.Rarity.RARE -> 0.7f
+        else -> 0.35f
+    }, tween(600), label = "rays")
 
-    Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "Card packs") { Text("🃏 $packs", color = TextMain, modifier = Modifier.padding(end = 16.dp)) }
-        Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
-            when (stage) {
-                PackStage.SEALED, PackStage.TEARING -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                    if (packs <= 0 && stage == PackStage.SEALED) {
-                        Text("No packs right now", style = MaterialTheme.typography.headlineSmall, color = TextMain)
-                        Text("You earn one for every finished session, every new game you try, each level-up and each trophy.", color = Muted, textAlign = TextAlign.Center)
-                        PrimaryButton("See your binder", Modifier.fillMaxWidth()) { state.pop(); state.push(Screen.Binder) }
-                    } else {
-                        SealedPack(Modifier.graphicsLayer { rotationZ = if (stage == PackStage.SEALED) wob else 0f; scaleX = tear.value; scaleY = tear.value; alpha = (2.2f - tear.value).coerceIn(0f, 1f) }
-                            .pressable {
+    suspend fun quake(power: Float) {
+        shake.snapTo(power)
+        shake.animateTo(0f, tween(450, easing = LinearEasing))
+    }
+
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        val k = shake.value
+        translationX = k * 18f * kotlin.math.sin(System.nanoTime() / 1.6e7).toFloat()
+        translationY = k * 12f * kotlin.math.cos(System.nanoTime() / 1.3e7).toFloat()
+    }) {
+        LightRays(rayColor, Modifier.fillMaxSize(), intensity = rayPower)
+        Column(Modifier.fillMaxSize()) {
+            ScreenBar(state, "Card packs") { Text("🃏 $packs", color = TextMain, modifier = Modifier.padding(end = 16.dp)) }
+            Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                when (stage) {
+                    PackStage.SEALED, PackStage.TEARING -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                        if (packs <= 0 && stage == PackStage.SEALED) {
+                            Text("No packs right now", style = MaterialTheme.typography.headlineSmall, color = TextMain)
+                            Text("You earn one for every finished session, every new game you try, each level-up and each trophy.", color = Muted, textAlign = TextAlign.Center)
+                            PrimaryButton("See your binder", Modifier.fillMaxWidth()) { state.pop(); state.push(Screen.Binder) }
+                        } else {
+                            SealedPack(Modifier.graphicsLayer {
+                                val c = charge.value
+                                rotationZ = if (stage == PackStage.SEALED) wob else c * 6f * kotlin.math.sin(System.nanoTime() / 2.5e7).toFloat()
+                                rotationY = tilt.value.x * 18f; rotationX = -tilt.value.y * 12f; cameraDistance = 14f * density
+                                scaleX = tear.value + c * 0.12f; scaleY = tear.value + c * 0.12f; alpha = (2.2f - tear.value).coerceIn(0f, 1f)
+                            }.pressable {
                                 if (stage != PackStage.SEALED) return@pressable
                                 state.scope.launch {
                                     val res = withContext(Dispatchers.IO) { repo.openPack() } ?: return@launch
                                     stage = PackStage.TEARING
+                                    // Charge up: three rising rumbles, then it bursts.
+                                    for (k in 1..3) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); state.sfx.play("tick", 0.3f + k * 0.15f)
+                                        charge.animateTo(k / 3f, tween(220))
+                                    }
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.sfx.play("claim")
-                                    tear.animateTo(1.25f, tween(350)); tear.animateTo(2.2f, tween(250))
+                                    val top = res.first.maxOf { it.rarity }
+                                    flashColor = if (top >= Cards.Rarity.EPIC) Color(top.color) else Color.White
+                                    launch { flash.snapTo(1f); flash.animateTo(0f, tween(650)) }
+                                    launch { quake(if (top >= Cards.Rarity.EPIC) 1f else 0.6f) }
+                                    state.confetti.burst(if (top >= Cards.Rarity.EPIC) 90 else 40)
+                                    tear.animateTo(1.35f, tween(160)); tear.animateTo(2.2f, tween(200))
                                     pulls = res.first; fresh = res.second; flipped.clear()
                                     stage = PackStage.REVEAL
-                                    tear.snapTo(1f)
+                                    tear.snapTo(1f); charge.snapTo(0f)
                                     state.record("pack")
                                 }
                             })
-                        Text("Tap the pack to rip it open", color = Muted)
+                            Text(if (stage == PackStage.TEARING) "…" else "Tap the pack to rip it open", color = Muted)
+                        }
                     }
-                }
-                PackStage.REVEAL -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Text(if (flipped.size < pulls.size) "Tap each card to flip it" else "Added to your binder!", color = if (flipped.size < pulls.size) Muted else Gold,
-                        style = MaterialTheme.typography.titleMedium)
-                    val rows = pulls.withIndex().chunked(3)
-                    rows.forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { (i, pull) ->
-                                FlipCard(pull, i in flipped, pull.game.appid in fresh, delayMs = i * 90) {
-                                    if (i !in flipped) {
-                                        flipped += i
-                                        val big = pull.rarity >= Cards.Rarity.EPIC || pull.foil
-                                        state.sfx.play(if (big) "levelup" else "tick", if (big) 0.5f else 0.6f)
-                                        haptic.performHapticFeedback(if (big) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
-                                        if (big) state.confetti.burst(if (pull.rarity == Cards.Rarity.LEGENDARY) 120 else 60)
+                    PackStage.REVEAL -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Text(when {
+                            flipped.size < pulls.size -> "Tap each card to flip it"
+                            best?.rarity == Cards.Rarity.LEGENDARY -> "✨ LEGENDARY PULL ✨"
+                            else -> "Added to your binder!"
+                        }, color = if (flipped.size < pulls.size) Muted else Gold, style = MaterialTheme.typography.titleMedium)
+                        val rows = pulls.withIndex().chunked(3)
+                        rows.forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { (i, pull) ->
+                                    FlipCard(pull, i in flipped, pull.game.appid in fresh, delayMs = i * 90) {
+                                        if (i !in flipped) {
+                                            flipped += i
+                                            val big = pull.rarity >= Cards.Rarity.EPIC || pull.foil
+                                            state.sfx.play(if (big) "levelup" else "tick", if (big) 0.5f else 0.6f)
+                                            haptic.performHapticFeedback(if (big) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+                                            if (big) {
+                                                state.confetti.burst(if (pull.rarity == Cards.Rarity.LEGENDARY) 140 else 60)
+                                                flashColor = Color(pull.rarity.color)
+                                                state.scope.launch { flash.snapTo(if (pull.rarity == Cards.Rarity.LEGENDARY) 0.85f else 0.5f); flash.animateTo(0f, tween(700)) }
+                                                state.scope.launch { quake(if (pull.rarity == Cards.Rarity.LEGENDARY) 1.2f else 0.5f) }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    if (flipped.size < pulls.size) SoftButton("Flip all", Modifier.fillMaxWidth()) { pulls.indices.forEach { if (it !in flipped) flipped += it }; state.confetti.burst(50) }
-                    else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (repo.progress.packsAvailable() > 0) PrimaryButton("Open another", Modifier.weight(1f)) { stage = PackStage.SEALED }
-                        SoftButton("Binder", Modifier.weight(1f)) { state.pop(); state.push(Screen.Binder) }
+                        if (flipped.size < pulls.size) SoftButton("Flip all", Modifier.fillMaxWidth()) { pulls.indices.forEach { if (it !in flipped) flipped += it }; state.confetti.burst(50) }
+                        else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (repo.progress.packsAvailable() > 0) PrimaryButton("Open another", Modifier.weight(1f)) { stage = PackStage.SEALED }
+                            SoftButton("Binder", Modifier.weight(1f)) { state.pop(); state.push(Screen.Binder) }
+                        }
                     }
                 }
             }
         }
+        if (flash.value > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = flash.value }.background(Brush.radialGradient(listOf(Color.White, flashColor, flashColor.copy(alpha = 0.6f)))))
     }
 }
 

@@ -113,7 +113,7 @@ fun App(state: AppState, app: GameLibraryApp) {
     AppTheme(state.palette) {
         BackHandler(enabled = state.stack.isNotEmpty() || state.tab != 0) { if (!state.pop()) state.tab = 0 }
         Box(Modifier.fillMaxSize()) {
-            Aurora()
+            com.emotionalleaves.gamelibrary.ui.Nebula()
             val top = state.stack.lastOrNull()
             val needsSetup = !state.repo.hasAccount && top != Screen.Setup
             AnimatedContent(

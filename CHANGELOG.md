@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.0
+- Holographic cards, cinematic packs, living sky
+- 🌈 Real holographic foil: Legendary and foil cards shimmer with a rainbow, glitter and a glare that follow you as you tilt your phone. Every card leans with your phone too.
+- 💥 Pack openings got cinematic: the pack charges up and rumbles, bursts with a flash and a screen shake, and light rays glow behind your cards in the colour of your best pull.
+- 🌌 The background is now a slowly swirling nebula with twinkling stars (Android 13+).
+
 ## 2.4.0
 - Swipe to sort your backlog
 - 🃏 Sort your backlog like cards: Library → Sort your backlog. Swipe right if you want to play it (goes to Up next), left if it's not for you, up for later. 10 cards a round, with undo.

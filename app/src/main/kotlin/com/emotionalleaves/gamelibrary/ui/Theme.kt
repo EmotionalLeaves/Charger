@@ -64,7 +64,7 @@ fun AppTheme(p: Palette, content: @Composable () -> Unit) {
         surfaceVariant = p.card, onSurface = TextMain, onSurfaceVariant = Muted, outline = p.line,
         surfaceContainer = p.surface, surfaceContainerHigh = p.card, surfaceContainerHighest = p.cardHi,
     )
-    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides p) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides p, LocalTilt provides rememberTilt()) {
         MaterialTheme(colorScheme = scheme, typography = AppType, content = content)
     }
 }
