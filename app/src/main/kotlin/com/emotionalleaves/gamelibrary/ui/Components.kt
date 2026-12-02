@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -78,6 +79,7 @@ import kotlin.random.Random
 fun Glass(modifier: Modifier = Modifier, glow: Color? = null, onClick: (() -> Unit)? = null, padding: Dp = 16.dp,
           color: Color? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
+    val tilt = LocalTilt.current
     val shape = RoundedCornerShape(22.dp)
     Column(
         modifier
@@ -85,6 +87,14 @@ fun Glass(modifier: Modifier = Modifier, glow: Color? = null, onClick: (() -> Un
             .clip(shape)
             .background(color ?: p.card.copy(alpha = 0.78f))
             .border(1.dp, (glow ?: p.line).copy(alpha = if (glow != null) 0.7f else 0.45f), shape)
+            .drawWithContent {
+                drawContent()
+                // A thin bright rim where the "light" hits the card; it slides round as you tilt the phone.
+                val t = tilt.value
+                val lx = size.width * (0.5f - t.x * 0.8f); val ly = -size.height * 0.2f - t.y * size.height * 0.6f
+                drawRoundRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.38f), Color.Transparent), Offset(lx, ly), size.maxDimension * 0.7f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+            }
             .then(if (onClick != null) Modifier.pressable(onClick) else Modifier)
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -110,13 +120,30 @@ private fun Modifier.composedPress(onClick: () -> Unit): Modifier = composed {
     this.scale(s).clickable(source, null) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
 }
 
+/** A diagonal shine that sweeps across every few seconds, like light catching glossy plastic. */
+@Composable
+fun Modifier.sheen(periodMs: Int = 3400, strength: Float = 0.28f): Modifier {
+    val t = rememberInfiniteTransition(label = "sheen")
+    val ph by t.animateFloat(0f, 1f, infiniteRepeatable(tween(periodMs, easing = LinearEasing)), label = "ph")
+    return this.drawWithContent {
+        drawContent()
+        val k = ph / 0.45f   // the shine crosses in the first ~45% of the cycle, then rests
+        if (k < 1f) {
+            val w = size.width
+            val x = -w * 0.4f + k * w * 1.8f
+            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = strength), Color.Transparent),
+                start = Offset(x, 0f), end = Offset(x + size.height * 1.6f, size.height)))
+        }
+    }
+}
+
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(28.dp)
     Row(
         modifier.height(56.dp).shadow(16.dp, shape, ambientColor = p.accent, spotColor = p.accent).clip(shape)
-            .background(Brush.horizontalGradient(listOf(p.accent, p.accentDeep))).alpha(if (enabled) 1f else 0.5f)
+            .background(Brush.horizontalGradient(listOf(p.accent, p.accentDeep))).then(if (enabled) Modifier.sheen() else Modifier).alpha(if (enabled) 1f else 0.5f)
             .then(if (enabled) Modifier.pressable(onClick) else Modifier).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -164,7 +191,7 @@ fun XpBar(frac: Float, modifier: Modifier = Modifier, height: Dp = 10.dp, animat
     val f by animateFloatAsState(frac.coerceIn(0f, 1f), tween(if (animate) 900 else 0, easing = FastOutSlowInEasing), label = "xp")
     Box(modifier.height(height).clip(RoundedCornerShape(height / 2)).background(Soft.copy(alpha = 0.18f))) {
         Box(Modifier.fillMaxWidth(f).height(height).clip(RoundedCornerShape(height / 2))
-            .background(Brush.horizontalGradient(listOf(p.accent, p.accent2))))
+            .background(Brush.horizontalGradient(listOf(p.accent, p.accent2))).sheen(2600, 0.45f))
     }
 }
 
