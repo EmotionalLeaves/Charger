@@ -134,7 +134,9 @@ fun LibraryScreen(state: AppState) {
     val games = remember(allGames, state.cloudMode, state.gfn, state.boost) { state.cloudFilter(allGames) }
     var query by rememberSaveable { mutableStateOf("") }
     // Searched off the main thread (big libraries made typing stutter).
-    val searchHits by rememberIO(games to query, emptyList<GameView>()) { if (query.isBlank()) emptyList() else Logic.search(games, query, 120) }
+    val searched by rememberIO(games to query, "" to emptyList<GameView>()) { query to (if (query.isBlank()) emptyList() else Logic.search(games, query, 120)) }
+    val searchDone = searched.first == query
+    val searchHits = if (searchDone) searched.second else emptyList()
     var view by rememberSaveable { mutableStateOf(state.repo.db.str("library_view", "shelf").ifEmpty { "shelf" }) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -166,7 +168,7 @@ fun LibraryScreen(state: AppState) {
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             when {
-                query.isNotBlank() -> GameGrid(state, searchHits, "Nothing called \"$query\". Try fewer letters.")
+                query.isNotBlank() -> GameGrid(state, searchHits, if (searchDone) "Nothing called \"$query\". Try fewer letters." else "Searching…")
                 games.isEmpty() && state.cloudMode.isNotEmpty() -> Text("None of your games are on that service's list yet (lists refresh weekly).", color = Muted, modifier = Modifier.padding(20.dp))
                 games.isEmpty() -> Text("Your games will show up here after the first sync.", color = Muted, modifier = Modifier.padding(20.dp))
                 view == "map" -> MapView(state, games)

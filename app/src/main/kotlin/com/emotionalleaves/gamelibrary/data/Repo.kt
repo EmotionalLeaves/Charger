@@ -558,6 +558,10 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     /** One achievement at a time to aim for. Setting the one that's already set clears it. Returns true if it's now the target. */
     fun clearTarget() { db.remove("ach_target"); bump() }
 
+    /** Sets a target only if there isn't one already (a double tap must never clear it). */
+    @Synchronized
+    fun setTargetIfNone(appid: Int, a: Achievement) { if (target() == null) toggleTarget(appid, a) }
+
     fun toggleTarget(appid: Int, a: Achievement): Boolean {
         if (target()?.let { it.appid == appid && it.api == a.api } == true) { db.remove("ach_target"); bump(); return false }
         db.setJson("ach_target", JsonObject(mapOf("appid" to JsonPrimitive(appid), "api" to JsonPrimitive(a.api), "name" to JsonPrimitive(a.name),
@@ -941,8 +945,10 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     @Synchronized
     fun tradeShardsForPack(): Boolean {
         if (shards() < SHARDS_PER_PACK) return false
-        db.set("shards_spent", db.int("shards_spent") + SHARDS_PER_PACK)
-        progress.grantPacks(1, "trade:${System.nanoTime()}")
+        db.tx {   // both or neither
+            db.set("shards_spent", db.int("shards_spent") + SHARDS_PER_PACK)
+            db.set("packs_available", progress.packsAvailable() + 1)
+        }
         bump(); return true
     }
 

@@ -78,12 +78,15 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
     var muted by remember { mutableStateOf(true) }
     // The player is made a moment after the screen appears (building it while the screen is laid out caused a hitch).
     var player by remember(url) { mutableStateOf<ExoPlayer?>(null) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(url) {
         delay(900)
+        // If you left the app during that pause, it starts paused (and plays when you're back).
+        val started = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         player = ExoPlayer.Builder(ctx).build().apply {
             // No audio focus while muted, so a silent trailer never pauses your music or podcast.
             setAudioAttributes(TRAILER_AUDIO, false)
-            setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f; playWhenReady = true
+            setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f; playWhenReady = started
             addListener(object : Player.Listener { override fun onRenderedFirstFrame() { ready = true } })
             prepare()
         }

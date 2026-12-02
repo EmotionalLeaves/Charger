@@ -334,7 +334,7 @@ private fun PickView(state: AppState, g: GameView, landed: Boolean, minutes: Int
         val enter = remember { Animatable(0f) }
         LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 120f)) }
         Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
-            com.emotionalleaves.gamelibrary.ui.LightRays(color, Modifier.fillMaxSize().graphicsLayer { alpha = enter.value; scaleX = 1.4f; scaleY = 1.4f }, intensity = 0.9f)
+            com.emotionalleaves.gamelibrary.ui.LightRays(color, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = enter.value; scaleX = 1.4f; scaleY = 1.4f }, intensity = 0.9f)
             Box(Modifier.graphicsLayer {
                 rotationY = (1f - enter.value) * 540f; scaleX = 0.3f + 0.7f * enter.value; scaleY = 0.3f + 0.7f * enter.value
                 translationY = (1f - enter.value) * 200f; cameraDistance = 14f * density
@@ -454,7 +454,7 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 180f)) }
     Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
-        com.emotionalleaves.gamelibrary.ui.LightRays(Gold, Modifier.fillMaxSize().graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); scaleX = 1.4f; scaleY = 1.4f }, intensity = 0.8f)
+        com.emotionalleaves.gamelibrary.ui.LightRays(Gold, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = enter.value.coerceIn(0f, 1f); scaleX = 1.4f; scaleY = 1.4f }, intensity = 0.8f)
         Box(Modifier.graphicsLayer { scaleX = enter.value; scaleY = enter.value; rotationZ = (1f - enter.value) * -25f }) { GameCard(g, width = 150.dp) }
     }
     Text(when (cardNew) { true -> "New card for your binder!"; false -> "+1 copy of this card"; null -> "" }, color = Gold, style = MaterialTheme.typography.labelLarge)

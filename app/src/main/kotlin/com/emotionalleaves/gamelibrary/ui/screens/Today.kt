@@ -240,7 +240,7 @@ fun TodayScreen(state: AppState) {
                         }
                     }
                     SoftButton("Make it my target", Modifier.fillMaxWidth()) {
-                        state.scope.launch(Dispatchers.IO) { repo.toggleTarget(w.game.appid, w.ach) }
+                        state.scope.launch(Dispatchers.IO) { repo.setTargetIfNone(w.game.appid, w.ach) }
                         state.toast("🎯 Target set. It's at the top of Today now.")
                     }
                 }

@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.drawWithCache
@@ -77,10 +78,10 @@ fun rememberTilt(enabled: Boolean = true): State<Offset> {
         // Only while the app is on screen.
         val owner = (ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle
         val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
-            if (ev == androidx.lifecycle.Lifecycle.Event.ON_START && sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_START && sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
             if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP) sm?.unregisterListener(listener)
         }
-        if (owner != null) owner.addObserver(obs) else if (sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        if (owner != null) owner.addObserver(obs) else if (sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
         onDispose { owner?.removeObserver(obs); sm?.unregisterListener(listener) }
     }
     return state
@@ -259,7 +260,7 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     }
     // Drawn at half resolution and scaled up: a quarter of the pixels to shade, and the soft clouds look the same.
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
-    Canvas(Modifier.requiredSize(maxWidth / 3, maxHeight / 3).align(androidx.compose.ui.Alignment.TopStart).graphicsLayer {
+    Canvas(Modifier.requiredSize(maxWidth / 3 + 1.dp, maxHeight / 3 + 1.dp).align(androidx.compose.ui.Alignment.TopStart).graphicsLayer {
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f); scaleX = 3f; scaleY = 3f
         // Offscreen: rendered into its own half-size buffer, then scaled. Without this the scale is applied while
         // drawing and the shader still runs for every screen pixel.
@@ -285,7 +286,8 @@ fun LightRays(color: Color, modifier: Modifier = Modifier, rays: Int = 14, inten
     val pulse by t.animateFloat(0.75f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "pulse")
     // Wedges and gradients are built once per size; each frame only rotates and fades them.
     // Built once per size; each frame the layer just turns and fades (no redraw).
-    androidx.compose.foundation.layout.Spacer(modifier.graphicsLayer { rotationZ = rot; alpha = pulse }.drawWithCache {
+    // ModulateAlpha: fading without an offscreen buffer, so rays reaching past the edges aren't clipped to a turning square.
+    androidx.compose.foundation.layout.Spacer(modifier.graphicsLayer { rotationZ = rot; alpha = pulse; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }.drawWithCache {
         val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
         val r = size.maxDimension * 0.75f
         val sweep = 360f / rays / 2

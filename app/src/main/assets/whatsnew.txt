@@ -1,2 +1,4 @@
-2.33.2
-🎯 No achievement target yet? 'More for today' suggests one: the easiest achievement you're missing (that most players have), with a one-tap 'Make it my target'.
+2.33.3
+✨ Light rays behind celebrations, packs and cards are no longer clipped into a turning square.
+📱 Cards lean with your phone smoothly again (still without the constant redraws), and the trailer never starts playing if you leave the app right as it loads.
+🎯 Double-tapping 'Make it my target' can't clear it again. Trading shards for a pack is all-or-nothing. Library search shows 'Searching…' instead of flashing 'Nothing called…'.

@@ -506,7 +506,7 @@ private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onCl
     val shot = androidx.compose.ui.graphics.rememberGraphicsLayer()
     Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            LightRays(rc, Modifier.size(560.dp).graphicsLayer { alpha = enter.value }, intensity = 0.35f + rarity.ordinal * 0.18f)
+            LightRays(rc, Modifier.size(560.dp).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = enter.value }, intensity = 0.35f + rarity.ordinal * 0.18f)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.graphicsLayer {
                     rotationX = rx.coerceIn(-18f, 18f); rotationY = ry.coerceIn(-18f, 18f) + flip + (1f - enter.value) * 90f

@@ -93,7 +93,7 @@ fun CelebrationHost(state: AppState) {
         LaunchedEffect(c) { pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 300f)) }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         // God-rays behind every celebration, in its colour.
-        LightRays(glow, Modifier.size(560.dp).graphicsLayer { alpha = ((pop.value - 0.6f) / 0.4f).coerceIn(0f, 1f) }, intensity = if (c is Celebration.Message) 0.5f else 1f)
+        LightRays(glow, Modifier.size(560.dp).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = ((pop.value - 0.6f) / 0.4f).coerceIn(0f, 1f) }, intensity = if (c is Celebration.Message) 0.5f else 1f)
         Column(
             Modifier.padding(horizontal = 28.dp).widthIn(max = 380.dp).scale(pop.value).shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = p.accent, spotColor = p.accent)
                 .clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
