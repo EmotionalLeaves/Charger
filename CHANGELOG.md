@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.53.2
+- Smoother scrolling
+- Card grids in your binder draw lighter shadows, so scrolling through lots of cards is smoother.
+- On Today, the pick's art holds still while its trailer plays behind it, instead of animating twice.
+
 ## 2.53.1
 - Snappier Today
 - Today does far less work each time something changes: the XP total is shared between cards, the achievement idea is only worked out when your library changes, and update downloads no longer rebuild the whole screen.

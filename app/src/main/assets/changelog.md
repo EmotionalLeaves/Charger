@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.53.2
+- Smoother scrolling
+- Card grids in your binder draw lighter shadows, so scrolling through lots of cards is smoother.
+- On Today, the pick's art holds still while its trailer plays behind it, instead of animating twice.
+
 ## 2.53.1
 - Snappier Today
 - Today does far less work each time something changes: the XP total is shared between cards, the achievement idea is only worked out when your library changes, and update downloads no longer rebuild the whole screen.
@@ -60,9 +65,3 @@
 ## 2.47.0
 - Choose Today's cards
 - New in Settings: 🧩 Choose Today's cards. Turn off any card you don't want on Today (daily draw, quests, bingo, advent, friends, shopping suggestions…) for a calmer screen. Your pick for today always stays.
-
-## 2.46.0
-- Game page glow-up
-- Game pages feel more cinematic: the art drifts and fades as you scroll, and Steam, Store, Collection and Up next are now one calm row of round buttons under the big Play button.
-- New 🧭 Your story with it: a little timeline of when the game joined your library, when you first played it, your biggest stretch, and your session notes.
-- An achievements ring now sits right in the stats at the top.
