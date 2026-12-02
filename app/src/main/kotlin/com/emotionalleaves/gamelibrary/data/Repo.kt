@@ -375,7 +375,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             val ia = byName[a] ?: continue; val ib = byName[b] ?: continue
             runCatching { hits += RecsParse.searchJson(steam.publicText("https://store.steampowered.com/search/results/?query&start=0&count=60&tags=$ia,$ib&category1=998&infinite=1&cc=us&l=english")) }
         }
-        val ranked = Taste.rank(hits, w, names, owned.map { it.first }.toSet() + ownedApps(), db.intList("recs_hidden").toSet())
+        val ranked = Taste.rank(hits, w, names, owned.map { it.first }.toSet() + ownedApps(), db.intList("recs_hidden").toSet(), limit = 45)
         if (ranked.isNotEmpty()) { db.setJson("recs", JsonArray(recsJson(ranked))); db.set("recs_at", ProgressStore.now()) }
         bump()
         ranked.size
