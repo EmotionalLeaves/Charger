@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.58.0
+- Snappier Today, take two
+- Today feels snappier: all its cards now load together in one quick pass and only redraw when something on them actually changes (about a dozen database reads per change became one).
+- Smoother everywhere: settings save in the background, trophy and quest totals are worked out once instead of several times, and Calm visuals now stills the remaining little animations (pack badge, daily draw, older phones' background).
+
 ## 2.57.1
 - Explore
 - New: 🧭 Explore (Progress → Explore all): everything Game Library can do on one calm page, grouped by what you're in the mood for — help picking a game, your companion, collecting, looking back.

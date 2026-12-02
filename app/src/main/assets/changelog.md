@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.58.0
+- Snappier Today, take two
+- Today feels snappier: all its cards now load together in one quick pass and only redraw when something on them actually changes (about a dozen database reads per change became one).
+- Smoother everywhere: settings save in the background, trophy and quest totals are worked out once instead of several times, and Calm visuals now stills the remaining little animations (pack badge, daily draw, older phones' background).
+
 ## 2.57.1
 - Explore
 - New: 🧭 Explore (Progress → Explore all): everything Game Library can do on one calm page, grouped by what you're in the mood for — help picking a game, your companion, collecting, looking back.
@@ -62,8 +67,3 @@
 - New: 🏠 your companion has its own cosy room! It wanders, naps in bed at night, sits on the beanbag, plays the console and watches the sky outside, which follows the real time of day.
 - Things you already do unlock decor — levels, trophies, cards, sessions, achievements, finished games, a Journey season (and a tree in December). New decor moves in by itself; Decorate lets you rearrange it and pick wall and floor colours.
 - Tap your companion for a pat, or tap things: the lamp switches, the plant sways, the fish darts, the poster shows your top game. Open it from your companion's card on Today, or search "room".
-
-## 2.49.1
-- Plans start at the right length
-- Includes everything from 2.49.0 (Play plan).
-- A game you planned starts its timer at the length you planned (e.g. 30 min), from Today or from the plan.
