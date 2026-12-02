@@ -22,6 +22,9 @@ path = "src"
 [tool.flet.android]
 adaptive_icon_background = "#14102a"
 
+[tool.flet.android.permission]
+"android.permission.POST_NOTIFICATIONS" = true
+
 [tool.flet.android.queries]
 packages = ["com.valvesoftware.android.steam.community"]
 
