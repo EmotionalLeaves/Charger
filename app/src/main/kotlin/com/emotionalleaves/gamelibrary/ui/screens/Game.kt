@@ -243,6 +243,7 @@ fun GameScreen(state: AppState, appid: Int) {
             }
         } }
         item { Achievements(ach, Modifier.padding(horizontal = 16.dp)) }
+        item { MonthlyPlay(state, appid) }
         item { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }
         ex?.details?.description?.takeIf { it.isNotBlank() }?.let { d -> item { Text(d, color = Muted, modifier = Modifier.padding(horizontal = 16.dp)) } }
         val similar = games.filter { it.group == g.group && it.appid != appid && it.root == g.root }.sortedWith(compareBy({ it.playtime == 0 }, { -it.playtime })).take(10)
@@ -398,6 +399,28 @@ private fun AchRow(a: com.emotionalleaves.gamelibrary.data.Achievement) {
             if (a.desc.isNotEmpty()) Text(a.desc, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (a.pct >= 0f) Text(if (a.pct < 5f) "💎 ${"%.1f".format(a.pct)}%" else "${a.pct.toInt()}%", color = if (a.pct < 5f) Gold else Muted, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** A small bar chart of hours per month, once there's something to show. */
+@Composable
+private fun MonthlyPlay(state: AppState, appid: Int) {
+    val months by rememberIO(appid, emptyList<Pair<java.time.YearMonth, Int>>()) { state.repo.gameMonthly(appid) }
+    if (months.none { it.second > 0 }) return
+    val p = LocalPalette.current
+    val max = months.maxOf { it.second }.coerceAtLeast(1)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("📈 Your last 6 months")
+        Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            months.forEach { (m, min) ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    if (min > 0) Text(Logic.fmtHours(min), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Box(Modifier.fillMaxWidth().height((60f * min / max).coerceAtLeast(3f).dp).clip(RoundedCornerShape(6.dp))
+                        .background(if (min > 0) Brush.verticalGradient(listOf(p.accent2, p.accent)) else Brush.verticalGradient(listOf(p.line, p.line))))
+                    Text(m.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()), color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
     }
 }
 

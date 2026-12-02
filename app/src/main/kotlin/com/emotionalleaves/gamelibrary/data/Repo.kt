@@ -326,6 +326,22 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return out
     }
 
+    /** Minutes played in this game per month over the last [months] months (from Steam's playtime at each sync). */
+    fun gameMonthly(appid: Int, months: Int = 6, today: java.time.LocalDate = java.time.LocalDate.now()): List<Pair<java.time.YearMonth, Int>> {
+        val zone = java.time.ZoneId.systemDefault()
+        val out = HashMap<java.time.YearMonth, Int>()
+        var prev: Int? = null
+        db.query("SELECT taken_at, playtime_forever FROM snapshots WHERE appid=? ORDER BY taken_at", appid) { it.getLong(0) to it.getInt(1) }.forEach { (at, p) ->
+            val before = prev; prev = p
+            if (before != null && p > before) {
+                val ym = java.time.YearMonth.from(java.time.Instant.ofEpochSecond(at).atZone(zone))
+                out[ym] = (out[ym] ?: 0) + (p - before)
+            }
+        }
+        val now = java.time.YearMonth.from(today)
+        return (months - 1 downTo 0).map { now.minusMonths(it.toLong()).let { m -> m to (out[m] ?: 0) } }
+    }
+
     // ------------------------------------------------------------------ card duel
     /** Your binder as duel fighters, and your whole library (for the rival's deck). */
     fun duelFighters(today: java.time.LocalDate = java.time.LocalDate.now()): Pair<List<com.emotionalleaves.gamelibrary.domain.Duel.Fighter>, List<com.emotionalleaves.gamelibrary.domain.Duel.Fighter>> {
