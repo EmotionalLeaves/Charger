@@ -162,7 +162,8 @@ fun App(state: AppState, app: GameLibraryApp) {
         Box(Modifier.fillMaxSize()) {
             // The background pauses on screens that cover it and under pop-ups (no point animating what you can't see).
             com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.celebrations.isEmpty() && state.quickGame == null &&
-                state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs && it !is Screen.Advent })
+                state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs && it !is Screen.Advent &&
+                    it !is Screen.Sky && it !is Screen.StarCatch })
             val top = state.stack.lastOrNull()
             val needsSetup = !state.repo.hasAccount && top != Screen.Setup
             AnimatedContent(
