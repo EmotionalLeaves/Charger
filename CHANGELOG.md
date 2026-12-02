@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.34.1
+- A nudge at your time
+- ⏰ With the daily invitation on, Settings now suggests a time based on when you usually start playing (an hour before), one tap to use it.
+
 ## 2.34.0
 - Not this week
 - 💤 Not feeling today's pick? Tap 'Not this week' under it: that game rests for 7 days and won't be picked (Undo in the toast). Pinned Up next games still come first.

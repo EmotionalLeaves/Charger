@@ -188,6 +188,17 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                 } else Notifier.cancelInvite(ctx)
                 tick++
             }
+            // A time that suits you: an hour before you usually start playing (from your sessions).
+            val usual by rememberIO(Unit, null as Int?) {
+                repo.db.query("SELECT started_at FROM sessions ORDER BY started_at DESC LIMIT 60") { it.getLong(0) }
+                    .map { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).hour }
+                    .takeIf { it.size >= 5 }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key
+            }
+            if (on) usual?.let { u -> val h = (u - 1 + 24) % 24
+                if (db().int("invite_hour", 19) != h) Text("⏰ You usually play around ${if (u % 12 == 0) 12 else u % 12} ${if (u < 12) "am" else "pm"}. Nudge at ${if (h % 12 == 0) 12 else h % 12} ${if (h < 12) "am" else "pm"}?",
+                    color = LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.pressable { repo.db.set("invite_hour", h); repo.db.set("invite_minute", 0); Notifier.scheduleInvite(ctx, h, 0); tick++; state.toast("Done: your nudge comes an hour before you usually play.") })
+            }
             if (on) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(12, 17, 19, 21).forEach { h ->
                     Chip(if (h < 12) "$h am" else if (h == 12) "12 pm" else "${h - 12} pm", db().int("invite_hour", 19) == h) {
