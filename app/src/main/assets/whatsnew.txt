@@ -1,2 +1,2 @@
-2.2.1
-⏳ While you play, a quiet countdown sits in your notifications so you can see how much of your session is left without leaving the game.
+2.2.2
+🃏 Every game page now shows that game's card: whether it's in your binder, how many copies you have towards foil, and its power.

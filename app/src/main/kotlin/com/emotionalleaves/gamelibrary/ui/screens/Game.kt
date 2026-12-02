@@ -199,6 +199,23 @@ fun GameScreen(state: AppState, appid: Int) {
                 }
             }
         }
+        item {
+            val card = ex?.card
+            Glass(Modifier.padding(horizontal = 16.dp), padding = 12.dp, onClick = { state.go(2) }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.alpha(if (card == null) 0.45f else 1f)) { GameCard(g, foil = card?.foil == true, copies = card?.copies ?: 0, width = 96.dp) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (card == null) "Not in your binder yet" else "In your binder", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                        Text(when {
+                            card == null -> "Finish a session with it to earn its card, or find it in a pack."
+                            card.foil -> "✨ Foil · ${card.copies} cop${if (card.copies == 1) "y" else "ies"} · ⚡${Cards.power(g)} power"
+                            else -> "${card.copies} of ${Cards.COPIES_FOR_FOIL} copies for foil · ⚡${Cards.power(g)} power"
+                        }, color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Its rarity grows as you play.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
         item { Achievements(ach, Modifier.padding(horizontal = 16.dp)) }
         item { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }
         ex?.details?.description?.takeIf { it.isNotBlank() }?.let { d -> item { Text(d, color = Muted, modifier = Modifier.padding(horizontal = 16.dp)) } }

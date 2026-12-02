@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.2
+- Each game page shows its card
+- 🃏 Every game page now shows that game's card: whether it's in your binder, how many copies you have towards foil, and its power.
+
 ## 2.2.1
 - Countdown in your notifications
 - ⏳ While you play, a quiet countdown sits in your notifications so you can see how much of your session is left without leaving the game.
