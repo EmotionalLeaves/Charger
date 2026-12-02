@@ -95,14 +95,15 @@ object Room {
     val DEFAULT_LAYOUT: Map<Slot, String> = mapOf(Slot.Left to "bed", Slot.Right to "console", Slot.WallLeft to "poster", Slot.FloorLeft to "plant")
 
     /** Saved as "slot=item" strings; "slot=" is a slot you emptied on purpose. */
-    fun encode(layout: Map<Slot, String>): List<String> = Slot.entries.map { "${it.id}=${layout[it] ?: ""}" }
+    /** "slot=id"; "slot=-" = emptied on purpose; "slot=" = simply free. */
+    fun encode(layout: Map<Slot, String>): List<String> = Slot.entries.map { "${it.id}=${layout[it]?.ifEmpty { "-" } ?: ""}" }
 
     fun decode(saved: List<String>): Map<Slot, String>? {
         if (saved.isEmpty()) return null
         return saved.mapNotNull { s ->
             val slot = Slot.entries.firstOrNull { it.id == s.substringBefore('=') } ?: return@mapNotNull null
-            val id = s.substringAfter('=', "").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            slot to id
+            // "slot=-" means you emptied it on purpose: kept as "", so new things don't move in there.
+            when (val v = s.substringAfter('=', "")) { "" -> return@mapNotNull null; "-" -> slot to ""; else -> slot to v }
         }.toMap()
     }
 
@@ -117,7 +118,7 @@ object Room {
 
     /** Puts [id] in [slot] (moving it from wherever it was), or empties the slot when [id] is null. Wrong kind: unchanged. */
     fun place(layout: Map<Slot, String>, slot: Slot, id: String?): Map<Slot, String> {
-        if (id == null) return layout - slot
+        if (id == null) return layout + (slot to "")   // emptied on purpose
         val item = BY_ID[id] ?: return layout
         if (item.kind != slot.kind) return layout
         return layout.filterValues { it != id } + (slot to id)

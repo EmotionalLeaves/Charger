@@ -115,7 +115,7 @@ private enum class Phase { WHEEL, PICK, TIMER, AFTER }
 
 val WHEEL_COLORS = listOf(0xFF8B5CF6, 0xFF22D3EE, 0xFFF472B6, 0xFFFBBF24, 0xFF34D399, 0xFF60A5FA, 0xFFFB923C, 0xFFE879F9).map { Color(it) }
 const val DURATION_DEFAULT = 15
-val DURATIONS = listOf(5, 15, 30)
+val DURATIONS = listOf(5, 15, 30, 60)
 
 @Composable
 fun ScreenBar(state: AppState, title: String, onBack: () -> Unit = { state.pop() }, trailing: @Composable () -> Unit = {}) {

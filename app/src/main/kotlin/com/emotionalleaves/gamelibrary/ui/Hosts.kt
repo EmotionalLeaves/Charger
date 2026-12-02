@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
@@ -147,6 +148,26 @@ fun CelebrationHost(state: AppState) {
                 is Celebration.Message -> {
                     Text(c.title, style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
                     Text(c.text, color = Muted, textAlign = TextAlign.Center)
+                }
+                is Celebration.WhatsNew -> {
+                    Text(if (c.lately) "What's new lately ✨" else if (c.entries.size > 1) "${c.entries.size} updates since you last looked ✨" else "What's new ✨",
+                        style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(c.entries.size) { i ->
+                            val e = c.entries[i]
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${e.title}  ·  ${e.version}", color = p.accent2, style = MaterialTheme.typography.titleSmall)
+                                e.lines.filterNot { it.startsWith("Includes everything") }.forEach { l -> Text(l, color = Muted, style = MaterialTheme.typography.bodySmall) }
+                                // Jump straight to anything this update mentions.
+                                // Matched on the update's title, so a passing mention of another screen doesn't get a button.
+                                val text = e.title.lowercase()
+                                com.emotionalleaves.gamelibrary.ui.screens.FEATURES.filter { f -> f.name.lowercase() in text || f.name.lowercase().removePrefix("your ") in text }.distinctBy { it.name }.take(2).forEach { f ->
+                                    Text("${f.emoji} Open ${f.name} ›", color = Gold, style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable { state.celebrations.removeAt(0); f.open(state) }.padding(vertical = 4.dp))
+                                }
+                            }
+                        }
+                    }
                 }
                 is Celebration.PetGrew -> {
                     val stageName = com.emotionalleaves.gamelibrary.domain.Pet.STAGES[c.stage]

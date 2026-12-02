@@ -992,7 +992,7 @@ private fun DrawScope.drawTrophies(cx: Float, cy: Float, u: Float, n: Int, t: Fl
     drawRect(WOOD, Offset(cx - w / 2, base), Size(w, 0.018f * u))
     for (k in SIDES) drawRect(WOOD_DARK, Offset(cx + k * w * 0.35f - 0.006f * u, base + 0.018f * u), Size(0.012f * u, 0.03f * u))
     val cups = n.coerceIn(1, 4)
-    val cols = longArrayOf(0xFFFFC94A, 0xFFD6DCE6, 0xFFE0975B)
+    val cols = R_COLS
     for (k in 0 until cups) {
         val x = cx - w / 2 + w * (k + 0.5f) / cups
         val big = if (k == cups / 2) 1.25f else 1f
@@ -1037,7 +1037,7 @@ private fun DrawScope.drawStarShape(c: Offset, r: Float, color: Color) {
 private fun DrawScope.drawPlant(bx: Float, by: Float, u: Float, t: Float, kick: Float) {
     val wig = sin(t * 1.3f) * 2.5f + (if (kick < 2f) sin(kick * 14f) * 14f * (2f - kick) / 2f else 0f)
     val base = Offset(bx, by - 0.07f * u)
-    val greens = longArrayOf(0xFF4E9A5E, 0xFF5FB06C, 0xFF3F8650, 0xFF6CC07A)
+    val greens = R_GREENS
     for (k in 0 until 7) {
         val ang = -70f + k * 23f + wig * (0.6f + 0.1f * k)
         rotate(ang, base) {
@@ -1078,7 +1078,7 @@ private fun DrawScope.drawFishbowl(bx: Float, by: Float, u: Float, t: Float, cal
     clipRect(c.x - r, c.y - r * 0.45f, c.x + r, c.y + r) { drawCircle(Color(0xFF5DB7E8).copy(alpha = 0.6f), r, c) }
     drawOval(Color(0xFF9CD8F5).copy(alpha = 0.8f), Offset(c.x - r * 0.88f, c.y - r * 0.53f), Size(r * 1.76f, r * 0.18f))
     // Pebbles
-    for (k in 0 until 5) drawCircle(Color(longArrayOf(0xFFF6C3D0, 0xFFC3E8C9, 0xFFFFE3A3)[k % 3]), r * 0.11f, Offset(c.x - r * 0.5f + k * r * 0.25f, c.y + r * 0.78f))
+    for (k in 0 until 5) drawCircle(Color(R_BOWL[k % 3]), r * 0.11f, Offset(c.x - r * 0.5f + k * r * 0.25f, c.y + r * 0.78f))
     // The fish, swimming back and forth (and darting when you tap)
     val speed = if (kick < 2f) 3f else 0.9f
     val ph = t * speed
@@ -1101,7 +1101,7 @@ private fun DrawScope.drawFishbowl(bx: Float, by: Float, u: Float, t: Float, cal
 
 private fun DrawScope.drawRecord(bx: Float, by: Float, u: Float, t: Float, kick: Float) {
     drawRoundRect(WOOD, Offset(bx - 0.065f * u, by - 0.1f * u), Size(0.13f * u, 0.1f * u), CornerRadius(0.008f * u))
-    for (k in 0 until 3) drawRect(Color(longArrayOf(0xFFE57373, 0xFF64B5F6, 0xFFFFD54F)[k]), Offset(bx - 0.05f * u + k * 0.016f * u, by - 0.085f * u), Size(0.012f * u, 0.07f * u))
+    for (k in 0 until 3) drawRect(Color(R_BOOKS[k]), Offset(bx - 0.05f * u + k * 0.016f * u, by - 0.085f * u), Size(0.012f * u, 0.07f * u))
     drawRoundRect(Color(0xFF3A3346), Offset(bx - 0.07f * u, by - 0.125f * u), Size(0.14f * u, 0.028f * u), CornerRadius(0.006f * u))
     val c = Offset(bx - 0.01f * u, by - 0.13f * u)
     drawOval(Color(0xFF1C1A24), Offset(c.x - 0.05f * u, c.y - 0.014f * u), Size(0.1f * u, 0.028f * u))
@@ -1123,9 +1123,9 @@ private fun DrawScope.drawTree(bx: Float, by: Float, u: Float, t: Float, calm: B
     for (k in 0 until 3) {
         val w = (0.16f - k * 0.04f) * u; val bottom = by - 0.065f * u - k * 0.05f * u
         val tri = scratch().apply { reset(); moveTo(bx - w / 2, bottom); lineTo(bx + w / 2, bottom); lineTo(bx, bottom - 0.09f * u); close() }
-        drawPath(tri, Color(longArrayOf(0xFF2F7A4A, 0xFF3B8E57, 0xFF48A465)[k]))
+        drawPath(tri, Color(R_TREE[k]))
     }
-    val orn = longArrayOf(0xFFFF6B9A, 0xFFFFD36B, 0xFF6BD3FF, 0xFFFFFFFF)
+    val orn = R_ORN
     for (k in 0 until 7) {
         val x = bx + (((k * 37) % 11) / 11f - 0.5f) * (0.1f - (k % 3) * 0.02f) * u
         val y = by - 0.08f * u - (k % 3) * 0.05f * u - (k * 7 % 3) * 0.005f * u
@@ -1165,8 +1165,8 @@ private fun DrawScope.drawLights(g: RoomGeo, t: Float, calm: Boolean, dark: Floa
 private fun DrawScope.drawMoonMobile(g: RoomGeo, t: Float, crescent: Path, kick: Float) {
     val u = g.u
     val swing = if (kick < 3f) sin(kick * 5f) * 12f * (3f - kick) / 3f else 0f
-    val hangs = floatArrayOf(-0.33f, -0.22f, 0.24f, 0.34f)
-    val lens = floatArrayOf(0.12f, 0.06f, 0.09f, 0.05f)
+    val hangs = R_HANGS
+    val lens = R_LENS
     for (k in hangs.indices) {
         val top = Offset(g.x(hangs[k]), 0.03f * u)
         val bottom = Offset(top.x, g.ceilY + lens[k] * u)
@@ -1177,3 +1177,13 @@ private fun DrawScope.drawMoonMobile(g: RoomGeo, t: Float, crescent: Path, kick:
         }
     }
 }
+
+// Colour and size tables, allocated once instead of every frame.
+private val R_COLS = longArrayOf(0xFFFFC94A, 0xFFD6DCE6, 0xFFE0975B)
+private val R_GREENS = longArrayOf(0xFF4E9A5E, 0xFF5FB06C, 0xFF3F8650, 0xFF6CC07A)
+private val R_BOWL = longArrayOf(0xFFF6C3D0, 0xFFC3E8C9, 0xFFFFE3A3)
+private val R_BOOKS = longArrayOf(0xFFE57373, 0xFF64B5F6, 0xFFFFD54F)
+private val R_TREE = longArrayOf(0xFF2F7A4A, 0xFF3B8E57, 0xFF48A465)
+private val R_ORN = longArrayOf(0xFFFF6B9A, 0xFFFFD36B, 0xFF6BD3FF, 0xFFFFFFFF)
+private val R_HANGS = floatArrayOf(-0.33f, -0.22f, 0.24f, 0.34f)
+private val R_LENS = floatArrayOf(0.12f, 0.06f, 0.09f, 0.05f)

@@ -54,6 +54,7 @@ sealed interface Celebration {
     data class LevelUp(val level: Gamify.Level, val unlockedThemes: List<String>, val packs: Int, val unlockedSkins: List<String> = emptyList()) : Celebration
     data class Badge(val badge: Gamify.Badge) : Celebration
     data class Message(val title: String, val text: String) : Celebration
+    data class WhatsNew(val entries: List<com.emotionalleaves.gamelibrary.domain.Changelog.Entry>, val lately: Boolean = false) : Celebration
     data class PetGrew(val name: String, val hue: Float, val stage: Int, val level: Int) : Celebration
 }
 

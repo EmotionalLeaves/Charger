@@ -25,7 +25,10 @@ object Plan {
         companion object { fun of(key: String?): Time? = entries.firstOrNull { it.key == key } }
     }
 
-    data class Item(val date: LocalDate, val appid: Int, val minutes: Int = 30, val time: String? = null) {
+    /** When each planned game was last played, per day (unix seconds). */
+    // (typealias declared at file level below)
+    /** [madeAt]: when the plan was made (unix seconds; 0 = before this was recorded). Only play after that counts. */
+    data class Item(val date: LocalDate, val appid: Int, val minutes: Int = 30, val time: String? = null, val madeAt: Long = 0) {
         val key: String get() = "$date:$appid"
         /** Morning, afternoon, evening, then "any time". */
         val order: Int get() = Time.of(time)?.ordinal ?: 3
@@ -85,37 +88,43 @@ object Plan {
      * Which games were played on which day: any play activity (a session started, a sync that saw playtime, a discovery…)
      * plus Steam playtime rising between two snapshots. [events] are (appid, unix time).
      */
-    fun playedDays(events: List<Pair<Int, Long>>, snaps: List<Logic.Snap>, from: LocalDate, to: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Map<LocalDate, Set<Int>> {
-        val out = HashMap<LocalDate, MutableSet<Int>>()
+    fun playedDays(events: List<Pair<Int, Long>>, snaps: List<Logic.Snap>, from: LocalDate, to: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Played {
+        val out = HashMap<LocalDate, HashMap<Int, Long>>()
         fun put(appid: Int, at: Long) {
             val d = Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
-            if (!d.isBefore(from) && !d.isAfter(to)) out.getOrPut(d) { HashSet() } += appid
+            if (!d.isBefore(from) && !d.isAfter(to)) out.getOrPut(d) { HashMap() }.merge(appid, at) { a, b -> maxOf(a, b) }
         }
         events.forEach { (a, at) -> put(a, at) }
-        val prev = HashMap<Int, Int>()
+        val prev = HashMap<Int, Logic.Snap>()
         for (s in snaps.sortedWith(compareBy({ it.appid }, { it.at }))) {
-            prev[s.appid]?.let { p -> if (s.playtime > p) put(s.appid, s.at) }
-            prev[s.appid] = s.playtime
+            // A rise only says "played today" if the snapshot before it is recent; after a long gap (e.g. you played on
+            // Saturday and the app synced on Monday) Steam's own last-played time decides the day instead.
+            prev[s.appid]?.let { p -> if (s.playtime > p.playtime && s.at - p.at <= SNAP_WINDOW) put(s.appid, s.at) }
+            prev[s.appid] = s
         }
         return out
     }
 
-    fun isKept(i: Item, played: Map<LocalDate, Set<Int>>) = i.appid in played[i.date].orEmpty()
+    /** Kept = played on its day, after the plan was made (planning something you'd already played doesn't count). */
+    fun isKept(i: Item, played: Played) = (played[i.date]?.get(i.appid) ?: -1L) >= i.madeAt
+
+    /** 18 h: a playtime rise between snapshots closer than this is credited to the later one's day. */
+    const val SNAP_WINDOW = 18 * 3600L
 
     /** Today's plans that are still open, in time-of-day order (these become Today's pick). */
-    fun openToday(items: List<Item>, today: LocalDate, played: Map<LocalDate, Set<Int>>): List<Item> =
+    fun openToday(items: List<Item>, today: LocalDate, played: Played): List<Item> =
         onDay(items, today).filterNot { isKept(it, played) }
 
     /**
      * Recent plans that didn't happen (yesterday back to [days] ago), newest first. Only ever used for a soft
      * "want to move it?" offer; never shown as missed.
      */
-    fun slipped(items: List<Item>, today: LocalDate, played: Map<LocalDate, Set<Int>>, days: Long = 3): List<Item> =
+    fun slipped(items: List<Item>, today: LocalDate, played: Played, days: Long = 3): List<Item> =
         items.filter { it.date.isBefore(today) && !it.date.isBefore(today.minusDays(days)) && !isKept(it, played) }
             .sortedWith(compareByDescending<Item> { it.date }.thenBy { it.order })
 
     /** What a week view shows: past days only keep what you played; today and later show everything. */
-    fun visible(items: List<Item>, today: LocalDate, played: Map<LocalDate, Set<Int>>): List<Item> =
+    fun visible(items: List<Item>, today: LocalDate, played: Played): List<Item> =
         items.filter { !it.date.isBefore(today) || isKept(it, played) }
 
     data class Week(val kept: Int, val total: Int) {
@@ -123,13 +132,13 @@ object Plan {
         val frac: Float get() = if (total == 0) 0f else kept.toFloat() / total
     }
 
-    fun week(items: List<Item>, weekStart: LocalDate, today: LocalDate, played: Map<LocalDate, Set<Int>>): Week {
+    fun week(items: List<Item>, weekStart: LocalDate, today: LocalDate, played: Played): Week {
         val inWeek = visible(items.filter { !it.date.isBefore(weekStart) && it.date.isBefore(weekStart.plusDays(7)) }, today, played)
         return Week(inWeek.count { isKept(it, played) }, inWeek.size)
     }
 
     /** A friendly one-liner about the week; never mentions what didn't happen. */
-    fun weekLine(items: List<Item>, weekStart: LocalDate, today: LocalDate, played: Map<LocalDate, Set<Int>>): String? {
+    fun weekLine(items: List<Item>, weekStart: LocalDate, today: LocalDate, played: Played): String? {
         val w = items.filter { !it.date.isBefore(weekStart) && it.date.isBefore(weekStart.plusDays(7)) }
         val kept = w.count { isKept(it, played) }
         val dueSoFar = w.count { !it.date.isAfter(today) }
@@ -184,3 +193,5 @@ object Plan {
         return out
     }
 }
+
+typealias Played = Map<LocalDate, Map<Int, Long>>

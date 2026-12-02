@@ -86,9 +86,9 @@ class RoomStore(private val repo: Repo) {
         repo.bump()
     }
 
-    fun setWall(i: Int) { db.set("room_wall", i.coerceIn(0, Room.WALLS.lastIndex)) }
-    fun setFloor(i: Int) { db.set("room_floor", i.coerceIn(0, Room.FLOORS.lastIndex)) }
-    fun setLamp(on: Boolean) { db.set("room_lamp", on) }
+    fun setWall(i: Int) { db.set("room_wall", i.coerceIn(0, Room.WALLS.lastIndex)); repo.bump() }
+    fun setFloor(i: Int) { db.set("room_floor", i.coerceIn(0, Room.FLOORS.lastIndex)); repo.bump() }
+    fun setLamp(on: Boolean) { db.set("room_lamp", on); repo.bump() }
 
     /** Everything you own has been looked at: no more "new" dots. */
     fun markSeen() { db.setStrs("room_seen", Room.owned(facts(), db.strList("room_owned").toSet()).toList()) }

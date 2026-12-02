@@ -83,7 +83,7 @@ fun PlanScreen(state: AppState) {
     val repo = state.repo
     val version by repo.version.collectAsState()
     val games by repo.games.collectAsState()
-    val today = remember { LocalDate.now() }
+    val today = LocalDate.now()   // not remembered: stays right past midnight
     var weekOffset by rememberSaveable { mutableStateOf(0) }
     val weekStart = Plan.weekStart(today).plusWeeks(weekOffset.toLong())
     val view by rememberIO(version to weekOffset, null as PlanStore.View?) { repo.plans.view(weekStart, today) }

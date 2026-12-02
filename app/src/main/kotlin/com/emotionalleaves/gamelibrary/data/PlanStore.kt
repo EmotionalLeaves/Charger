@@ -24,7 +24,8 @@ class PlanStore(private val db: Db, private val progress: ProgressStore, private
         runCatching {
             val o = el as JsonObject
             Plan.Item(LocalDate.parse(o["d"]!!.jsonPrimitive.content), o["a"]!!.jsonPrimitive.intOrNull!!,
-                o["m"]?.jsonPrimitive?.intOrNull ?: 30, o["t"]?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() })
+                o["m"]?.jsonPrimitive?.intOrNull ?: 30, o["t"]?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() },
+                o["c"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L)
         }.getOrNull()
     } ?: emptyList()
 
@@ -34,6 +35,7 @@ class PlanStore(private val db: Db, private val progress: ProgressStore, private
             JsonObject(buildMap {
                 put("d", JsonPrimitive(i.date.toString())); put("a", JsonPrimitive(i.appid)); put("m", JsonPrimitive(i.minutes))
                 i.time?.let { put("t", JsonPrimitive(it)) }
+                if (i.madeAt > 0) put("c", JsonPrimitive(i.madeAt))
             })
         }))
     }
@@ -42,7 +44,10 @@ class PlanStore(private val db: Db, private val progress: ProgressStore, private
     @Synchronized
     fun edit(change: (List<Plan.Item>) -> List<Plan.Item>): Boolean {
         val before = items()
-        val after = change(before)
+        // Anything new (or moved to another day) is stamped with now, so only play from here on counts for it.
+        val old = before.map { it.key }.toSet()
+        val now = ProgressStore.now()
+        val after = change(before).map { if (it.key !in old && it.madeAt == 0L) it.copy(madeAt = now) else if (it.key !in old) it.copy(madeAt = maxOf(it.madeAt, now)) else it }
         if (after == before) return false
         save(after)
         return true
@@ -55,7 +60,7 @@ class PlanStore(private val db: Db, private val progress: ProgressStore, private
         edit { l -> l.map { if (it.date == item.date && it.appid == item.appid) it.copy(minutes = minutes, time = time) else it } }
 
     /** Which planned games were played on which day, between [from] and [to] (inclusive). Only looks at planned games. */
-    fun played(from: LocalDate, to: LocalDate, items: List<Plan.Item> = items()): Map<LocalDate, Set<Int>> {
+    fun played(from: LocalDate, to: LocalDate, items: List<Plan.Item> = items()): com.emotionalleaves.gamelibrary.domain.Played {
         val ids = items.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }.map { it.appid }.distinct()
         if (ids.isEmpty()) return emptyMap()
         val start = Logic.dayStart(from, zone); val end = Logic.dayStart(to.plusDays(1), zone)
@@ -71,7 +76,7 @@ class PlanStore(private val db: Db, private val progress: ProgressStore, private
     }
 
     /** Everything a plan view needs for one week, in one read. */
-    data class View(val weekStart: LocalDate, val today: LocalDate, val items: List<Plan.Item>, val played: Map<LocalDate, Set<Int>>) {
+    data class View(val weekStart: LocalDate, val today: LocalDate, val items: List<Plan.Item>, val played: com.emotionalleaves.gamelibrary.domain.Played) {
         fun kept(i: Plan.Item) = Plan.isKept(i, played)
         val week: Plan.Week get() = Plan.week(items, weekStart, today, played)
         val line: String? get() = Plan.weekLine(items, weekStart, today, played)
@@ -89,9 +94,15 @@ class PlanStore(private val db: Db, private val progress: ProgressStore, private
     /** Today's open plans, in order (the first one is Today's pick). */
     fun openToday(today: LocalDate = LocalDate.now(zone)): List<Plan.Item> {
         val items = items()
-        if (items.none { it.date == today }) return emptyList()
-        return Plan.openToday(items, today, played(today, today, items))
+        val open = if (items.none { it.date == today }) emptyList() else Plan.openToday(items, today, played(today, today, items))
+        lastOpen = today to open
+        return open
     }
+
+    /** The last answer of [openToday], so Today's first frame shows the right pick instead of one you've already played. */
+    @Volatile var lastOpen: Pair<LocalDate, List<Plan.Item>>? = null
+    fun openTodayCached(today: LocalDate = LocalDate.now(zone)): List<Plan.Item> =
+        lastOpen?.takeIf { it.first == today }?.second ?: Plan.onDay(items(), today)
 
     /** The newest recent plan that didn't happen and that you haven't let go of, for a soft "move it?" offer. */
     fun slipped(today: LocalDate = LocalDate.now(zone)): Plan.Item? {

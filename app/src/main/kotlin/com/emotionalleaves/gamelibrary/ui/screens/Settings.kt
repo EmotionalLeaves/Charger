@@ -175,6 +175,13 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             SwitchRow("Low-energy mode", "Today shows just one thing to do.", db().bool("simple_mode")) { repo.db.set("simple_mode", it); repo.bump(); tick++ }
             SwitchRow("Calm visuals", "Fewer moving effects: smoother on older phones and easier on the battery. Turns on by itself in battery saver.",
                 state.calm) { repo.db.set("calm_visuals", it); state.calm = it; tick++ }
+            SoftButton("📜 What's new lately", Modifier.fillMaxWidth()) {
+                state.scope.launch {
+                    val log = withContext(Dispatchers.IO) { runCatching { state.context.assets.open("changelog.md").bufferedReader().readText() }.getOrDefault("") }
+                    val all = com.emotionalleaves.gamelibrary.domain.Changelog.parse(log).take(8)
+                    if (all.isNotEmpty()) state.celebrations += com.emotionalleaves.gamelibrary.ui.Celebration.WhatsNew(all, lately = true)
+                }
+            }
             var cardsOpen by remember { mutableStateOf(false) }
             SoftButton("🧩 Choose Today's cards", Modifier.fillMaxWidth()) { cardsOpen = true }
             if (cardsOpen) TodayCardsDialog(state) { cardsOpen = false }

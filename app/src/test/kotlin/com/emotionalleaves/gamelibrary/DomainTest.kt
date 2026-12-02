@@ -476,10 +476,14 @@ class DomainTest {
         val items = listOf(i1, i2, i3, i4, i5)
         val played = P.playedDays(
             listOf(1 to at(mon, 12), 9 to at(mon, 13), 1 to at(mon.minusDays(3), 12)),
-            listOf(Logic.Snap(3, at(tue, 10), 100), Logic.Snap(3, at(wed, 20), 130), Logic.Snap(2, at(mon, 9), 50), Logic.Snap(2, at(tue, 22), 50)),
+            listOf(Logic.Snap(3, at(wed, 8), 100), Logic.Snap(3, at(wed, 20), 130), Logic.Snap(2, at(mon, 9), 50), Logic.Snap(2, at(tue, 22), 50)),
             mon, wed, zone,
         )
-        assertEquals(setOf(1, 9), played[mon]); assertNull("no rise, no play", played[tue]); assertEquals(setOf(3), played[wed])
+        assertEquals(setOf(1, 9), played[mon]?.keys); assertNull("no rise, no play", played[tue]); assertEquals(setOf(3), played[wed]?.keys)
+        // Planned after you'd already played doesn't count; planned before does.
+        assertFalse(P.isKept(i1.copy(madeAt = at(mon, 13)), played)); assertTrue(P.isKept(i1.copy(madeAt = at(mon, 11)), played))
+        // A rise after a long gap isn't credited to the sync's day.
+        assertTrue(P.playedDays(emptyList(), listOf(Logic.Snap(7, at(mon, 9), 10), Logic.Snap(7, at(wed, 9), 50)), mon, wed, zone).isEmpty())
         assertTrue(P.isKept(i1, played)); assertFalse(P.isKept(i2, played)); assertTrue(P.isKept(i3, played))
         assertEquals(listOf(i4), P.openToday(items, wed, played))
         assertEquals("the one that slipped is only offered, softly", listOf(i2), P.slipped(items, wed, played))
@@ -553,10 +557,12 @@ class DomainTest {
         assertEquals("console", l[Room.Slot.Left]); assertNull(l[Room.Slot.Right])
         assertEquals(l, Room.place(l, Room.Slot.Left, "poster"))
         l = Room.place(l, Room.Slot.FloorLeft, null)
-        assertNull(l[Room.Slot.FloorLeft])
+        assertEquals("", l[Room.Slot.FloorLeft])   // emptied on purpose
         // Round trip through the settings store, including an emptied slot.
         assertEquals(l, Room.decode(Room.encode(l)))
-        assertEquals(l, Room.resolve(Room.decode(Room.encode(l)), owned))
+        assertEquals(l.filterValues { it.isNotEmpty() }, Room.resolve(Room.decode(Room.encode(l)), owned))
+        // A slot you emptied stays empty when something new unlocks.
+        assertEquals("", Room.autoPlace(l, listOf("lamp"))[Room.Slot.FloorLeft])
         // New things fill empty spots of their kind, never pushing anything out.
         val auto = Room.autoPlace(Room.DEFAULT_LAYOUT, listOf("lamp", "beanbag", "lights"))
         assertEquals("lamp", auto[Room.Slot.FloorRight]); assertEquals("lights", auto[Room.Slot.Ceiling])
@@ -573,5 +579,18 @@ class DomainTest {
         assertEquals(0f, Room.darkness(12f), 0f); assertEquals(1f, Room.darkness(23f), 0f)
         assertTrue(Room.darkness(19f) in 0.1f..0.9f)
         assertTrue(Room.bedtime(23f)); assertTrue(Room.bedtime(3f)); assertFalse(Room.bedtime(15f))
+    }
+
+    @Test fun changelogShowsEverythingSinceYouLastLooked() {
+        val C = com.emotionalleaves.gamelibrary.domain.Changelog
+        val text = "# Changelog\n\n## 2.10.0\n- Big thing\n- Detail one\n\n## 2.9.1\n- Small fix\n\n## 2.9.0\n- Older\n- More\n"
+        val e = C.parse(text)
+        assertEquals(listOf("2.10.0", "2.9.1", "2.9.0"), e.map { it.version })
+        assertEquals("Big thing", e[0].title); assertEquals(listOf("Detail one"), e[0].lines)
+        assertEquals(listOf("2.10.0", "2.9.1"), C.since(e, "2.9.0").map { it.version })
+        assertTrue(C.newer("2.10.0", "2.9.9")); assertFalse(C.newer("2.9.0", "2.9.0"))
+        // The shipped file parses too.
+        val shipped = java.io.File("src/main/assets/changelog.md").takeIf { it.exists() }?.readText()
+        if (shipped != null) assertTrue(C.parse(shipped).size >= 5)
     }
 }

@@ -159,8 +159,14 @@ fun TodayScreen(state: AppState) {
     }
     val snoozedNow by rememberIO(version, emptySet<Int>()) { repo.snoozed() }
     // Today's Play plan beats the normal pick (settings are cached, so the first frame already knows; what was played is checked off-thread).
-    val planOpen by rememberIO(version, remember { com.emotionalleaves.gamelibrary.domain.Plan.onDay(repo.plans.items(), LocalDate.now()) }) { repo.plans.openToday() }
-    val rerollBase = remember { reroll }
+    val planOpenAll by rememberIO(version, remember { repo.plans.openTodayCached() }) { repo.plans.openToday() }
+    // A snoozed game rests, even if it was planned.
+    val planOpen = planOpenAll.filter { it.appid !in snoozedNow }
+    // "Another" steps past today's plans; where it started is remembered for the day, so coming back doesn't undo it.
+    val rerollBase = remember(reroll) {
+        val k = "plan_reroll_base:${LocalDate.now()}"
+        repo.db.int(k, -1).takeIf { it >= 0 && it <= reroll } ?: reroll.also { repo.db.set(k, it) }
+    }
     val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost, snoozedNow, planOpen) {
         todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood, planOpen.map { it.appid }, reroll - rerollBase)
     }
@@ -408,7 +414,7 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
     var artGlow by remember(g.appid) { mutableStateOf<Color?>(null) }
     val color by androidx.compose.animation.animateColorAsState(artGlow ?: Color(Genres.color(g.group)), tween(800), label = "glow")
     // A planned game starts with the length you planned for it.
-    val planned = remember(g.appid) { state.repo.plans.items().firstOrNull { it.date == LocalDate.now() && it.appid == g.appid }?.minutes }
+    val planned = state.repo.plans.openTodayCached().firstOrNull { it.appid == g.appid }?.minutes
     val minutes = planned ?: state.repo.db.int("session_minutes", 15)
     val pinned = g.appid in state.repo.db.intList("up_next")
     Column(

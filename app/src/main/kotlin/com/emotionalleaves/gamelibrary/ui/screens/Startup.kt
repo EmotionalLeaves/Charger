@@ -29,9 +29,15 @@ suspend fun startupWork(state: AppState, app: GameLibraryApp) {
     val seenVersion = repo.db.str("seen_version")
     if (seenVersion != com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME) {
         if (seenVersion.isNotEmpty() || repo.db.bool("imported_v1_seen")) {
-            val notes = runCatching { state.context.assets.open("whatsnew.txt").bufferedReader().readLines() }.getOrDefault(emptyList())
-            if (notes.size > 1 && notes[0] == com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME)
-                state.celebrations += Celebration.Message("New in ${notes[0]} ✨", notes.drop(1).filter { it.isNotBlank() }.joinToString("\n\n"))
+            // Everything new since you last opened the app (a few updates may have arrived at once).
+            val log = withContext(Dispatchers.IO) { runCatching { state.context.assets.open("changelog.md").bufferedReader().readText() }.getOrDefault("") }
+            val fresh = com.emotionalleaves.gamelibrary.domain.Changelog.since(com.emotionalleaves.gamelibrary.domain.Changelog.parse(log), seenVersion)
+            if (fresh.isNotEmpty()) state.celebrations += Celebration.WhatsNew(fresh)
+            else {
+                val notes = runCatching { state.context.assets.open("whatsnew.txt").bufferedReader().readLines() }.getOrDefault(emptyList())
+                if (notes.size > 1 && notes[0] == com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME)
+                    state.celebrations += Celebration.Message("New in ${notes[0]} ✨", notes.drop(1).filter { it.isNotBlank() }.joinToString("\n\n"))
+            }
         }
         repo.db.set("seen_version", com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME)
     }

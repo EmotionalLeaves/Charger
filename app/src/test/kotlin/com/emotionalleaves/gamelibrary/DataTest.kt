@@ -592,7 +592,8 @@ class DataTest {
         assertFalse("a day holds two", r.plans.add(Plan.Item(d, 730)))
         assertEquals(listOf(413150, 1145360), r.plans.items().map { it.appid })
         assertTrue(r.plans.update(Plan.Item(d, 1145360), 60, "morning"))
-        assertEquals(Plan.Item(d, 1145360, 60, "morning"), r.plans.items().first())   // stored in time-of-day order
+        assertEquals(Plan.Item(d, 1145360, 60, "morning"), r.plans.items().first().copy(madeAt = 0))
+        assertTrue("new plans remember when they were made", r.plans.items().all { it.madeAt > 0 })   // stored in time-of-day order
         assertTrue(r.plans.move(Plan.Item(d, 413150), d.plusDays(1)))
         assertEquals(d.plusDays(1), r.plans.items().first { it.appid == 413150 }.date)
         r.db.clearSettingsCache()                                                    // really in the database
@@ -645,13 +646,13 @@ class DataTest {
         // Yesterday's plan didn't happen: offered once, softly; "let it go" means it isn't asked again.
         val slip = Plan.Item(mon, 413150, 30, "evening")
         r.plans.add(slip)
-        assertEquals(slip, r.plans.slipped(mon.plusDays(1)))
+        assertEquals(slip, r.plans.slipped(mon.plusDays(1))?.copy(madeAt = 0))
         r.plans.letGo(slip)
         assertNull(r.plans.slipped(mon.plusDays(1)))
         // Or it moves to the first free day.
         val other = Plan.Item(mon, 730)
         r.plans.add(other)
-        assertEquals(other, r.plans.slipped(mon.plusDays(1)))
+        assertEquals(other, r.plans.slipped(mon.plusDays(1))?.copy(madeAt = 0))
         assertEquals(mon.plusDays(1), r.plans.reschedule(other, mon.plusDays(1)))
         assertEquals(mon.plusDays(1), r.plans.items().first { it.appid == 730 }.date)
         assertNull(r.plans.slipped(mon.plusDays(1)))

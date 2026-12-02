@@ -14,6 +14,8 @@ open("CHANGELOG.md", "w").write(s)
 import os
 os.makedirs("app/src/main/assets", exist_ok=True)
 open("app/src/main/assets/whatsnew.txt", "w").write(v + "\n" + "\n".join(lines[1:] or lines) + "\n")
+# The recent history ships too, so the app can show everything new since you last looked (not just this version).
+open("app/src/main/assets/changelog.md", "w").write("\n## ".join(s.split("\n## ")[:13]))
 PY
 git add -A
 git -c user.name="EmotionalLeaves" -c user.email="EmotionalLeaves@users.noreply.github.com" commit -q -m "Game Library $V: $NOTE
