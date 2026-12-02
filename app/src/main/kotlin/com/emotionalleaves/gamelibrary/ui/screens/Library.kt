@@ -529,5 +529,6 @@ val FEATURES = listOf(
     Feature("⚔️", "Card duel", "duel battle boss cards fight", { it.push(Screen.Duel) }),
     Feature("🎄", "Advent calendar", "advent christmas december calendar doors", { it.push(Screen.Advent) }),
     Feature("👆", "Sort your backlog", "sort swipe triage backlog tinder", { it.push(Screen.Triage) }),
+    Feature("🏠", "Companion's room", "room home house decorate pet companion", { it.push(Screen.Room) }),
     Feature("⚙️", "Settings", "settings options theme key sound widget", { it.go(4) }),
 )

@@ -14,6 +14,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.emotionalleaves.gamelibrary.domain.Room
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -576,5 +577,41 @@ class DataTest {
         assertEquals((1..5).toSet(), r.journey.claimed(java.time.YearMonth.of(2026, 11)))
         assertNull("only once", r.journey.settlePast(java.time.LocalDate.of(2026, 12, 3)))
         assertNull("can't claim a past month again", r.journey.claim(1, nov))
+    }
+
+    @Test fun roomDecorSavesAndUnlocksStick() {
+        val r = repo().withLibrary()
+        val store = com.emotionalleaves.gamelibrary.data.RoomStore(r)
+        val march = java.time.LocalDate.of(2026, 3, 10)
+        val v = store.view(march)
+        Room.DEFAULT_LAYOUT.forEach { (slot, id) -> assertEquals(id, v.layout[slot]) }
+        store.markSeen()
+        assertTrue(store.view(march).fresh.isEmpty())
+        // Something earned the ordinary way (a few sessions) unlocks the beanbag; no free big slot, so it waits in Decorate.
+        repeat(3) { r.progress.log("session_done", 1) }
+        val v2 = store.view(march)
+        assertTrue("beanbag" in v2.owned)
+        assertTrue("beanbag" in v2.fresh)
+        assertFalse("beanbag" in v2.layout.values)
+        store.place(Room.Slot.Right, "beanbag")
+        store.place(Room.Slot.WallLeft, null)
+        store.place(Room.Slot.FloorRight, null)
+        store.place(Room.Slot.Ceiling, "lights")          // not owned yet: ignored
+        val v3 = store.view(march)
+        assertEquals("beanbag", v3.layout[Room.Slot.Right])
+        assertNull(v3.layout[Room.Slot.WallLeft])
+        assertNull(v3.layout[Room.Slot.Ceiling])
+        store.markSeen()
+        assertTrue(store.view(march).fresh.isEmpty())
+        // Palettes and the lamp.
+        store.setWall(3); store.setFloor(99); store.setLamp(false)
+        val v4 = store.view(march)
+        assertEquals(3, v4.wall); assertEquals(Room.FLOORS.lastIndex, v4.floor); assertFalse(v4.lampOn)
+        // December's tree moves in by itself (there's a free small spot) and stays after December.
+        val dec = store.view(java.time.LocalDate.of(2026, 12, 5))
+        assertEquals("tree", dec.layout[Room.Slot.FloorRight])
+        assertTrue("tree" in store.view(java.time.LocalDate.of(2027, 2, 1)).layout.values)
+        // A fresh store over the same database sees the same room.
+        assertEquals(store.view(march).layout, com.emotionalleaves.gamelibrary.data.RoomStore(r).view(march).layout)
     }
 }

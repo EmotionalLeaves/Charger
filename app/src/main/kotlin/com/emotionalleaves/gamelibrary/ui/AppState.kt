@@ -43,6 +43,7 @@ sealed interface Screen {
     data object Sky : Screen
     data object Week : Screen
     data object StarCatch : Screen
+    data object Room : Screen
     data object Journey : Screen
 }
 
