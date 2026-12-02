@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -252,7 +253,8 @@ fun PacksScreen(state: AppState) {
                         rows.forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 row.forEach { (i, pull) ->
-                                    FlipCard(pull, i in flipped, pull.game.appid in fresh, delayMs = i * 90) {
+                                    FlipCard(pull, i in flipped, pull.game.appid in fresh, delayMs = i * 90,
+                                        hero = flipped.size == pulls.size && pull.rarity >= Cards.Rarity.EPIC && pull == pulls.maxBy { it.rarity.ordinal }) {
                                         if (i !in flipped) {
                                             flipped += i
                                             val big = pull.rarity >= Cards.Rarity.EPIC || pull.foil
@@ -309,16 +311,27 @@ private fun SealedPack(modifier: Modifier) {
 }
 
 @Composable
-private fun FlipCard(pull: Cards.Pull, flipped: Boolean, isNew: Boolean, delayMs: Int, onFlip: () -> Unit) {
-    val rot by animateFloatAsState(if (flipped) 180f else 0f, tween(520, easing = FastOutSlowInEasing), label = "flip")
+private fun FlipCard(pull: Cards.Pull, flipped: Boolean, isNew: Boolean, delayMs: Int, hero: Boolean = false, onFlip: () -> Unit) {
+    val rot by animateFloatAsState(if (flipped) 180f else 0f, tween(if (pull.rarity >= Cards.Rarity.EPIC) 900 else 520, easing = FastOutSlowInEasing), label = "flip")
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { delay(delayMs.toLong()); enter.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 260f)) }
+    val heroScale by animateFloatAsState(if (hero) 1.22f else 1f, spring(dampingRatio = 0.5f, stiffness = 200f), label = "hero")
+    // Anticipation: before you flip it, a rare card's back glows and an Epic or Legendary one trembles.
+    val t = rememberInfiniteTransition(label = "tease")
+    val tremble by t.animateFloat(-1f, 1f, infiniteRepeatable(tween(90), RepeatMode.Reverse), label = "tr")
+    val pulse by t.animateFloat(0.4f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pu")
+    val tease = !flipped && pull.rarity >= Cards.Rarity.RARE
+    val shake = !flipped && pull.rarity >= Cards.Rarity.EPIC
     val w = 104.dp
     Box(
-        Modifier.graphicsLayer {
-            rotationY = rot; cameraDistance = 14f * density; scaleX = enter.value; scaleY = enter.value; translationY = (1f - enter.value) * 300f
+        Modifier.zIndex(if (hero) 1f else 0f).graphicsLayer {
+            rotationY = rot; cameraDistance = 14f * density; scaleX = enter.value * heroScale; scaleY = enter.value * heroScale; translationY = (1f - enter.value) * 300f
+            rotationZ = if (shake) tremble * (if (pull.rarity == Cards.Rarity.LEGENDARY) 2.5f else 1.2f) else 0f
         }.pressable(onFlip),
+        contentAlignment = Alignment.Center,
     ) {
+        if (tease) Box(Modifier.size(w * 1.25f, w * 1.6f).graphicsLayer { alpha = pulse }
+            .background(Brush.radialGradient(listOf(Color(pull.rarity.color).copy(alpha = 0.7f), Color.Transparent))))
         if (rot <= 90f) CardBack(w, Color(pull.rarity.color))
         else Box(Modifier.graphicsLayer { rotationY = 180f }) { GameCard(pull.game, foil = pull.foil, isNew = isNew, width = w) }
     }
