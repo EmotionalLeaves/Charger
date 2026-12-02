@@ -240,16 +240,19 @@ private fun NavBar(state: AppState) {
         Icons.Rounded.EmojiEvents to "Progress", Icons.Rounded.Tune to "Settings",
     )
     val version by state.repo.version.collectAsState()
-    val packs = remember(version) { state.repo.progress.packsAvailable() }
+    val packs by com.emotionalleaves.gamelibrary.ui.screens.rememberIO(version, 0) { state.repo.progress.packsAvailable() }
     // A glowing pill slides under the selected tab.
-    val pos by androidx.compose.animation.core.animateFloatAsState(state.tab.toFloat(),
+    val pos = androidx.compose.animation.core.animateFloatAsState(state.tab.toFloat(),
         androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 380f), label = "tab")
     androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(p.surface.copy(alpha = 0.75f), p.surface.copy(alpha = 0.97f))))
             .navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         val w = maxWidth / items.size
-        Box(Modifier.offset(x = w * pos + (w - 64.dp) / 2, y = 2.dp).size(64.dp, 32.dp)
+        // Position read during layout only, so the slide doesn't recompose the bar every frame.
+        val wPx = with(androidx.compose.ui.platform.LocalDensity.current) { w.toPx() }; val pillPx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
+        val yPx = with(androidx.compose.ui.platform.LocalDensity.current) { 2.dp.roundToPx() }
+        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((wPx * pos.value + (wPx - pillPx) / 2).toInt(), yPx) }.size(64.dp, 32.dp)
             .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = p.accent, spotColor = p.accent).clip(RoundedCornerShape(16.dp))
             .background(Brush.horizontalGradient(listOf(p.accent.copy(alpha = 0.55f), p.accent2.copy(alpha = 0.45f)))))
         Row(Modifier.fillMaxWidth()) {
