@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import com.emotionalleaves.gamelibrary.data.csv
 import android.annotation.SuppressLint
 import android.content.ClipData
@@ -144,7 +145,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         Glass {
             SectionTitle("🎨 Theme")
             Text("New colours unlock as you level up. You're level $level.", color = Muted, style = MaterialTheme.typography.bodySmall)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val month = java.time.LocalDate.now().monthValue
                 THEMES.filter { it.month == 0 || it.month == month || state.themeName == it.name }.forEach { t ->
                     val open = level >= t.level

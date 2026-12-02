@@ -109,6 +109,7 @@ fun DuelScreen(state: AppState, friend: com.emotionalleaves.gamelibrary.ui.Scree
                 Glass(onClick = { mode = "quick"; game++ }) {
                     Text("⚔️ Quick duel", style = MaterialTheme.typography.titleLarge, color = TextMain)
                     Text("Five rounds against a rival deck matched to your hand. Wins: +${Duel.REWARD_XP} XP and ✨ ${Duel.REWARD_SHARDS} shards (first ${Duel.DAILY_REWARDS} a day).", color = Muted)
+                    PrimaryButton("Start a quick duel", Modifier.fillMaxWidth()) { mode = "quick"; game++ }
                 }
                 Glass(glow = Color(0xFFF87171), onClick = { mode = "boss"; game++ }) {
                     Text("Today's boss", color = Muted, style = MaterialTheme.typography.labelLarge)
@@ -116,6 +117,7 @@ fun DuelScreen(state: AppState, friend: com.emotionalleaves.gamelibrary.ui.Scree
                     Text(boss.blurb, color = Muted)
                     Text(if (beaten) "Beaten today ✓ (you can still play for fun)" else "Beat it for a card pack 🃏. A new boss tomorrow.",
                         color = if (beaten) Color(0xFF4ADE80) else Gold, style = MaterialTheme.typography.labelLarge)
+                    SoftButton("Challenge ${boss.name}", Modifier.fillMaxWidth()) { mode = "boss"; game++ }
                 }
                 Text("Tip: on your turns, look for the stat where your card is strongest. Playing your games powers up their cards.",
                     color = Muted, style = MaterialTheme.typography.bodySmall)

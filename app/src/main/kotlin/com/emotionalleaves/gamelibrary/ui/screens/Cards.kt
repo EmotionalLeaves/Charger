@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.draw.clipToBounds
@@ -425,7 +426,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
         val fresh = withContext(Dispatchers.IO) { repo.claimSets() }
         if (fresh.isNotEmpty()) {
             state.celebrations += com.emotionalleaves.gamelibrary.ui.Celebration.Message("Set complete! 📒",
-                "You collected every card in ${fresh.joinToString(", ")}. +${fresh.size * Cards.SET_PACKS} 🃏 packs")
+                "You collected every card in ${fresh.joinToString(", ")}. That's +${fresh.size * Cards.SET_PACKS}\u00A0card\u00A0packs.")
             state.confetti.burst(100); state.sfx.play("levelup", 0.5f)
             state.reward(withContext(Dispatchers.IO) { repo.progress.evaluate(repo.gameMap()) })
         }
@@ -465,14 +466,14 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                         }
                     }
                     CardBackPicker(state)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip("📚 Sets ${sets.count { it.complete }}/${sets.size}", setsView, Gold) { setsView = !setsView; filter = null }
                         Chip("All", filter == null && !setsView) { filter = null; setsView = false }
                         Cards.Rarity.entries.reversed().forEach { r -> Chip(r.label, filter == r, Color(r.color)) { filter = if (filter == r) null else r; setsView = false } }
                     }
                     if (dlc.isNotEmpty() && filter == null && !setsView) Glass(padding = 12.dp) {
                         Text("🧩 ${dlc.size} expansion card${if (dlc.size == 1) "" else "s"} · DLC you own", color = TextMain, style = MaterialTheme.typography.titleSmall)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             dlc.forEach { (parent, d) ->
                                 Column(Modifier.width(120.dp).pressable { state.push(Screen.Game(parent)) }) {
                                     Box(Modifier.fillMaxWidth().aspectRatio(184f / 69f).clip(RoundedCornerShape(8.dp))
@@ -642,7 +643,7 @@ private fun SetRow(state: AppState, s: Cards.SetProgress, owned: Map<Int, Repo.O
             Text(if (s.complete) "✓ Complete" else "${s.have}/${s.total}", color = if (s.complete) Gold else Muted, style = MaterialTheme.typography.labelLarge)
         }
         XpBar(s.have.toFloat() / s.total, height = 6.dp)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             s.games.take(24).forEach { g ->
                 val have = g.appid in owned
                 Box(Modifier.width(52.dp).aspectRatio(0.69f).clip(RoundedCornerShape(6.dp)).background(if (have) c.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.05f))
@@ -663,7 +664,7 @@ private fun CardBackPicker(state: AppState) {
     val level = lv ?: return   // wait for your level, so nothing flashes as locked
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Card backs", color = Muted, style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CARD_SKINS.forEach { sk ->
                 val open = level >= sk.level
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pressable {

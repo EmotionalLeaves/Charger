@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import com.emotionalleaves.gamelibrary.ui.PrimaryButton
@@ -144,8 +145,9 @@ fun LibraryScreen(state: AppState) {
                 Column(Modifier.weight(1f)) {
                     Text("Library", style = MaterialTheme.typography.headlineLarge, color = TextMain)
                     Text(if (state.cloudMode.isEmpty()) "${games.size} games · ${games.count { it.playtime > 0 }} played"
-                        else "${games.size} of ${allGames.size} stream on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}",
-                        color = if (state.cloudMode.isEmpty()) Muted else LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall)
+                        else "${games.size} of ${allGames.size} on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}",
+                        color = if (state.cloudMode.isEmpty()) Muted else LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box(Modifier.size(48.dp).clip(CircleShape).background(LocalPalette.current.cardHi).pressable { state.push(Screen.Discover) }, contentAlignment = Alignment.Center) {
                     Text("🛒", fontSize = 22.sp)
@@ -361,7 +363,7 @@ private fun MapView(state: AppState, games: List<GameView>) {
                 MapButton(Icons.Rounded.ZoomOutMap) { scope.launch { scale.animateTo(fit, tween(300)) }; pan.value = Offset.Zero }
             }
             Text("Tap a genre to open it · pinch to zoom", color = Muted, style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).clip(RoundedCornerShape(10.dp)).background(p.surface.copy(alpha = 0.8f)).padding(horizontal = 8.dp, vertical = 4.dp))
+                modifier = Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(10.dp)).background(p.surface.copy(alpha = 0.8f)).padding(horizontal = 8.dp, vertical = 4.dp))
         }
     }
 }
@@ -435,10 +437,10 @@ fun GroupScreen(state: AppState, root: String?, group: String?) {
                         }.padding(horizontal = 14.dp, vertical = 8.dp)) { Text("🎲 Pick one", color = TextMain, style = MaterialTheme.typography.labelLarge) }
                     }
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MapLayout.SORTS.forEach { (k, v) -> Chip(v, sort == k) { sort = k; state.repo.db.set("list_sort", k) } }
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MapLayout.FILTERS.forEach { (k, v) -> Chip(v, show == k, color) { show = k } }
                 }
                 Text("${list.size} shown", color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -468,7 +470,7 @@ internal fun QuickActions(state: AppState, g: GameView, onClose: () -> Unit) {
                 state.toast(if (pinned) "Unpinned." else "Pinned. It'll be your pick on Today."); onClose()
             }
             SoftButton("📁 Add to a collection", Modifier.fillMaxWidth()) { colls = true }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Playing", "Finished", "Dropped", "Not for me").forEach { st ->
                     Chip(st, g.status == st) { setGameStatus(state, g, if (g.status == st) "Backlog" else st); onClose() }
                 }

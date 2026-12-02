@@ -1,5 +1,8 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import coil3.request.allowHardware
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.geometry.Offset
@@ -219,7 +222,7 @@ fun TodayScreen(state: AppState) {
             else HeroCard(state, pick, Logic.pickReason(pick, mood, d?.lastNotes?.get(pick.appid)), mood)
         }
         item("moods") {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Logic.MOODS.forEach { (k, label) ->
                     Chip(label, mood == k) { mood = if (mood == k) null else k; val m = mood ?: ""; state.scope.launch(Dispatchers.IO) { repo.db.set("last_mood", m) } }
                 }
@@ -330,7 +333,8 @@ fun TodayScreen(state: AppState) {
                 item("more") {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         TextButton({ moreOpen = !moreOpen }) {
-                            Text(if (moreOpen) "Show less ⌃" else "More for today (${extras.count()}) ⌄", color = p.accent2)
+                            Text(if (moreOpen) "Show less" else "More for today (${extras.count()})", color = p.accent2)
+                            Icon(if (moreOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = p.accent2, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -410,7 +414,7 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
             }
             Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
                 com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth())
-                Text((if (pinned) "📌 Up next · " else "") + reason, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text((if (pinned) "📌 Up next · " else "") + reason, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -482,7 +486,7 @@ private fun PackTeaser(state: AppState, n: Int) {
         Text("🃏", fontSize = 40.sp)
         Column(Modifier.weight(1f)) {
             Text(if (n == 1) "A card pack is waiting!" else "$n card packs are waiting!", style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text("Tap to rip it open", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
+            Text("Tap to open one", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

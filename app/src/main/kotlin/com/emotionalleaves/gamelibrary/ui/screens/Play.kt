@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -223,7 +224,7 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     }
     val fx = rememberInfiniteTransition(label = "bulbs")
     val clock by fx.animateFloat(0f, 1000f, infiniteRepeatable(tween(1_000_000, easing = LinearEasing)), label = "clock")
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip("Anything", wMood == null) { if (!spinning) wMood = null }
         Logic.MOODS.forEach { (k, v) -> Chip(v, wMood == k) { if (!spinning) wMood = if (wMood == k) null else k } }
     }

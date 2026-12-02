@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -74,7 +75,7 @@ private fun Badge(t: String, c: Color) = Text(t, color = Color.White, fontSize =
 /** Row of chips to pick the cloud mode. */
 @Composable
 fun CloudModeChips(state: AppState) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CloudParse.MODES.forEach { (k, v) ->
             Chip(if (k.isEmpty()) "☁️ $v" else v, state.cloudMode == k, if (k == "gfn") Color(0xFF76B900) else if (k == "boost") Color(0xFF7C3AED) else LocalPalette.current.accent) {
                 state.setCloud(k)
@@ -149,7 +150,7 @@ fun DiscoverScreen(state: AppState) {
                             Text("💜 Connect the Steam store in Settings to see your wishlist here, with sales first.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf("match" to "✨ Best match", "sale" to "🏷️ On sale", "cheap" to "💸 Under $10") +
                             (if (friendCounts.isNotEmpty()) listOf("friends" to "👥 Friends have it") else emptyList())).forEach { (k, v) -> Chip(v, sort == k) { sort = k } }
                     }
@@ -226,7 +227,7 @@ private fun repo(state: AppState) = state.repo
 private fun StoreRow(state: AppState, title: String, hits: List<com.emotionalleaves.gamelibrary.data.StoreHit>, extra: (com.emotionalleaves.gamelibrary.data.StoreHit) -> String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             hits.forEach { h ->
                 Column(Modifier.width(150.dp).pressable { state.openUrl(SteamUrls.store(h.appid)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {
@@ -260,7 +261,7 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
                 state.toast(if (on) "I'll tell you (at most twice a day) when something on your wishlist goes on sale, or a game is free to keep." else "Sale alerts off.")
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             wish.take(30).forEach { h ->
                 Column(Modifier.width(150.dp).pressable { state.openUrl(SteamUrls.store(h.appid)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {

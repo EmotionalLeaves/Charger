@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -184,13 +185,13 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector
     val p = LocalPalette.current
     val shape = RoundedCornerShape(28.dp)
     Row(
-        modifier.height(56.dp).shadow(16.dp, shape, ambientColor = p.accent, spotColor = p.accent).clip(shape)
+        modifier.height(52.dp).shadow(16.dp, shape, ambientColor = p.accent, spotColor = p.accent).clip(shape)
             .background(Brush.horizontalGradient(listOf(p.accent, p.accentDeep))).then(if (enabled) Modifier.sheen() else Modifier).alpha(if (enabled) 1f else 0.5f)
             .then(if (enabled) Modifier.pressable(onClick) else Modifier).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = Color.White); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = MaterialTheme.typography.titleMedium, color = Color.White, fontSize = 17.sp)
+        Text(text, style = MaterialTheme.typography.titleMedium, color = Color.White, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -200,7 +201,7 @@ private fun Modifier.alpha(a: Float) = this.graphicsLayer { alpha = a }
 fun SoftButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
-        modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(p.cardHi.copy(alpha = 0.9f)).pressable(onClick).padding(horizontal = 16.dp),
+        modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).background(p.cardHi.copy(alpha = 0.9f)).pressable(onClick).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = Muted, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)) }
@@ -437,4 +438,22 @@ fun GameLogo(appid: Int, name: String, modifier: Modifier = Modifier, maxHeight:
                 drawRect(Brush.radialGradient(listOf(Color(0x99000000), Color.Transparent), center, size.maxDimension * 0.6f), alpha = rise)
             })
     }
+}
+
+/**
+ * A sideways-scrolling row that softly fades out at whichever edge has more to see, so cut-off chips read as
+ * "swipe for more" instead of looking broken. The scroll position is only read while drawing.
+ */
+fun Modifier.fadingHScroll(): Modifier = composed {
+    val st = androidx.compose.foundation.rememberScrollState()
+    val fade = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    this.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            if (st.canScrollForward) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), size.width - fade, size.width),
+                Offset(size.width - fade, 0f), androidx.compose.ui.geometry.Size(fade, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+            if (st.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), 0f, fade),
+                Offset.Zero, androidx.compose.ui.geometry.Size(fade, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+        }
+        .then(Modifier.horizontalScroll(st))
 }

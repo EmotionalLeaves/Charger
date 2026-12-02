@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -67,7 +68,7 @@ fun FriendsNowCard(state: AppState, playing: List<Friend>) {
             else "See what your friends are into tonight.",
             color = Muted, style = MaterialTheme.typography.bodySmall,
         )
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fadingHScroll().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             playing.take(12).forEach { f ->
                 val mine = f.gameId != null && f.gameId in owned
                 Column(

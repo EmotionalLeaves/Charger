@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +81,7 @@ fun EasyWinsScreen(state: AppState) {
             if (recent.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("🕒 Recently earned", style = MaterialTheme.typography.titleMedium, color = TextMain)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         recent.forEach { w ->
                             Column(Modifier.width(92.dp).pressable { state.push(Screen.Game(w.game.appid)) }, horizontalAlignment = Alignment.CenterHorizontally) {
                                 AsyncImage(w.ach.icon, w.ach.name, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
@@ -95,7 +96,7 @@ fun EasyWinsScreen(state: AppState) {
             if (rare.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("💎 Your rarest", style = MaterialTheme.typography.titleMedium, color = TextMain)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         rare.forEach { w ->
                             Column(Modifier.width(92.dp).pressable { state.push(Screen.Game(w.game.appid)) }, horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(Brush.radialGradient(listOf(Gold.copy(alpha = 0.5f), Color.Transparent))),
@@ -114,7 +115,7 @@ fun EasyWinsScreen(state: AppState) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("🎯 Easy ones to go for", style = MaterialTheme.typography.titleMedium, color = TextMain)
                     Text("Ones lots of players already have. A good pick when you want a small, clear goal.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(50 to "🟢 Most players", 30 to "🟡 Many", 20 to "🟠 Some").forEach { (k, v) -> Chip(v, band == k) { band = k } }
                     }
                 }

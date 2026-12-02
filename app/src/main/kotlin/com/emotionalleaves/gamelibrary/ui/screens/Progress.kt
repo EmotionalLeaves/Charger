@@ -204,7 +204,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
             }
             XpBar(d.level.into.toFloat() / d.level.needed.coerceAtLeast(1))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Big("${d.totalXp}", "XP total"); Big("${d.sessions}", "sessions"); Big("${d.cards}", "cards"); Big("${d.earned.size}", "trophies")
+                Big("${d.totalXp}", "XP total"); Big("${d.sessions}", if (d.sessions == 1) "session" else "sessions"); Big("${d.cards}", "cards"); Big("${d.earned.size}", if (d.earned.size == 1) "trophy" else "trophies")
             }
             Text("XP only ever goes up. Nothing resets.", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
@@ -229,7 +229,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
 }
 
 @Composable
-private fun Big(v: String, k: String) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun androidx.compose.foundation.layout.RowScope.Big(v: String, k: String) = Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
     Text(v, style = MaterialTheme.typography.titleLarge, color = TextMain); Text(k, color = Muted, style = MaterialTheme.typography.labelSmall)
 }
 

@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.size
@@ -91,7 +93,8 @@ fun BingoCard(state: AppState) {
                 }
             }
             Text("🎯 Weekly Bingo", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f))
-            Text("${st.lines.size}/8 lines " + if (open) "⌃" else "⌄", color = Muted)
+            Text("${st.lines.size}/8 lines", color = Muted)
+            androidx.compose.material3.Icon(if (open) androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp else androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, null, tint = Muted, modifier = Modifier.size(20.dp))
         }
         if (open) Box(Modifier.fillMaxWidth().aspectRatio(1.35f)) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
