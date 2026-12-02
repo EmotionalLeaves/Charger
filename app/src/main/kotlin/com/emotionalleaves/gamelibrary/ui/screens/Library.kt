@@ -181,7 +181,7 @@ fun LibraryScreen(state: AppState) {
             }
             if (query.isBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("shelf" to "Shelf", "cases" to "Cases", "map" to "Map", "all" to "Grid").forEach { (k, v) ->
-                    Chip(v, view == k) { view = k; state.repo.db.set("library_view", k) }
+                    Chip(v, view == k) { view = k; state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { state.repo.db.set("library_view", k) } }
                 }
             }
             CloudModeChips(state)
@@ -333,7 +333,8 @@ private fun MapView(state: AppState, games: List<GameView>) {
     val scope = rememberCoroutineScope()
     fun toggle(id: String) {
         expanded = if (id in expanded) expanded - id else expanded + id
-        state.repo.db.setStrs("map_expanded", expanded.toList())
+        val keep = expanded.toList()
+        state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { state.repo.db.setStrs("map_expanded", keep) }
     }
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) {
         val fit = MapLayout.fitScale(layout.width, maxWidth.value)
@@ -376,7 +377,7 @@ private fun MapView(state: AppState, games: List<GameView>) {
                 layout.nodes.forEach { n -> MapNode(state, n, n.id in expanded) { toggle(n.id) } }
             }
             Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (expanded.isNotEmpty()) MapButton(Icons.Rounded.UnfoldLess) { expanded = emptySet(); state.repo.db.setStrs("map_expanded", emptyList()) }
+                if (expanded.isNotEmpty()) MapButton(Icons.Rounded.UnfoldLess) { expanded = emptySet(); state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { state.repo.db.setStrs("map_expanded", emptyList()) } }
                 MapButton(Icons.Rounded.ZoomOutMap) { scope.launch { scale.animateTo(fit, tween(300)) }; pan.value = home }
             }
             Text("Tap a genre to open it · pinch to zoom", color = Muted, style = MaterialTheme.typography.labelSmall,
@@ -455,7 +456,7 @@ fun GroupScreen(state: AppState, root: String?, group: String?) {
                     }
                 }
                 Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MapLayout.SORTS.forEach { (k, v) -> Chip(v, sort == k) { sort = k; state.repo.db.set("list_sort", k) } }
+                    MapLayout.SORTS.forEach { (k, v) -> Chip(v, sort == k) { sort = k; state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { state.repo.db.set("list_sort", k) } } }
                 }
                 Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MapLayout.FILTERS.forEach { (k, v) -> Chip(v, show == k, color) { show = k } }

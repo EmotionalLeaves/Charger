@@ -596,12 +596,10 @@ private fun CardStats(g: GameView, card: Repo.OwnedCard?, width: Dp) {
 // ------------------------------------------------------------------ daily draw (Today)
 /** One free card a day. Shown until you flip it; after that it stays face-up until you leave Today. */
 @Composable
-fun DailyDrawCard(state: AppState) {
+fun DailyDrawCard(state: AppState, ready: Boolean) {
+    // [ready] comes from Today's snapshot, so the card doesn't rebuild on every data change.
     val repo = state.repo
     var pull by remember { mutableStateOf<Pair<Cards.Pull, Boolean>?>(null) }
-    val libraryLoaded = repo.games.collectAsState().value.isNotEmpty()
-    val version by repo.version.collectAsState()
-    val ready = remember(version, libraryLoaded) { repo.dailyDrawReady() }
     if (!ready && pull == null) return
     val haptic = LocalHapticFeedback.current
     val p = LocalPalette.current
@@ -609,9 +607,11 @@ fun DailyDrawCard(state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val got = pull
             if (got == null) {
-                val wig = rememberInfiniteTransition(label = "dd")
-                val w by wig.animateFloat(-4f, 4f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "w")
-                Box(Modifier.graphicsLayer { rotationZ = w }.pressable {
+                // The waiting card wiggles (read while drawing, so only its layer moves); calm visuals hold it still.
+                val calm = com.emotionalleaves.gamelibrary.ui.LocalCalm.current
+                val wig = if (calm) null else rememberInfiniteTransition(label = "dd")
+                val w = wig?.animateFloat(-4f, 4f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "w")
+                Box(Modifier.graphicsLayer { rotationZ = w?.value ?: 0f }.pressable {
                     state.scope.launch {
                         val r = withContext(Dispatchers.IO) { repo.dailyDraw() } ?: return@launch
                         pull = r

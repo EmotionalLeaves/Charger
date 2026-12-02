@@ -98,7 +98,8 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     var boost by mutableStateOf(repo.boosteroidIds())
     fun cloudOk(appid: Int) = repo.cloudOk(appid, cloudMode, gfn, boost)
     fun cloudFilter(games: List<com.emotionalleaves.gamelibrary.domain.GameView>) = if (cloudMode.isEmpty()) games else games.filter { cloudOk(it.appid) }
-    fun setCloud(mode: String) { cloudMode = mode; repo.db.set("cloud_mode", mode); repo.bump() }
+    /** The filter changes at once; saving it happens off the main thread. */
+    fun setCloud(mode: String) { cloudMode = mode; scope.launch(Dispatchers.IO) { repo.db.set("cloud_mode", mode); repo.bump() } }
     fun reloadCloud() { gfn = repo.gfnIds(); boost = repo.boosteroidIds() }
     /** The game whose long-press menu is open (shown above everything). */
     var quickGame by mutableStateOf<com.emotionalleaves.gamelibrary.domain.GameView?>(null)
@@ -159,6 +160,7 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
         scope.launch {
             val r = withContext(Dispatchers.IO) {
                 val gm = repo.gameMap()
+                // Each check reads this week's activity once (it used to read it twice, for the day and the week).
                 val ready = repo.progress.readyQuestRefs(gm)
                 val res = repo.progress.record(gm, kind, appid, ref, meta, label)
                 res.questReady = (repo.progress.readyQuestRefs(gm) - ready).isNotEmpty()

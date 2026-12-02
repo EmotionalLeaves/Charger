@@ -46,11 +46,13 @@ object CloudParse {
 }
 
 // ------------------------------------------------------------------ "games you might like"
+@androidx.compose.runtime.Immutable
 data class StoreHit(
     val appid: Int, val name: String, val tagIds: List<Int>, val reviewPct: Int, val reviews: Int,
     val priceCents: Int, val discount: Int, val priceText: String, val released: String,
 )
 
+@androidx.compose.runtime.Immutable
 data class Rec(val hit: StoreHit, val score: Double, val because: List<String>)
 
 object RecsParse {

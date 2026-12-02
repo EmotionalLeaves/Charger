@@ -60,7 +60,13 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     }
     private val bumpPending = java.util.concurrent.atomic.AtomicBoolean(false)
     private val bumpScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
-    fun gameMap() = _games.value.associateBy { it.appid }
+    /** The library by appid. The same map is handed out until the library changes (so caches keyed on it, like trophy totals, hold). */
+    fun gameMap(): Map<Int, GameView> {
+        val l = _games.value
+        gameMapCache?.let { (k, m) -> if (k === l) return m }
+        return l.associateBy { it.appid }.also { gameMapCache = l to it }
+    }
+    @Volatile private var gameMapCache: Pair<List<GameView>, Map<Int, GameView>>? = null
     fun game(appid: Int) = _games.value.firstOrNull { it.appid == appid }
 
     // ------------------------------------------------------------------ load
@@ -656,12 +662,14 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     }
 
     // ------------------------------------------------------------------ companion
+    @androidx.compose.runtime.Immutable
     data class PetState(val name: String, val hue: Float, val level: Int, val stage: Int, val mood: com.emotionalleaves.gamelibrary.domain.Pet.Mood,
                         val pettedToday: Boolean, val line: String, val hat: String = "none", val ownedHats: Set<String> = emptySet(),
                         val form: String = com.emotionalleaves.gamelibrary.domain.Pet.CLASSIC,
                         val earnedForms: Set<String> = setOf(com.emotionalleaves.gamelibrary.domain.Pet.CLASSIC))
 
-    fun pet(today: java.time.LocalDate = java.time.LocalDate.now()): PetState {
+    /** [openToday]: today's open plans, when the caller already has them (saves reading the plan again). */
+    fun pet(today: java.time.LocalDate = java.time.LocalDate.now(), openToday: List<com.emotionalleaves.gamelibrary.domain.Plan.Item>? = null): PetState {
         val P = com.emotionalleaves.gamelibrary.domain.Pet
         // First look: give it a name and colour that stay put.
         if (db.str("pet_name").isEmpty()) {
@@ -677,12 +685,13 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val mood = P.mood(today, last, petted)
         // Looking forward to today's plan, if there is one (only for today, and only before it's been played).
         val planned = if (stage == 0 || today != java.time.LocalDate.now()) null
-            else runCatching { plans.openToday(today).firstOrNull() }.getOrNull()?.let { p -> games.value.firstOrNull { it.appid == p.appid } }
+            else runCatching { (openToday ?: plans.openToday(today)).firstOrNull() }.getOrNull()?.let { p -> games.value.firstOrNull { it.appid == p.appid } }
         val line = planned?.let { g -> listOf("We're playing ${g.name} today! 🎮", "${g.name} today? I can't wait.", "Saving the comfy spot for ${g.name}.")[Math.floorMod(today.toEpochDay().toInt(), 3)] }
             ?: P.line(mood, stage, (today.toEpochDay() * 31 + mood.ordinal).toInt())
         val form = petForm(stage)
+        val hats = journey.ownedHats()
         return PetState(db.str("pet_name"), P.HUES[db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], lvl, stage, mood, petted,
-            line, P.wearing(db.str("pet_hat"), lvl, today, journey.ownedHats()), journey.ownedHats(),
+            line, P.wearing(db.str("pet_hat"), lvl, today, hats), hats,
             form, P.earnedForms(games.value, form))
     }
 
@@ -770,6 +779,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         db.remove("target_done_msg"); it.substringBefore('|') to it.substringAfter('|')
     }
 
+    @androidx.compose.runtime.Immutable
     data class EasyWin(val game: GameView, val ach: Achievement)
     data class AchSummary(val got: Int, val total: Int, val games: Int, val perfect: Int)
 

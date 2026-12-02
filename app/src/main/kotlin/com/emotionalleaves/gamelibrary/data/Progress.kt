@@ -70,7 +70,28 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
 
     private fun dayBounds(d: LocalDate) = Logic.dayStart(d, zone).let { it to it + 86400 }
 
-    fun facts(games: Map<Int, GameView>, start: Long, end: Long): Gamify.Facts {
+    /** The activity log between [start] and [end], one read (so a day's and a week's facts can share it). */
+    private fun activity(start: Long, end: Long): List<Quad<String, Int?, Long, String?>> =
+        db.query("SELECT kind, appid, at, meta FROM activity WHERE at>=? AND at<?", start, end) {
+            Quad(it.getString(0), if (it.isNull(1)) null else it.getInt(1), it.getLong(2), it.getStringOrNull(3))
+        }
+
+    fun facts(games: Map<Int, GameView>, start: Long, end: Long): Gamify.Facts = factsOf(games, activity(start, end))
+
+    /** This week's activity (Monday to Monday), read once and shared by the quests and Bingo. */
+    class Week internal constructor(val start: LocalDate, internal val from: Long, internal val to: Long, internal val rows: List<Quad<String, Int?, Long, String?>>) {
+        internal fun between(s: Long, e: Long) = rows.filter { it.c >= s && it.c < e }
+    }
+
+    /** Reads this week's activity once; also covers [today] in full (a day can be longer than 24 h at a clock change). */
+    fun week(today: LocalDate = LocalDate.now(zone)): Week {
+        val ws = Bingo.weekStart(today)
+        val (s, e) = dayBounds(today)
+        val from = minOf(Logic.dayStart(ws, zone), s); val to = maxOf(Logic.dayStart(ws.plusDays(7), zone), e)
+        return Week(ws, from, to, activity(from, to))
+    }
+
+    private fun factsOf(games: Map<Int, GameView>, rows: List<Quad<String, Int?, Long, String?>>): Gamify.Facts {
         val f = Gamify.Facts()
         // The pick of the day for the day each session happened (so weekly counts work too).
         val picks = HashMap<LocalDate, Set<Int>>()
@@ -79,9 +100,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         }
         val days = HashSet<LocalDate>()
         val groups = HashSet<String>()
-        db.query("SELECT kind, appid, at, meta FROM activity WHERE at>=? AND at<?", start, end) {
-            Quad(it.getString(0), if (it.isNull(1)) null else it.getInt(1), it.getLong(2), it.getStringOrNull(3))
-        }.forEach { (kind, appid, at, meta) ->
+        rows.forEach { (kind, appid, at, meta) ->
             val g = appid?.let { games[it] }
             when (kind) {
                 "session_start" -> {
@@ -112,7 +131,25 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         return f
     }
 
+    /**
+     * Lifetime totals read every activity row (and parse their JSON), and Today, trophies and every reward ask for them.
+     * So they're kept until something they count changes: a cheap fingerprint of the tables (newest row and row count)
+     * and the library are compared first. Callers get a copy, so changing one can't change the cache.
+     */
+    @Volatile private var totalsCache: Triple<Any, Map<Int, GameView>, Gamify.Totals>? = null
+
+    private fun totalsKey(): List<Long> = db.query(
+        "SELECT (SELECT COALESCE(MAX(id),0) FROM activity), (SELECT COUNT(*) FROM activity), (SELECT COALESCE(MAX(id),0) FROM xp_events), " +
+            "(SELECT COUNT(*) FROM xp_events), (SELECT COUNT(*) FROM cards), (SELECT COALESCE(SUM(foil),0) FROM cards)",
+    ) { c -> (0 until 6).map { c.getLong(it) } }.firstOrNull().orEmpty() + totalXp().toLong()
+
     fun totals(games: Map<Int, GameView>): Gamify.Totals {
+        val key = totalsKey()
+        totalsCache?.let { (k, g, t) -> if (k == key && g === games) return t.copy() }
+        return readTotals(games).also { totalsCache = Triple(key, games, it.copy()) }
+    }
+
+    private fun readTotals(games: Map<Int, GameView>): Gamify.Totals {
         val t = Gamify.Totals()
         db.query("SELECT kind, COUNT(*) FROM activity GROUP BY kind") { it.getString(0) to it.getInt(1) }.forEach { (k, n) ->
             when (k) {
@@ -153,9 +190,11 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         return t
     }
 
-    fun questStates(games: Map<Int, GameView>, today: LocalDate = LocalDate.now(zone)): List<QuestState> {
+    fun questStates(games: Map<Int, GameView>, today: LocalDate = LocalDate.now(zone), week: Week? = null): List<QuestState> {
         val (s, e) = dayBounds(today)
-        val fd = facts(games, s, e)
+        // One read of the activity log for both today's and this week's quests.
+        val wk = week?.takeIf { it.from <= s && it.to >= e && it.start == Bingo.weekStart(today) } ?: week(today)
+        val fd = factsOf(games, wk.between(s, e))
         val claimed = db.query("SELECT ref FROM xp_events WHERE kind='quest'") { it.getString(0) }.toHashSet()
         val out = ArrayList<QuestState>()
         for (q in Gamify.dailyQuests(today, skip = db.strList("quest_skip:$today"))) {
@@ -164,7 +203,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
             out += QuestState(q, Gamify.questDone(q, fd), have, goal, false, ref in claimed, ref)
         }
         val ws = today.minusDays((today.dayOfWeek.value - 1).toLong())
-        val wf = facts(games, Logic.dayStart(ws, zone), Logic.dayStart(ws.plusDays(7), zone))
+        val wf = factsOf(games, wk.between(Logic.dayStart(ws, zone), Logic.dayStart(ws.plusDays(7), zone)))
         val wq = Gamify.weeklyQuest(today)
         val (have, goal) = Gamify.questProgress(wq, wf)
         val ref = "quest:$ws:${wq.id}"
@@ -172,11 +211,12 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         return out
     }
 
+    @androidx.compose.runtime.Immutable
     data class BingoState(val week: LocalDate, val cells: List<Bingo.Cell>, val have: List<Int>, val lines: List<Int>, val claimed: Set<Int>, val full: Boolean) {
         val done get() = cells.indices.map { have[it] >= cells[it].goal }
     }
 
-    fun bingo(games: Map<Int, GameView>, today: LocalDate = LocalDate.now(zone)): BingoState {
+    fun bingo(games: Map<Int, GameView>, today: LocalDate = LocalDate.now(zone), week: Week? = null): BingoState {
         val ws = Bingo.weekStart(today)
         // The card is fixed once made, so a library re-sort mid-week can't move squares (or lines you've claimed).
         val saved = db.strList("bingo_card:$ws")
@@ -185,7 +225,8 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                 .groupingBy { it.group }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
             Bingo.card(today, top, db.long("SELECT COUNT(*) FROM world") > 0).also { if (games.isNotEmpty() && top.isNotEmpty()) db.setStrs("bingo_card:$ws", it.map { c -> c.id }) }
         }
-        val f = facts(games, Logic.dayStart(ws, zone), Logic.dayStart(ws.plusDays(7), zone))
+        val ws0 = Logic.dayStart(ws, zone); val ws1 = Logic.dayStart(ws.plusDays(7), zone)
+        val f = week?.takeIf { it.start == ws && it.from <= ws0 && it.to >= ws1 }?.let { factsOf(games, it.between(ws0, ws1)) } ?: facts(games, ws0, ws1)
         val have = cells.map { Bingo.have(it, f) }
         val done = cells.indices.map { have[it] >= cells[it].goal }
         val claimed = Bingo.LINES.indices.filter { db.bool("packref:bingo:$ws:$it") }.toSet()
