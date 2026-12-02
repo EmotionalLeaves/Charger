@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.22.0
+- How long games take
+- ⏱️ Game pages now say how long most players spend in a game (median playtime, from SteamSpy), and how far along you are.
+- 📚 New Library shelf, Short & sweet: games most people finish in under 5 hours that you haven't spent that long on yet. Great for a free evening.
+- 🎡 The Short mood (Today and the wheel) now uses real game lengths, so long games never sneak in just because of their genre.
+- Lengths are learned quietly in the background, a few dozen games per launch.
+
 ## 2.21.2
 - Share a card
 - 📤 Open any card in your binder and tap Share to send a picture of it (foil and all) to anyone.

@@ -112,6 +112,7 @@ fun GameScreen(state: AppState, appid: Int) {
     }
     val ach by androidx.compose.runtime.produceState(null as Repo.AchState?, appid) { value = repo.achievements(appid) ?: Repo.AchState(0, 0, emptyList(), null) }
     var picker by remember { mutableStateOf(false) }
+    val length by rememberIO(appid, 0) { repo.lengths()[appid] ?: 0 }
     val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, appid) { value = repo.media(appid) }
     val autoplayOk = remember { trailerAutoplayOk(state.context) }
     var playTrailer by remember { mutableStateOf(false) }
@@ -180,6 +181,8 @@ fun GameScreen(state: AppState, appid: Int) {
                     Stat("Last played", if (g.lastPlayed > 0) DateTimeFormatter.ofPattern(if (Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault()).year == java.time.LocalDate.now().year) "d MMM" else "MMM yyyy").format(Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault())) else "—", Modifier.weight(1f))
                     if (g.recent > 0) Stat("2 weeks", Logic.fmtHours(g.recent), Modifier.weight(1f)) else Stat("Sessions", "${ex?.sessions ?: 0}", Modifier.weight(1f))
                 }
+                if (length > 0) Text("⏱️ Most players spend about ${Logic.fmtHours(length)} in it" +
+                    if (g.playtime > 0) " · you're at ${(g.playtime * 100 / length).coerceAtMost(999)}%" else "", color = Muted, style = MaterialTheme.typography.bodySmall)
                 PrimaryButton("Play for ${repo.db.int("session_minutes", DURATION_DEFAULT)} minutes", Modifier.fillMaxWidth(), Icons.Rounded.PlayArrow) { state.push(Screen.Play(null, appid)) }
                 val onGfn = appid in state.gfn; val onBoost = appid in state.boost
                 if (onGfn || onBoost) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

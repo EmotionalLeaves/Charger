@@ -77,6 +77,7 @@ suspend fun syncNow(state: AppState, force: Boolean = false) {
     // One background chain at a time: coming back to the app shouldn't stack another copy on top.
     if (backgroundChain?.isActive == true) return
     backgroundChain = state.scope.launch {
+        withContext(Dispatchers.IO) { runCatching { repo.lengths() } }   // lets "Short" moods use real game lengths
         repo.tagsPass()
         runCatching { repo.refreshCloud(); state.reloadCloud() }
         runCatching { repo.refreshRecs() }
@@ -87,7 +88,7 @@ suspend fun syncNow(state: AppState, force: Boolean = false) {
             state.toast("🏅 $n new achievement${if (n > 1) "s" else ""}" + (if (unlocked.size == 1) " in ${top.name}" else " in ${top.name} and ${unlocked.size - 1} more") + ". +${unlocked.sumOf { it.third }} XP")
         }
         state.reward(achRewards)
-        runCatching { repo.friendsLibraryPass() }; repo.detailsPass(); refreshStore(state)
+        runCatching { repo.friendsLibraryPass() }; runCatching { repo.lengthPass() }; repo.detailsPass(); refreshStore(state)
         runCatching { repo.refreshWishlist() }
     }
 }

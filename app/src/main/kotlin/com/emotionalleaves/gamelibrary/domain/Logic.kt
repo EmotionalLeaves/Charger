@@ -43,7 +43,14 @@ object Logic {
         return g.group in COZY_GROUPS || top.count { it in COZY_TAGS } >= 2
     }
 
+    /** Median minutes players spend per game (from SteamSpy), when known. Set by the repo; empty in tests. */
+    @Volatile var lengthHints: Map<Int, Int> = emptyMap()
+    /** Under 5 hours for most players counts as short; over 20 never does, whatever the tags say. */
+    const val SHORT_MINUTES = 300
+    const val LONG_MINUTES = 1200
+
     fun isShort(g: GameView): Boolean {
+        lengthHints[g.appid]?.let { len -> if (len in 1..SHORT_MINUTES) return true; if (len >= LONG_MINUTES) return false }
         val top = g.tags.take(8).toSet()
         if (top.any { it in NOT_SHORT }) return false
         return g.group in SHORT_GROUPS || top.any { it in SHORT_TAGS }

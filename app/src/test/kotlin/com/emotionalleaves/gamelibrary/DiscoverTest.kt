@@ -93,4 +93,16 @@ class DiscoverTest {
         assertFalse(fr[1].playing); assertFalse(fr[1].online)
         assertTrue(com.emotionalleaves.gamelibrary.data.SteamParse.friendIds(com.emotionalleaves.gamelibrary.data.SteamParse.parse("{}")).isEmpty())
     }
+
+    @Test fun steamSpyGameLength() {
+        val SP = com.emotionalleaves.gamelibrary.data.SteamParse
+        assertEquals(3243 to 5279, SP.spyLength(SP.parse(javaClass.classLoader!!.getResource("real_steamspy_1091500.json")!!.readText())))
+        assertEquals(null, SP.spyLength(SP.parse("""{"appid":1,"median_forever":0,"average_forever":0}""")))
+        val g = com.emotionalleaves.gamelibrary.domain.GameView(5, "Long", 0, 0, "Games", "Arcade & Casual")
+        com.emotionalleaves.gamelibrary.domain.Logic.lengthHints = mapOf(5 to 3000)
+        assertFalse("known long games aren't short, whatever the genre", com.emotionalleaves.gamelibrary.domain.Logic.isShort(g))
+        com.emotionalleaves.gamelibrary.domain.Logic.lengthHints = mapOf(5 to 120)
+        assertTrue(com.emotionalleaves.gamelibrary.domain.Logic.isShort(g))
+        com.emotionalleaves.gamelibrary.domain.Logic.lengthHints = emptyMap()
+    }
 }

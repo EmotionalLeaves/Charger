@@ -194,6 +194,8 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
             CREATE TABLE IF NOT EXISTS friend_games (steamid TEXT NOT NULL, appid INTEGER NOT NULL, minutes INTEGER NOT NULL, PRIMARY KEY(steamid, appid));
             CREATE INDEX IF NOT EXISTS friend_games_app ON friend_games(appid)
             """,
+            // 8: how long games usually take (SteamSpy median playtime of people who played), refreshed every couple of months
+            "CREATE TABLE IF NOT EXISTS game_length (appid INTEGER PRIMARY KEY, median INTEGER NOT NULL, average INTEGER NOT NULL, fetched_at INTEGER NOT NULL)",
         )
 
         /**

@@ -188,6 +188,12 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     val tree = remember(games) { MapLayout.tree(games) }
     val version by state.repo.version.collectAsState()
     val nearly by rememberIO(version, emptyList<Triple<GameView, Int, Int>>()) { state.repo.nearlyThere() }
+    // Games most people finish in an evening or two, that you haven't spent that long on yet.
+    val shortOnes by rememberIO(version to games.size, emptyList<GameView>()) {
+        val len = state.repo.lengths()
+        games.filter { Logic.eligible(it) && (len[it.appid] ?: 0) in 1..Logic.SHORT_MINUTES && it.playtime < (len[it.appid] ?: 0) }
+            .sortedBy { len[it.appid] }.take(20)
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         if (playing.isNotEmpty()) item { ShelfRow(state, "▶ Continue", null, playing) }
         if (pinned.isNotEmpty()) item { ShelfRow(state, "📌 Up next", null, pinned) }
@@ -204,6 +210,7 @@ private fun Shelf(state: AppState, games: List<GameView>) {
             }
         }
         if (fresh.isNotEmpty()) item { ShelfRow(state, "✨ Never tried · +40 XP each", null, fresh) }
+        if (shortOnes.isNotEmpty()) item { ShelfRow(state, "⏱️ Short & sweet · under 5 h for most players", null, shortOnes) }
         tree.forEach { (root, groups) ->
             item(key = "root:$root") {
                 Row(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

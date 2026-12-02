@@ -361,6 +361,27 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return (months - 1 downTo 0).map { now.minusMonths(it.toLong()).let { m -> m to (out[m] ?: 0) } }
     }
 
+    // ------------------------------------------------------------------ how long games take
+    @Volatile private var lengthCache: Map<Int, Int>? = null
+
+    /** Median minutes most players spend in each game (only games we know about). */
+    fun lengths(): Map<Int, Int> = lengthCache ?: db.query("SELECT appid, median FROM game_length WHERE median > 0") { it.getInt(0) to it.getInt(1) }.toMap()
+        .also { lengthCache = it; Logic.lengthHints = it }
+
+    /** Quietly learns how long games usually take, a few dozen per launch, unplayed and recent games first. */
+    suspend fun lengthPass(max: Int = 40) = withContext(Dispatchers.IO) {
+        val now = ProgressStore.now()
+        val todo = db.query("SELECT g.appid FROM games g LEFT JOIN game_length l ON l.appid=g.appid WHERE l.appid IS NULL OR l.fetched_at < ? " +
+            "ORDER BY (g.playtime_forever = 0) DESC, g.rtime_last_played DESC LIMIT ?", now - 60 * 86400, max) { it.getInt(0) }
+        var n = 0
+        for (a in todo) {
+            val len = try { steam.spyLength(a) } catch (e: SteamError) { if (e.kind == "offline") break; continue } catch (e: Exception) { continue }
+            db.exec("INSERT OR REPLACE INTO game_length(appid, median, average, fetched_at) VALUES(?,?,?,?)", a, len?.first ?: 0, len?.second ?: 0, now)
+            n++
+        }
+        if (n > 0) { lengthCache = null; bump() }
+    }
+
     // ------------------------------------------------------------------ card duel
     /** Your binder as duel fighters, and your whole library (for the rival's deck). */
     fun duelFighters(today: java.time.LocalDate = java.time.LocalDate.now()): Pair<List<com.emotionalleaves.gamelibrary.domain.Duel.Fighter>, List<com.emotionalleaves.gamelibrary.domain.Duel.Fighter>> {

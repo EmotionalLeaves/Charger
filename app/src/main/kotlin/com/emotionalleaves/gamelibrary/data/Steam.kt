@@ -90,6 +90,14 @@ object SteamParse {
         return (p["personaname"].str() ?: "") to (p["avatarfull"].str() ?: "")
     }
 
+    /** SteamSpy appdetails → (median, average) minutes played; null when SteamSpy has no data (zeros). */
+    fun spyLength(j: JsonElement): Pair<Int, Int>? {
+        val o = j.obj() ?: return null
+        val med = o["median_forever"].int() ?: 0
+        val avg = o["average_forever"].int() ?: 0
+        return if (med <= 0 && avg <= 0) null else med to avg
+    }
+
     /** Steam ids from ISteamUser/GetFriendList (only real friends, not blocked or pending). */
     fun friendIds(j: JsonElement): List<String> =
         j.obj()?.get("friendslist").obj()?.get("friends").arr()?.mapNotNull { f ->
@@ -348,6 +356,17 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
         val req = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Linux; Android 14) GameLibrary/2").build()
         return try { http.newCall(req).execute().use { if (it.code >= 400) throw SteamError("Answered ${it.code}"); it.body?.string() ?: "" } }
         catch (e: IOException) { throw SteamError("Couldn't reach the store", "offline") }
+    }
+
+    private var lastSpy = 0L
+
+    /** Typical playtime from SteamSpy (public, no key): (median, average) minutes among people who played, or null if unknown. */
+    @Synchronized
+    fun spyLength(appid: Int): Pair<Int, Int>? {
+        val gap = System.currentTimeMillis() - lastSpy
+        if (gap < 1100) Thread.sleep(1100 - gap)   // SteamSpy asks for at most one request a second
+        lastSpy = System.currentTimeMillis()
+        return SteamParse.spyLength(SteamParse.parse(publicText("https://steamspy.com/api.php?request=appdetails&appid=$appid", store = false)))
     }
 
     fun tagNames(): Map<Int, String> = SteamParse.tagList(get("https://$API_HOST/IStoreService/GetTagList/v1/", mapOf("language" to "english"), false))
