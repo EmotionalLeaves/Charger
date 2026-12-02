@@ -1,3 +1,3 @@
-2.45.0
-Showdown now keeps a 🏆 Hall of champions: your past winners, and whether you've actually played each one since (played ✓ or waiting).
-Your companion's idle animation runs a little lighter, which is easier on the battery while you sit on Today.
+2.45.1
+The low-energy toggle on Today now has a little "Calm" label so it's clear what it does.
+Play-length hints no longer split the number from its unit ("30 h" stays together).

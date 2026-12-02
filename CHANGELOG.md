@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.45.1
+- Small polish
+- The low-energy toggle on Today now has a little "Calm" label so it's clear what it does.
+- Play-length hints no longer split the number from its unit ("30 h" stays together).
+
 ## 2.45.0
 - Hall of champions
 - Showdown now keeps a 🏆 Hall of champions: your past winners, and whether you've actually played each one since (played ✓ or waiting).
