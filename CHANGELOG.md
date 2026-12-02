@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.2
+- Freebie alerts
+- 🔔 If you've turned on sale alerts (Discover → your wishlist), you'll also get a heads-up when a game becomes free to keep on Steam, once per game.
+
 ## 2.35.1
 - Free to keep
 - 🎁 Discover shows a 'Free to keep right now' row whenever a game on Steam is 100% off for a limited time (games you own are left out). It only appears when there's something free.
