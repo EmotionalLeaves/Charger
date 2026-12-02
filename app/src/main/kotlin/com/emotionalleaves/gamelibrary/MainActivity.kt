@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
                     "spin" -> state.push(Screen.Play(null, null))
                     "packs" -> state.push(Screen.Packs)
                     "duel" -> state.push(Screen.Duel)
+                    "advent" -> state.push(Screen.Advent)
                 }
                 shortcut.value = null
             }

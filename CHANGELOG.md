@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.19.1
+- Widget extras
+- 🏠 The home-screen widget has a 🎡 button to spin the wheel when you're not feeling the pick, and a 🎄 that appears while today's advent door is still closed (tap it to open the calendar).
+
 ## 2.19.0
 - Advent calendar
 - 🎄 It's December: Today has an Advent calendar. 24 doors, a new one each day until Christmas Eve, with XP, ✨ shards, and card packs every sixth day (3 packs on the 24th).

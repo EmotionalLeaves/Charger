@@ -59,8 +59,13 @@ class PickWidget : GlanceAppWidget() {
             val games = app.repo.games.value.ifEmpty { app.repo.loadGames() }
             Triple(todaysPick(app, games), app.repo.progress.packsAvailable(), app.repo.db.int("session_minutes", 15))
         }
+        val door = withContext(Dispatchers.IO) {
+            val t = LocalDate.now()
+            com.emotionalleaves.gamelibrary.domain.Advent.season(t) && t.dayOfMonth <= com.emotionalleaves.gamelibrary.domain.Advent.DOORS &&
+                t.dayOfMonth !in app.repo.progress.adventOpened(t.year)
+        }
         val art = pick?.let { loadArt(context, it.appid) }
-        provideContent { Content(context, pick, art, packs, minutes) }
+        provideContent { Content(context, pick, art, packs, minutes, door) }
     }
 
     private suspend fun loadArt(context: Context, appid: Int): Bitmap? = runCatching {
@@ -69,7 +74,7 @@ class PickWidget : GlanceAppWidget() {
     }.getOrNull()
 
     @androidx.compose.runtime.Composable
-    private fun Content(context: Context, pick: GameView?, art: Bitmap?, packs: Int, minutes: Int) {
+    private fun Content(context: Context, pick: GameView?, art: Bitmap?, packs: Int, minutes: Int, door: Boolean) {
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val play = Intent(open).putExtra(EXTRA_PLAY_APPID, pick?.appid ?: 0)
         Box(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(Color(0xFF15112F)).clickable(actionStartActivity(open))) {
@@ -78,6 +83,7 @@ class PickWidget : GlanceAppWidget() {
             Column(GlanceModifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.Bottom) {
                 Row(GlanceModifier.fillMaxWidth()) {
                     Text("🎮 Today's pick", style = TextStyle(color = ColorProvider(Color(0xFFB4ADD6)), fontSize = 12.sp), modifier = GlanceModifier.defaultWeight())
+                    if (door) Text("🎄  ", style = TextStyle(fontSize = 12.sp), modifier = GlanceModifier.clickable(actionStartActivity(Intent(open).putExtra(com.emotionalleaves.gamelibrary.EXTRA_OPEN, "advent"))))
                     if (packs > 0) Text("🃏 $packs", style = TextStyle(color = ColorProvider(Color(0xFFFBBF24)), fontSize = 12.sp, fontWeight = FontWeight.Bold))
                 }
                 Spacer(GlanceModifier.height(2.dp))
@@ -89,6 +95,11 @@ class PickWidget : GlanceAppWidget() {
                         Text("▶ Play $minutes min", style = TextStyle(color = ColorProvider(Color.White), fontSize = 14.sp, fontWeight = FontWeight.Bold))
                     }
                     Spacer(GlanceModifier.width(8.dp))
+                    // Not feeling the pick? Let the wheel choose.
+                    Box(GlanceModifier.background(ImageProvider(R.drawable.widget_button)).padding(horizontal = 12.dp, vertical = 8.dp)
+                        .clickable(actionStartActivity(Intent(open).putExtra(com.emotionalleaves.gamelibrary.EXTRA_OPEN, "spin")))) {
+                        Text("🎡", style = TextStyle(fontSize = 14.sp))
+                    }
                 }
             }
         }
