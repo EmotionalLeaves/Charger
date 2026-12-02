@@ -255,6 +255,7 @@ fun GameScreen(state: AppState, appid: Int) {
             }
         }
         ex?.dlc?.takeIf { it.isNotEmpty() }?.let { dlc -> item { DlcSection(state, dlc, Modifier.padding(horizontal = 16.dp)) } }
+        item { SimilarOnStore(state, appid) }
     }
     if (picker) GroupPicker(g, { picker = false }) { choice ->
         picker = false
@@ -396,5 +397,28 @@ private fun AchRow(a: com.emotionalleaves.gamelibrary.data.Achievement) {
             if (a.desc.isNotEmpty()) Text(a.desc, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (a.pct >= 0f) Text(if (a.pct < 5f) "💎 ${"%.1f".format(a.pct)}%" else "${a.pct.toInt()}%", color = if (a.pct < 5f) Gold else Muted, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun SimilarOnStore(state: AppState, appid: Int) {
+    val hits by androidx.compose.runtime.produceState(emptyList<com.emotionalleaves.gamelibrary.data.StoreHit>(), appid) { value = state.repo.similarOnStore(appid) }
+    if (hits.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("🛒 More like this on Steam", Modifier.padding(horizontal = 16.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(hits, key = { it.appid }) { h ->
+                Column(Modifier.width(160.dp).pressable { state.openUrl(SteamUrls.store(h.appid)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box {
+                        com.emotionalleaves.gamelibrary.ui.Cover(h.appid, h.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true, radius = 10.dp)
+                        if (h.discount > 0) Text("-${h.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).clip(RoundedCornerShape(6.dp)).background(Green).padding(horizontal = 6.dp, vertical = 1.dp))
+                        CloudBadges(state, h.appid, Modifier.align(Alignment.BottomStart).padding(4.dp))
+                    }
+                    Text(h.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${h.priceText.ifEmpty { "—" }} · 👍 ${h.reviewPct}%", color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
     }
 }

@@ -417,6 +417,25 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         ranked.size
     }
 
+    /** Store games that share this game's most specific tags, well reviewed and not owned. Cached per game for the session. */
+    private val similarCache = java.util.concurrent.ConcurrentHashMap<Int, List<StoreHit>>()
+    private var tagNameCache: Map<Int, String>? = null
+    suspend fun similarOnStore(appid: Int): List<StoreHit> = withContext(Dispatchers.IO) {
+        similarCache[appid]?.let { return@withContext it }
+        val tags = game(appid)?.tags?.filter { it !in Taste.GENERIC }?.take(2) ?: return@withContext emptyList()
+        if (tags.isEmpty()) return@withContext emptyList()
+        val names = tagNameCache ?: runCatching { steam.tagNames() }.getOrDefault(emptyMap()).also { if (it.isNotEmpty()) tagNameCache = it }
+        val ids = tags.mapNotNull { t -> names.entries.firstOrNull { it.value == t }?.key }
+        if (ids.isEmpty()) return@withContext emptyList()
+        val owned = gameMap().keys + ownedApps()
+        val hits = runCatching { RecsParse.searchJson(steam.publicText("https://store.steampowered.com/search/results/?query&start=0&count=40&tags=${ids.joinToString(",")}&category1=998&infinite=1&cc=us&l=english")) }
+            .getOrDefault(emptyList())
+            .filter { it.appid !in owned && it.reviews >= 200 && it.reviewPct >= 75 }
+            .sortedByDescending { it.reviewPct * kotlin.math.log10(it.reviews.toDouble()) }.take(10)
+        similarCache[appid] = hits
+        hits
+    }
+
     // ------------------------------------------------------------------ cards
     data class OwnedCard(val appid: Int, val copies: Int, val foil: Boolean, val firstAt: Long)
 
