@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.16.0
+- Card Duel
+- ⚔️ New: Card Duel (Cards tab → ⚔️ Duel). Five quick rounds with your binder against a rival deck from your own library, matched to your hand. On your turns you pick the stat: ⚡ Power (hours played), ★ Rarity, 🏅 Mastery (achievements) or 🍀 Luck (changes weekly). The higher number takes the round.
+- Wins give +30 XP and ✨ 2 crafting shards (first 3 wins a day). New trophies: Duelist and Champion. From tomorrow there's a 'Win a card duel' quest, and from Monday a Bingo square.
+- 🔇 Muted trailers no longer pause your music or podcast, and Today's trailer now switches properly when the pick changes.
+- 🎯 Bingo cards stay put all week, even if your library gets re-sorted, and never ask for 'Still sorting' games. Playing your pick always counts, even if the pick moves on afterwards.
+- 👥 Turning Friends off in Settings now hides and forgets friends' data everywhere, and switching Steam accounts starts fresh.
+
 ## 2.15.0
 - Easy achievements
 - 🏅 New on Progress: Easy achievements. Every achievement across your library that lots of players have but you don't yet, easiest first, with what to do and which game it's in. Tap one to open the game.

@@ -273,4 +273,22 @@ class DomainTest {
         assertEquals(1, B.have(com.emotionalleaves.gamelibrary.domain.Bingo.Cell("g:Farming", "", ""), f))
         assertEquals(0, B.have(com.emotionalleaves.gamelibrary.domain.Bingo.Cell("g:Shooter", "", ""), f))
     }
+
+    @Test fun duelStatsDealAndRounds() {
+        val D = com.emotionalleaves.gamelibrary.domain.Duel
+        val wk = java.time.LocalDate.of(2026, 11, 30)
+        fun gv(id: Int, mins: Int) = com.emotionalleaves.gamelibrary.domain.GameView(id, "G$id", mins, 0, "Action", "Shooter")
+        val big = D.fighter(gv(1, 300 * 60), true, 80, wk)
+        assertEquals(100, big[com.emotionalleaves.gamelibrary.domain.Duel.Stat.POWER]); assertEquals(100, big[com.emotionalleaves.gamelibrary.domain.Duel.Stat.RARITY]); assertEquals(80, big[com.emotionalleaves.gamelibrary.domain.Duel.Stat.MASTERY])
+        val small = D.fighter(gv(2, 0), false, null, wk)
+        assertEquals(1, small[com.emotionalleaves.gamelibrary.domain.Duel.Stat.POWER]); assertEquals(18, small[com.emotionalleaves.gamelibrary.domain.Duel.Stat.RARITY]); assertEquals(1, small[com.emotionalleaves.gamelibrary.domain.Duel.Stat.MASTERY])
+        com.emotionalleaves.gamelibrary.domain.Duel.Stat.entries.forEach { assertTrue(big[it] in 1..100 && small[it] in 1..100) }
+        assertEquals(1, D.round(big, small, com.emotionalleaves.gamelibrary.domain.Duel.Stat.POWER)); assertEquals(-1, D.round(small, big, com.emotionalleaves.gamelibrary.domain.Duel.Stat.POWER)); assertEquals(0, D.round(big, big, com.emotionalleaves.gamelibrary.domain.Duel.Stat.LUCK))
+        val lib = (1..40).map { D.fighter(gv(it, it * 120), false, null, wk) }
+        assertNull(D.deal(lib.take(4), lib))
+        val (hand, rival) = D.deal(lib.take(8), lib, kotlin.random.Random(3))!!
+        assertEquals(5, hand.size); assertEquals(5, rival.size)
+        assertTrue(hand.map { it.game.appid }.intersect(rival.map { it.game.appid }.toSet()).isEmpty())
+        assertTrue(D.yourTurn(0) && !D.yourTurn(1) && D.yourTurn(4))
+    }
 }

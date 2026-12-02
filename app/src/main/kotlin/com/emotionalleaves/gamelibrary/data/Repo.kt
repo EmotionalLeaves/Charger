@@ -293,6 +293,28 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         if (todo.isNotEmpty()) bump()
     }
 
+    // ------------------------------------------------------------------ card duel
+    /** Your binder as duel fighters, and your whole library (for the rival's deck). */
+    fun duelFighters(today: java.time.LocalDate = java.time.LocalDate.now()): Pair<List<com.emotionalleaves.gamelibrary.domain.Duel.Fighter>, List<com.emotionalleaves.gamelibrary.domain.Duel.Fighter>> {
+        val D = com.emotionalleaves.gamelibrary.domain.Duel
+        val week = com.emotionalleaves.gamelibrary.domain.Bingo.weekStart(today)
+        val ach = db.query("SELECT appid, achieved, total FROM achievements WHERE total>0") { it.getInt(0) to it.getInt(1) * 100 / it.getInt(2) }.toMap()
+        val pool = _games.value.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS }
+        val owned = cards()
+        val mine = pool.filter { it.appid in owned }.map { D.fighter(it, owned[it.appid]?.foil == true, ach[it.appid], week) }
+        return mine to pool.map { D.fighter(it, false, ach[it.appid], week) }
+    }
+
+    fun duelWinsToday(): Int = db.long("SELECT COUNT(*) FROM activity WHERE kind='duel_win' AND at>=?", Logic.dayStart(java.time.LocalDate.now())).toInt()
+
+    /** A win's shards, for the first few wins each day. Returns true if this win paid out (the caller then records it for XP). */
+    @Synchronized
+    fun duelPayout(): Boolean {
+        if (duelWinsToday() >= com.emotionalleaves.gamelibrary.domain.Duel.DAILY_REWARDS) return false
+        db.set("shards_spent", db.int("shards_spent") - com.emotionalleaves.gamelibrary.domain.Duel.REWARD_SHARDS)
+        return true
+    }
+
     data class EasyWin(val game: GameView, val ach: Achievement)
     data class AchSummary(val got: Int, val total: Int, val games: Int, val perfect: Int)
 
@@ -430,7 +452,9 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         if (!force && ProgressStore.now() - db.lng("friends_lib_at") < 86400) return@withContext
         val list = friends(force = true) ?: return@withContext
         val now = ProgressStore.now()
-        for (f in list.take(MAX_FRIEND_LIBRARIES)) {
+        // Oldest-synced first, so everyone gets refreshed over a few days even with lots of friends.
+        val synced = db.query("SELECT steamid, synced_at FROM friends") { it.getString(0) to it.getLong(1) }.toMap()
+        for (f in list.sortedBy { synced[it.steamid] ?: 0L }.take(MAX_FRIEND_LIBRARIES)) {
             val games = try { steam.friendOwned(f.steamid) } catch (e: SteamError) { if (e.kind == "offline") return@withContext; continue }
             db.tx {
                 db.exec("INSERT OR REPLACE INTO friends(steamid, name, avatar, synced_at) VALUES(?,?,?,?)", f.steamid, f.name, f.avatar, now)
@@ -451,22 +475,32 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     data class FriendOwner(val name: String, val avatar: String, val minutes: Int)
 
     /** Friends who own this game, most-played first. */
-    fun friendsWhoOwn(appid: Int): List<FriendOwner> =
+    private val friendsOn get() = db.bool("show_friends", true)
+
+    /** Forget everything about friends (turned off in Settings, or a different Steam account). */
+    fun clearFriends() {
+        db.tx { db.exec("DELETE FROM friend_games"); db.exec("DELETE FROM friends") }
+        db.remove("friends_lib_at"); friendsCache = null; friendFavCache = null
+        bump()
+    }
+
+    fun friendsWhoOwn(appid: Int): List<FriendOwner> = if (!friendsOn) emptyList() else
         db.query("SELECT f.name, f.avatar, g.minutes FROM friend_games g JOIN friends f ON f.steamid=g.steamid WHERE g.appid=? ORDER BY g.minutes DESC", appid) {
             FriendOwner(it.getString(0), it.getString(1), it.getInt(2))
         }
 
     /** How many friends own each game (for store suggestions). */
     fun friendOwnCounts(appids: Collection<Int>): Map<Int, Int> {
-        if (appids.isEmpty()) return emptyMap()
+        if (appids.isEmpty() || !friendsOn) return emptyMap()
         return db.query("SELECT appid, COUNT(*) FROM friend_games WHERE appid IN (${appids.joinToString(",")}) GROUP BY appid") { it.getInt(0) to it.getInt(1) }.toMap()
     }
 
-    @Volatile private var friendFavCache: Pair<Long, List<Pair<StoreHit, Int>>>? = null
+    @Volatile private var friendFavCache: Pair<String, List<Pair<StoreHit, Int>>>? = null
 
     /** Games at least two friends own that you don't, most-shared first, with store prices. Cached for the day's friends pass. */
     suspend fun friendFavorites(): List<Pair<StoreHit, Int>> = withContext(Dispatchers.IO) {
-        val stamp = db.lng("friends_lib_at")
+        if (!friendsOn) return@withContext emptyList()
+        val stamp = "${db.lng("friends_lib_at")}:${_games.value.size}:${ownedApps().size}"
         friendFavCache?.let { (at, l) -> if (at == stamp) return@withContext l }
         val mine = _games.value.map { it.appid }.toSet() + ownedApps() + db.intList("recs_hidden")
         val counts = db.query("SELECT appid, COUNT(*) c, SUM(minutes) m FROM friend_games GROUP BY appid HAVING c >= 2 ORDER BY c DESC, m DESC LIMIT 120") {
@@ -476,7 +510,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         // Only real, buyable games (prices also filter out tools, servers and delisted apps).
         val hits = counts.map { it.first }.chunked(50).flatMap { runCatching { steam.storePrices(it) }.getOrDefault(emptyList()) }.associateBy { it.appid }
         val out = counts.mapNotNull { (a, c) -> hits[a]?.takeIf { it.name.isNotBlank() && it.reviews >= 50 }?.let { it to c } }.take(20)
-        friendFavCache = stamp to out
+        if (hits.isNotEmpty()) friendFavCache = stamp to out   // a failed price lookup isn't remembered for the day
         out
     }
 

@@ -32,7 +32,10 @@ object Bingo {
         Cell("mood2", "🙂", "Check in with a face twice", 2),
         Cell("sort2", "🗂️", "Sort 2 games", 2),
         Cell("genres3", "🎨", "Play 3 different genres", 3),
+        Cell("duel", "⚔️", "Win a card duel"),
     )
+
+    private val SINCE = mapOf("duel" to LocalDate.of(2026, 12, 7))
 
     private fun seed(vararg parts: Any): java.math.BigInteger =
         java.math.BigInteger(1, MessageDigest.getInstance("SHA-256").digest(parts.joinToString("|").toByteArray()))
@@ -43,9 +46,17 @@ object Bingo {
     fun card(day: LocalDate, topGroups: List<String>): List<Cell> {
         val ws = weekStart(day).toString()
         val genres = topGroups.take(6).sortedBy { seed(ws, "g", it) }.take(2).map { Cell("g:$it", "🗺️", "Play something $it") }
-        val rest = POOL.sortedBy { seed(ws, it.id) }.take(8 - genres.size)
+        // Squares added later join from the next new card, so this week's card never reshuffles after an update.
+        val rest = POOL.filter { weekStart(day) >= (SINCE[it.id] ?: LocalDate.MIN) }.sortedBy { seed(ws, it.id) }.take(8 - genres.size)
         val eight = (genres + rest).sortedBy { seed(ws, "pos", it.id) }
         return eight.take(4) + Cell(FREE, "✨", "Free space") + eight.drop(4)
+    }
+
+    /** Rebuilds a saved square from its id (a genre square's id carries its genre). */
+    fun cell(id: String): Cell = when {
+        id == FREE -> Cell(FREE, "✨", "Free space")
+        id.startsWith("g:") -> Cell(id, "🗺️", "Play something ${id.removePrefix("g:")}")
+        else -> POOL.firstOrNull { it.id == id } ?: Cell(id, "❔", id)
     }
 
     fun have(c: Cell, f: Gamify.Facts): Int = when {
@@ -54,7 +65,7 @@ object Bingo {
         else -> when (c.id) {
             "s3" -> f.sessions; "days3" -> f.playDays; "new" -> f.newGames; "cozy" -> f.cozySessions
             "known" -> f.knownSessions; "short" -> f.shortSessions; "spin" -> f.spins; "pick" -> f.pickSessions
-            "pack" -> f.packs; "draw2" -> f.draws; "mood2" -> f.moodChecks; "sort2" -> f.organized; "genres3" -> f.genresPlayed
+            "pack" -> f.packs; "draw2" -> f.draws; "mood2" -> f.moodChecks; "sort2" -> f.organized; "genres3" -> f.genresPlayed; "duel" -> f.duelWins
             else -> 0
         }
     }.coerceAtMost(c.goal)

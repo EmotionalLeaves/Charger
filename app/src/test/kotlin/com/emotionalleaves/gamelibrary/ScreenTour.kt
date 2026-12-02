@@ -186,6 +186,7 @@ class ScreenTour {
             tap("Grid"); shot("04_library_grid")
             tap("Cards", last = true); shot("05_binder")
             tap("Sets"); shot("05b_sets"); tap("All")
+            runCatching { tap("⚔️ Duel"); settle(); shot("05c_duel"); runCatching { tap("⚡ Power") }; settle(); shot("05d_duel_reveal"); back() }
             tap("Progress", last = true); shot("06_progress")
             tap("Your Wrapped"); shot("06b_wrapped"); back()
             tap("Settings", last = true); shot("07_settings")

@@ -65,6 +65,9 @@ fun trailerAutoplayOk(ctx: Context): Boolean = runCatching {
     cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
 }.getOrDefault(false)
 
+private val TRAILER_AUDIO = androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA)
+    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build()
+
 /** A muted, looping trailer that fades in over the hero art. Tap the speaker to hear it. Pauses when you leave the app. */
 @OptIn(UnstableApi::class)
 @Composable
@@ -75,8 +78,8 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
     var muted by remember { mutableStateOf(true) }
     val player = remember(url) {
         ExoPlayer.Builder(ctx).build().apply {
-            setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA)
-                .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            // No audio focus while muted, so a silent trailer never pauses your music or podcast.
+            setAudioAttributes(TRAILER_AUDIO, false)
             setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f; playWhenReady = true
             addListener(object : Player.Listener { override fun onRenderedFirstFrame() { ready = true } })
         }
@@ -93,7 +96,7 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
                 tv.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 player.setVideoTextureView(tv)
             }
-        }, modifier = Modifier.fillMaxSize().graphicsLayer {
+        }, update = { tv -> player.setVideoTextureView(tv) }, modifier = Modifier.fillMaxSize().graphicsLayer {
             this.alpha = alpha
             // Crop-to-fill: scale the 16:9 video up to cover the box.
             val vs = player.videoSize
@@ -103,7 +106,7 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
             }
         })
         if (ready) Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(40.dp).clip(CircleShape).background(Color(0x99000000))
-            .pressable { muted = !muted; player.volume = if (muted) 0f else 1f }, contentAlignment = Alignment.Center) {
+            .pressable { muted = !muted; player.volume = if (muted) 0f else 1f; player.setAudioAttributes(TRAILER_AUDIO, !muted) }, contentAlignment = Alignment.Center) {
             Text(if (muted) "🔇" else "🔊", fontSize = 18.sp)
         }
     }

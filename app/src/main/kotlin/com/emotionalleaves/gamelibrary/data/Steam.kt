@@ -17,7 +17,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** A friendly, key-free error. kind: offline, auth, notfound, other. */
-class SteamError(message: String, val kind: String = "other") : Exception(message)
+class SteamError(message: String, val kind: String = "other", val code: Int = 0) : Exception(message)
 
 data class OwnedGame(
     val appid: Int, val name: String, val playtimeForever: Int = 0, val playtime2Weeks: Int = 0,
@@ -233,7 +233,7 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
             throw SteamError("Couldn't reach Steam", "offline")
         }
         resp.use { r ->
-            if (r.code == 401 || r.code == 403) throw SteamError("Steam didn't accept the API key", "auth")
+            if (r.code == 401 || r.code == 403) throw SteamError("Steam didn't accept the API key", "auth", r.code)
             if (r.code == 429) throw SteamError("Steam asked us to slow down")
             if (r.code >= 400) throw SteamError("Steam answered ${r.code}", if (r.code == 404) "notfound" else "other")
             val body = r.body?.string() ?: throw SteamError("Empty answer from Steam")
@@ -262,7 +262,7 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
     /** Your friends' ids, or null when your friends list is private (Steam answers 401 for that, which isn't a key problem). */
     fun friendIds(steamid: String): List<String>? = try {
         SteamParse.friendIds(api("ISteamUser/GetFriendList/v1/", "steamid" to steamid, "relationship" to "friend"))
-    } catch (e: SteamError) { if (e.kind == "auth") null else throw e }
+    } catch (e: SteamError) { if (e.code == 401) null else throw e }   // 401 = private friends list; 403 = a real key problem
 
     /** Summaries for up to 100 people per call. */
     fun friendSummaries(ids: List<String>): List<Friend> = ids.chunked(100).flatMap {

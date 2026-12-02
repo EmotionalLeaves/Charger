@@ -163,8 +163,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             SwitchRow("Low-energy mode", "Today shows just one thing to do.", db().bool("simple_mode")) { repo.db.set("simple_mode", it); repo.bump(); tick++ }
             SwitchRow("Calm visuals", "Fewer moving effects: smoother on older phones and easier on the battery. Turns on by itself in battery saver.",
                 state.calm) { repo.db.set("calm_visuals", it); state.calm = it; tick++ }
-            SwitchRow("Friends playing now", "Shows on Today when a Steam friend is in a game. Needs your friends list to be visible on Steam.",
-                db().bool("show_friends", true)) { repo.db.set("show_friends", it); repo.bump(); tick++ }
+            SwitchRow("Friends", "Who's playing now on Today, which friends own a game, and Popular with your friends in Discover. Needs your friends list to be visible on Steam. Turning it off forgets your friends' data.",
+                db().bool("show_friends", true)) { on -> repo.db.set("show_friends", on); if (!on) state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.clearFriends() }; repo.bump(); tick++ }
         }
 
         Glass {
@@ -381,6 +381,7 @@ fun SetupScreen(state: AppState, app: GameLibraryApp) {
                 if (SteamParse.ownedHidden(raw)) { privacy = true; busy = false; return@launch }
                 withContext(Dispatchers.IO) {
                     repo.db.set("steam_key", k); repo.steam.apiKey = k
+                    if (repo.steamid.isNotEmpty() && repo.steamid != steamid) repo.clearFriends()
                     repo.db.set("steamid", steamid); repo.db.set("profile_input", pr)
                     repo.db.set("persona", summary?.first ?: ""); repo.db.set("avatar", summary?.second ?: "")
                     repo.storeOwned(raw)

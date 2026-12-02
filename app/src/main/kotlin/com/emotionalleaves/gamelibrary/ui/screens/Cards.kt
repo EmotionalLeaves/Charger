@@ -412,7 +412,10 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                             Text("📒", fontSize = 34.sp)
                         }
                         XpBar(if (pool.isEmpty()) 0f else owned.size.toFloat() / pool.size)
-                        PrimaryButton(if (packs > 0) "Open packs ($packs)" else "How to get packs", Modifier.fillMaxWidth()) { state.push(Screen.Packs) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PrimaryButton(if (packs > 0) "Open packs ($packs)" else "Get packs", Modifier.weight(1f)) { state.push(Screen.Packs) }
+                            SoftButton("⚔️ Duel", Modifier.weight(0.7f)) { state.push(Screen.Duel) }
+                        }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip("📚 Sets ${sets.count { it.complete }}/${sets.size}", setsView, Gold) { setsView = !setsView; filter = null }

@@ -70,7 +70,11 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
 
     inline fun tx(block: () -> Unit) {
         w.beginTransaction()
-        try { block(); w.setTransactionSuccessful() } finally { w.endTransaction() }
+        var ok = false
+        try { block(); w.setTransactionSuccessful(); ok = true } finally {
+            w.endTransaction()
+            if (!ok) clearSettingsCache()   // a rolled-back write mustn't linger in the cache
+        }
     }
 
     // ------------------------------------------------------------------ settings (JSON values, like the old app)
@@ -87,8 +91,8 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
 
     fun setJson(key: String, value: JsonElement) {
         val cv = ContentValues().apply { put("key", key); put("value", value.toString()) }
-        w.insertWithOnConflict("settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
-        settingsCache[key] = value.toString()
+        if (w.insertWithOnConflict("settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE) == -1L) settingsCache.remove(key)
+        else settingsCache[key] = value.toString()
     }
 
     fun str(key: String, default: String = ""): String = getJson(key)?.let { (it as? JsonPrimitive)?.content } ?: default

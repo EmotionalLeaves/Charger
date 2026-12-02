@@ -154,7 +154,9 @@ fun TodayScreen(state: AppState) {
     }
     val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost) { todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood) }
     // The home-screen widget shows the same pick.
-    LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("today_pick", "${LocalDate.now()}:${it.appid}"); repo.db.set("pick:${LocalDate.now()}", it.appid) } } }
+    LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("today_pick", "${LocalDate.now()}:${it.appid}"); repo.db.set("pick:${LocalDate.now()}", it.appid)
+        // Every game that was the pick today counts, so playing it (and the pick then moving on) never un-does the quest.
+        repo.db.setInts("picks:${LocalDate.now()}", (repo.db.intList("picks:${LocalDate.now()}") + it.appid).distinct().takeLast(20)) } } }
     val app = state.context.applicationContext as GameLibraryApp
     val upd by app.updater.state.collectAsState()
 
@@ -325,8 +327,9 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
             // Like a console dashboard: on Wi-Fi the pick's trailer quietly plays behind it.
             val autoplay = remember { trailerAutoplayOk(state.context) }
             if (autoplay) {
-                val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, g.appid) { value = state.repo.media(g.appid) }
-                media?.trailers?.firstOrNull()?.let { TrailerLayer(it.third, Modifier.fillMaxSize()) }
+                val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, g.appid) { value = null; value = state.repo.media(g.appid) }
+                // Keyed by game, so a new pick gets a fresh player (and never the last pick's trailer).
+                media?.trailers?.firstOrNull()?.let { androidx.compose.runtime.key(g.appid) { TrailerLayer(it.third, Modifier.fillMaxSize()) } }
             }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x330D0A22), Color(0xEE0D0A22)))))
             Row(Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x8C000000)).padding(horizontal = 10.dp, vertical = 4.dp),

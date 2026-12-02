@@ -11,7 +11,7 @@ object Gamify {
     /** A 15-minute session (start + finish + check-in) is ~60 XP: the first level-up comes on day one. */
     val XP = mapOf(
         "session_start" to 20, "session_done" to 30, "mood" to 5, "played" to 10, "discovery" to 40,
-        "finished" to 100, "organize" to 2, "milestone" to 25, "comeback" to 25, "lucky" to 25,
+        "finished" to 100, "organize" to 2, "milestone" to 25, "comeback" to 25, "lucky" to 25, "duel_win" to 30,
     )
     const val ORGANIZE_DAILY_CAP = 10
     /** Roughly one session in six gets a surprise bonus: rare enough to feel like luck. */
@@ -58,7 +58,10 @@ object Gamify {
         QuestDef("pick", "Play your pick of the day", "The big card on Today", 45, "⭐"),
         QuestDef("pack", "Open a card pack", "Packs come from playing", 20, "🃏"),
         QuestDef("draw", "Flip your daily card", "The free card on Today", 10, "🎴"),
+        QuestDef("duel", "Win a card duel", "Cards tab → ⚔️ Duel", 35, "⚔️"),
     )
+    private val QUEST_SINCE = mapOf("duel" to LocalDate.of(2026, 12, 3))
+
     val WEEKLY_POOL = listOf(
         QuestDef("w_three_days", "Play on 3 different days", "This week, at your own pace", 120, "🌟"),
         QuestDef("w_two_genres", "Play 2 different genres", "Variety is fun", 100, "🎨"),
@@ -70,7 +73,9 @@ object Gamify {
 
     /** Three quests a day, the same all day, different tomorrow. "any_session" is always one. */
     fun dailyQuests(day: LocalDate, n: Int = 3, skip: Collection<String> = emptyList()): List<QuestDef> {
-        val rest = DAILY_POOL.filter { it.id != "any_session" && it.id !in skip }.sortedBy { seed(day.toString(), it.id) }
+        // Quests added later only join from the day after they shipped, so today's three never change under you.
+        val rest = DAILY_POOL.filter { it.id != "any_session" && it.id !in skip && day >= (QUEST_SINCE[it.id] ?: LocalDate.MIN) }
+            .sortedBy { seed(day.toString(), it.id) }
         return listOf(DAILY_POOL[0]) + rest.take(n - 1)
     }
 
@@ -84,6 +89,7 @@ object Gamify {
         var knownSessions: Int = 0, var newGames: Int = 0, var organized: Int = 0, var spins: Int = 0,
         var playDays: Int = 0, var genresPlayed: Int = 0, var pickSessions: Int = 0, var packs: Int = 0, var draws: Int = 0,
         val groups: MutableSet<String> = mutableSetOf(),
+        var duelWins: Int = 0,
     )
 
     fun questDone(q: QuestDef, f: Facts): Boolean = when (q.id) {
@@ -98,6 +104,7 @@ object Gamify {
         "pick" -> f.pickSessions >= 1
         "pack" -> f.packs >= 1
         "draw" -> f.draws >= 1
+        "duel" -> f.duelWins >= 1
         "w_three_days" -> f.playDays >= 3
         "w_two_genres" -> f.genresPlayed >= 2
         else -> false
@@ -143,6 +150,8 @@ object Gamify {
         Badge("shiny", "Shiny Collection", "Own 3 foil cards", "💫", 150, 0xFFF9A8D4),
         Badge("bingo", "Bingo!", "Finish a line on your weekly Bingo card", "🎯", 80, 0xFFFB7185),
         Badge("blackout", "Blackout", "Fill a whole weekly Bingo card", "🏆", 300, 0xFFFACC15),
+        Badge("duelist", "Duelist", "Win 5 card duels", "⚔️", 120, 0xFFF87171),
+        Badge("champion", "Champion", "Win 25 card duels", "👑", 300, 0xFFFDE047),
     )
     val BADGE_BY_ID = BADGES.associateBy { it.id }
 
@@ -152,7 +161,7 @@ object Gamify {
         var quests: Int = 0, var organized: Int = 0, var spins: Int = 0, var level: Int = 1,
         var packs: Int = 0, var legendaries: Int = 0, var uniqueCards: Int = 0,
         var crafted: Int = 0, var setsDone: Int = 0, var dailyDraws: Int = 0, var foils: Int = 0,
-        var bingoLines: Int = 0, var bingoFull: Int = 0,
+        var bingoLines: Int = 0, var bingoFull: Int = 0, var duelWins: Int = 0,
     )
 
     fun badgeProgress(b: Badge, t: Totals): Pair<Int, Int> {
@@ -185,6 +194,8 @@ object Gamify {
             "shiny" -> t.foils to 3
             "bingo" -> t.bingoLines to 1
             "blackout" -> t.bingoFull to 1
+            "duelist" -> t.duelWins to 5
+            "champion" -> t.duelWins to 25
             else -> 0 to 1
         }
         return minOf(have, goal) to goal

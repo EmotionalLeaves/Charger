@@ -62,8 +62,10 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
     fun facts(games: Map<Int, GameView>, start: Long, end: Long): Gamify.Facts {
         val f = Gamify.Facts()
         // The pick of the day for the day each session happened (so weekly counts work too).
-        val picks = HashMap<LocalDate, Int>()
-        fun pickOn(at: Long) = Instant.ofEpochSecond(at).atZone(zone).toLocalDate().let { d -> picks.getOrPut(d) { db.int("pick:$d", -1) } }
+        val picks = HashMap<LocalDate, Set<Int>>()
+        fun picksOn(at: Long) = Instant.ofEpochSecond(at).atZone(zone).toLocalDate().let { d ->
+            picks.getOrPut(d) { db.intList("picks:$d").toSet() + db.int("pick:$d", -1) }
+        }
         val days = HashSet<LocalDate>()
         val groups = HashSet<String>()
         db.query("SELECT kind, appid, at, meta FROM activity WHERE at>=? AND at<?", start, end) {
@@ -76,7 +78,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                     if (minutesOf(meta) == 5) f.shortSessions++
                     if (g != null && Logic.isCozy(g)) f.cozySessions++
                     if (g != null && g.playtime >= 120) f.knownSessions++
-                    if (appid != null && appid == pickOn(at)) f.pickSessions++
+                    if (appid != null && appid in picksOn(at)) f.pickSessions++
                 }
                 "mood" -> f.moodChecks++
                 "discovery" -> f.newGames++
@@ -84,6 +86,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                 "spin" -> f.spins++
                 "pack" -> f.packs++
                 "daily_draw" -> f.draws++
+                "duel_win" -> f.duelWins++
             }
             if (kind in PLAY_KINDS) {
                 days += Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
@@ -113,6 +116,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                 "daily_draw" -> t.dailyDraws = n
                 "bingo" -> t.bingoLines = n
                 "bingo_full" -> t.bingoFull = n
+                "duel_win" -> t.duelWins = n
             }
         }
         val groups = HashSet<String>()
@@ -160,9 +164,13 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
 
     fun bingo(games: Map<Int, GameView>, today: LocalDate = LocalDate.now(zone)): BingoState {
         val ws = Bingo.weekStart(today)
-        val top = games.values.groupingBy { it.group }.eachCount().entries.filter { it.key.isNotBlank() && it.key != "Other" }
-            .sortedByDescending { it.value }.map { it.key }
-        val cells = Bingo.card(today, top)
+        // The card is fixed once made, so a library re-sort mid-week can't move squares (or lines you've claimed).
+        val saved = db.strList("bingo_card:$ws")
+        val cells = if (saved.size == 9) saved.map { Bingo.cell(it) } else {
+            val top = games.values.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS && it.group != Genres.UNSORTED && it.group.isNotBlank() && it.group != "Other" }
+                .groupingBy { it.group }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+            Bingo.card(today, top).also { if (games.isNotEmpty() && top.isNotEmpty()) db.setStrs("bingo_card:$ws", it.map { c -> c.id }) }
+        }
         val f = facts(games, Logic.dayStart(ws, zone), Logic.dayStart(ws.plusDays(7), zone))
         val have = cells.map { Bingo.have(it, f) }
         val done = cells.indices.map { have[it] >= cells[it].goal }
@@ -171,6 +179,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
     }
 
     /** Claims every finished line (and a full card) that hasn't paid out yet. */
+    @Synchronized
     fun claimBingo(games: Map<Int, GameView>): Rewards {
         val before = totalXp()
         val b = bingo(games)
@@ -266,6 +275,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
     fun packsAvailable(): Int = db.int("packs_available", 0)
 
     /** Each grant has a unique ref, so the same reward can't give two packs. */
+    @Synchronized
     fun grantPacks(n: Int, ref: String): Boolean {
         val key = "packref:$ref"
         if (db.bool(key)) return false
