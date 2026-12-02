@@ -429,21 +429,60 @@ private fun CraftDialog(state: AppState, g: GameView, shards: Int, onClose: () -
 @Composable
 private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onClose: () -> Unit) {
     var tilt by remember { mutableStateOf(Offset.Zero) }
+    var back by remember { mutableStateOf(false) }
+    val flip by animateFloatAsState(if (back) 180f else 0f, spring(dampingRatio = 0.7f, stiffness = 220f), label = "flip")
     val rx by animateFloatAsState(-tilt.y * 0.06f, spring(), label = "rx")
     val ry by animateFloatAsState(tilt.x * 0.06f, spring(), label = "ry")
-    Dialog(onDismissRequest = onClose) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.graphicsLayer { rotationX = rx.coerceIn(-18f, 18f); rotationY = ry.coerceIn(-18f, 18f); cameraDistance = 12f * density }
-                .pointerInput(Unit) { detectDragGestures(onDragEnd = { tilt = Offset.Zero }) { ch, d -> ch.consume(); tilt += d } }) {
-                GameCard(g, foil = card?.foil == true, copies = card?.copies ?: 0, width = 270.dp, tilt = tilt)
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 200f)) }
+    val rarity = Cards.rarity(g)
+    val rc = Color(rarity.color)
+    Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            LightRays(rc, Modifier.size(560.dp).graphicsLayer { alpha = enter.value }, intensity = 0.35f + rarity.ordinal * 0.18f)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.graphicsLayer {
+                    rotationX = rx.coerceIn(-18f, 18f); rotationY = ry.coerceIn(-18f, 18f) + flip + (1f - enter.value) * 90f
+                    scaleX = 0.6f + 0.4f * enter.value; scaleY = 0.6f + 0.4f * enter.value; cameraDistance = 12f * density
+                }.pointerInput(Unit) { detectDragGestures(onDragEnd = { tilt = Offset.Zero }) { ch, d -> ch.consume(); tilt += d } }
+                    .pressable { back = !back; state.sfx.play("tick", 0.5f) }) {
+                    if (flip <= 90f) GameCard(g, foil = card?.foil == true, copies = card?.copies ?: 0, width = 270.dp, tilt = tilt)
+                    else Box(Modifier.graphicsLayer { rotationY = 180f }) { CardStats(g, card, 270.dp) }
+                }
+                Text("Drag to tilt · tap to turn it over", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SoftButton("Game page") { onClose(); state.push(Screen.Game(g.appid)) }
+                    PrimaryButton("Play", Modifier.width(140.dp)) { onClose(); state.push(Screen.Play(null, g.appid)) }
+                }
             }
-            Text("Drag the card to tilt it", color = Muted, style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SoftButton("Game page") { onClose(); state.push(Screen.Game(g.appid)) }
-                PrimaryButton("Play", Modifier.width(140.dp)) { onClose(); state.push(Screen.Play(null, g.appid)) }
-            }
-            Text("Rarity grows as you play: ${Logic.fmtHours(g.playtime)} so far.", color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
+    }
+}
+
+/** The back of a card: its stats, like a real trading card. */
+@Composable
+private fun CardStats(g: GameView, card: Repo.OwnedCard?, width: Dp) {
+    val rarity = Cards.rarity(g)
+    val rc = Color(rarity.color)
+    val shape = RoundedCornerShape(width * 0.08f)
+    val next = Cards.Rarity.entries.getOrNull(rarity.ordinal + 1)
+    val nextAt = when (next) { Cards.Rarity.UNCOMMON -> 2; Cards.Rarity.RARE -> 10; Cards.Rarity.EPIC -> 50; Cards.Rarity.LEGENDARY -> 150; else -> null }
+    Column(Modifier.width(width).aspectRatio(0.69f).shadow(20.dp, shape, ambientColor = rc, spotColor = rc).clip(shape)
+        .background(Brush.linearGradient(listOf(Color(0xFF1E1844), Color(0xFF0D0A22), rc.copy(alpha = 0.5f)))).border(3.dp, rc, shape).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(g.name, color = TextMain, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text("${"★".repeat(rarity.stars)} ${rarity.label}${if (card?.foil == true) " · Foil" else ""}", color = rc, style = MaterialTheme.typography.titleSmall)
+        @Composable fun stat(k: String, v: String) = Row(Modifier.fillMaxWidth()) {
+            Text(k, color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f)); Text(v, color = TextMain, style = MaterialTheme.typography.titleSmall)
+        }
+        stat("⚡ Power", "${Cards.power(g)}")
+        stat("⏱ Played", if (g.playtime > 0) Logic.fmtHours(g.playtime) else "Not yet")
+        stat("🗂 Genre", g.group)
+        stat("📇 Copies", "${card?.copies ?: 0}" + if (card?.foil != true) " / ${Cards.COPIES_FOR_FOIL} for foil" else "")
+        card?.let { stat("📅 Collected", java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy").format(java.time.Instant.ofEpochSecond(it.firstAt).atZone(java.time.ZoneId.systemDefault()))) }
+        Spacer(Modifier.weight(1f))
+        Text(if (next != null && nextAt != null) "Evolves to ${next.label} at ${nextAt} h played." else "Maximum rarity reached ✨",
+            color = Gold, style = MaterialTheme.typography.labelLarge)
     }
 }
 
