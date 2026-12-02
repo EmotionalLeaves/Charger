@@ -71,28 +71,53 @@ private enum class DuelPhase { CHOOSE, RIVAL_THINKING, REVEAL, DONE }
 fun DuelScreen(state: AppState) {
     val repo = state.repo
     var game by remember { mutableIntStateOf(0) }   // bump to deal a new duel
-    val dealt by rememberIO(game, null as Pair<List<Duel.Fighter>, List<Duel.Fighter>>?) {
+    var mode by remember { mutableStateOf<String?>(null) }   // null = choosing, "quick" or "boss"
+    val boss = remember { Duel.bossFor(java.time.LocalDate.now()) }
+    val dealt by rememberIO(game to mode, null as Pair<List<Duel.Fighter>, List<Duel.Fighter>>?) {
+        if (mode == null) return@rememberIO null
         val (mine, lib) = repo.duelFighters()
-        Duel.deal(mine, lib)
+        val d = Duel.deal(mine, lib) ?: return@rememberIO null
+        if (mode == "boss") Duel.bossDeck(boss, mine, lib)?.let { d.first to it } else d
     }
     val ownedCount by rememberIO(Unit, -1) { repo.cards().size }
+    val beaten by rememberIO(game, false) { repo.bossBeaten() }
+    androidx.activity.compose.BackHandler(enabled = mode != null) { mode = null }
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "⚔️ Card Duel")
+        ScreenBar(state, if (mode == "boss") "${boss.emoji} ${boss.name}" else "⚔️ Card Duel", onBack = { if (mode != null) mode = null else state.pop() })
         val d = dealt
         when {
+            mode == null && ownedCount >= Duel.HAND -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
+                    LightRays(Color(0xFFF87171), Modifier.fillMaxSize(), intensity = 0.5f)
+                    Text("⚔️", fontSize = 84.sp)
+                }
+                Glass(onClick = { mode = "quick"; game++ }) {
+                    Text("⚔️ Quick duel", style = MaterialTheme.typography.titleLarge, color = TextMain)
+                    Text("Five rounds against a rival deck matched to your hand. Wins: +${Duel.REWARD_XP} XP and ✨ ${Duel.REWARD_SHARDS} shards (first ${Duel.DAILY_REWARDS} a day).", color = Muted)
+                }
+                Glass(glow = Color(0xFFF87171), onClick = { mode = "boss"; game++ }) {
+                    Text("Today's boss", color = Muted, style = MaterialTheme.typography.labelLarge)
+                    Text("${boss.emoji} ${boss.name}  ${"★".repeat(boss.stars)}", style = MaterialTheme.typography.titleLarge, color = TextMain)
+                    Text(boss.blurb, color = Muted)
+                    Text(if (beaten) "Beaten today ✓ (you can still play for fun)" else "Beat it for a card pack 🃏. A new boss tomorrow.",
+                        color = if (beaten) Color(0xFF4ADE80) else Gold, style = MaterialTheme.typography.labelLarge)
+                }
+                Text("Tip: on your turns, look for the stat where your card is strongest. Playing your games powers up their cards.",
+                    color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
             d == null && ownedCount in 0 until Duel.HAND -> Glass(Modifier.padding(16.dp)) {
                 Text("You need ${Duel.HAND} cards to duel", style = MaterialTheme.typography.titleLarge, color = TextMain)
                 Text("You have $ownedCount. Open a pack or two, then come back.", color = Muted)
                 PrimaryButton("Open packs", Modifier.fillMaxWidth()) { state.push(com.emotionalleaves.gamelibrary.ui.Screen.Packs) }
             }
             d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Shuffling…", color = Muted) }
-            else -> androidx.compose.runtime.key(d) { DuelTable(state, d.first, d.second) { game++ } }
+            else -> androidx.compose.runtime.key(d) { DuelTable(state, d.first, d.second, if (mode == "boss") boss else null) { game++ } }
         }
     }
 }
 
 @Composable
-private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Duel.Fighter>, onAgain: () -> Unit) {
+private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Duel.Fighter>, boss: Duel.Boss?, onAgain: () -> Unit) {
     val p = LocalPalette.current
     var round by remember { mutableIntStateOf(0) }
     var me by remember { mutableIntStateOf(0) }
@@ -134,6 +159,10 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
             if (me > them) state.scope.launch {
                 val ok = withContext(Dispatchers.IO) { state.repo.duelPayout() }
                 paid = ok
+                if (boss != null && withContext(Dispatchers.IO) { state.repo.beatBoss() }) {
+                    state.celebrations += com.emotionalleaves.gamelibrary.ui.Celebration.Message("${boss.name} defeated! ${boss.emoji}", "+1 🃏 card pack. A new boss arrives tomorrow.")
+                    state.repo.bump()
+                }
                 if (ok) state.record("duel_win", label = "Won a card duel") else withContext(Dispatchers.IO) { state.repo.progress.log("duel_win") }
                 state.sfx.play("legendary", 0.6f); state.confetti.burst(90)
             } else paid = false
@@ -156,7 +185,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
                     }))
                 }
             }
-            Text("$them Rival", color = TextMain, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("$them ${boss?.emoji ?: "Rival"}", color = TextMain, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         if (phase == DuelPhase.DONE) {
             DuelResult(state, me, them, paid, onAgain)

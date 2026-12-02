@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.20.0
+- Daily boss
+- 👹 Card Duel now has a Daily boss. Each day brings a new one with its own deck rule: The Hoarder (your most-played games), The Collector (Rare and up), The Stranger (games you've never played), The Gambler (luckiest cards), The Scholar (most achievements) or The Twin (your own best cards).
+- Beat the boss for a card pack, once a day. Quick duels are still there too.
+- Back now returns from a duel to the duel menu.
+
 ## 2.19.1
 - Widget extras
 - 🏠 The home-screen widget has a 🎡 button to spin the wheel when you're not feeling the pick, and a 🎄 that appears while today's advent door is still closed (tap it to open the calendar).

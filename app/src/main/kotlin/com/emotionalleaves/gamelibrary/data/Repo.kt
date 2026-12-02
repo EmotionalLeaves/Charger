@@ -348,6 +348,11 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return true
     }
 
+    fun bossBeaten(today: java.time.LocalDate = java.time.LocalDate.now()) = db.bool("packref:boss:$today")
+
+    /** Beating today's boss gives a card pack, once a day. */
+    fun beatBoss(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean = progress.grantPacks(1, "boss:$today")
+
     data class EasyWin(val game: GameView, val ach: Achievement)
     data class AchSummary(val got: Int, val total: Int, val games: Int, val perfect: Int)
 

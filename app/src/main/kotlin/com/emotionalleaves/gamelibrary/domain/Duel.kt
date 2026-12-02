@@ -58,6 +58,34 @@ object Duel {
     /** 1 = a wins, -1 = b wins, 0 = tie. */
     fun round(a: Fighter, b: Fighter, s: Stat): Int = a[s].compareTo(b[s]).coerceIn(-1, 1)
 
+    // ------------------------------------------------------------------ daily boss
+    data class Boss(val id: String, val name: String, val emoji: String, val blurb: String, val stars: Int)
+
+    val BOSSES = listOf(
+        Boss("hoarder", "The Hoarder", "🐉", "Your most-played games, all in one deck.", 3),
+        Boss("collector", "The Collector", "💎", "Only Rare cards and up.", 3),
+        Boss("stranger", "The Stranger", "👤", "Games you've never played. Easy, but sneaky Luck.", 1),
+        Boss("gambler", "The Gambler", "🎲", "This week's luckiest cards.", 2),
+        Boss("scholar", "The Scholar", "📚", "Games where you've earned the most achievements.", 2),
+        Boss("twin", "The Twin", "🎭", "Your own best cards, mirrored. Good luck!", 3),
+    )
+
+    fun bossFor(day: LocalDate): Boss = BOSSES[Math.floorMod(day.toEpochDay(), BOSSES.size.toLong()).toInt()]
+
+    /** The boss's five cards, chosen from your library by its rule (falls back to a normal rival deck if the rule finds too few). */
+    fun bossDeck(boss: Boss, mine: List<Fighter>, library: List<Fighter>, rng: Random = Random.Default): List<Fighter>? {
+        val pool = when (boss.id) {
+            "hoarder" -> library.sortedByDescending { it.game.playtime }.take(8)
+            "collector" -> library.filter { Cards.rarity(it.game) >= Cards.Rarity.RARE }.sortedByDescending { it[Stat.RARITY] }.take(10)
+            "stranger" -> library.filter { it.game.playtime == 0 }
+            "gambler" -> library.sortedByDescending { it[Stat.LUCK] }.take(8)
+            "scholar" -> library.sortedByDescending { it[Stat.MASTERY] }.take(8)
+            "twin" -> mine.sortedByDescending { it.stats.values.sum() }.take(HAND)
+            else -> emptyList()
+        }
+        return if (pool.size >= HAND) pool.shuffled(rng).take(HAND) else deal(mine, library, rng)?.second
+    }
+
     /** Even rounds are yours to call (0, 2, 4), so you choose three of five. */
     fun yourTurn(round: Int) = round % 2 == 0
 }

@@ -291,4 +291,19 @@ class DomainTest {
         assertTrue(hand.map { it.game.appid }.intersect(rival.map { it.game.appid }.toSet()).isEmpty())
         assertTrue(D.yourTurn(0) && !D.yourTurn(1) && D.yourTurn(4))
     }
+
+    @Test fun dailyBossDecks() {
+        val D = com.emotionalleaves.gamelibrary.domain.Duel
+        val wk = java.time.LocalDate.of(2026, 11, 30)
+        fun gv(id: Int, mins: Int) = com.emotionalleaves.gamelibrary.domain.GameView(id, "G$id", mins, 0, "Action", "Shooter")
+        val lib = (1..30).map { D.fighter(gv(it, if (it <= 10) 0 else it * 600), false, null, wk) }
+        val mine = lib.drop(20)
+        val hoard = D.bossDeck(D.BOSSES.first { it.id == "hoarder" }, mine, lib, kotlin.random.Random(1))!!
+        assertEquals(5, hoard.size)
+        assertTrue(hoard.all { it.game.playtime >= 23 * 600 })
+        val stranger = D.bossDeck(D.BOSSES.first { it.id == "stranger" }, mine, lib)!!
+        assertTrue(stranger.all { it.game.playtime == 0 })
+        assertEquals(D.bossFor(java.time.LocalDate.of(2026, 12, 2)), D.bossFor(java.time.LocalDate.of(2026, 12, 2)))
+        assertEquals(D.BOSSES.size, (0 until D.BOSSES.size).map { D.bossFor(java.time.LocalDate.of(2026, 12, 1).plusDays(it.toLong())) }.toSet().size)
+    }
 }
