@@ -392,7 +392,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
             if (setsView) items(sets, key = { "set:" + it.group }, span = { GridItemSpan(maxLineSpan) }) { s -> SetRow(state, s, owned, { detail = it }) { missing = it } }
             else items(collected, key = { it.appid }) { g ->
                 val c = owned.getValue(g.appid)
-                GameCard(g, Modifier.pressable { detail = g }, foil = c.foil, copies = c.copies, width = 108.dp)
+                GameCard(g, Modifier.animateItem().pressable { detail = g }, foil = c.foil, copies = c.copies, width = 108.dp)
             }
         }
     }
