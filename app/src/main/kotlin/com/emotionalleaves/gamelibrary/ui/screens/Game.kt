@@ -499,7 +499,7 @@ private fun SimilarOnStore(state: AppState, appid: Int) {
 
 /** Tick the collections this game belongs to, or start a new one. */
 @Composable
-private fun CollectionsDialog(state: AppState, appid: Int, onClose: () -> Unit) {
+internal fun CollectionsDialog(state: AppState, appid: Int, onClose: () -> Unit) {
     var tick by remember { mutableStateOf(0) }
     val colls by rememberIO(tick, LinkedHashMap<String, List<Int>>()) { state.repo.collections() }
     var name by remember { mutableStateOf("") }

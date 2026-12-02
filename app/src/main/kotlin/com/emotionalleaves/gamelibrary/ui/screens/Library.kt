@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.PrimaryButton
+import com.emotionalleaves.gamelibrary.ui.SoftButton
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
@@ -97,7 +99,10 @@ private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to Gol
 /** A cover with its name underneath, the building block of every grid and shelf. */
 @Composable
 fun CoverTile(state: AppState, g: GameView, width: Dp = 112.dp, modifier: Modifier = Modifier) {
-    Column(modifier.width(width).pressable { state.push(Screen.Game(g.appid)) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    var quick by remember { mutableStateOf(false) }
+    if (quick) QuickActions(state, g) { quick = false }
+    // Tap opens the game; long-press for quick actions (play, pin, collections, status).
+    Column(modifier.width(width).pressable(onLongClick = { quick = true }) { state.push(Screen.Game(g.appid)) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
             Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).holoFoil(false), radius = 14.dp)
             STATUS_DOT[g.status]?.let { c -> Box(Modifier.padding(6.dp).align(Alignment.TopEnd)) { Dot(c, 10.dp) } }
@@ -420,6 +425,39 @@ fun GroupScreen(state: AppState, root: String?, group: String?) {
                     MapLayout.FILTERS.forEach { (k, v) -> Chip(v, show == k, color) { show = k } }
                 }
                 Text("${list.size} shown", color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+
+/** Long-press menu for a game tile. */
+@Composable
+private fun QuickActions(state: AppState, g: GameView, onClose: () -> Unit) {
+    val repo = state.repo
+    var colls by remember { mutableStateOf(false) }
+    if (colls) { CollectionsDialog(state, g.appid) { colls = false; onClose() }; return }
+    val pinned = remember { g.appid in repo.db.intList("up_next") }
+    androidx.compose.ui.window.Dialog(onClose) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(g.name, style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            PrimaryButton("▶ Play now", Modifier.fillMaxWidth()) { onClose(); state.push(Screen.Play(null, g.appid)) }
+            SoftButton(if (pinned) "Unpin from Up next" else "📌 Pin to Up next", Modifier.fillMaxWidth()) {
+                state.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val lst = repo.db.intList("up_next").toMutableList()
+                    if (g.appid in lst) lst.remove(g.appid) else lst.add(0, g.appid)
+                    repo.db.setInts("up_next", lst.take(UP_NEXT_MAX)); repo.bump()
+                }
+                state.toast(if (pinned) "Unpinned." else "Pinned. It'll be your pick on Today."); onClose()
+            }
+            SoftButton("📁 Add to a collection", Modifier.fillMaxWidth()) { colls = true }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Playing", "Finished", "Dropped", "Not for me").forEach { st ->
+                    Chip(st, g.status == st) {
+                        state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.db.updateUserGame(g.appid, status = if (g.status == st) "Backlog" else st); repo.reload() }
+                        state.toast("Marked ${g.name}: $st"); onClose()
+                    }
+                }
             }
         }
     }

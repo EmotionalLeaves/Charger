@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -109,6 +110,16 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier = this.then(PressableModif
 private fun pressScale(source: MutableInteractionSource): Float {
     val pressed by source.collectIsPressedAsState()
     return animateFloatAsState(if (pressed) 0.96f else 1f, spring(stiffness = 800f), label = "press").value
+}
+
+/** Same press feel, plus a long-press action (with a stronger buzz). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun Modifier.pressable(onLongClick: () -> Unit, onClick: () -> Unit): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val s = pressScale(source)
+    this.scale(s).combinedClickable(interactionSource = source, indication = null,
+        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() }) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
 }
 
 private fun PressableModifier(onClick: () -> Unit): Modifier = Modifier.composedPress(onClick)

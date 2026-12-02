@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.28.0
+- Long-press a game
+- 👆 Long-press any game tile in your Library for quick actions: ▶ Play now, 📌 Pin to Up next, 📁 Add to a collection, or mark it Playing / Finished / Dropped / Not for me, without opening its page.
+
 ## 2.27.3
 - Sturdier on bad days
 - 🛡️ A Steam download cut off halfway (patchy mobile data) no longer crashes the app; it's treated as offline and retried later.
