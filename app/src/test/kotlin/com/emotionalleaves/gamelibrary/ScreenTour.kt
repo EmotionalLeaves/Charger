@@ -1,0 +1,188 @@
+package com.emotionalleaves.gamelibrary
+
+import android.graphics.Bitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.emotionalleaves.gamelibrary.data.ProgressStore
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Opens every screen with a realistic library. In normal CI it is a smoke test (a screen that crashes while drawing
+ * fails the build). With -Pgl.screens=<dir> it also saves a PNG of each screen for visual review.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
+class ScreenTour {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val out: String? = System.getProperty("gl.screens")
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    private fun settle() {
+        repeat(14) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            runCatching { rule.mainClock.advanceTimeBy(160) }
+            Thread.sleep(60)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
+
+    private fun shot(name: String) {
+        settle()
+        val dir = out ?: return
+        var bmp: Bitmap? = null
+        repeat(2) {
+            scenario!!.onActivity { act -> act.window.decorView.let { v -> v.invalidate(); v.draw(android.graphics.Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888))) } }
+            settle()
+        }
+        scenario!!.onActivity { act ->
+            val v = act.window.decorView
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(b)
+            v.draw(canvas)
+            for (root in allRootViews().filter { it !== v && it.isShown }) {
+                canvas.drawColor(0x66000000)
+                val x = (v.width - root.width) / 2; val y = (v.height - root.height) / 2
+                canvas.save(); canvas.translate(x.toFloat(), y.toFloat()); root.draw(canvas); canvas.restore()
+            }
+            bmp = b
+        }
+        File(dir).mkdirs()
+        File(dir, "$name.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun allRootViews(): List<android.view.View> = runCatching {
+        val cls = Class.forName("android.view.WindowManagerGlobal")
+        val g = cls.getMethod("getInstance").invoke(null)
+        val f = cls.getDeclaredField("mViews").apply { isAccessible = true }
+        (f.get(g) as List<android.view.View>).toList()
+    }.getOrDefault(emptyList())
+
+    private fun tap(text: String, last: Boolean = false) {
+        settle()
+        val clickable = rule.onAllNodes(hasText(text, substring = true) and hasClickAction())
+        val n = clickable.fetchSemanticsNodes().size
+        if (n > 0) clickable[if (last) n - 1 else 0].performSemanticsAction(SemanticsActions.OnClick)
+        else rule.onAllNodesWithText(text, substring = true)[0].performClick()
+        settle()
+    }
+
+    private fun back() {
+        val n = rule.onAllNodes(hasContentDescription("Back"))
+        if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performClick() else scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        settle()
+    }
+
+    /** Real Steam app ids (so cover art loads when there's a network) with the tags the store gives them. */
+    private val LIBRARY = listOf(
+        Triple(413150, "Stardew Valley", listOf("Farming Sim", "Life Sim", "Pixel Graphics", "Cozy", "Relaxing")) to 9100,
+        Triple(1145360, "Hades", listOf("Action Roguelike", "Roguelike", "Hack and Slash", "Mythology")) to 3200,
+        Triple(1091500, "Cyberpunk 2077", listOf("Open World", "RPG", "Cyberpunk", "Sci-fi", "FPS")) to 5400,
+        Triple(292030, "The Witcher 3: Wild Hunt", listOf("Open World", "RPG", "Story Rich", "Fantasy")) to 12500,
+        Triple(105600, "Terraria", listOf("Open World Survival Craft", "Sandbox", "Survival", "2D")) to 4100,
+        Triple(367520, "Hollow Knight", listOf("Metroidvania", "Souls-like", "Platformer", "2D")) to 0,
+        Triple(504230, "Celeste", listOf("Precision Platformer", "Platformer", "Pixel Graphics", "Difficult")) to 260,
+        Triple(646570, "Slay the Spire", listOf("Card Game", "Deckbuilding", "Roguelike", "Strategy")) to 2200,
+        Triple(1086940, "Baldur's Gate 3", listOf("RPG", "Choices Matter", "Turn-Based Combat", "Fantasy")) to 0,
+        Triple(427520, "Factorio", listOf("Automation", "Base Building", "Resource Management", "Simulation")) to 600,
+        Triple(588650, "Dead Cells", listOf("Action Roguelike", "Metroidvania", "Roguelite", "Pixel Graphics")) to 0,
+        Triple(1794680, "Vampire Survivors", listOf("Bullet Heaven", "Roguelite", "Pixel Graphics", "Casual")) to 1500,
+        Triple(620, "Portal 2", listOf("Puzzle", "Puzzle Platformer", "First-Person", "Co-op")) to 900,
+        Triple(322330, "Don't Starve Together", listOf("Survival", "Open World Survival Craft", "Co-op", "Crafting")) to 0,
+        Triple(1245620, "ELDEN RING", listOf("Souls-like", "Open World", "Dark Fantasy", "RPG")) to 7000,
+        Triple(268910, "Cuphead", listOf("Bullet Hell", "Difficult", "Platformer", "Hand-drawn")) to 0,
+        Triple(374320, "DARK SOULS III", listOf("Souls-like", "Dark Fantasy", "RPG", "Difficult")) to 0,
+        Triple(394360, "Hearts of Iron IV", listOf("Grand Strategy", "Strategy", "War", "Historical")) to 0,
+        Triple(255710, "Cities: Skylines", listOf("City Builder", "Simulation", "Building", "Management")) to 1300,
+        Triple(1599340, "Lost Ark", listOf("MMORPG", "Action RPG", "Free to Play", "Multiplayer")) to 0,
+        Triple(1172470, "Apex Legends", listOf("Battle Royale", "FPS", "Free to Play", "Multiplayer", "Shooter")) to 150,
+        Triple(899770, "Last Epoch", listOf("Action RPG", "Loot", "Hack and Slash", "Dungeon Crawler")) to 0,
+        Triple(1145350, "Hades II", listOf("Action Roguelike", "Roguelike", "Mythology", "Hack and Slash")) to 0,
+        Triple(753640, "Outer Wilds", listOf("Exploration", "Space", "Mystery", "Story Rich")) to 0,
+        Triple(1426210, "It Takes Two", listOf("Co-op", "Platformer", "Adventure", "Split Screen")) to 400,
+    )
+
+    private fun seed() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        val db = app.repo.db
+        val now = ProgressStore.now()
+        db.set("steam_key", "test"); db.set("steamid", "76561197960287930"); db.set("persona", "DaffyDerp")
+        db.set("last_sync", now); db.set("auto_update", false); db.set("sound", false); db.set("onboarded", true)
+        LIBRARY.forEachIndexed { i, (g, play) ->
+            val (appid, name, tags) = g
+            val last = if (play > 0) now - (i * 5L + 1) * 86400 else 0
+            db.exec("INSERT INTO games(appid,name,playtime_forever,playtime_2weeks,rtime_last_played,has_stats,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?)",
+                appid, name, play, if (i < 3) 120 else 0, last, 1, now - 400 * 86400, now)
+            db.exec("INSERT INTO store_tags(appid,fetched_at,type,is_free,tags) VALUES(?,?,?,?,?)", appid, now, "game",
+                if ("Free to Play" in tags) 1 else 0, JsonArray(tags.map { JsonPrimitive(it) }).toString())
+            db.exec("INSERT INTO appdetails(appid,fetched_at,ok,type,is_free,short_description,genres,categories,tags,dlc) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                appid, now, 1, "game", 0, "A game you own.", "[]", "[]", "[]", if (appid == 413150) "[1001,1002]" else "[]")
+        }
+        db.exec("INSERT INTO dlc_names(appid,parent,name) VALUES(1001,413150,'Stardew Valley Soundtrack')")
+        db.updateUserGame(1145360, status = "Playing")
+        db.updateUserGame(292030, status = "Finished")
+        db.setInts("up_next", listOf(367520))
+        app.repo.reload()
+        app.repo.starterPacks()
+        val p = app.repo.progress
+        p.award("session_done", "seed:1", appid = 413150, label = "Played Stardew Valley", at = now - 86400)
+        p.award("discovery", "seed:2", appid = 504230, label = "Discovered Celeste", at = now - 3 * 86400)
+        p.award("quest", "seed:3", amount = 60, label = "Quest: Try something new", at = now - 2 * 86400)
+        db.exec("INSERT INTO sessions(appid,started_at,planned_min,mood_before,mood_after,ended_at,note) VALUES(?,?,?,?,?,?,?)", 413150, now - 86400, 15, 3, 4, now - 85000, "Day 12, finishing the bridge")
+        db.exec("INSERT INTO sessions(appid,started_at,planned_min,mood_before,mood_after,ended_at) VALUES(?,?,?,?,?,?)", 1145360, now - 2 * 86400, 15, 2, 4, now - 2 * 86000)
+        p.evaluate(app.repo.gameMap())
+        app.repo.openPack(kotlin.random.Random(3))
+        app.repo.bump()
+    }
+
+    @Test fun tour() {
+        seed()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle()
+            // Clear any welcome celebration.
+            repeat(3) { runCatching { val n = rule.onAllNodes(hasText("Nice") or hasText("Lovely") or hasText("Yay") or hasText("Continue")); if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performClick() }; settle() }
+            shot("01_today")
+            tap("Library", last = true); shot("02_library_shelf")
+            tap("Map"); shot("03_library_map")
+            tap("Grid"); shot("04_library_grid")
+            tap("Cards", last = true); shot("05_binder")
+            tap("Progress", last = true); shot("06_progress")
+            tap("Settings", last = true); shot("07_settings")
+            tap("Library", last = true); tap("Shelf")
+            tap("Stardew Valley"); shot("08_game")
+            back()
+            tap("Cards", last = true); tap("Open packs")
+            shot("09_pack_sealed")
+            tap("Tap the pack")
+            runCatching { rule.onAllNodes(hasText("GAME LIBRARY"))[0].performClick() }
+            settle(); shot("10_pack_reveal")
+            runCatching { tap("Flip all") }; shot("11_pack_flipped")
+            back()
+            tap("Library", last = true)
+            runCatching { rule.onAllNodes(hasText("🗺️"))[0].performClick() }
+            settle(); shot("12_world")
+            back()
+            runCatching { rule.onAllNodes(hasText("🎲"))[0].performClick() }
+            settle(); shot("13_wheel")
+        }
+    }
+}

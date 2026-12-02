@@ -7,5 +7,5 @@ local.properties
 captures/
 .idea/
 *.iml
-screens/
+/screens/
 __pycache__/

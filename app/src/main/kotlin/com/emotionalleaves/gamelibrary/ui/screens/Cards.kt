@@ -1,0 +1,332 @@
+package com.emotionalleaves.gamelibrary.ui.screens
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.emotionalleaves.gamelibrary.data.Repo
+import com.emotionalleaves.gamelibrary.domain.Cards
+import com.emotionalleaves.gamelibrary.domain.GameView
+import com.emotionalleaves.gamelibrary.domain.Genres
+import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.ui.AppState
+import com.emotionalleaves.gamelibrary.ui.Chip
+import com.emotionalleaves.gamelibrary.ui.Cover
+import com.emotionalleaves.gamelibrary.ui.Glass
+import com.emotionalleaves.gamelibrary.ui.Gold
+import com.emotionalleaves.gamelibrary.ui.LocalPalette
+import com.emotionalleaves.gamelibrary.ui.Muted
+import com.emotionalleaves.gamelibrary.ui.PrimaryButton
+import com.emotionalleaves.gamelibrary.ui.Screen
+import com.emotionalleaves.gamelibrary.ui.SoftButton
+import com.emotionalleaves.gamelibrary.ui.TextMain
+import com.emotionalleaves.gamelibrary.ui.XpBar
+import com.emotionalleaves.gamelibrary.ui.pressable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val RAINBOW = listOf(Color(0x00FFFFFF), Color(0x66FF6BD5), Color(0x6670E1FF), Color(0x66FFF27A), Color(0x667CFFB2), Color(0x00FFFFFF))
+
+/** Animated rainbow sheen that slides across foil and Legendary cards. [tilt] shifts it as you drag the card. */
+fun Modifier.holo(on: Boolean, phase: Float, tilt: Float = 0f): Modifier = if (!on) this else this.drawWithContent {
+    drawContent()
+    val w = size.width
+    val x = (phase + tilt) * w * 2 - w
+    drawRect(Brush.linearGradient(RAINBOW, start = Offset(x, 0f), end = Offset(x + w, size.height)), blendMode = BlendMode.Screen)
+}
+
+/** A collectible game card. */
+@Composable
+fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, copies: Int = 0, isNew: Boolean = false, width: Dp = 150.dp, tilt: Offset = Offset.Zero) {
+    val rarity = Cards.rarity(g)
+    val rc = Color(rarity.color)
+    val shiny = foil || rarity == Cards.Rarity.LEGENDARY
+    val t = rememberInfiniteTransition(label = "holo")
+    val phase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "ph")
+    val shape = RoundedCornerShape(width * 0.08f)
+    Box(
+        modifier.width(width).aspectRatio(0.69f).shadow(if (shiny) 22.dp else 10.dp, shape, ambientColor = rc, spotColor = rc).clip(shape)
+            .background(Brush.verticalGradient(listOf(rc.copy(alpha = 0.95f), Color(0xFF15112F), rc.copy(alpha = 0.8f))))
+            .padding(width * 0.035f),
+    ) {
+        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(width * 0.06f)).background(Color(0xFF110D28))) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                Cover(g.appid, g.name, Modifier.fillMaxSize(), radius = 0.dp)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xCC110D28)))))
+                Text(rarity.label.uppercase(), fontSize = (width.value * 0.065f).sp, color = Color(0xFF1A1033), style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(width * 0.04f).clip(RoundedCornerShape(6.dp)).background(rc).padding(horizontal = 6.dp, vertical = 1.dp))
+                if (isNew) Text("NEW!", fontSize = (width.value * 0.07f).sp, color = Color.White, style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(width * 0.04f).clip(RoundedCornerShape(6.dp)).background(Color(0xFFEF4444)).padding(horizontal = 6.dp, vertical = 1.dp))
+                if (foil) Text("FOIL", fontSize = (width.value * 0.06f).sp, color = Color.White, style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(width * 0.04f).clip(RoundedCornerShape(6.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFF472B6), Color(0xFF22D3EE)))).padding(horizontal = 6.dp, vertical = 1.dp))
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = width * 0.05f, vertical = width * 0.035f)) {
+                Text(g.name, color = TextMain, fontSize = (width.value * 0.085f).sp, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("★".repeat(rarity.stars), color = rc, fontSize = (width.value * 0.07f).sp, modifier = Modifier.weight(1f))
+                    Text("⚡${Cards.power(g)}", color = Gold, fontSize = (width.value * 0.07f).sp, style = MaterialTheme.typography.labelSmall)
+                }
+                Text(g.group, color = Muted, fontSize = (width.value * 0.055f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (copies > 1) Text("×$copies", color = Color.White, fontSize = (width.value * 0.07f).sp, style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.align(Alignment.BottomStart).offset(width * 0.02f).clip(RoundedCornerShape(6.dp)).background(Color(0xCC000000)).padding(horizontal = 5.dp))
+        Box(Modifier.fillMaxSize().holo(shiny, phase, tilt.x * 0.002f))
+    }
+}
+
+private fun Modifier.offset(x: Dp) = this.then(Modifier.padding(start = x, bottom = x))
+
+/** The back of a card, before you flip it. */
+@Composable
+fun CardBack(width: Dp, glowColor: Color) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(width * 0.08f)
+    Box(
+        Modifier.width(width).aspectRatio(0.69f).shadow(12.dp, shape, ambientColor = glowColor, spotColor = glowColor).clip(shape)
+            .background(Brush.linearGradient(listOf(p.accentDeep, Color(0xFF15112F), p.accent))).border(3.dp, Gold.copy(alpha = 0.6f), shape),
+        contentAlignment = Alignment.Center,
+    ) { Text("🎮", fontSize = (width.value * 0.3f).sp) }
+}
+
+// ------------------------------------------------------------------ pack opening
+private enum class PackStage { SEALED, TEARING, REVEAL }
+
+@Composable
+fun PacksScreen(state: AppState) {
+    val repo = state.repo
+    val version by repo.version.collectAsState()
+    val packs = remember(version) { repo.progress.packsAvailable() }
+    var stage by remember { mutableStateOf(PackStage.SEALED) }
+    var pulls by remember { mutableStateOf<List<Cards.Pull>>(emptyList()) }
+    var fresh by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    val flipped = remember { mutableStateListOf<Int>() }
+    val haptic = LocalHapticFeedback.current
+    val wiggle = rememberInfiniteTransition(label = "wiggle")
+    val wob by wiggle.animateFloat(-3f, 3f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "w")
+    val tear = remember { Animatable(1f) }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenBar(state, "Card packs") { Text("🃏 $packs", color = TextMain, modifier = Modifier.padding(end = 16.dp)) }
+        Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+            when (stage) {
+                PackStage.SEALED, PackStage.TEARING -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    if (packs <= 0 && stage == PackStage.SEALED) {
+                        Text("No packs right now", style = MaterialTheme.typography.headlineSmall, color = TextMain)
+                        Text("You earn one for every finished session, every new game you try, each level-up and each trophy.", color = Muted, textAlign = TextAlign.Center)
+                        PrimaryButton("See your binder", Modifier.fillMaxWidth()) { state.pop(); state.push(Screen.Binder) }
+                    } else {
+                        SealedPack(Modifier.graphicsLayer { rotationZ = if (stage == PackStage.SEALED) wob else 0f; scaleX = tear.value; scaleY = tear.value; alpha = (2.2f - tear.value).coerceIn(0f, 1f) }
+                            .pressable {
+                                if (stage != PackStage.SEALED) return@pressable
+                                state.scope.launch {
+                                    val res = withContext(Dispatchers.IO) { repo.openPack() } ?: return@launch
+                                    stage = PackStage.TEARING
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.sfx.play("claim")
+                                    tear.animateTo(1.25f, tween(350)); tear.animateTo(2.2f, tween(250))
+                                    pulls = res.first; fresh = res.second; flipped.clear()
+                                    stage = PackStage.REVEAL
+                                    tear.snapTo(1f)
+                                    state.record("pack")
+                                }
+                            })
+                        Text("Tap the pack to rip it open", color = Muted)
+                    }
+                }
+                PackStage.REVEAL -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Text(if (flipped.size < pulls.size) "Tap each card to flip it" else "Added to your binder!", color = if (flipped.size < pulls.size) Muted else Gold,
+                        style = MaterialTheme.typography.titleMedium)
+                    val rows = pulls.withIndex().chunked(3)
+                    rows.forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { (i, pull) ->
+                                FlipCard(pull, i in flipped, pull.game.appid in fresh, delayMs = i * 90) {
+                                    if (i !in flipped) {
+                                        flipped += i
+                                        val big = pull.rarity >= Cards.Rarity.EPIC || pull.foil
+                                        state.sfx.play(if (big) "levelup" else "tick", if (big) 0.5f else 0.6f)
+                                        haptic.performHapticFeedback(if (big) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+                                        if (big) state.confetti.burst(if (pull.rarity == Cards.Rarity.LEGENDARY) 120 else 60)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (flipped.size < pulls.size) SoftButton("Flip all", Modifier.fillMaxWidth()) { pulls.indices.forEach { if (it !in flipped) flipped += it }; state.confetti.burst(50) }
+                    else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (repo.progress.packsAvailable() > 0) PrimaryButton("Open another", Modifier.weight(1f)) { stage = PackStage.SEALED }
+                        SoftButton("Binder", Modifier.weight(1f)) { state.pop(); state.push(Screen.Binder) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SealedPack(modifier: Modifier) {
+    val t = rememberInfiniteTransition(label = "foil")
+    val ph by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "ph")
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier.width(210.dp).height(300.dp).shadow(30.dp, shape, ambientColor = Color(0xFFF472B6), spotColor = Color(0xFF8B5CF6)).clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF6D28D9), Color(0xFFDB2777), Color(0xFF0EA5E9))))
+            .border(3.dp, Brush.linearGradient(listOf(Gold, Color.White, Gold)), shape).holo(true, ph),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("🎮", fontSize = 64.sp)
+            Text("GAME LIBRARY", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Text("5 cards · 1 Rare or better", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+        }
+        Box(Modifier.fillMaxWidth().height(18.dp).align(Alignment.TopCenter).background(Brush.horizontalGradient(listOf(Color(0x55FFFFFF), Color(0x22FFFFFF), Color(0x55FFFFFF)))))
+    }
+}
+
+@Composable
+private fun FlipCard(pull: Cards.Pull, flipped: Boolean, isNew: Boolean, delayMs: Int, onFlip: () -> Unit) {
+    val rot by animateFloatAsState(if (flipped) 180f else 0f, tween(520, easing = FastOutSlowInEasing), label = "flip")
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { delay(delayMs.toLong()); enter.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 260f)) }
+    val w = 104.dp
+    Box(
+        Modifier.graphicsLayer {
+            rotationY = rot; cameraDistance = 14f * density; scaleX = enter.value; scaleY = enter.value; translationY = (1f - enter.value) * 300f
+        }.pressable(onFlip),
+    ) {
+        if (rot <= 90f) CardBack(w, Color(pull.rarity.color))
+        else Box(Modifier.graphicsLayer { rotationY = 180f }) { GameCard(pull.game, foil = pull.foil, isNew = isNew, width = w) }
+    }
+}
+
+// ------------------------------------------------------------------ binder
+@Composable
+fun BinderScreen(state: AppState, asTab: Boolean = false) {
+    val repo = state.repo
+    val games by repo.games.collectAsState()
+    val version by repo.version.collectAsState()
+    val owned by rememberIO(version, emptyMap<Int, Repo.OwnedCard>()) { repo.cards() }
+    val packs = remember(version) { repo.progress.packsAvailable() }
+    var filter by remember { mutableStateOf<Cards.Rarity?>(null) }
+    var detail by remember { mutableStateOf<GameView?>(null) }
+    val pool = remember(games) { games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS } }
+    val collected = pool.filter { it.appid in owned }.sortedWith(compareBy({ -Cards.rarity(it).ordinal }, { -it.playtime }))
+        .filter { filter == null || Cards.rarity(it) == filter }
+
+    Column(Modifier.fillMaxSize()) {
+        if (!asTab) ScreenBar(state, "Your binder")
+        LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (asTab) Text("Cards", style = MaterialTheme.typography.headlineLarge, color = TextMain)
+                    Glass {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${owned.size} / ${pool.size} collected", style = MaterialTheme.typography.titleLarge, color = TextMain)
+                                Text("${owned.values.count { it.foil }} foil · 3 copies of a card make it foil", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("📒", fontSize = 34.sp)
+                        }
+                        XpBar(if (pool.isEmpty()) 0f else owned.size.toFloat() / pool.size)
+                        PrimaryButton(if (packs > 0) "Open packs ($packs)" else "How to get packs", Modifier.fillMaxWidth()) { state.push(Screen.Packs) }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip("All", filter == null) { filter = null }
+                        Cards.Rarity.entries.reversed().forEach { r -> Chip(r.label, filter == r, Color(r.color)) { filter = if (filter == r) null else r } }
+                    }
+                    if (collected.isEmpty()) Text(if (owned.isEmpty()) "Open your first pack to start your collection!" else "No cards of this rarity yet.", color = Muted)
+                }
+            }
+            items(collected, key = { it.appid }) { g ->
+                val c = owned.getValue(g.appid)
+                GameCard(g, Modifier.pressable { detail = g }, foil = c.foil, copies = c.copies, width = 108.dp)
+            }
+        }
+    }
+    detail?.let { g -> CardDetail(state, g, owned[g.appid]) { detail = null } }
+}
+
+/** Big card you can tilt with your finger: the foil shimmer follows. */
+@Composable
+private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onClose: () -> Unit) {
+    var tilt by remember { mutableStateOf(Offset.Zero) }
+    val rx by animateFloatAsState(-tilt.y * 0.06f, spring(), label = "rx")
+    val ry by animateFloatAsState(tilt.x * 0.06f, spring(), label = "ry")
+    Dialog(onDismissRequest = onClose) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.graphicsLayer { rotationX = rx.coerceIn(-18f, 18f); rotationY = ry.coerceIn(-18f, 18f); cameraDistance = 12f * density }
+                .pointerInput(Unit) { detectDragGestures(onDragEnd = { tilt = Offset.Zero }) { ch, d -> ch.consume(); tilt += d } }) {
+                GameCard(g, foil = card?.foil == true, copies = card?.copies ?: 0, width = 270.dp, tilt = tilt)
+            }
+            Text("Drag the card to tilt it", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SoftButton("Game page") { onClose(); state.push(Screen.Game(g.appid)) }
+                PrimaryButton("Play", Modifier.width(140.dp)) { onClose(); state.push(Screen.Play(null, g.appid)) }
+            }
+            Text("Rarity grows as you play: ${Logic.fmtHours(g.playtime)} so far.", color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        }
+    }
+}

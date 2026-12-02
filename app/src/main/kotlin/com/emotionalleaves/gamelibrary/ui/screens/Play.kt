@@ -1,0 +1,343 @@
+package com.emotionalleaves.gamelibrary.ui.screens
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.res.ResourcesCompat
+import com.emotionalleaves.gamelibrary.R
+import com.emotionalleaves.gamelibrary.data.ProgressStore
+import com.emotionalleaves.gamelibrary.domain.Gamify
+import com.emotionalleaves.gamelibrary.domain.GameView
+import com.emotionalleaves.gamelibrary.domain.Genres
+import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.notify.Notifier
+import com.emotionalleaves.gamelibrary.ui.AppState
+import com.emotionalleaves.gamelibrary.ui.Chip
+import com.emotionalleaves.gamelibrary.ui.Glass
+import com.emotionalleaves.gamelibrary.ui.Gold
+import com.emotionalleaves.gamelibrary.ui.LocalPalette
+import com.emotionalleaves.gamelibrary.ui.Muted
+import com.emotionalleaves.gamelibrary.ui.PrimaryButton
+import com.emotionalleaves.gamelibrary.ui.SoftButton
+import com.emotionalleaves.gamelibrary.ui.Soft
+import com.emotionalleaves.gamelibrary.ui.TextMain
+import com.emotionalleaves.gamelibrary.ui.XpPill
+import com.emotionalleaves.gamelibrary.ui.pressable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
+import kotlin.random.Random
+
+private enum class Phase { WHEEL, PICK, TIMER, AFTER }
+
+val WHEEL_COLORS = listOf(0xFF8B5CF6, 0xFF22D3EE, 0xFFF472B6, 0xFFFBBF24, 0xFF34D399, 0xFF60A5FA, 0xFFFB923C, 0xFFE879F9).map { Color(it) }
+const val DURATION_DEFAULT = 15
+val DURATIONS = listOf(5, 15, 30)
+
+@Composable
+fun ScreenBar(state: AppState, title: String, onBack: () -> Unit = { state.pop() }, trailing: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = TextMain) }
+        Text(title, style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        trailing()
+    }
+}
+
+@Composable
+fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
+    val repo = state.repo
+    val running = remember { runningSession(state) }
+    var phase by remember { mutableStateOf(when { running != null -> Phase.TIMER; appid != null -> Phase.PICK; else -> Phase.WHEEL }) }
+    var game by remember { mutableStateOf(running?.let { repo.game(it.appid) } ?: appid?.let { repo.game(it) }) }
+    var sid by remember { mutableLongStateOf(running?.id ?: -1L) }
+    var startedAt by remember { mutableLongStateOf(running?.startedAt ?: 0L) }
+    var minutes by remember { mutableIntStateOf(running?.minutes ?: repo.db.int("session_minutes", DURATION_DEFAULT)) }
+    var moodBefore by remember { mutableStateOf<Int?>(null) }
+    var landed by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenBar(state, when (phase) { Phase.WHEEL -> "Spin the wheel"; Phase.PICK -> "Let's play"; Phase.TIMER -> "Playing"; Phase.AFTER -> "Nice!" })
+        AnimatedContent(phase, transitionSpec = { (fadeIn(tween(300)) + scaleIn(tween(300), 0.96f)) togetherWith fadeOut(tween(150)) }, label = "phase") { ph ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                when (ph) {
+                    Phase.WHEEL -> Wheel(state, mood) { g -> game = g; landed = true; phase = Phase.PICK }
+                    Phase.PICK -> game?.let { g ->
+                        PickView(state, g, landed, minutes, moodBefore, onMinutes = { minutes = it; repo.db.set("session_minutes", it) },
+                            onMood = { moodBefore = if (moodBefore == it) null else it }, onRespin = { landed = false; phase = Phase.WHEEL }) {
+                            state.scope.launch {
+                                val now = ProgressStore.now()
+                                val id = withContext(Dispatchers.IO) {
+                                    val newId = repo.db.insert("INSERT INTO sessions(appid,started_at,planned_min,mood_before) VALUES(?,?,?,?)", g.appid, now, minutes, moodBefore)
+                                    if ((repo.db.userGame(g.appid).status ?: "Backlog") == "Backlog") repo.db.updateUserGame(g.appid, status = "Playing")
+                                    if (moodBefore != null) { repo.progress.log("mood", g.appid); repo.progress.award("mood", "mood:$newId:before", appid = g.appid, label = "Mood check-in") }
+                                    newId
+                                }
+                                sid = id; startedAt = now
+                                state.record("session_start", g.appid, "session:$id:start", mapOf("minutes" to minutes), "Started ${g.name}")
+                                runCatching { Notifier.scheduleTimer(state.context, (now + minutes * 60) * 1000) }
+                                phase = Phase.TIMER
+                                state.launchGame(g.appid)
+                            }
+                        }
+                    }
+                    Phase.TIMER -> game?.let { g -> TimerView(state, g, startedAt, minutes) { phase = Phase.AFTER; Notifier.cancelTimer(state.context) } }
+                    Phase.AFTER -> game?.let { g -> AfterView(state, g, sid) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) {
+    val games = state.repo.games.value
+    val slices = remember { (Logic.moodFilter(games, mood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games }.shuffled().take(8) }
+    val rot = remember { Animatable(0f) }
+    var spinning by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val sweep = 360f / slices.size.coerceAtLeast(1)
+    // A tick (sound + haptic) every time a slice edge passes the pointer, slowing down with the wheel.
+    LaunchedEffect(Unit) {
+        var lastSlice = 0
+        snapshotFlow { rot.value }.collect { v ->
+            val s = floor((v + sweep / 2) / sweep).toInt()
+            if (spinning && s != lastSlice) { lastSlice = s; state.sfx.play("tick", 0.35f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+        }
+    }
+    val bulbs = rememberInfiniteTransition(label = "bulbs")
+    val blink by bulbs.animateFloat(0f, 1f, infiniteRepeatable(tween(500, easing = LinearEasing), RepeatMode.Reverse), label = "blink")
+    Text(Logic.MOODS[mood] ?: "Anything goes", color = Muted)
+    if (slices.isEmpty()) { Text("Nothing to spin yet.", color = Muted); return }
+    val ctx = state.context
+    val typeface = remember { ResourcesCompat.getFont(ctx, R.font.jakarta_bold) }
+    Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().rotate(rot.value)) {
+            val r = size.minDimension / 2
+            val c = center
+            slices.forEachIndexed { i, g ->
+                val start = -90f - sweep / 2 + i * sweep
+                val col = WHEEL_COLORS[i % WHEEL_COLORS.size]
+                drawArc(Brush.radialGradient(listOf(col.copy(alpha = 0.75f), col), c, r), start, sweep, true)
+                drawArc(Color(0xFF0D0A22), start, sweep, true, style = Stroke(3.dp.toPx()))
+                rotate(start + sweep / 2, c) {
+                    val label = if (g.name.length > 16) g.name.take(15) + "…" else g.name
+                    drawContext.canvas.nativeCanvas.drawText(label, c.x + r * 0.22f, c.y + 5.dp.toPx(), android.graphics.Paint().apply {
+                        color = android.graphics.Color.WHITE; textSize = 12.sp.toPx(); isAntiAlias = true; this.typeface = typeface
+                        setShadowLayer(4f, 0f, 1f, android.graphics.Color.argb(140, 0, 0, 0))
+                    })
+                }
+            }
+            // rim + bulbs
+            drawCircle(Color(0xFF2A2160), r, c, style = Stroke(10.dp.toPx()))
+            for (k in 0 until 24) {
+                val a = (k * 15f) * PI.toFloat() / 180f
+                val on = (k % 2 == 0) == (blink > 0.5f)
+                drawCircle(if (on) Gold else Color(0xFF7D76A6), 3.5.dp.toPx(), Offset(c.x + cos(a) * (r - 1.dp.toPx()), c.y + sin(a) * (r - 1.dp.toPx())))
+            }
+            drawCircle(Color(0xFF0D0A22), 28.dp.toPx(), c)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFFDE68A), Gold), c, 24.dp.toPx()), 24.dp.toPx(), c)
+        }
+        // pointer
+        Canvas(Modifier.size(34.dp).align(Alignment.TopCenter).offset(y = (-6).dp)) {
+            val path = Path().apply { moveTo(size.width / 2, size.height); lineTo(0f, 0f); lineTo(size.width, 0f); close() }
+            drawPath(path, Gold)
+        }
+    }
+    PrimaryButton(if (spinning) "Spinning…" else "Spin!", Modifier.fillMaxWidth(), Icons.Rounded.Casino, enabled = !spinning) {
+        spinning = true
+        val idx = Random.nextInt(slices.size)
+        val base = floor(rot.value / 360f) * 360f
+        // Clockwise rotation that brings slice idx under the top pointer, plus 6 full turns.
+        val target = base + 6 * 360f + (360f - idx * sweep)
+        scope.launch {
+            rot.animateTo(target, tween(4200, easing = CubicBezierEasing(0.12f, 0.8f, 0.2f, 1f)))
+            spinning = false
+            state.sfx.play("chime"); state.confetti.burst(70)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            val g = slices[idx]
+            state.lastPick = setOf(g.appid)
+            state.record("spin", g.appid)
+            delay(350)
+            onLanded(g)
+        }
+    }
+}
+
+@Composable
+private fun PickView(state: AppState, g: GameView, landed: Boolean, minutes: Int, moodBefore: Int?, onMinutes: (Int) -> Unit, onMood: (Int) -> Unit,
+                     onRespin: () -> Unit, onStart: () -> Unit) {
+    val color = Color(Genres.color(g.group))
+    if (landed) Text("🎉 The wheel picked", color = Gold, style = MaterialTheme.typography.titleMedium)
+    Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).shadow(20.dp, RoundedCornerShape(22.dp), ambientColor = color, spotColor = color).clip(RoundedCornerShape(22.dp))
+        .pressable { state.push(com.emotionalleaves.gamelibrary.ui.Screen.Game(g.appid)) }) {
+        KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD0D0A22)))))
+        Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+            Text(g.name, style = MaterialTheme.typography.headlineMedium, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${g.group} · ${if (g.playtime > 0) Logic.fmtHours(g.playtime) + " played" else "never played · +40 XP discovery"}", color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        DURATIONS.forEach { m -> Chip("$m min", minutes == m) { onMinutes(m) } }
+        Spacer(Modifier.weight(1f))
+        XpPill(Gamify.XP.getValue("session_start") + Gamify.XP.getValue("session_done")); Text("+🃏", color = TextMain)
+    }
+    Glass(padding = 12.dp) {
+        Text("Mood right now? Optional, +5 XP", color = Muted, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Logic.MOOD_FACES.forEachIndexed { i, f ->
+                Text(f, fontSize = 28.sp, modifier = Modifier.clip(CircleShape).background(if (moodBefore == i + 1) LocalPalette.current.accent.copy(alpha = 0.35f) else Color.Transparent)
+                    .pressable { onMood(i + 1) }.padding(8.dp))
+            }
+        }
+    }
+    PrimaryButton("Play for $minutes minutes", Modifier.fillMaxWidth(), Icons.Rounded.PlayArrow, onClick = onStart)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SoftButton("Spin again", Modifier.weight(1f), Icons.Rounded.Casino, onClick = onRespin)
+        SoftButton("Not now", Modifier.weight(1f)) { state.pop() }
+    }
+}
+
+@Composable
+private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: Int, onDone: () -> Unit) {
+    val p = LocalPalette.current
+    var now by remember { mutableLongStateOf(ProgressStore.now()) }
+    LaunchedEffect(Unit) { while (true) { now = ProgressStore.now(); if (now >= startedAt + minutes * 60) { onDone(); break }; delay(1000) } }
+    val total = minutes * 60
+    val left = (startedAt + total - now).coerceAtLeast(0)
+    val frac = 1f - left.toFloat() / total
+    Box(Modifier.fillMaxWidth().aspectRatio(1.05f).clip(RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
+        KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
+        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.72f)))
+        Canvas(Modifier.size(240.dp)) {
+            val sw = 14.dp.toPx()
+            drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, style = Stroke(sw), topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw))
+            drawArc(Brush.sweepGradient(listOf(p.accent2, p.accent, Gold, p.accent2)), -90f, 360f * frac, false, style = Stroke(sw, cap = StrokeCap.Round),
+                topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("%02d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.displayLarge, color = TextMain, fontSize = 58.sp)
+            Text(g.name, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    Text("Enjoy it. When the timer ends, come back for your XP and a card pack.", color = Muted, textAlign = TextAlign.Center)
+    SoftButton("Open the game again", Modifier.fillMaxWidth(), Icons.Rounded.OpenInNew) { state.launchGame(g.appid) }
+    TextButton(onDone) { Text("I'm done", color = p.accent2) }
+}
+
+@Composable
+private fun AfterView(state: AppState, g: GameView, sid: Long) {
+    var note by remember { mutableStateOf("") }
+    var claimed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { state.confetti.burst(90); state.sfx.play("chime") }
+    fun complete(mood: Int?, then: () -> Unit) {
+        if (claimed) return
+        claimed = true
+        state.scope.launch {
+            val lucky = withContext(Dispatchers.IO) {
+                state.repo.db.exec("UPDATE sessions SET mood_after=?, ended_at=?, note=? WHERE id=?", mood, ProgressStore.now(), note.trim().take(200).ifEmpty { null }, sid)
+                if (mood != null) { state.repo.progress.log("mood", g.appid); state.repo.progress.award("mood", "mood:$sid:after", appid = g.appid, label = "Mood check-in") }
+                if (Random.nextDouble() < Gamify.LUCKY_CHANCE) state.repo.progress.award("lucky", "lucky:$sid", appid = g.appid, label = "🍀 Lucky bonus") else 0
+            }
+            state.record("session_done", g.appid, "session:$sid:done", label = "Played ${g.name}", bonus = if (lucky > 0) "🍀 Lucky!" to lucky else null)
+            then()
+        }
+    }
+    Text("🏆", fontSize = 64.sp)
+    Text("Session complete!", style = MaterialTheme.typography.headlineMedium, color = TextMain, textAlign = TextAlign.Center)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { XpPill(Gamify.XP.getValue("session_done")); Text("+🃏 card pack", color = TextMain) }
+    Text(Logic.CELEBRATIONS.random(), color = Muted)
+    Glass(padding = 12.dp) {
+        Text("How do you feel now? Tap to collect (+5 XP)", color = Muted, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Logic.MOOD_FACES.forEachIndexed { i, f -> Text(f, fontSize = 32.sp, modifier = Modifier.clip(CircleShape).pressable { complete(i + 1) { state.pop() } }.padding(8.dp)) }
+        }
+    }
+    OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), placeholder = { Text("Where did you leave off? (optional)") }, singleLine = true,
+        shape = RoundedCornerShape(14.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SoftButton("Keep playing", Modifier.weight(1f)) { complete(null) { state.launchGame(g.appid); state.pop() } }
+        PrimaryButton("Collect", Modifier.weight(1f)) { complete(null) { state.pop() } }
+    }
+}

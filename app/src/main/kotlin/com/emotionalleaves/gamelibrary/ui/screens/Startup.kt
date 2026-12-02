@@ -1,0 +1,73 @@
+package com.emotionalleaves.gamelibrary.ui.screens
+
+import com.emotionalleaves.gamelibrary.GameLibraryApp
+import com.emotionalleaves.gamelibrary.data.ProgressStore
+import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.ui.AppState
+import com.emotionalleaves.gamelibrary.ui.Celebration
+import com.emotionalleaves.gamelibrary.update.UpdateState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** First thing on launch: show saved data instantly, then sync, sort, reward and check for updates quietly. */
+suspend fun startupWork(state: AppState, app: GameLibraryApp) {
+    val repo = state.repo
+    repo.reload()
+    withContext(Dispatchers.IO) {
+        val r = repo.db
+        val r0 = r.lng("reminder_last_open")
+        r.set("reminder_last_open", ProgressStore.now())
+        state.ignoredInvites = if (r.bool("invite_on")) Logic.ignoredReminders(r.lng("invite_since"), r0, ProgressStore.now(), r.int("invite_hour", 19), r.int("invite_minute", 0)) else 0
+    }
+    if (repo.db.bool("imported_v1") && !repo.db.bool("imported_v1_seen")) {
+        repo.db.set("imported_v1_seen", true)
+        state.celebrations += Celebration.Message("Welcome to the new Game Library ✨",
+            "Rebuilt from scratch: faster, smoother, and now with collectible cards. Your XP, trophies, notes and moods came along. Here are 3 starter packs!")
+    }
+    if (repo.hasAccount) {
+        withContext(Dispatchers.IO) { repo.starterPacks() }
+        state.reward(withContext(Dispatchers.IO) { repo.welcomeBonus() })
+        syncNow(state)
+    }
+    checkUpdates(state, app)
+}
+
+fun resumeWork(state: AppState, app: GameLibraryApp) {
+    state.scope.launch {
+        if (state.repo.hasAccount) syncNow(state)
+        if (ProgressStore.now() - state.repo.db.lng("last_update_check") > 3600) checkUpdates(state, app)
+    }
+}
+
+suspend fun syncNow(state: AppState, force: Boolean = false) {
+    val repo = state.repo
+    val res = repo.sync(force)
+    if (res.ran) {
+        state.reward(withContext(Dispatchers.IO) { repo.syncRewards(res) })
+        val names = repo.gameMap()
+        val top = res.gains.filterValues { it >= 5 }.maxByOrNull { it.value }
+        if (top != null) {
+            val extra = res.gains.count { it.value >= 5 } - 1
+            state.toast("Nice, you played ${names[top.key]?.name ?: "a game"}${if (extra > 0) " and $extra more" else ""} since last time.")
+        }
+    } else if (res.error?.kind == "auth") state.repo.bump()
+    // Sorting and details run quietly after the library is on screen.
+    state.scope.launch { repo.tagsPass(); repo.detailsPass(); refreshStore(state) }
+}
+
+suspend fun checkUpdates(state: AppState, app: GameLibraryApp) {
+    val repo = state.repo
+    repo.db.set("last_update_check", ProgressStore.now())
+    if (!repo.db.bool("auto_update", true)) return
+    val rel = app.updater.check() ?: return
+    if (repo.db.bool("update_wifi_only", true) && !app.updater.onWifi()) return
+    app.updater.download(rel)
+    // Installing restarts the app, so it waits until you leave it (see installWhenAway), or you tap Install.
+}
+
+/** Called when the app goes to the background: install a ready update without interrupting you. */
+fun installWhenAway(app: GameLibraryApp) {
+    val ready = app.updater.state.value as? UpdateState.Ready ?: return
+    if (app.repo.db.bool("auto_update", true) && app.updater.canInstall()) app.updater.install(ready.file)
+}

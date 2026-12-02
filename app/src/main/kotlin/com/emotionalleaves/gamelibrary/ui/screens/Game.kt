@@ -1,0 +1,328 @@
+package com.emotionalleaves.gamelibrary.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import coil3.compose.AsyncImage
+import com.emotionalleaves.gamelibrary.data.Repo
+import com.emotionalleaves.gamelibrary.data.SteamUrls
+import com.emotionalleaves.gamelibrary.domain.Cards
+import com.emotionalleaves.gamelibrary.domain.GameView
+import com.emotionalleaves.gamelibrary.domain.Genres
+import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.ui.AppState
+import com.emotionalleaves.gamelibrary.ui.Celebration
+import com.emotionalleaves.gamelibrary.ui.Chip
+import com.emotionalleaves.gamelibrary.ui.Dot
+import com.emotionalleaves.gamelibrary.ui.Glass
+import com.emotionalleaves.gamelibrary.ui.Gold
+import com.emotionalleaves.gamelibrary.ui.Green
+import com.emotionalleaves.gamelibrary.ui.LocalPalette
+import com.emotionalleaves.gamelibrary.ui.Muted
+import com.emotionalleaves.gamelibrary.ui.PrimaryButton
+import com.emotionalleaves.gamelibrary.ui.Screen
+import com.emotionalleaves.gamelibrary.ui.SectionTitle
+import com.emotionalleaves.gamelibrary.ui.SoftButton
+import com.emotionalleaves.gamelibrary.ui.TextMain
+import com.emotionalleaves.gamelibrary.ui.XpBar
+import com.emotionalleaves.gamelibrary.ui.pressable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** A short queue: three is enough to choose from without it becoming another list to manage. */
+const val UP_NEXT_MAX = 3
+
+private val STATUS_NOTES = mapOf("Dropped" to "Totally fine. Not every game has to be finished.", "Not for me" to "Good to know. Fewer choices next time.")
+
+private data class GameExtras(val ug: com.emotionalleaves.gamelibrary.data.Db.UserGame, val details: Repo.Details?, val lastNote: String?,
+                              val dlc: List<Repo.Dlc>, val card: Repo.OwnedCard?, val sessions: Int)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GameScreen(state: AppState, appid: Int) {
+    val repo = state.repo
+    val games by repo.games.collectAsState()
+    val version by repo.version.collectAsState()
+    val g = games.firstOrNull { it.appid == appid }
+    var dlcTick by remember { mutableIntStateOf(0) }
+    val ex by rememberIO(version to dlcTick, null as GameExtras?) {
+        GameExtras(repo.db.userGame(appid), repo.details(appid),
+            repo.db.one("SELECT note FROM sessions WHERE appid=? AND note IS NOT NULL ORDER BY started_at DESC LIMIT 1", appid) { it.getString(0) },
+            repo.dlcFor(appid), repo.cards()[appid], repo.db.long("SELECT COUNT(*) FROM sessions WHERE appid=?", appid).toInt())
+    }
+    val ach by androidx.compose.runtime.produceState(null as Repo.AchState?, appid) { value = repo.achievements(appid) ?: Repo.AchState(0, 0, emptyList(), null) }
+    var picker by remember { mutableStateOf(false) }
+    LaunchedEffect(ach) {
+        val m = ach?.milestone ?: return@LaunchedEffect
+        state.record("milestone", appid, "milestone:$appid:$m", label = "$m% achievements in ${g?.name}")
+        state.celebrations += Celebration.Message("$m% of achievements", "You've reached $m% in ${g?.name}. Lovely.")
+    }
+    LaunchedEffect(appid) { if (repo.fillDlcNames(appid)) dlcTick++ }
+    if (g == null) { Column { ScreenBar(state, "Game"); Text("This game isn't in your library any more.", color = Muted, modifier = Modifier.padding(20.dp)) }; return }
+    val p = LocalPalette.current
+    val color = Color(Genres.color(g.group))
+    val status = ex?.ug?.status ?: "Backlog"
+    val pinned = g.appid in repo.db.intList("up_next")
+
+    fun setStatus(s: String) {
+        state.scope.launch {
+            val before = withContext(Dispatchers.IO) { repo.db.updateUserGame(appid, status = s) }
+            repo.reload()
+            if (s == "Finished" && before.status != "Finished") {
+                state.record("finished", appid, "finished:$appid", label = "Finished ${g.name}")
+                state.celebrations += Celebration.Message("You finished it! 🏁", "${g.name} is done. That's a really nice thing to have done.")
+            } else {
+                state.toast(STATUS_NOTES[s] ?: "Marked as $s.") { state.scope.launch { withContext(Dispatchers.IO) { repo.db.updateUserGame(appid, status = before.status) }; repo.reload() } }
+                state.record("organize", appid, "organize:$appid:$s", label = "Sorted your library")
+            }
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
+                KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x660D0A22), Color.Transparent, p.bg.copy(alpha = 0.6f), p.bg))))
+                Row(Modifier.statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x88000000)).pressable { state.pop() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = TextMain)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x99000000)).pressable { picker = true }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Dot(color, 8.dp); Text(g.group, color = TextMain, style = MaterialTheme.typography.labelMedium); Text("✎", color = Muted)
+                    }
+                }
+                Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp, vertical = 6.dp)) {
+                    Text(g.name, style = MaterialTheme.typography.headlineLarge, color = TextMain, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    val r = Cards.rarity(g)
+                    Text("${"★".repeat(r.stars)} ${r.label} card${if (ex?.card != null) " · in your binder" else ""}", color = Color(r.color), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ex?.lastNote?.let { n -> Glass(padding = 12.dp) { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Text("📌"); Text("Last time: $n", color = Muted) } } }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Stat("Played", if (g.playtime > 0) Logic.fmtHours(g.playtime) else "Not yet", Modifier.weight(1f))
+                    Stat("Last played", if (g.lastPlayed > 0) DateTimeFormatter.ofPattern("d MMM yyyy").format(Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault())) else "—", Modifier.weight(1f))
+                    if (g.recent > 0) Stat("2 weeks", Logic.fmtHours(g.recent), Modifier.weight(1f)) else Stat("Sessions", "${ex?.sessions ?: 0}", Modifier.weight(1f))
+                }
+                PrimaryButton("Play for ${repo.db.int("session_minutes", DURATION_DEFAULT)} minutes", Modifier.fillMaxWidth(), Icons.Rounded.PlayArrow) { state.push(Screen.Play(null, appid)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SoftButton("Open in Steam", Modifier.weight(1f), Icons.Rounded.SportsEsports) { state.launchGame(appid) }
+                    SoftButton("Store page", Modifier.weight(1f), Icons.Rounded.Storefront) { state.openUrl(SteamUrls.store(appid)) }
+                }
+                SoftButton(if (pinned) "Unpin from Up next" else "Pin to Up next (shows on Today)", Modifier.fillMaxWidth(), if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin) {
+                    val lst = repo.db.intList("up_next").toMutableList()
+                    if (appid in lst) { lst.remove(appid); state.toast("Unpinned.") } else { lst.add(0, appid); state.toast("Pinned. It'll be your pick on Today.") }
+                    repo.db.setInts("up_next", lst.take(UP_NEXT_MAX)); repo.bump()
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Where is it for you?") { Text("Finished = +100 XP", color = Muted, style = MaterialTheme.typography.labelSmall) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Logic.STATUSES.forEach { s -> Chip(s, s == status) { if (s != status) setStatus(s) } }
+                }
+                SectionTitle("How did it feel?")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Logic.MOOD_FACES.forEachIndexed { i, f ->
+                        val on = ex?.ug?.feel == i + 1
+                        Text(f, fontSize = 30.sp, modifier = Modifier.clip(CircleShape).background(if (on) p.accent.copy(alpha = 0.35f) else Color.Transparent)
+                            .pressable {
+                                state.scope.launch {
+                                    withContext(Dispatchers.IO) { repo.db.updateUserGame(appid, feel = if (on) null else i + 1, feelSet = true) }
+                                    state.record("organize", appid, "feel:$appid", label = "Rated how a game felt")
+                                }
+                            }.padding(8.dp))
+                    }
+                }
+            }
+        }
+        item { Achievements(ach, Modifier.padding(horizontal = 16.dp)) }
+        item { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }
+        ex?.details?.description?.takeIf { it.isNotBlank() }?.let { d -> item { Text(d, color = Muted, modifier = Modifier.padding(horizontal = 16.dp)) } }
+        val similar = games.filter { it.group == g.group && it.appid != appid && it.root == g.root }.sortedWith(compareBy({ it.playtime == 0 }, { -it.playtime })).take(10)
+        if (similar.isNotEmpty()) item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("More ${g.group} in your library", Modifier.padding(horizontal = 16.dp))
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(similar, key = { it.appid }) { CoverTile(state, it, 100.dp) }
+                }
+            }
+        }
+        ex?.dlc?.takeIf { it.isNotEmpty() }?.let { dlc -> item { DlcSection(state, dlc, Modifier.padding(horizontal = 16.dp)) } }
+    }
+    if (picker) GroupPicker(g, { picker = false }) { choice ->
+        picker = false
+        state.scope.launch {
+            val before = withContext(Dispatchers.IO) { repo.db.updateUserGame(appid, groupOverride = choice) }
+            repo.reload()
+            state.toast("Moved to ${choice ?: "its automatic group"}.") {
+                state.scope.launch { withContext(Dispatchers.IO) { repo.db.updateUserGame(appid, groupOverride = before.groupOverride) }; repo.reload() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stat(k: String, v: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(LocalPalette.current.card).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(k, color = Muted, style = MaterialTheme.typography.labelSmall)
+        Text(v, color = TextMain, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Achievements(ach: Repo.AchState?, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Achievements")
+        when {
+            ach == null -> Text("Checking achievements…", color = Muted)
+            ach.total == 0 -> Text("No achievements to show for this one.", color = Muted)
+            else -> {
+                val pct = ach.achieved.toFloat() / ach.total
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    XpBar(pct, Modifier.weight(1f)); Text("${(pct * 100).toInt()}%", color = TextMain, style = MaterialTheme.typography.titleMedium)
+                }
+                Text("${ach.achieved} of ${ach.total} unlocked", color = Muted, style = MaterialTheme.typography.bodySmall)
+                // Recently unlocked first, then a few still to get (dimmed).
+                val got = ach.items.filter { it.achieved }.sortedByDescending { it.at }.take(10)
+                val todo = ach.items.filter { !it.achieved }.take(5)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (got + todo).filter { it.icon.isNotEmpty() }.forEach { a ->
+                        AsyncImage(a.icon, a.name, Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).alpha(if (a.achieved) 1f else 0.35f), contentScale = ContentScale.Crop)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Notes(state: AppState, appid: Int, initial: String?, modifier: Modifier) {
+    if (initial == null) return
+    var text by remember(appid) { mutableStateOf(initial) }
+    LaunchedEffect(text) {
+        if (text == initial) return@LaunchedEffect
+        delay(600)
+        withContext(Dispatchers.IO) { state.repo.db.updateUserGame(appid, notes = text) }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Notes")
+        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 90.dp), placeholder = { Text("Notes for future you", color = Muted) },
+            shape = RoundedCornerShape(16.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain,
+                focusedContainerColor = LocalPalette.current.card, unfocusedContainerColor = LocalPalette.current.card))
+    }
+}
+
+@Composable
+private fun DlcSection(state: AppState, dlc: List<Repo.Dlc>, modifier: Modifier) {
+    val connected = dlc.any { it.owned != null }
+    val owned = dlc.count { it.owned == true }
+    var all by remember { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(if (connected) "DLC · you own $owned of ${dlc.size}" else "DLC (${dlc.size})")
+        if (!connected) Glass(padding = 12.dp, onClick = { state.go(4) }) {
+            Text("See which DLC you own: connect the Steam store in Settings.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        if (connected && owned > 0) XpBar(owned.toFloat() / dlc.size)
+        val shown = if (all) dlc else dlc.take(8)
+        shown.forEach { d ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalPalette.current.card).pressable { state.openUrl(SteamUrls.store(d.appid)) }
+                .padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.emotionalleaves.gamelibrary.ui.Cover(d.appid, d.name ?: "", Modifier.size(84.dp, 32.dp).alpha(if (d.owned == false) 0.5f else 1f), wide = true, small = true, radius = 6.dp)
+                Text(d.name ?: "DLC ${d.appid}", color = if (d.owned == false) Muted else TextMain, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (d.owned == true) Text("✓ Owned", color = Green, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        if (dlc.size > 8 && !all) Text("Show all ${dlc.size}", color = LocalPalette.current.accent2, modifier = Modifier.pressable { all = true }.padding(4.dp))
+    }
+}
+
+@Composable
+private fun GroupPicker(g: GameView, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+    val p = LocalPalette.current
+    Dialog(onDismiss) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp).heightIn(max = 520.dp)) {
+            Text("Move ${g.name} to…", style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            LazyColumn {
+                item { PickRow("Automatic", null) { onPick(null) } }
+                items(Genres.GROUP_NAMES) { n -> PickRow(n, Color(Genres.color(n))) { onPick(n) } }
+                items(Genres.ROOTS.drop(1)) { r -> PickRow(r, Color(Genres.color(r))) { onPick(r) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickRow(label: String, color: Color?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable(onClick).padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (color != null) Dot(color) else Spacer(Modifier.width(10.dp))
+        Text(label, color = TextMain)
+    }
+}

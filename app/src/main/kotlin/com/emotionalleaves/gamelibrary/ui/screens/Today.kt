@@ -1,0 +1,438 @@
+package com.emotionalleaves.gamelibrary.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.SubcomposeAsyncImage
+import com.emotionalleaves.gamelibrary.GameLibraryApp
+import com.emotionalleaves.gamelibrary.data.ProgressStore
+import com.emotionalleaves.gamelibrary.data.QuestState
+import com.emotionalleaves.gamelibrary.data.SteamUrls
+import com.emotionalleaves.gamelibrary.domain.Gamify
+import com.emotionalleaves.gamelibrary.domain.GameView
+import com.emotionalleaves.gamelibrary.domain.Genres
+import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.ui.AppState
+import com.emotionalleaves.gamelibrary.ui.Chip
+import com.emotionalleaves.gamelibrary.ui.Cover
+import com.emotionalleaves.gamelibrary.ui.Dot
+import com.emotionalleaves.gamelibrary.ui.Glass
+import com.emotionalleaves.gamelibrary.ui.Gold
+import com.emotionalleaves.gamelibrary.ui.Green
+import com.emotionalleaves.gamelibrary.ui.LevelHeader
+import com.emotionalleaves.gamelibrary.ui.LocalPalette
+import com.emotionalleaves.gamelibrary.ui.Muted
+import com.emotionalleaves.gamelibrary.ui.PrimaryButton
+import com.emotionalleaves.gamelibrary.ui.Screen
+import com.emotionalleaves.gamelibrary.ui.SectionTitle
+import com.emotionalleaves.gamelibrary.ui.Shimmer
+import com.emotionalleaves.gamelibrary.ui.SoftButton
+import com.emotionalleaves.gamelibrary.ui.Soft
+import com.emotionalleaves.gamelibrary.ui.TextMain
+import com.emotionalleaves.gamelibrary.ui.XpBar
+import com.emotionalleaves.gamelibrary.ui.XpPill
+import com.emotionalleaves.gamelibrary.ui.pressable
+import com.emotionalleaves.gamelibrary.update.UpdateState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import kotlin.random.Random
+
+/** Runs [block] off the main thread whenever [key] changes. */
+@Composable
+fun <T> rememberIO(key: Any?, initial: T, block: () -> T): State<T> = produceState(initial, key) { value = withContext(Dispatchers.IO) { block() } }
+
+private data class TodayData(
+    val level: Gamify.Level, val quests: List<QuestState>, val canSwap: Boolean, val next: Triple<Gamify.Badge, Int, Int>?,
+    val packs: Int, val running: RunningSession?, val followup: RunningSession?, val insight: String?, val recap: Triple<Int, Int, Int>?,
+    val lastNotes: Map<Int, String>, val recentMood: Double?,
+)
+
+data class RunningSession(val id: Long, val appid: Int, val startedAt: Long, val minutes: Int)
+
+fun runningSession(state: AppState): RunningSession? = state.repo.db.one(
+    "SELECT id, appid, started_at, planned_min FROM sessions WHERE ended_at IS NULL AND started_at + planned_min*60 > ? ORDER BY started_at DESC LIMIT 1",
+    ProgressStore.now(),
+) { RunningSession(it.getLong(0), it.getInt(1), it.getLong(2), it.getInt(3)) }
+
+private fun followupSession(state: AppState): RunningSession? = state.repo.db.one(
+    "SELECT id, appid, started_at, planned_min FROM sessions WHERE ended_at IS NULL AND started_at > ? AND started_at + planned_min*60 <= ? ORDER BY started_at DESC LIMIT 1",
+    ProgressStore.now() - 12 * 3600, ProgressStore.now(),
+) { RunningSession(it.getLong(0), it.getInt(1), it.getLong(2), it.getInt(3)) }
+
+@Composable
+fun TodayScreen(state: AppState) {
+    val repo = state.repo
+    val games by repo.games.collectAsState()
+    val version by repo.version.collectAsState()
+    val p = LocalPalette.current
+    var mood by rememberSaveable { mutableStateOf(repo.db.str("last_mood").ifEmpty { null }) }
+    var reroll by remember { mutableStateOf(repo.db.int("reroll", 0)) }
+    val simple = remember(version) { repo.db.bool("simple_mode") }
+    val data by rememberIO(version, null as TodayData?) {
+        val gm = repo.gameMap()
+        TodayData(
+            repo.progress.level(), repo.progress.questStates(gm), repo.progress.canSwap(), repo.progress.nextBadge(gm),
+            repo.progress.packsAvailable(), runningSession(state), followupSession(state),
+            Logic.moodInsight(repo.db.query("SELECT mood_before, mood_after FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL") { it.getInt(0) to it.getInt(1) }),
+            if (LocalDate.now().dayOfWeek.value == 1 && repo.db.str("recap_seen") != LocalDate.now().toString()) repo.progress.weekRecap() else null,
+            repo.db.query("SELECT appid, note FROM sessions WHERE note IS NOT NULL ORDER BY started_at") { it.getInt(0) to it.getString(1) }.toMap(),
+            repo.progress.recentMood(),
+        )
+    }
+    val pick = remember(games, mood, reroll, data?.recentMood) { todaysPick(state, games, mood, reroll, data?.recentMood) }
+    LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("pick:${LocalDate.now()}", it.appid) } } }
+    val app = state.context.applicationContext as GameLibraryApp
+    val upd by app.updater.state.collectAsState()
+
+    val items = buildList<@Composable () -> Unit> {
+        val d = data
+        add { LevelHeader(repo.persona, repo.avatar, d?.level ?: Gamify.levelFor(0), d?.packs ?: 0, onClick = { state.tab = 3 }, onPacks = { state.push(Screen.Packs) }) }
+        if (upd is UpdateState.Ready) add { UpdateBanner(state, app, upd as UpdateState.Ready) }
+        if (repo.db.bool("key_problem")) add {
+            Glass {
+                Text("Steam needs a fresh key", style = MaterialTheme.typography.titleLarge, color = TextMain)
+                Text("Your Steam API key stopped working. Your games and progress are safe here. Paste a new one and you're back.", color = Muted)
+                SoftButton("Update key") { state.push(Screen.Setup) }
+            }
+        }
+        if (repo.db.bool("library_hidden")) add {
+            Glass { Text("Steam is hiding your games", style = MaterialTheme.typography.titleLarge, color = TextMain); Text(PRIVACY_STEPS, color = Muted) }
+        }
+        d?.running?.let { r -> add { RunningPill(state, r) } }
+        d?.followup?.let { r -> add { FollowupCard(state, r) } }
+        d?.recap?.let { rc -> add { RecapCard(state, rc) } }
+        add {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Your pick for today", style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
+                IconButton({ repo.db.set("simple_mode", !simple); repo.bump(); if (!simple) state.toast("Low-energy mode: just one thing. Tap 🧘 again for everything.") }) {
+                    Icon(Icons.Rounded.SelfImprovement, "Low-energy mode", tint = if (simple) p.accent2 else Muted)
+                }
+                TextButton({ reroll++; repo.db.set("reroll", reroll) }) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
+            }
+        }
+        add {
+            if (pick == null) Glass { Text("Once your library syncs, your pick shows up here.", color = Muted) }
+            else HeroCard(state, pick, Logic.pickReason(pick, mood, d?.lastNotes?.get(pick.appid)), mood)
+        }
+        add {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Logic.MOODS.forEach { (k, label) ->
+                    Chip(label, mood == k) { mood = if (mood == k) null else k; repo.db.set("last_mood", mood ?: "") }
+                }
+            }
+        }
+        if (!simple && d != null) {
+            if (d.packs > 0) add { PackTeaser(state, d.packs) }
+            add { QuestsCard(state, d.quests, d.canSwap) }
+            d.next?.let { nb -> add { NextTrophy(state, nb) } }
+            val sugg = Logic.rediscovery(games, ProgressStore.now()).filter { it.second.appid != pick?.appid }.take(2)
+            if (sugg.isNotEmpty()) {
+                add { SectionTitle("Maybe these?") }
+                add { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { sugg.forEach { (k, g) -> Suggestion(state, k, g, Modifier.weight(1f)) } } }
+            }
+            d.insight?.let { ins -> add { Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(ins, color = Muted) } } } }
+        }
+        if (simple) add { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButton({ repo.db.set("simple_mode", false); repo.bump() }) { Text("Show everything", color = p.accent2) } } }
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        items(items.size) { i -> StaggerIn(i) { items[i]() } }
+    }
+}
+
+/** Cards rise and fade in one after another the first time they appear. */
+@Composable
+fun StaggerIn(index: Int, content: @Composable () -> Unit) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(40L * index.coerceAtMost(8)); shown = true }
+    AnimatedVisibility(shown, enter = fadeIn(tween(380)) + slideInVertically(tween(420)) { it / 6 }) { content() }
+}
+
+const val PRIVACY_STEPS = "Steam can't see your games yet. That's a privacy setting:\n1. Steam app → tap your picture → Profile → Edit profile.\n" +
+    "2. Open Privacy settings.\n3. Set \"Game details\" to Public.\n4. Come back here and pull to refresh."
+
+private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, reroll: Int, recentMood: Double?): GameView? {
+    val pinned = state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } }.filter(Logic::eligible)
+    if (pinned.isNotEmpty() && mood == null && reroll % (pinned.size + 1) < pinned.size) return pinned[reroll % (pinned.size + 1)]
+    val effective = mood ?: if (recentMood != null && recentMood <= 2.3) "cozy" else null
+    return Logic.pick(games, effective, Random("${LocalDate.now()}|$mood|$reroll".hashCode()), state.lastPick)
+}
+
+@Composable
+fun KenBurns(modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
+    val t = rememberInfiniteTransition(label = "kb")
+    val s by t.animateFloat(1f, 1.1f, infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Reverse), label = "s")
+    content(modifier.graphicsLayer { scaleX = s; scaleY = s })
+}
+
+@Composable
+private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?) {
+    val p = LocalPalette.current
+    val color = Color(Genres.color(g.group))
+    val minutes = state.repo.db.int("session_minutes", 15)
+    val pinned = g.appid in state.repo.db.intList("up_next")
+    Column(
+        Modifier.fillMaxWidth().shadow(22.dp, RoundedCornerShape(24.dp), ambientColor = color, spotColor = color).clip(RoundedCornerShape(24.dp))
+            .background(p.card).border(1.5.dp, color.copy(alpha = 0.7f), RoundedCornerShape(24.dp)),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).pressable { state.push(Screen.Game(g.appid)) }) {
+            KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x330D0A22), Color(0xEE0D0A22)))))
+            Row(Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x8C000000)).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Dot(color, 8.dp); Text(g.group, color = TextMain, style = MaterialTheme.typography.labelSmall)
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+                Text(g.name, style = MaterialTheme.typography.headlineMedium, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text((if (pinned) "📌 Up next · " else "") + reason, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            PrimaryButton("Play $minutes min", Modifier.weight(1f), Icons.Rounded.PlayArrow) { state.push(Screen.Play(mood, g.appid)) }
+            Box(Modifier.size(56.dp).clip(CircleShape).background(p.cardHi).pressable { state.push(Screen.Play(mood, null)) }, contentAlignment = Alignment.Center) {
+                Text("🎡", fontSize = 26.sp)
+            }
+        }
+    }
+}
+
+/** The wide "library hero" art Steam has for most games, falling back to the store header. */
+@Composable
+fun HeroArt(g: GameView, modifier: Modifier) {
+    var fallback by remember(g.appid) { mutableStateOf(false) }
+    SubcomposeAsyncImage(
+        model = if (fallback) SteamUrls.header(g.appid) else SteamUrls.hero(g.appid), contentDescription = g.name,
+        contentScale = ContentScale.Crop, modifier = modifier,
+        loading = { Shimmer() }, error = { if (!fallback) LaunchedEffect(Unit) { fallback = true } else Box(Modifier.fillMaxSize().background(LocalPalette.current.cardHi)) },
+    )
+}
+
+@Composable
+private fun PackTeaser(state: AppState, n: Int) {
+    val t = rememberInfiniteTransition(label = "teaser")
+    val shift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "shift")
+    Row(
+        Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(22.dp), ambientColor = Color(0xFFF472B6), spotColor = Color(0xFFF472B6))
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFFF472B6), Color(0xFF22D3EE), Color(0xFF8B5CF6)),
+                start = androidx.compose.ui.geometry.Offset(1000f * shift - 500f, 0f), end = androidx.compose.ui.geometry.Offset(1000f * shift + 500f, 400f)))
+            .pressable { state.push(Screen.Packs) }.padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("🃏", fontSize = 40.sp)
+        Column(Modifier.weight(1f)) {
+            Text(if (n == 1) "A card pack is waiting!" else "$n card packs are waiting!", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text("Tap to rip it open", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun QuestsCard(state: AppState, quests: List<QuestState>, canSwap: Boolean) {
+    val daily = quests.filter { !it.weekly }
+    val weekly = quests.firstOrNull { it.weekly }
+    Glass {
+        SectionTitle("Today's quests") { Text("${daily.count { it.claimed }}/${daily.size}", color = Muted) }
+        daily.forEach { QuestRow(state, it, canSwap) }
+        weekly?.let {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(LocalPalette.current.line.copy(alpha = 0.4f)))
+            Text("This week", color = Muted, style = MaterialTheme.typography.labelSmall)
+            QuestRow(state, it, false)
+        }
+        Text("Optional, always. New ones every day." + if (canSwap) " Swap one ⇄ per day." else "", color = Soft, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
+    val p = LocalPalette.current
+    val ready = st.done && !st.claimed
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(if (st.done) Green else Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+            Text(if (st.done) "✓" else st.quest.emoji, fontSize = 17.sp, color = if (st.done) Color(0xFF06281C) else TextMain)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(st.quest.title, style = MaterialTheme.typography.titleSmall, color = if (st.claimed) Muted else TextMain,
+                textDecoration = if (st.claimed) TextDecoration.LineThrough else null)
+            if (st.goal > 1 && !st.done) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                XpBar(st.have.toFloat() / st.goal, Modifier.weight(1f), 6.dp); Text("${st.have}/${st.goal}", color = Muted, style = MaterialTheme.typography.labelSmall)
+            } else Text(if (st.claimed) "Collected!" else if (ready) "Done! Tap to claim" else st.quest.hint, color = if (ready) Gold else Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        if (canSwap && !st.done && !st.weekly && st.quest.id != "any_session") {
+            IconButton({ state.scope.launch { withContext(Dispatchers.IO) { state.repo.progress.swapQuest(st.quest.id) }; state.repo.bump(); state.toast("Swapped. Here's a different one.") } }, Modifier.size(32.dp)) {
+                Icon(Icons.Rounded.SwapHoriz, "Swap", tint = Soft)
+            }
+        }
+        if (ready) {
+            val t = rememberInfiniteTransition(label = "claim")
+            val s by t.animateFloat(1f, 1.07f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "s")
+            Text("Claim +${st.quest.xp}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF1A1033),
+                modifier = Modifier.graphicsLayer { scaleX = s; scaleY = s }.shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = Gold, spotColor = Gold)
+                    .clip(RoundedCornerShape(14.dp)).background(Gold).pressable {
+                        state.scope.launch {
+                            val r = withContext(Dispatchers.IO) { state.repo.progress.claim(state.repo.gameMap(), st) }
+                            state.confetti.burst(40); state.reward(r)
+                        }
+                    }.padding(horizontal = 12.dp, vertical = 8.dp))
+        } else XpPill(st.quest.xp, st.claimed)
+    }
+}
+
+@Composable
+private fun NextTrophy(state: AppState, nb: Triple<Gamify.Badge, Int, Int>) {
+    Glass(padding = 14.dp, onClick = { state.tab = 3 }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(nb.first.emoji, fontSize = 28.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Next trophy: ${nb.first.name}", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    XpBar(nb.second.toFloat() / nb.third, Modifier.weight(1f), 6.dp); Text("${nb.second}/${nb.third}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+                Text(nb.first.desc, color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Suggestion(state: AppState, kind: String, g: GameView, modifier: Modifier) {
+    val label = when (kind) { "continue" -> "Pick up again"; "revisit" -> "${Logic.fmtHours(g.playtime)} played · revisit?"; else -> "Waiting quietly" }
+    Glass(modifier, padding = 10.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
+        Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true)
+        Text(g.name, style = MaterialTheme.typography.titleSmall, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+    }
+}
+
+@Composable
+private fun RunningPill(state: AppState, r: RunningSession) {
+    val p = LocalPalette.current
+    val g = state.repo.game(r.appid)
+    val left = ((r.startedAt + r.minutes * 60 - ProgressStore.now()) / 60).coerceAtLeast(0)
+    Row(
+        Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(18.dp), ambientColor = p.accent2, spotColor = p.accent2).clip(RoundedCornerShape(18.dp))
+            .background(p.cardHi).border(1.5.dp, p.accent2, RoundedCornerShape(18.dp)).pressable { state.push(Screen.Play(null, r.appid)) }.padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("⏱️", fontSize = 20.sp)
+        Text("${g?.name ?: "Session"} · $left min left", color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Back to timer", color = p.accent2, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun FollowupCard(state: AppState, r: RunningSession) {
+    val g = state.repo.game(r.appid)
+    fun finish(mood: Int?) {
+        state.scope.launch {
+            withContext(Dispatchers.IO) {
+                state.repo.db.exec("UPDATE sessions SET mood_after=?, ended_at=? WHERE id=?", mood, ProgressStore.now(), r.id)
+                if (mood != null) { state.repo.progress.log("mood", r.appid); state.repo.progress.award("mood", "mood:${r.id}:after", appid = r.appid, label = "Mood check-in") }
+            }
+            state.confetti.burst(60)
+            state.record("session_done", r.appid, "session:${r.id}:done", label = "Played ${g?.name ?: "a game"}")
+        }
+    }
+    Glass(glow = Gold, color = LocalPalette.current.cardHi) {
+        Text("Session complete${g?.let { ": ${it.name}" } ?: ""} ✨", style = MaterialTheme.typography.titleLarge, color = TextMain)
+        Text("Tap how you feel to collect your XP and card pack. Or just collect.", color = Muted)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Logic.MOOD_FACES.forEachIndexed { i, f -> Text(f, fontSize = 30.sp, modifier = Modifier.clip(CircleShape).pressable { finish(i + 1) }.padding(6.dp)) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            XpPill(Gamify.XP.getValue("session_done")); Spacer(Modifier.width(6.dp)); Text("+🃏", color = TextMain)
+            Spacer(Modifier.weight(1f)); TextButton({ finish(null) }) { Text("Collect", color = Gold) }
+        }
+    }
+}
+
+@Composable
+private fun RecapCard(state: AppState, rc: Triple<Int, Int, Int>) {
+    Glass(glow = Gold) {
+        SectionTitle("Last week ✨") { TextButton({ state.repo.db.set("recap_seen", LocalDate.now().toString()); state.repo.bump() }) { Text("Close", color = Muted) } }
+        Row {
+            listOf("XP earned" to rc.first, "sessions" to rc.second, "games" to rc.third).forEach { (k, v) ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$v", style = MaterialTheme.typography.headlineMedium, color = Gold); Text(k, color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text("Every bit of that counted. Here's to this week.", color = Muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun UpdateBanner(state: AppState, app: GameLibraryApp, ready: UpdateState.Ready) {
+    Glass(color = LocalPalette.current.cardHi) {
+        Text("Version ${ready.release.version} is ready", style = MaterialTheme.typography.titleMedium, color = TextMain)
+        if (ready.release.note.isNotEmpty()) Text(ready.release.note, color = Muted, style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryButton("Install now", Modifier.weight(1f)) {
+                if (app.updater.canInstall()) app.updater.install(ready.file) else { state.toast("One-time step: allow installs for Game Library, then tap Install again."); state.context.startActivity(app.updater.permissionIntent()) }
+            }
+            SoftButton("Later") { app.updater.dismiss() }
+        }
+        Text("Or just leave the app: it installs by itself and your data stays.", color = Soft, style = MaterialTheme.typography.bodySmall)
+    }
+}

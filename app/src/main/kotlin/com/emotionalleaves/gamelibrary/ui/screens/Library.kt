@@ -1,0 +1,358 @@
+package com.emotionalleaves.gamelibrary.ui.screens
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.UnfoldLess
+import androidx.compose.material.icons.rounded.ZoomOutMap
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.emotionalleaves.gamelibrary.domain.GameView
+import com.emotionalleaves.gamelibrary.domain.Genres
+import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.domain.MapLayout
+import com.emotionalleaves.gamelibrary.ui.AppState
+import com.emotionalleaves.gamelibrary.ui.Avatar
+import com.emotionalleaves.gamelibrary.ui.Chip
+import com.emotionalleaves.gamelibrary.ui.Cover
+import com.emotionalleaves.gamelibrary.ui.Dot
+import com.emotionalleaves.gamelibrary.ui.Glass
+import com.emotionalleaves.gamelibrary.ui.Gold
+import com.emotionalleaves.gamelibrary.ui.LocalPalette
+import com.emotionalleaves.gamelibrary.ui.Muted
+import com.emotionalleaves.gamelibrary.ui.Screen
+import com.emotionalleaves.gamelibrary.ui.SectionTitle
+import com.emotionalleaves.gamelibrary.ui.TextMain
+import com.emotionalleaves.gamelibrary.ui.pressable
+import kotlinx.coroutines.launch
+
+private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to Gold, "Dropped" to Color(0xFF94A3B8), "Not for me" to Color(0xFF64748B))
+
+/** A cover with its name underneath, the building block of every grid and shelf. */
+@Composable
+fun CoverTile(state: AppState, g: GameView, width: Dp = 112.dp, modifier: Modifier = Modifier) {
+    Column(modifier.width(width).pressable { state.push(Screen.Game(g.appid)) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box {
+            Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f), radius = 14.dp)
+            STATUS_DOT[g.status]?.let { c -> Box(Modifier.padding(6.dp).align(Alignment.TopEnd)) { Dot(c, 10.dp) } }
+            if (g.playtime == 0) Text("NEW", color = Color(0xFF1A1033), fontSize = 9.sp, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF34D399)).padding(horizontal = 5.dp, vertical = 1.dp))
+        }
+        Text(g.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (g.playtime > 0) Logic.fmtHours(g.playtime) else "Not started", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+@Composable
+fun SearchField(query: String, placeholder: String, onChange: (String) -> Unit) {
+    val p = LocalPalette.current
+    OutlinedTextField(query, onChange, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(placeholder, color = Muted) },
+        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
+        trailingIcon = { if (query.isNotEmpty()) Icon(Icons.Rounded.Close, "Clear", tint = Muted, modifier = Modifier.pressable { onChange("") }) },
+        shape = RoundedCornerShape(28.dp),
+        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain, focusedContainerColor = p.card,
+            unfocusedContainerColor = p.card, unfocusedBorderColor = p.line, focusedBorderColor = p.accent, cursorColor = p.accent2))
+}
+
+@Composable
+fun LibraryScreen(state: AppState) {
+    val games by state.repo.games.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    var view by rememberSaveable { mutableStateOf(state.repo.db.str("library_view", "shelf").ifEmpty { "shelf" }) }
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Library", style = MaterialTheme.typography.headlineLarge, color = TextMain)
+                    Text("${games.size} games · ${games.count { it.playtime > 0 }} played", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                Box(Modifier.size(48.dp).clip(CircleShape).background(LocalPalette.current.cardHi).pressable { state.push(Screen.World) }, contentAlignment = Alignment.Center) {
+                    Text("🗺️", fontSize = 22.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(LocalPalette.current.accent, LocalPalette.current.accent2)))
+                    .pressable { state.push(Screen.Play(null, null)) }, contentAlignment = Alignment.Center) { Text("🎲", fontSize = 22.sp) }
+            }
+            SearchField(query, "Go to a game…") { query = it }
+            if (query.isBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("shelf" to "Shelf", "map" to "Map", "all" to "Grid").forEach { (k, v) ->
+                    Chip(v, view == k) { view = k; state.repo.db.set("library_view", k) }
+                }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
+            when {
+                query.isNotBlank() -> GameGrid(state, Logic.search(games, query, 120), "Nothing called \"$query\". Try fewer letters.")
+                games.isEmpty() -> Text("Your games will show up here after the first sync.", color = Muted, modifier = Modifier.padding(20.dp))
+                view == "map" -> MapView(state, games)
+                view == "all" -> GameGrid(state, games.sortedBy { it.name.lowercase() }, "")
+                else -> Shelf(state, games)
+            }
+        }
+    }
+}
+
+@Composable
+fun GameGrid(state: AppState, games: List<GameView>, empty: String, header: (@Composable () -> Unit)? = null) {
+    LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
+        if (games.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text(empty, color = Muted, modifier = Modifier.padding(vertical = 20.dp)) }
+        items(games, key = { it.appid }) { g -> CoverTile(state, g, Dp.Unspecified, Modifier.fillMaxWidth()) }
+    }
+}
+
+// ------------------------------------------------------------------ shelf
+@Composable
+private fun Shelf(state: AppState, games: List<GameView>) {
+    val pinned = remember(games) { state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } } }
+    val playing = remember(games) { games.filter { it.status == "Playing" || (it.recent > 0 && it.status == null) }.sortedByDescending { it.lastPlayed }.take(12) }
+    val fresh = remember(games) { games.filter { it.playtime == 0 && Logic.eligible(it) }.shuffled().take(12) }
+    val tree = remember(games) { MapLayout.tree(games) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (playing.isNotEmpty()) item { ShelfRow(state, "▶ Continue", null, playing) }
+        if (pinned.isNotEmpty()) item { ShelfRow(state, "📌 Up next", null, pinned) }
+        if (fresh.isNotEmpty()) item { ShelfRow(state, "✨ Never tried · +40 XP each", null, fresh) }
+        tree.forEach { (root, groups) ->
+            item(key = "root:$root") {
+                Row(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Dot(Color(Genres.color(root)), 12.dp)
+                    Text(root, style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
+                    Text("${groups.values.sumOf { it.size }}", color = Muted)
+                }
+            }
+            groups.forEach { (group, items) ->
+                item(key = "g:$root:$group") { ShelfRow(state, group, Screen.Group(root, group), items.sortedWith(compareBy({ -it.playtime }, { it.name })).take(20), items.size, Color(Genres.color(group))) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShelfRow(state: AppState, title: String, more: Screen?, games: List<GameView>, total: Int = games.size, color: Color? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(if (more != null) Modifier.pressable { state.push(more) } else Modifier),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (color != null) Dot(color)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (more != null) Text("$total  ›", color = Muted, style = MaterialTheme.typography.labelLarge)
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(games, key = { it.appid }) { g -> CoverTile(state, g, 108.dp) }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ map
+@Composable
+private fun MapView(state: AppState, games: List<GameView>) {
+    val p = LocalPalette.current
+    var expanded by remember { mutableStateOf(state.repo.db.strList("map_expanded").toSet()) }
+    val layout = remember(games, expanded) { MapLayout.layout(games, expanded) }
+    val density = LocalDensity.current
+    val scale = remember { Animatable(1f) }
+    val pan = remember { mutableStateOf(Offset.Zero) }
+    val scope = rememberCoroutineScope()
+    fun toggle(id: String) {
+        expanded = if (id in expanded) expanded - id else expanded + id
+        state.repo.db.setStrs("map_expanded", expanded.toList())
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) {
+        val fit = MapLayout.fitScale(layout.width, maxWidth.value)
+        // Opens fitted to the screen width every time (the camera never starts somewhere odd).
+        LaunchedEffect(Unit) { scale.snapTo(fit); pan.value = Offset.Zero }
+        Box(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTransformGestures { centroid, panBy, zoom, _ ->
+                    val old = scale.value
+                    val new = (old * zoom).coerceIn(0.25f, 2.2f)
+                    scope.launch { scale.snapTo(new) }
+                    // Zoom around the fingers, not the corner.
+                    pan.value = (pan.value - centroid) * (new / old) + centroid + panBy
+                }
+            }.pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = { scope.launch { scale.animateTo(if (scale.value < fit * 1.4f) fit * 1.8f else fit, tween(300)) }; pan.value = Offset.Zero })
+            },
+        ) {
+            Box(
+                Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(layout.width.dp, layout.height.dp)
+                    .graphicsLayer {
+                        transformOrigin = TransformOrigin(0f, 0f); scaleX = scale.value; scaleY = scale.value
+                        translationX = pan.value.x; translationY = pan.value.y
+                    },
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    for (e in layout.edges) {
+                        val a = layout.byId[e.a] ?: continue
+                        val b = layout.byId[e.b] ?: continue
+                        val ops = if (e.drop) MapLayout.drop(a, b) else MapLayout.elbow(a, b)
+                        val path = Path()
+                        val d = density.density
+                        ops.forEach { op ->
+                            when (op) {
+                                is MapLayout.Op.M -> path.moveTo(op.x * d, op.y * d)
+                                is MapLayout.Op.L -> path.lineTo(op.x * d, op.y * d)
+                                is MapLayout.Op.Q -> path.quadraticTo(op.cx * d, op.cy * d, op.x * d, op.y * d)
+                                is MapLayout.Op.C -> path.cubicTo(op.x1 * d, op.y1 * d, op.x2 * d, op.y2 * d, op.x * d, op.y * d)
+                            }
+                        }
+                        drawPath(path, Brush.horizontalGradient(listOf(Color(e.colorA).copy(alpha = 0.75f), Color(e.colorB).copy(alpha = 0.75f)),
+                            startX = a.x * d, endX = (b.x + 1) * d), style = Stroke(2.5f * d))
+                    }
+                }
+                layout.nodes.forEach { n -> MapNode(state, n, n.id in expanded) { toggle(n.id) } }
+            }
+            Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (expanded.isNotEmpty()) MapButton(Icons.Rounded.UnfoldLess) { expanded = emptySet(); state.repo.db.setStrs("map_expanded", emptyList()) }
+                MapButton(Icons.Rounded.ZoomOutMap) { scope.launch { scale.animateTo(fit, tween(300)) }; pan.value = Offset.Zero }
+            }
+            Text("Tap a genre to open it · pinch to zoom", color = Muted, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).clip(RoundedCornerShape(10.dp)).background(p.surface.copy(alpha = 0.8f)).padding(horizontal = 8.dp, vertical = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun MapButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(Modifier.size(46.dp).shadow(10.dp, CircleShape).clip(CircleShape).background(p.cardHi).pressable(onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = TextMain)
+    }
+}
+
+@Composable
+private fun MapNode(state: AppState, n: MapLayout.Node, open: Boolean, onToggle: () -> Unit) {
+    val p = LocalPalette.current
+    val c = Color(n.color)
+    val m = Modifier.offset(n.x.dp, n.y.dp).requiredSize(n.w.dp, n.h.dp)
+    when (n.kind) {
+        "root" -> Box(m.shadow(16.dp, CircleShape, ambientColor = c, spotColor = c).clip(CircleShape).background(p.card).border(2.dp, c, CircleShape), contentAlignment = Alignment.Center) {
+            if (state.repo.avatar.isNotEmpty()) Avatar(state.repo.avatar, 58.dp) else Text("🎮", fontSize = 28.sp)
+        }
+        "branch" -> Row(m.shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = c, spotColor = c).clip(RoundedCornerShape(16.dp)).background(p.card)
+            .border(1.5.dp, c, RoundedCornerShape(16.dp)).pressable { state.push(Screen.Group(n.root, null)) }.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(n.label.substringBefore(" &").substringBefore(","), color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${n.count}", color = c, style = MaterialTheme.typography.labelLarge)
+        }
+        "group" -> Row(m.shadow(if (open) 16.dp else 6.dp, RoundedCornerShape(28.dp), ambientColor = c, spotColor = c).clip(RoundedCornerShape(28.dp))
+            .background(Brush.horizontalGradient(listOf(c.copy(alpha = if (open) 0.45f else 0.25f), p.card))).border(1.5.dp, c.copy(alpha = 0.8f), RoundedCornerShape(28.dp))
+            .pressable(onToggle).padding(start = 6.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.width(62.dp).height(42.dp)) {
+                n.appids.take(3).forEachIndexed { i, a -> Cover(a, "", Modifier.offset((i * 12).dp, 0.dp).size(28.dp, 42.dp).border(1.dp, p.bg, RoundedCornerShape(6.dp)), radius = 6.dp) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(n.label, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${n.count} game${if (n.count == 1) "" else "s"}", color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
+            Text(if (open) "−" else "+", color = c, fontSize = 22.sp)
+        }
+        else -> Row(m.clip(RoundedCornerShape(12.dp)).background(p.card).border(1.dp, c.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .pressable { state.push(Screen.Game(n.appid)) }.padding(start = 4.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Cover(n.appid, n.label, Modifier.size(64.dp, 30.dp), wide = true, small = true, radius = 6.dp)
+            Text(n.label, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+// ------------------------------------------------------------------ group list
+@Composable
+fun GroupScreen(state: AppState, root: String?, group: String?) {
+    val games by state.repo.games.collectAsState()
+    var sort by rememberSaveable { mutableStateOf(state.repo.db.str("list_sort", "playtime").ifEmpty { "playtime" }) }
+    var show by rememberSaveable { mutableStateOf("all") }
+    val base = remember(games, root, group) { games.filter { (root == null || it.root == root) && (group == null || it.group == group) } }
+    val list = remember(base, sort, show) { MapLayout.sortGames(MapLayout.filterGames(base, show), sort) }
+    val color = Color(Genres.color(group ?: root ?: ""))
+    Column(Modifier.fillMaxSize()) {
+        ScreenBar(state, group ?: root ?: "All games")
+        GameGrid(state, list, "Nothing matches. Try a different filter.") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Glass(glow = color, padding = 14.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${base.size} games", style = MaterialTheme.typography.titleLarge, color = TextMain)
+                            val played = base.count { it.playtime > 0 }
+                            Text("$played tried · ${Logic.fmtHours(base.sumOf { it.playtime })} total", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        val pool = base.filter(Logic::eligible)
+                        if (pool.isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(20.dp)).background(color.copy(alpha = 0.3f)).pressable {
+                            Logic.pick(pool, null)?.let { state.push(Screen.Play(null, it.appid)) }
+                        }.padding(horizontal = 14.dp, vertical = 8.dp)) { Text("🎲 Pick one", color = TextMain, style = MaterialTheme.typography.labelLarge) }
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MapLayout.SORTS.forEach { (k, v) -> Chip(v, sort == k) { sort = k; state.repo.db.set("list_sort", k) } }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MapLayout.FILTERS.forEach { (k, v) -> Chip(v, show == k, color) { show = k } }
+                }
+                Text("${list.size} shown", color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
