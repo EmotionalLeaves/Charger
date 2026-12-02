@@ -429,7 +429,7 @@ private fun EditSheet(state: AppState, item: Plan.Item, g: GameView, today: Loca
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (item.date == today && !kept) PrimaryButton("Play now", Modifier.weight(1f)) { onClose(); state.push(Screen.Play(null, g.appid)) }
+            if (item.date == today && !kept) PrimaryButton("Play now", Modifier.weight(1f)) { onClose(); state.push(Screen.Play(null, g.appid, item.minutes)) }
             SoftButton("Take it off", Modifier.weight(1f)) {
                 state.scope.launch(Dispatchers.IO) { repo.plans.remove(item); repo.bump() }
                 state.toast("Taken off the plan.") { state.scope.launch(Dispatchers.IO) { repo.plans.add(item); repo.bump() } }

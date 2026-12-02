@@ -127,7 +127,7 @@ fun ScreenBar(state: AppState, title: String, onBack: () -> Unit = { state.pop()
 }
 
 @Composable
-fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
+fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null) {
     val repo = state.repo
     val running = remember { runningSession(state) }
     var phase by remember { mutableStateOf(when { running != null -> Phase.TIMER; appid != null -> Phase.PICK; else -> Phase.WHEEL }) }
@@ -142,7 +142,7 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
     var sid by remember { mutableLongStateOf(running?.id ?: -1L) }
     var starting by remember { mutableStateOf(false) }
     var startedAt by remember { mutableLongStateOf(running?.startedAt ?: 0L) }
-    var minutes by remember { mutableIntStateOf(running?.minutes ?: repo.db.int("session_minutes", DURATION_DEFAULT)) }
+    var minutes by remember { mutableIntStateOf(running?.minutes ?: planned ?: repo.db.int("session_minutes", DURATION_DEFAULT)) }
     var moodBefore by remember { mutableStateOf<Int?>(null) }
     var landed by remember { mutableStateOf(false) }
     val notifPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }

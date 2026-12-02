@@ -407,7 +407,9 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
     // The card glows in the colours of the game's own art (genre colour until the picture arrives).
     var artGlow by remember(g.appid) { mutableStateOf<Color?>(null) }
     val color by androidx.compose.animation.animateColorAsState(artGlow ?: Color(Genres.color(g.group)), tween(800), label = "glow")
-    val minutes = state.repo.db.int("session_minutes", 15)
+    // A planned game starts with the length you planned for it.
+    val planned = remember(g.appid) { state.repo.plans.items().firstOrNull { it.date == LocalDate.now() && it.appid == g.appid }?.minutes }
+    val minutes = planned ?: state.repo.db.int("session_minutes", 15)
     val pinned = g.appid in state.repo.db.intList("up_next")
     Column(
         Modifier.fillMaxWidth().shadow(22.dp, RoundedCornerShape(24.dp), ambientColor = color, spotColor = color).clip(RoundedCornerShape(24.dp))
@@ -436,7 +438,7 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
             }
         }
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            PrimaryButton("Play $minutes min", Modifier.weight(1f), Icons.Rounded.PlayArrow) { state.push(Screen.Play(mood, g.appid)) }
+            PrimaryButton("Play $minutes min", Modifier.weight(1f), Icons.Rounded.PlayArrow) { state.push(Screen.Play(mood, g.appid, planned)) }
             Box(Modifier.size(56.dp).clip(CircleShape).background(p.cardHi).pressable { state.push(Screen.Play(mood, null)) }, contentAlignment = Alignment.Center) {
                 Text("🎡", fontSize = 26.sp)
             }

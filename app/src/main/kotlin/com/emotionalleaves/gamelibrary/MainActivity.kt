@@ -182,7 +182,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     null -> Tabs(state, app)
                     is Screen.Game -> GameScreen(state, screen.appid)
                     is Screen.Group -> GroupScreen(state, screen.root, screen.group)
-                    is Screen.Play -> PlayScreen(state, screen.mood, screen.appid)
+                    is Screen.Play -> PlayScreen(state, screen.mood, screen.appid, screen.minutes)
                     Screen.Packs -> PacksScreen(state)
                     Screen.Binder -> BinderScreen(state)
                     Screen.Setup -> SetupScreen(state, app)

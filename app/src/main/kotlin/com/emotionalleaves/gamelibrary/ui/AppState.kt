@@ -23,7 +23,8 @@ import kotlinx.coroutines.withContext
 sealed interface Screen {
     data class Game(val appid: Int) : Screen
     data class Group(val root: String?, val group: String?) : Screen
-    data class Play(val mood: String?, val appid: Int?) : Screen
+    /** [minutes]: a length to start with (e.g. from your Play plan); null = your usual session length. */
+    data class Play(val mood: String?, val appid: Int?, val minutes: Int? = null) : Screen
     data object Packs : Screen
     data object Binder : Screen
     data object Setup : Screen
