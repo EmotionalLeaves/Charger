@@ -22,6 +22,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.emotionalleaves.gamelibrary.domain.Room
 import java.time.LocalDate
 import kotlin.math.hypot
 import kotlin.random.Random
@@ -513,5 +514,64 @@ class DomainTest {
         val mid = P.autoPlan(listOf(Plan.Item(mon.plusDays(4), 10)), mon, tue, games, emptyList(), emptySet(), Random(2))
         assertEquals(listOf(tue, mon.plusDays(2), mon.plusDays(5), mon.plusDays(6)), mid.map { it.date })
         assertTrue(P.autoPlan(emptyList(), mon, mon, listOf(gv(1, status = "Finished")), emptyList(), emptySet()).isEmpty())
+    }
+
+    // ------------------------------------------------------------ companion's room
+    @Test fun roomUnlocksComeFromThingsYouAlreadyDo() {
+        val none = Room.Facts()
+        val start = Room.owned(none, emptySet())
+        assertEquals(setOf("bed", "console", "poster", "plant"), start)
+        assertFalse(Room.unlocked(Room.BY_ID["lights"]!!, none.copy(level = 9)))
+        assertTrue(Room.unlocked(Room.BY_ID["lights"]!!, none.copy(level = 10)))
+        assertTrue(Room.unlocked(Room.BY_ID["moon"]!!, none.copy(seasons = 1)))
+        assertTrue(Room.unlocked(Room.BY_ID["trophies"]!!, none.copy(trophies = 3)))
+        assertTrue(Room.unlocked(Room.BY_ID["fishbowl"]!!, none.copy(cards = 10)))
+        assertTrue(Room.unlocked(Room.BY_ID["beanbag"]!!, none.copy(sessions = 3)))
+        assertTrue(Room.unlocked(Room.BY_ID["frame"]!!, none.copy(achievements = 10)))
+        assertTrue(Room.unlocked(Room.BY_ID["record"]!!, none.copy(finished = 1)))
+        // Seasonal: around in its month, and kept once you've had it.
+        assertTrue(Room.unlocked(Room.BY_ID["tree"]!!, none.copy(month = 12)))
+        assertFalse(Room.unlocked(Room.BY_ID["tree"]!!, none.copy(month = 3)))
+        assertTrue(Room.unlocked(Room.BY_ID["tree"]!!, none.copy(month = 3), setOf("tree")))
+        assertEquals(7 to 10, Room.progress(Room.Unlock.Level(10), none.copy(level = 7)))
+        // Every item has a friendly hint, ids are unique, and each kind has a slot to go in.
+        assertEquals("Unlocks at level 10", Room.hint(Room.BY_ID["lights"]!!))
+        assertEquals("Finish a Journey season", Room.hint(Room.BY_ID["moon"]!!))
+        assertEquals(Room.ITEMS.size, Room.ITEMS.map { it.id }.toSet().size)
+        Room.ITEMS.forEach { i -> assertTrue(i.id, Room.hint(i).isNotBlank()); assertTrue(Room.Slot.entries.any { it.kind == i.kind }) }
+    }
+
+    @Test fun roomLayoutPlacesResolvesAndAutoFills() {
+        val owned = setOf("bed", "console", "poster", "plant", "lamp", "beanbag", "lights")
+        // Nothing saved: the starter room.
+        assertEquals(Room.DEFAULT_LAYOUT, Room.resolve(null, owned))
+        // Wrong kinds, unknown or unowned items and duplicates are dropped.
+        val messy = mapOf(Room.Slot.Left to "lamp", Room.Slot.Right to "arcade", Room.Slot.WallLeft to "poster", Room.Slot.WallRight to "poster", Room.Slot.FloorLeft to "nope")
+        assertEquals(mapOf(Room.Slot.WallLeft to "poster"), Room.resolve(messy, owned))
+        // Placing moves an item rather than copying it; the wrong kind changes nothing; null empties.
+        var l = Room.place(Room.DEFAULT_LAYOUT, Room.Slot.Left, "console")
+        assertEquals("console", l[Room.Slot.Left]); assertNull(l[Room.Slot.Right])
+        assertEquals(l, Room.place(l, Room.Slot.Left, "poster"))
+        l = Room.place(l, Room.Slot.FloorLeft, null)
+        assertNull(l[Room.Slot.FloorLeft])
+        // Round trip through the settings store, including an emptied slot.
+        assertEquals(l, Room.decode(Room.encode(l)))
+        assertEquals(l, Room.resolve(Room.decode(Room.encode(l)), owned))
+        // New things fill empty spots of their kind, never pushing anything out.
+        val auto = Room.autoPlace(Room.DEFAULT_LAYOUT, listOf("lamp", "beanbag", "lights"))
+        assertEquals("lamp", auto[Room.Slot.FloorRight]); assertEquals("lights", auto[Room.Slot.Ceiling])
+        assertEquals("bed", auto[Room.Slot.Left]); assertEquals("console", auto[Room.Slot.Right])
+        assertFalse("no room for a third big thing", "beanbag" in auto.values)
+    }
+
+    @Test fun roomTimeOfDay() {
+        assertEquals(Room.Daypart.Morning, Room.daypart(8f))
+        assertEquals(Room.Daypart.Day, Room.daypart(13f))
+        assertEquals(Room.Daypart.Evening, Room.daypart(19f))
+        assertEquals(Room.Daypart.Night, Room.daypart(23f))
+        assertEquals(Room.Daypart.Night, Room.daypart(2f))
+        assertEquals(0f, Room.darkness(12f), 0f); assertEquals(1f, Room.darkness(23f), 0f)
+        assertTrue(Room.darkness(19f) in 0.1f..0.9f)
+        assertTrue(Room.bedtime(23f)); assertTrue(Room.bedtime(3f)); assertFalse(Room.bedtime(15f))
     }
 }

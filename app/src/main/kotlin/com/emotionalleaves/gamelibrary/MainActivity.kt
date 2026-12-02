@@ -163,7 +163,7 @@ fun App(state: AppState, app: GameLibraryApp) {
             // The background pauses on screens that cover it and under pop-ups (no point animating what you can't see).
             com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.celebrations.isEmpty() && state.quickGame == null &&
                 state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs && it !is Screen.Advent &&
-                    it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Week && it !is Screen.Journey })
+                    it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Room && it !is Screen.Week && it !is Screen.Journey })
             val top = state.stack.lastOrNull()
             val needsSetup = !state.repo.hasAccount && top != Screen.Setup
             AnimatedContent(
@@ -202,6 +202,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.Journey -> com.emotionalleaves.gamelibrary.ui.screens.JourneyScreen(state)
                     Screen.Plan -> com.emotionalleaves.gamelibrary.ui.screens.PlanScreen(state)
                     Screen.StarCatch -> com.emotionalleaves.gamelibrary.ui.screens.StarCatchScreen(state)
+                    Screen.Room -> com.emotionalleaves.gamelibrary.ui.screens.RoomScreen(state)
                     Screen.Wrapped -> com.emotionalleaves.gamelibrary.ui.screens.WrappedScreen(state)
                     Screen.StoreLogin -> com.emotionalleaves.gamelibrary.ui.screens.StoreLoginScreen(state)
                 }

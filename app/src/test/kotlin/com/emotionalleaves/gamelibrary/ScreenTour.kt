@@ -205,6 +205,12 @@ class ScreenTour {
             shot("01_today")
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("tap for a pat", substring = true)); shot("01a_pet") }
             runCatching { tap("Star Catch"); shot("01d_starcatch"); tap("Start"); settle(); settle(); shot("01e_starcatch_play"); back() }
+            runCatching {
+                rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Visit their room", substring = true))
+                tap("Visit their room"); shot("01f_room")
+                tap("Decorate"); shot("01g_room_decorate")
+                tap("Done"); back()
+            }
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Weekly Bingo", substring = true)) }
             runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.35f) } }
             shot("01b_today_bingo")

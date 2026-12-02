@@ -84,6 +84,8 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
                     color = Muted, style = MaterialTheme.typography.labelSmall)
                 if (pet.stage > 0) Text("🌟 Play Star Catch together", color = p.accent2, style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable { state.push(Screen.StarCatch) }.padding(vertical = 4.dp))
+                Text("🏠 Visit their room", color = p.accent2, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable { state.push(Screen.Room) }.padding(vertical = 4.dp))
             }
         }
     }
