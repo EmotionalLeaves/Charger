@@ -1,5 +1,8 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.size
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -75,9 +78,20 @@ fun BingoCard(state: AppState) {
     // Lines draw themselves across the card when they're new on screen.
     val drawn = remember(st.week) { Animatable(0f) }
     LaunchedEffect(st.lines.size) { drawn.snapTo(0f); drawn.animateTo(1f, tween(700)) }
+    // Folded by default to keep Today calm: a tiny preview of the card, tap to open it.
+    var open by remember { mutableStateOf(repo.db.bool("bingo_open")) }
     Glass(padding = 14.dp) {
-        SectionTitle("🎯 Weekly Bingo") { Text("${st.lines.size}/8 lines", color = Muted) }
-        Box(Modifier.fillMaxWidth().aspectRatio(1.35f)) {
+        Row(Modifier.fillMaxWidth().pressable { open = !open; state.scope.launch(Dispatchers.IO) { repo.db.set("bingo_open", open) } },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!open) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (r in 0..2) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (c in 0..2) Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(if (done[r * 3 + c]) Gold else Color(0x33FFFFFF)))
+                }
+            }
+            Text("🎯 Weekly Bingo", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f))
+            Text("${st.lines.size}/8 lines " + if (open) "⌃" else "⌄", color = Muted)
+        }
+        if (open) Box(Modifier.fillMaxWidth().aspectRatio(1.35f)) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (row in 0..2) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (col in 0..2) {
@@ -121,6 +135,7 @@ fun BingoCard(state: AppState) {
                 }
             }
         }
+        if (!open) return@Glass
         val need = Bingo.closest(done)
         Text(
             when {

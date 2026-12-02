@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.26.1
+- A tidier Today
+- 🎯 Bingo on Today now folds into one line, with a tiny 3×3 preview of your progress. Tap it to open the full card (it remembers your choice). Lines still pay out by themselves.
+- ⏱️ Suggestions in Discover show how long most players spend in each game.
+
 ## 2.26.0
 - Bingo widget
 - 🏠 New home-screen widget: Weekly Bingo. Your 3×3 card on the home screen, ticking itself off as you play, with your line count. Long-press the home screen → Widgets → Game Library.
