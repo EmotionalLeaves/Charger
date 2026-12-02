@@ -673,8 +673,13 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val lvl = progress.level().level
         val stage = P.stage(lvl)
         val mood = P.mood(today, last, petted)
+        // Looking forward to today's plan, if there is one (only for today, and only before it's been played).
+        val planned = if (stage == 0 || today != java.time.LocalDate.now()) null
+            else runCatching { plans.openToday(today).firstOrNull() }.getOrNull()?.let { p -> games.value.firstOrNull { it.appid == p.appid } }
+        val line = planned?.let { g -> listOf("We're playing ${g.name} today! 🎮", "${g.name} today? I can't wait.", "Saving the comfy spot for ${g.name}.")[Math.floorMod(today.toEpochDay().toInt(), 3)] }
+            ?: P.line(mood, stage, (today.toEpochDay() * 31 + mood.ordinal).toInt())
         return PetState(db.str("pet_name"), P.HUES[db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], lvl, stage, mood, petted,
-            P.line(mood, stage, (today.toEpochDay() * 31 + mood.ordinal).toInt()), P.wearing(db.str("pet_hat"), lvl, today, journey.ownedHats()), journey.ownedHats())
+            line, P.wearing(db.str("pet_hat"), lvl, today, journey.ownedHats()), journey.ownedHats())
     }
 
     /** One pat a day earns a little XP; any pat after that is just for fun (null). */
