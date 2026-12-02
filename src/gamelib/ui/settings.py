@@ -120,6 +120,29 @@ def build_settings(app) -> ft.Control:
         except Exception:
             app.toast("Couldn't copy on this phone.")
 
+    from .. import gamify
+    lvl = gamify.level_for(gamify.total_xp(app.db)).level
+    current = app.db.get("theme", "Nebula") or "Nebula"
+
+    def set_theme(name):
+        app.db.set("theme", name)
+        app.apply_theme()
+        app.show_shell()
+        app.toast(f"{name} theme on. Looking good.")
+
+    theme_chips = []
+    for name, pal in T.THEMES.items():
+        unlocked = lvl >= pal["level"]
+        theme_chips.append(ft.Container(
+            ft.Row([ft.Container(width=14, height=14, border_radius=7, bgcolor=pal["ACCENT"]),
+                    ft.Text(name if unlocked else f"🔒 Lv {pal['level']}", size=13,
+                            color=T.TEXT if unlocked else T.SOFT,
+                            weight=ft.FontWeight.BOLD if name == current else None)], spacing=6, tight=True),
+            padding=ft.Padding.symmetric(horizontal=12, vertical=9), border_radius=18,
+            bgcolor=pal["CARD_HI"] if unlocked else T.CARD,
+            border=ft.Border.all(2 if name == current else 1, pal["ACCENT"] if name == current else T.LINE),
+            on_click=(lambda e, n=name: set_theme(n)) if unlocked else None, ink=unlocked))
+
     last = app.db.get("last_sync", 0) or 0
     synced = datetime.fromtimestamp(last).strftime("%-d %b, %H:%M") if last else "not yet"
 
@@ -129,6 +152,11 @@ def build_settings(app) -> ft.Control:
             T.h2("Steam account"),
             T.muted(f"{app.persona or 'Connected'} · last synced {synced}", 14),
             T.soft_button("Change key or profile", lambda e: app.show_setup(editing=True), ft.Icons.EDIT),
+        ], spacing=10)),
+        T.card(ft.Column([
+            T.h2("Theme"),
+            T.muted(f"New colours unlock as you level up. You're level {lvl}.", 14),
+            ft.Row(theme_chips, wrap=True, spacing=8, run_spacing=8),
         ], spacing=10)),
         T.card(ft.Column([
             T.h2("Soft weekly goal"),

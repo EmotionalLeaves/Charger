@@ -18,19 +18,45 @@ MUTED = "#b4add6"
 SOFT = "#7d76a6"
 
 
+ACCENT_DEEP = "#6d28d9"
+
+# Colour themes unlock as you level up: a reward you can see everywhere in the app.
+THEMES = {
+    "Nebula": {"level": 1, "ACCENT": "#8b5cf6", "ACCENT_DEEP": "#6d28d9", "ACCENT_2": "#22d3ee",
+               "BG": "#0d0a22", "SURFACE": "#15112f", "CARD": "#1e1844", "CARD_HI": "#2a2160", "LINE": "#3a2f7a"},
+    "Ocean": {"level": 3, "ACCENT": "#0ea5e9", "ACCENT_DEEP": "#0369a1", "ACCENT_2": "#2dd4bf",
+              "BG": "#06131f", "SURFACE": "#0b1d2e", "CARD": "#10263b", "CARD_HI": "#16344f", "LINE": "#1f4a6e"},
+    "Sakura": {"level": 6, "ACCENT": "#ec4899", "ACCENT_DEEP": "#be185d", "ACCENT_2": "#fda4af",
+               "BG": "#1a0b16", "SURFACE": "#241020", "CARD": "#2e1529", "CARD_HI": "#3d1c37", "LINE": "#5c2a52"},
+    "Ember": {"level": 10, "ACCENT": "#f97316", "ACCENT_DEEP": "#c2410c", "ACCENT_2": "#facc15",
+              "BG": "#160c06", "SURFACE": "#20120a", "CARD": "#2a180e", "CARD_HI": "#3a2213", "LINE": "#5a3519"},
+    "Aurora": {"level": 15, "ACCENT": "#10b981", "ACCENT_DEEP": "#047857", "ACCENT_2": "#a78bfa",
+               "BG": "#04140f", "SURFACE": "#081d16", "CARD": "#0c271e", "CARD_HI": "#123629", "LINE": "#1d5440"},
+}
+
+
+def apply_theme(name: str) -> None:
+    pal = THEMES.get(name) or THEMES["Nebula"]
+    g = globals()
+    for k, v in pal.items():
+        if k != "level":
+            g[k] = v
+
+
 def theme() -> ft.Theme:
     return ft.Theme(color_scheme_seed=ACCENT, use_material3=True)
 
 
-def glow(color: str = ACCENT, strength: float = 0.35) -> list[ft.BoxShadow]:
+def glow(color: str | None = None, strength: float = 0.35) -> list[ft.BoxShadow]:
+    color = color or ACCENT
     return [ft.BoxShadow(blur_radius=18, spread_radius=0, color=ft.Colors.with_opacity(strength, color),
                          offset=ft.Offset(0, 4))]
 
 
-def card(content: ft.Control, *, padding: int = 16, color: str = CARD, glow_color: str | None = None,
+def card(content: ft.Control, *, padding: int = 16, color: str | None = None, glow_color: str | None = None,
          on_click=None, radius: int = 20, margin=None, expand=None) -> ft.Container:
     return ft.Container(
-        content=content, padding=padding, bgcolor=color, border_radius=radius,
+        content=content, padding=padding, bgcolor=color or CARD, border_radius=radius,
         shadow=glow(glow_color) if glow_color else None, on_click=on_click, margin=margin,
         border=ft.Border.all(1, ft.Colors.with_opacity(0.35, LINE)), expand=expand,
         ink=on_click is not None,
@@ -62,7 +88,7 @@ def primary_button(text: str, on_click, icon=None, expand=False, height: int = 5
             spacing=8, alignment=ft.MainAxisAlignment.CENTER),
         height=height, border_radius=height // 2, on_click=on_click, ink=True, expand=expand,
         gradient=ft.LinearGradient(begin=ft.Alignment.CENTER_LEFT, end=ft.Alignment.CENTER_RIGHT,
-                                   colors=[ACCENT, "#6d28d9"]),
+                                   colors=[ACCENT, ACCENT_DEEP]),
         shadow=glow(ACCENT, 0.5), padding=ft.Padding.symmetric(horizontal=20),
     )
 
@@ -77,7 +103,8 @@ def soft_button(text: str, on_click, icon=None, expand=False) -> ft.Container:
     )
 
 
-def chip(text: str, *, selected: bool = False, on_click=None, color: str = ACCENT) -> ft.Container:
+def chip(text: str, *, selected: bool = False, on_click=None, color: str | None = None) -> ft.Container:
+    color = color or ACCENT
     return ft.Container(
         content=ft.Text(text, size=14, color=TEXT if selected else MUTED,
                         weight=ft.FontWeight.W_600 if selected else None),
@@ -88,8 +115,8 @@ def chip(text: str, *, selected: bool = False, on_click=None, color: str = ACCEN
     )
 
 
-def fallback_tile(name: str, w: float, h: float, color: str = CARD_HI) -> ft.Container:
-    return ft.Container(width=w, height=h, bgcolor=color, border_radius=10, padding=6,
+def fallback_tile(name: str, w: float, h: float, color: str | None = None) -> ft.Container:
+    return ft.Container(width=w, height=h, bgcolor=color or CARD_HI, border_radius=10, padding=6,
                         alignment=ft.Alignment.CENTER,
                         content=ft.Text(name, size=11, color=MUTED, text_align=ft.TextAlign.CENTER,
                                         max_lines=4, overflow=ft.TextOverflow.ELLIPSIS))

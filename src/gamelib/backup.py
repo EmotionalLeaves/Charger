@@ -23,6 +23,9 @@ def export(db: DB) -> dict:
         "sessions": [dict(r) for r in db.q("SELECT appid, started_at, planned_min, mood_before, mood_after, ended_at "
                                             "FROM sessions")],
         "settings": {k: db.get(k) for k in SAFE_SETTINGS if db.get(k) is not None},
+        "xp_events": [dict(r) for r in db.q("SELECT kind, ref, amount, appid, label, at FROM xp_events")],
+        "activity": [dict(r) for r in db.q("SELECT kind, appid, at, meta FROM activity")],
+        "badges": [dict(r) for r in db.q("SELECT id, earned_at FROM badges")],
     }
 
 
@@ -60,6 +63,21 @@ def restore(db: DB, data: dict) -> tuple[int, int]:
               s.get("ended_at") or key[1]))
         existing.add(key)
         added += 1
+    for e in data.get("xp_events", []) or []:
+        try:
+            db.x("INSERT OR IGNORE INTO xp_events(kind, ref, amount, appid, label, at) VALUES(?,?,?,?,?,?)",
+                 (e["kind"], e["ref"], int(e["amount"]), e.get("appid"), e.get("label"), int(e["at"])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    have_act = {(r[0], r[1], r[2]) for r in db.q("SELECT kind, appid, at FROM activity")}
+    for a in data.get("activity", []) or []:
+        key = (a.get("kind"), a.get("appid"), a.get("at"))
+        if a.get("kind") and a.get("at") and key not in have_act:
+            db.x("INSERT INTO activity(kind, appid, at, meta) VALUES(?,?,?,?)", (key[0], key[1], key[2], a.get("meta")))
+            have_act.add(key)
+    for b in data.get("badges", []) or []:
+        if b.get("id"):
+            db.x("INSERT OR IGNORE INTO badges(id, earned_at) VALUES(?,?)", (b["id"], int(b.get("earned_at") or 0)))
     for k, v in (data.get("settings") or {}).items():
         if k in SAFE_SETTINGS and db.get(k) is None:
             db.set(k, v)

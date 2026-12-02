@@ -212,3 +212,39 @@ KIND_LABEL = {"session_start": "Started a session", "session_done": "Finished a 
 def recent_xp(db: DB, limit: int = 6) -> list[tuple[str, int, int]]:
     return [(r[0] or KIND_LABEL.get(r[1], r[1]), r[2], r[3]) for r in db.q(
         "SELECT label, kind, amount, at FROM xp_events ORDER BY at DESC, id DESC LIMIT ?", (limit,))]
+
+
+def next_badge(db: DB, games_by_id: dict):
+    """The unearned trophy you're closest to, as (BadgeDef, have, goal), or None."""
+    t = totals(db, games_by_id)
+    have = earned_badges(db)
+    best = None
+    for b in BADGES:
+        if b.id in have:
+            continue
+        h, g = gamify.badge_progress(b, t)
+        frac = h / g if g else 0
+        if best is None or frac > best[0]:
+            best = (frac, b, h, g)
+    return None if best is None else best[1:]
+
+
+def week_recap(db: DB, today: date | None = None) -> dict | None:
+    """Last week's numbers, for a Monday celebration card. None if nothing happened."""
+    today = today or date.today()
+    ws = today - timedelta(days=today.weekday())
+    start, end = _day_bounds(ws - timedelta(days=7))[0], _day_bounds(ws)[0]
+    xp = db.one("SELECT COALESCE(SUM(amount),0) FROM xp_events WHERE at>=? AND at<?", (start, end))[0]
+    if not xp:
+        return None
+    sessions = db.one("SELECT COUNT(*) FROM activity WHERE kind='session_start' AND at>=? AND at<?", (start, end))[0]
+    games = db.one("SELECT COUNT(DISTINCT appid) FROM activity WHERE kind IN ('session_start','played','discovery') "
+                   "AND at>=? AND at<?", (start, end))[0]
+    return {"xp": int(xp), "sessions": sessions, "games": games, "week_of": ws - timedelta(days=7)}
+
+
+def recent_mood(db: DB, n: int = 3) -> float | None:
+    rows = db.q("SELECT COALESCE(mood_after, mood_before) FROM sessions WHERE COALESCE(mood_after, mood_before) "
+                "IS NOT NULL ORDER BY started_at DESC LIMIT ?", (n,))
+    vals = [r[0] for r in rows]
+    return sum(vals) / len(vals) if len(vals) >= 2 else None

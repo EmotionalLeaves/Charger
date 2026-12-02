@@ -37,10 +37,24 @@ class TodayScreen:
             g = self.app.game(self.pick_id)
             if g and logic.eligible(g):
                 return g
-        seed = f"{date.today().isoformat()}|{self.mood}|{self.app.db.get('reroll', 0)}"
-        g = logic.pick(self.app.games, self.mood, rng=random.Random(seed))
+        reroll = int(self.app.db.get("reroll", 0) or 0)
+        pinned = [self.app.game(a) for a in (self.app.db.get("up_next", []) or [])]
+        pinned = [p for p in pinned if p and logic.eligible(p)]
+        if pinned and not self.mood and reroll % (len(pinned) + 1) < len(pinned):
+            g = pinned[reroll % (len(pinned) + 1)]
+            self.pick_id = g.appid
+            return g
+        seed = f"{date.today().isoformat()}|{self.mood}|{reroll}"
+        g = logic.pick(self.app.games, self._effective_mood(), rng=random.Random(seed))
         self.pick_id = g.appid if g else None
         return g
+
+    def _effective_mood(self):
+        """No mood chosen and recent check-ins were low: lean towards something cozy and gentle."""
+        if self.mood:
+            return self.mood
+        m = progress.recent_mood(self.app.db)
+        return "cozy" if m is not None and m <= 2.3 else None
 
     def _reroll(self, e=None):
         self.app.db.set("reroll", int(self.app.db.get("reroll", 0) or 0) + 1)
@@ -52,7 +66,23 @@ class TodayScreen:
         app = self.app
         c: list[ft.Control] = []
         lvl = gamify.level_for(gamify.total_xp(app.db))
+        simple = bool(app.db.get("simple_mode"))
         c.append(fx.level_header(app.persona, app.db.get("avatar", ""), lvl, on_click=lambda e: app.go_tab(2)))
+        if simple:
+            c.append(self._hero())
+            c.append(ft.Container(ft.TextButton("Show everything", icon=ft.Icons.UNFOLD_MORE,
+                                                on_click=lambda e: self._set_simple(False)),
+                                  alignment=ft.Alignment.CENTER))
+            self.col.controls = c
+            if update:
+                try:
+                    self.col.update()
+                except Exception:
+                    app.page.update()
+            return
+        recap = progress.week_recap(app.db) if date.today().weekday() == 0 else None
+        if recap and app.db.get("recap_seen") != recap["week_of"].isoformat():
+            c.append(self._recap_card(recap))
         if app.db.get("library_hidden"):
             from .setup import PRIVACY_STEPS
             c.append(T.card(ft.Column([T.h2("Steam is hiding your games"), T.muted(PRIVACY_STEPS, 15)], spacing=8),
@@ -62,6 +92,16 @@ class TodayScreen:
             c.append(followup)
         c.append(self._hero())
         c.append(fx.quests_card(progress.quest_states(app.db, app.games_by_id()), on_claim=self._claim))
+        nb = progress.next_badge(app.db, app.games_by_id())
+        if nb:
+            b, have, goal = nb
+            c.append(T.card(ft.Row([
+                ft.Text(b.emoji, size=26),
+                ft.Column([ft.Text(f"Next trophy: {b.name}", size=14, weight=ft.FontWeight.W_600, color=T.TEXT),
+                           ft.Row([ft.Container(fx.xp_bar(have / goal if goal else 0, 6), expand=True),
+                                   ft.Text(f"{have}/{goal}", size=11, color=T.MUTED)], spacing=8),
+                           T.muted(b.desc, 12)], spacing=4, expand=True)], spacing=12),
+                padding=14, on_click=lambda e: app.go_tab(2)))
         sugg = [s for s in logic.rediscovery(app.games, int(time.time())) if s[1].appid != self.pick_id][:2]
         if sugg:
             c.append(T.h2("Maybe these?"))
@@ -78,6 +118,26 @@ class TodayScreen:
                 self.col.update()
             except Exception:
                 app.page.update()
+
+    def _set_simple(self, on: bool):
+        self.app.db.set("simple_mode", on)
+        if on:
+            self.app.toast("Low-energy mode: just one thing. Tap 'Show everything' anytime.")
+        self.refresh()
+
+    def _recap_card(self, recap) -> ft.Control:
+        def close(e):
+            self.app.db.set("recap_seen", recap["week_of"].isoformat())
+            self.refresh()
+        return T.card(ft.Column([
+            ft.Row([T.h2("Last week ✨"), ft.IconButton(ft.Icons.CLOSE, icon_color=T.SOFT, on_click=close)],
+                   alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            ft.Row([ft.Column([ft.Text(str(v), size=24, weight=ft.FontWeight.W_900, color=fx.GOLD), T.muted(k, 12)],
+                              spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+                    for k, v in (("XP earned", recap["xp"]), ("sessions", recap["sessions"]),
+                                 ("games", recap["games"]))]),
+            T.muted("Every bit of that counted. Here's to this week.", 13),
+        ], spacing=10), glow_color=fx.GOLD)
 
     def _claim(self, st):
         r = progress.claim(self.app.db, self.app.games_by_id(), st)
@@ -97,14 +157,21 @@ class TodayScreen:
         chips = ft.Row([T.chip(label.replace("Something ", "").capitalize(), selected=self.mood == key,
                                on_click=lambda e, k=key: set_mood(k)) for key, label in MOODS.items()],
                        spacing=8, scroll=ft.ScrollMode.HIDDEN)
+        simple = bool(self.app.db.get("simple_mode"))
         head = ft.Row([T.h2("Your pick for today", 18),
-                       ft.TextButton("Another", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._reroll)],
+                       ft.Row([ft.IconButton(ft.Icons.SELF_IMPROVEMENT, icon_color=T.MUTED,
+                                             tooltip="Low-energy mode: just this card",
+                                             on_click=lambda e: self._set_simple(not simple)),
+                               ft.TextButton("Another", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._reroll)],
+                              spacing=0, tight=True)],
                       alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
         if not g:
             return ft.Column([head, T.card(T.muted("Once your library syncs, I'll pick something here."))])
         last = self.app.db.one("SELECT note FROM sessions WHERE appid=? AND note IS NOT NULL ORDER BY started_at DESC "
                                "LIMIT 1", (g.appid,))
         sub = logic.pick_reason(g, self.mood, last[0] if last else None)
+        if g.appid in (self.app.db.get("up_next", []) or []):
+            sub = "📌 Up next · " + sub
         card = fx.hero_card(g.appid, g.name, g.group, sub,
                             on_play=lambda e: self.app.start_pick(self.mood, appid=g.appid),
                             on_spin=lambda e: self.app.start_pick(self.mood),

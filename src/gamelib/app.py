@@ -62,13 +62,18 @@ class App:
         self.ignored = 0
 
     # ------------------------------------------------------------------ start
-    def start(self):
+    def apply_theme(self):
+        T.apply_theme(self.db.get("theme", "Nebula") or "Nebula")
         p = self.page
-        p.title = APP_NAME
-        p.theme_mode = ft.ThemeMode.DARK
         p.theme = T.theme()
         p.dark_theme = T.theme()
         p.bgcolor = T.BG
+
+    def start(self):
+        self.apply_theme()
+        p = self.page
+        p.title = APP_NAME
+        p.theme_mode = ft.ThemeMode.DARK
         p.padding = 0
         p.on_view_pop = self._on_view_pop
         p.on_app_lifecycle_state_change = self._on_lifecycle
@@ -234,7 +239,7 @@ class App:
                     after()
         btn.on_click = nxt
         render()
-        dlg = ft.AlertDialog(bgcolor="#1b1442", modal=True,
+        dlg = ft.AlertDialog(bgcolor=T.CARD, modal=True,
                              content=ft.Column([icon, title, body, dots], tight=True, spacing=12,
                                                horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                              actions=[btn], actions_alignment=ft.MainAxisAlignment.CENTER)
@@ -289,7 +294,9 @@ class App:
             return
         dialogs = []
         if r.leveled_up:
-            dialogs.append(lambda close: fx.level_up_dialog(gamify.level_for(gamify.total_xp(self.db)), close))
+            unlocked = [n for n, pal in T.THEMES.items() if r.level_before < pal["level"] <= r.level_after]
+            dialogs.append(lambda close: fx.level_up_dialog(gamify.level_for(gamify.total_xp(self.db)), close,
+                                                            unlocked))
         for b in r.badges:
             dialogs.append(lambda close, b=b: fx.badge_dialog(b, close))
         if r.xp:

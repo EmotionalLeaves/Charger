@@ -10,7 +10,11 @@ import flet as ft
 
 from .. import genres, logic, steam, sync
 from ..logic import STATUSES, fmt_hours
+from . import fx
 from . import theme as T
+
+# A short queue: three is enough to choose from without it becoming another list to manage.
+UP_NEXT_MAX = 3
 
 STATUS_NOTES = {
     "Dropped": "Totally fine. Not every game has to be finished.",
@@ -106,6 +110,23 @@ def build_game_view(app, appid: int) -> ft.View:
         def stat(k, v):
             return ft.Container(ft.Column([T.muted(k, 11), ft.Text(v, color=T.TEXT, size=16, weight=ft.FontWeight.BOLD)],
                                           spacing=2), expand=True, padding=12, border_radius=16, bgcolor=T.CARD)
+        up_next = list(app.db.get("up_next", []) or [])
+        pinned = appid in up_next
+
+        def toggle_pin(e):
+            lst = list(app.db.get("up_next", []) or [])
+            if appid in lst:
+                lst.remove(appid)
+                app.toast("Unpinned.")
+            else:
+                lst = ([appid] + lst)[:UP_NEXT_MAX]
+                app.toast("Pinned. It'll be your pick on Today.")
+            app.db.set("up_next", lst)
+            if app.today:
+                app.today.pick_id = None
+            render()
+            app.page.update()
+
         last_note = app.db.one("SELECT note, started_at FROM sessions WHERE appid=? AND note IS NOT NULL "
                                "ORDER BY started_at DESC LIMIT 1", (appid,))
         col.controls = [
@@ -117,6 +138,8 @@ def build_game_view(app, appid: int) -> ft.View:
                              ft.Icons.PLAY_ARROW_ROUNDED),
             ft.Row([T.soft_button("Open in Steam", open_steam, ft.Icons.SPORTS_ESPORTS, expand=True),
                     T.soft_button("Store page", store, ft.Icons.STOREFRONT, expand=True)], spacing=10),
+            T.soft_button("Unpin from Up next" if pinned else "Pin to Up next (shows on Today)", toggle_pin,
+                          ft.Icons.PUSH_PIN if pinned else ft.Icons.PUSH_PIN_OUTLINED),
             ft.Row([T.h2("Where is it for you?"), ft.Container(expand=True), T.muted("Finished = +100 XP", 12)]),
             status_chips,
             T.h2("How did it feel?"), feel,
@@ -125,6 +148,12 @@ def build_game_view(app, appid: int) -> ft.View:
         ]
         if det.get("short_description"):
             col.controls.append(T.muted(det["short_description"], 14))
+        similar = sorted([x for x in app.games if x.group == group and x.appid != appid and x.root == (g.root if g else x.root)],
+                         key=lambda x: (x.playtime == 0, -x.playtime))[:8]
+        if similar:
+            col.controls += [T.h2(f"More {group} in your library"),
+                             ft.ListView([fx.cover_card(x, 96, 144, lambda e, a=x.appid: app.open_game(a)) for x in similar],
+                                         horizontal=True, height=172, spacing=10)]
         if det.get("dlc"):
             col.controls += [T.h2(f"Available DLC ({len(det['dlc'])})"),
                              T.muted("Steam doesn't share which DLC you own, so this is what exists for the game.", 13),
@@ -167,9 +196,19 @@ def build_game_view(app, appid: int) -> ft.View:
             ach, milestone = sync.cached_achievements(app.db, appid), None
         if ach and ach["total"]:
             pct = ach["achieved"] / ach["total"]
-            ach_box.controls = [ft.ProgressBar(value=pct, color=T.ACCENT_2, bgcolor=ft.Colors.with_opacity(0.2, T.SOFT),
-                                               bar_height=10, border_radius=5),
-                                T.muted(f"{ach['achieved']} of {ach['total']} ({round(pct * 100)}%)", 14)]
+            items = json.loads(ach.get("detail") or "[]")
+            # Recently unlocked first, then a few still to get (greyed), as small icons.
+            got = sorted([i for i in items if i.get("achieved")], key=lambda i: -i.get("at", 0))[:8]
+            todo = [i for i in items if not i.get("achieved")][:4]
+            icons = [ft.Container(ft.Image(src=i["icon"], width=44, height=44, border_radius=8, cache_width=88,
+                                           error_content=ft.Icon(ft.Icons.EMOJI_EVENTS, color=T.SOFT)),
+                                  tooltip=i["name"], opacity=1 if i.get("achieved") else 0.45)
+                     for i in got + todo if i.get("icon")]
+            ach_box.controls = [ft.Row([ft.Container(fx.xp_bar(pct, 10), expand=True),
+                                        ft.Text(f"{round(pct * 100)}%", color=T.TEXT, weight=ft.FontWeight.BOLD)]),
+                                T.muted(f"{ach['achieved']} of {ach['total']} unlocked", 13)]
+            if icons:
+                ach_box.controls.append(ft.Row(icons, wrap=True, spacing=8, run_spacing=8))
         else:
             ach_box.controls = [T.muted("No achievements to show for this one.", 14)]
         app.page.update()

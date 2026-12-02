@@ -10,8 +10,8 @@ from .. import genres, steam
 from ..logic import fmt_hours
 from . import fx
 from . import layout as L
-from .theme import (ACCENT, BG, CARD, CARD_HI, LINE, MUTED, SOFT, TEXT, card, cover, dot, glow, h1, h2,
-                    header_img, muted)
+from . import theme as T
+from .theme import card, cover, dot, glow, h1, h2, header_img, muted
 
 
 def _gradient_paint(x1, y1, x2, y2, c1, c2, width=3.0, opacity=0.85) -> ft.Paint:
@@ -21,6 +21,10 @@ def _gradient_paint(x1, y1, x2, y2, c1, c2, width=3.0, opacity=0.85) -> ft.Paint
                                         colors=[ft.Colors.with_opacity(opacity, c1),
                                                 ft.Colors.with_opacity(opacity, c2)]),
     )
+
+
+# Covers per shelf before "See all": keeps the Shelf view light even with thousands of games.
+SHELF_MAX = 20
 
 
 class LibraryScreen:
@@ -53,7 +57,7 @@ class LibraryScreen:
         self.stats = muted(self._stats_line())
         self.search = ft.TextField(
             hint_text="Find a game or DLC", prefix_icon=ft.Icons.SEARCH, border_radius=28, filled=True,
-            fill_color=CARD, border_color=ft.Colors.with_opacity(0.5, LINE), dense=False,
+            fill_color=T.CARD, border_color=ft.Colors.with_opacity(0.5, T.LINE), dense=False,
             on_change=self._on_search, text_size=16, content_padding=ft.Padding.symmetric(horizontal=16, vertical=14),
         )
         self.seg = ft.SegmentedButton(
@@ -62,17 +66,17 @@ class LibraryScreen:
             selected=[self.mode], show_selected_icon=False, on_change=self._on_mode,
         )
         goto = ft.PopupMenuButton(
-            content=ft.Container(ft.Row([ft.Text("Go to", color=TEXT), ft.Icon(ft.Icons.ARROW_DROP_DOWN, color=MUTED)],
+            content=ft.Container(ft.Row([ft.Text("Go to", color=T.TEXT), ft.Icon(ft.Icons.ARROW_DROP_DOWN, color=T.MUTED)],
                                         spacing=2, tight=True),
                                  padding=ft.Padding.symmetric(horizontal=12, vertical=10), border_radius=20,
-                                 bgcolor=CARD),
+                                 bgcolor=T.CARD),
             items=self._goto_items(),
         )
         self.goto = goto
         pick = ft.Container(
-            content=ft.Text("🎲 Pick", size=15, weight=ft.FontWeight.BOLD, color=TEXT),
+            content=ft.Text("🎲 Pick", size=15, weight=ft.FontWeight.BOLD, color=T.TEXT),
             padding=ft.Padding.symmetric(horizontal=16, vertical=10), border_radius=20,
-            gradient=ft.LinearGradient(colors=[ACCENT, "#db2777"]), shadow=glow(ACCENT, 0.5),
+            gradient=ft.LinearGradient(colors=[T.ACCENT, "#db2777"]), shadow=glow(T.ACCENT, 0.5),
             on_click=lambda e: self.app.start_pick(None), ink=True,
         )
         controls_row = ft.Row([self.seg, goto, pick], spacing=8, scroll=ft.ScrollMode.HIDDEN)
@@ -178,8 +182,8 @@ class LibraryScreen:
 
     def _zoom_buttons(self, show: bool):
         def b(icon, handler):
-            return ft.Container(ft.Icon(icon, color=TEXT), width=48, height=48, border_radius=24, bgcolor=CARD_HI,
-                                alignment=ft.Alignment.CENTER, on_click=handler, ink=True, shadow=glow(ACCENT, 0.3))
+            return ft.Container(ft.Icon(icon, color=T.TEXT), width=48, height=48, border_radius=24, bgcolor=T.CARD_HI,
+                                alignment=ft.Alignment.CENTER, on_click=handler, ink=True, shadow=glow(T.ACCENT, 0.3))
         async def zin(e):
             await self._zoom(1.25)
         async def zout(e):
@@ -221,15 +225,15 @@ class LibraryScreen:
         rows: list[ft.Control] = []
         for g in games:
             rows.append(ft.ListTile(
-                leading=header_img(g.appid, g.name, 92, 43, 6), title=ft.Text(g.name, color=TEXT),
-                subtitle=ft.Text(f"{g.group} · {fmt_hours(g.playtime)}" if g.playtime else g.group, color=MUTED),
+                leading=header_img(g.appid, g.name, 92, 43, 6), title=ft.Text(g.name, color=T.TEXT),
+                subtitle=ft.Text(f"{g.group} · {fmt_hours(g.playtime)}" if g.playtime else g.group, color=T.MUTED),
                 on_click=lambda e, a=g.appid: self.app.open_game(a)))
         if dlc:
             rows.append(ft.Container(muted("DLC (available for games you own)"), padding=ft.Padding.only(left=16, top=8)))
             for d in dlc:
                 rows.append(ft.ListTile(
-                    leading=ft.Icon(ft.Icons.EXTENSION, color=SOFT), title=ft.Text(d["name"], color=TEXT),
-                    subtitle=ft.Text(f"for {d['pname'] or 'a game'}", color=MUTED),
+                    leading=ft.Icon(ft.Icons.EXTENSION, color=T.SOFT), title=ft.Text(d["name"], color=T.TEXT),
+                    subtitle=ft.Text(f"for {d['pname'] or 'a game'}", color=T.MUTED),
                     on_click=lambda e, a=d["parent"]: self.app.open_game(a)))
         if not rows:
             rows.append(ft.Container(muted("No matches. Some DLC names only show up after you open the game once."),
@@ -296,38 +300,38 @@ class LibraryScreen:
 
     def _map_node(self, n: L.Node) -> ft.Control:
         if n.kind == "root":
-            return ft.Container(ft.Icon(ft.Icons.SPORTS_ESPORTS, color=TEXT, size=32), left=n.x, top=n.y,
+            return ft.Container(ft.Icon(ft.Icons.SPORTS_ESPORTS, color=T.TEXT, size=32), left=n.x, top=n.y,
                                 width=n.w, height=n.h, border_radius=n.w, alignment=ft.Alignment.CENTER,
-                                gradient=ft.RadialGradient(colors=["#a78bfa", "#5b21b6"]), shadow=glow(ACCENT, 0.7))
+                                gradient=ft.RadialGradient(colors=[T.ACCENT, T.ACCENT_DEEP]), shadow=glow(T.ACCENT, 0.7))
         if n.kind == "branch":
             return ft.Container(
-                ft.Row([dot(n.color, 12), ft.Text(n.label, color=TEXT, weight=ft.FontWeight.BOLD, size=14,
-                                                  expand=True, max_lines=2), ft.Text(str(n.count), color=MUTED)],
+                ft.Row([dot(n.color, 12), ft.Text(n.label, color=T.TEXT, weight=ft.FontWeight.BOLD, size=14,
+                                                  expand=True, max_lines=2), ft.Text(str(n.count), color=T.MUTED)],
                        spacing=8),
                 left=n.x, top=n.y, width=n.w, height=n.h, padding=ft.Padding.symmetric(horizontal=12),
-                bgcolor=CARD_HI, border_radius=n.h / 2, border=ft.Border.all(1.5, n.color), shadow=glow(n.color, 0.35))
+                bgcolor=T.CARD_HI, border_radius=n.h / 2, border=ft.Border.all(1.5, n.color), shadow=glow(n.color, 0.35))
         if n.kind == "game":
             return ft.Container(
                 ft.Row([header_img(n.appid, n.label, 56, 26, 5),
-                        ft.Text(n.label, color=TEXT, size=13, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)],
+                        ft.Text(n.label, color=T.TEXT, size=13, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)],
                        spacing=8),
                 left=n.x, top=n.y, width=n.w, height=n.h, padding=ft.Padding.symmetric(horizontal=7),
-                bgcolor=CARD, border_radius=n.h / 2, border=ft.Border.all(1, ft.Colors.with_opacity(0.6, n.color)),
+                bgcolor=T.CARD, border_radius=n.h / 2, border=ft.Border.all(1, ft.Colors.with_opacity(0.6, n.color)),
                 on_click=lambda e, a=n.appid: self.app.open_game(a), ink=True)
         # group pill
         expanded = n.id in self.expanded
         thumbs = ft.Stack([ft.Container(header_img(a, "", 44, 21, 4), left=i * 14, top=i * 3,
-                                        border=ft.Border.all(1, BG), border_radius=5)
+                                        border=ft.Border.all(1, T.BG), border_radius=5)
                            for i, a in enumerate(n.appids[:2])], width=44 + 14, height=24)
         return ft.Container(
-            ft.Row([dot(n.color), ft.Column([ft.Text(n.label, color=TEXT, size=14, weight=ft.FontWeight.W_600,
+            ft.Row([dot(n.color), ft.Column([ft.Text(n.label, color=T.TEXT, size=14, weight=ft.FontWeight.W_600,
                                                      max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
-                                             ft.Text(f"{n.count}", color=MUTED, size=12)], spacing=0, expand=True),
+                                             ft.Text(f"{n.count}", color=T.MUTED, size=12)], spacing=0, expand=True),
                     thumbs,
-                    ft.Icon(ft.Icons.ARROW_DROP_DOWN if expanded else ft.Icons.ARROW_RIGHT, color=MUTED)],
+                    ft.Icon(ft.Icons.ARROW_DROP_DOWN if expanded else ft.Icons.ARROW_RIGHT, color=T.MUTED)],
                    spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             left=n.x, top=n.y, width=n.w, height=n.h, padding=ft.Padding.only(left=12, right=4),
-            bgcolor=CARD, border_radius=n.h / 2, border=ft.Border.all(1.5, ft.Colors.with_opacity(0.8, n.color)),
+            bgcolor=T.CARD, border_radius=n.h / 2, border=ft.Border.all(1.5, ft.Colors.with_opacity(0.8, n.color)),
             shadow=glow(n.color, 0.25), on_click=lambda e, gid=n.id: self._toggle(gid),
             on_long_press=lambda e, r=n.root, g=n.group: self.app.open_group(r, g), ink=True,
         )
@@ -349,16 +353,16 @@ class LibraryScreen:
         if n.kind == "user":
             avatar = self.app.db.get("avatar", "")
             inner = (ft.Image(src=avatar, width=n.w, height=n.h, fit=ft.BoxFit.COVER, border_radius=n.w,
-                              error_content=ft.Icon(ft.Icons.PERSON, color=TEXT, size=48))
-                     if avatar else ft.Icon(ft.Icons.PERSON, color=TEXT, size=48))
+                              error_content=ft.Icon(ft.Icons.PERSON, color=T.TEXT, size=48))
+                     if avatar else ft.Icon(ft.Icons.PERSON, color=T.TEXT, size=48))
             return ft.Container(inner, left=n.x, top=n.y, width=n.w, height=n.h, border_radius=n.w,
-                                alignment=ft.Alignment.CENTER, bgcolor="#5b21b6",
-                                border=ft.Border.all(3, ACCENT), shadow=glow(ACCENT, 0.8))
+                                alignment=ft.Alignment.CENTER, bgcolor=T.ACCENT_DEEP,
+                                border=ft.Border.all(3, T.ACCENT), shadow=glow(T.ACCENT, 0.8))
         if n.kind == "hub":
-            return ft.Container(ft.Text(n.label, color=TEXT, size=11, weight=ft.FontWeight.BOLD,
+            return ft.Container(ft.Text(n.label, color=T.TEXT, size=11, weight=ft.FontWeight.BOLD,
                                         text_align=ft.TextAlign.CENTER, max_lines=2),
                                 left=n.x, top=n.y, width=n.w, height=n.h, border_radius=n.h / 2,
-                                alignment=ft.Alignment.CENTER, bgcolor=CARD_HI, border=ft.Border.all(1.5, n.color),
+                                alignment=ft.Alignment.CENTER, bgcolor=T.CARD_HI, border=ft.Border.all(1.5, n.color),
                                 padding=ft.Padding.symmetric(horizontal=6), shadow=glow(n.color, 0.4))
         # group bubble: circular collage of covers + count, label underneath
         d = n.w
@@ -372,10 +376,10 @@ class LibraryScreen:
             collage = ft.Stack(tiles, width=d, height=d)
         bubble = ft.Container(collage, width=d, height=d, border_radius=d, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
                               border=ft.Border.all(2.5, n.color), shadow=glow(n.color, 0.6))
-        badge = ft.Container(ft.Text(str(n.count), size=11, color=TEXT, weight=ft.FontWeight.BOLD),
+        badge = ft.Container(ft.Text(str(n.count), size=11, color=T.TEXT, weight=ft.FontWeight.BOLD),
                              bgcolor=n.color, border_radius=10, padding=ft.Padding.symmetric(horizontal=6, vertical=1),
                              right=0, top=0)
-        label = ft.Text(n.label, size=11, color=TEXT, text_align=ft.TextAlign.CENTER, max_lines=2, width=d + 60)
+        label = ft.Text(n.label, size=11, color=T.TEXT, text_align=ft.TextAlign.CENTER, max_lines=2, width=d + 60)
         return ft.Container(
             ft.Column([ft.Stack([bubble, badge], width=d, height=d), label], spacing=4,
                       horizontal_alignment=ft.CrossAxisAlignment.CENTER),
@@ -389,12 +393,12 @@ class LibraryScreen:
             shelves.append(ft.Container(muted(root.upper(), 12), padding=ft.Padding.only(left=16, top=12)))
             for group, games in groups.items():
                 color = genres.COLORS.get(group, "#94a3b8")
-                head = ft.Row([dot(color), ft.Text(group, color=TEXT, size=16, weight=ft.FontWeight.W_600, expand=True),
+                head = ft.Row([dot(color), ft.Text(group, color=T.TEXT, size=16, weight=ft.FontWeight.W_600, expand=True),
                                ft.TextButton(f"See all {len(games)}",
                                              on_click=lambda e, r=root, g=group: self.app.open_group(r, g))],
                               spacing=8)
                 tiles = [fx.cover_card(g, 104, 156, lambda e, a=g.appid: self.app.open_game(a))
-                         for g in sorted(games, key=lambda g: (-g.playtime, g.name.lower()))]
+                         for g in sorted(games, key=lambda g: (-g.playtime, g.name.lower()))[:SHELF_MAX]]
                 shelves.append(ft.Container(ft.Column([head, ft.ListView(tiles, horizontal=True, height=184, spacing=10)],
                                                       spacing=6),
                                             padding=ft.Padding.symmetric(horizontal=16, vertical=6)))

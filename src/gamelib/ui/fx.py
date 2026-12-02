@@ -33,7 +33,7 @@ def avatar(url: str, size: int = 56) -> ft.Control:
                       error_content=ft.Icon(ft.Icons.PERSON, color=T.TEXT))
              if url else ft.Icon(ft.Icons.PERSON, color=T.TEXT, size=size * 0.55))
     return ft.Container(inner, width=size, height=size, border_radius=size, alignment=ft.Alignment.CENTER,
-                        bgcolor="#5b21b6", border=ft.Border.all(2.5, T.ACCENT), shadow=T.glow(T.ACCENT, 0.6))
+                        bgcolor=T.ACCENT_DEEP, border=ft.Border.all(2.5, T.ACCENT), shadow=T.glow(T.ACCENT, 0.6))
 
 
 def level_header(name: str, avatar_url: str, lvl: gamify.Level, on_click=None) -> ft.Control:
@@ -53,7 +53,7 @@ def level_header(name: str, avatar_url: str, lvl: gamify.Level, on_click=None) -
         ], spacing=14, vertical_alignment=ft.CrossAxisAlignment.CENTER),
         padding=16, border_radius=22, on_click=on_click, ink=on_click is not None,
         gradient=ft.LinearGradient(begin=ft.Alignment.TOP_LEFT, end=ft.Alignment.BOTTOM_RIGHT,
-                                   colors=["#2a1f63", "#1a1440"]),
+                                   colors=[T.CARD_HI, T.SURFACE]),
         border=ft.Border.all(1, ft.Colors.with_opacity(0.5, T.LINE)), shadow=T.glow(T.ACCENT, 0.25),
     )
 
@@ -205,18 +205,21 @@ class Confetti:
         page.update()
 
 
-def level_up_dialog(lvl: gamify.Level, on_close) -> ft.AlertDialog:
+def level_up_dialog(lvl: gamify.Level, on_close, unlocked: list[str] | None = None) -> ft.AlertDialog:
     star = ft.Container(ft.Text(str(lvl.level), size=44, weight=ft.FontWeight.W_900, color="#1a1033"),
                         width=110, height=110, border_radius=55, alignment=ft.Alignment.CENTER,
                         gradient=ft.RadialGradient(colors=["#fde68a", GOLD, "#d97706"]), shadow=T.glow(GOLD, 0.9))
     return ft.AlertDialog(
-        bgcolor="#1b1442",
+        bgcolor=T.CARD,
         content=ft.Column([
             ft.Text("LEVEL UP!", size=28, weight=ft.FontWeight.W_900, color=GOLD, text_align=ft.TextAlign.CENTER),
             ft.Container(star, alignment=ft.Alignment.CENTER, padding=10),
             ft.Text(lvl.title, size=20, weight=ft.FontWeight.BOLD, color=T.TEXT, text_align=ft.TextAlign.CENTER),
             ft.Text("You earned this just by playing. Enjoy it.", size=14, color=T.MUTED,
                     text_align=ft.TextAlign.CENTER),
+            *([ft.Container(ft.Text(f"🎨 New theme unlocked: {', '.join(unlocked)} (Settings → Theme)", size=13,
+                                    color=T.TEXT, text_align=ft.TextAlign.CENTER),
+                            bgcolor=T.CARD_HI, border_radius=12, padding=10)] if unlocked else []),
         ], tight=True, spacing=8, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
         actions=[ft.TextButton("Yay!", on_click=on_close)], actions_alignment=ft.MainAxisAlignment.CENTER,
     )
@@ -224,7 +227,7 @@ def level_up_dialog(lvl: gamify.Level, on_close) -> ft.AlertDialog:
 
 def badge_dialog(b: gamify.BadgeDef, on_close) -> ft.AlertDialog:
     return ft.AlertDialog(
-        bgcolor="#1b1442",
+        bgcolor=T.CARD,
         content=ft.Column([
             ft.Text("NEW BADGE", size=14, weight=ft.FontWeight.W_900, color=b.color, text_align=ft.TextAlign.CENTER),
             ft.Container(badge_tile(b, True, size=140), alignment=ft.Alignment.CENTER),

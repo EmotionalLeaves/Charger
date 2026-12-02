@@ -483,3 +483,15 @@ def test_safety_wraps_handlers_and_scrubs(tmp_path, monkeypatch):
     asyncio.run(b._trigger_event("click", None))
     assert seen and "ABCDEF0123456789ABCDEF0123456789" not in safety.read_log()
     assert "RuntimeError" in safety.read_log()
+
+
+def test_backup_keeps_xp(tmp_path):
+    from gamelib import backup, gamify
+    a = DB(tmp_path / "x.db")
+    gamify.award(a, "finished", "finished:1", label="Finished X")
+    a.x("INSERT INTO badges(id, earned_at) VALUES('finisher', 5)")
+    b = DB(tmp_path / "y.db")
+    backup.restore(b, json.loads(backup.export_bytes(a)))
+    backup.restore(b, json.loads(backup.export_bytes(a)))
+    assert gamify.total_xp(b) == gamify.XP["finished"]
+    assert b.one("SELECT COUNT(*) FROM badges")[0] == 1

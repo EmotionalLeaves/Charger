@@ -158,13 +158,17 @@ def parse_steamspy_tags(data: dict) -> list[str]:
 def parse_achievements(player: dict, schema: dict | None = None) -> dict:
     """Returns {achieved, total, items:[{name, achieved}]}. Empty total = game has none / hidden."""
     ps = (player or {}).get("playerstats", {}) or {}
-    names = {}
+    names, icons = {}, {}
     for a in (((schema or {}).get("game") or {}).get("availableGameStats") or {}).get("achievements", []) or []:
         names[a.get("name")] = a.get("displayName") or a.get("name")
+        icons[a.get("name")] = (a.get("icon") or "", a.get("icongray") or "")
     items = []
     for a in ps.get("achievements", []) or []:
         api = a.get("apiname")
-        items.append({"name": names.get(api, api), "achieved": bool(a.get("achieved"))})
+        got = bool(a.get("achieved"))
+        icon = icons.get(api, ("", ""))
+        items.append({"name": names.get(api, api), "achieved": got, "icon": icon[0] if got else icon[1],
+                      "at": int(a.get("unlocktime") or 0)})
     return {"achieved": sum(1 for i in items if i["achieved"]), "total": len(items), "items": items}
 
 

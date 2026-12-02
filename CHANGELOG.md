@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0
+- Themes to unlock, an Up next queue, and a next-trophy card
+- Colour themes unlock as you level up: Ocean (Lv 3), Sakura (Lv 6), Ember (Lv 10), Aurora (Lv 15). Pick one in Settings → Theme.
+- Pin up to 3 games to Up next from any game page and they become your pick on Today.
+- Today shows the trophy you're closest to, and on Mondays a recap of last week.
+- Low-energy mode: tap 🧘 next to your pick and Today shows just that one card.
+- If your recent moods were low, picks lean cozy. Game pages show achievement icons and similar games you own.
+- Backups now include your XP and trophies.
+
 ## 1.4.0
 - Claim your quests, stars on covers, and no more crash screens
 - Finished quests now wait for you to tap Claim, so you can collect the XP yourself. You'll get a little heads-up when one is ready.

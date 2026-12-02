@@ -85,3 +85,17 @@ def test_sync_detects_discoveries_and_comebacks(tmp_path):
 def test_genre_discovery():
     games = [gv(1, "RPGs", 10), gv(2, "RPGs", 0), gv(3, "Shooters", 0)]
     assert progress.genre_discovery(games)[0] == ("RPGs", 1, 2)
+
+
+def test_next_badge_and_recap(tmp_path):
+    db = DB(tmp_path / "e.db")
+    games = {1: gv(1)}
+    progress.record(db, games, "discovery", appid=1, ref="discovery:1")
+    b, have, goal = progress.next_badge(db, games)
+    assert goal >= have >= 0
+    monday = date(2026, 12, 7)
+    last_week = int(time.mktime((monday - timedelta(days=3)).timetuple()))
+    gamify.award(db, "finished", "f:old", at=last_week)
+    r = progress.week_recap(db, monday)
+    assert r and r["xp"] >= 100
+    assert progress.week_recap(db, monday + timedelta(days=14)) is None
