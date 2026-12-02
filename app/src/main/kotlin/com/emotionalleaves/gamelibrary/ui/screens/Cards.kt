@@ -140,7 +140,9 @@ fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, 
             // Every card leans with your phone, like holding a real one under a light.
             val t = phoneTilt.value
             rotationY = t.x * 10f; rotationX = -t.y * 8f; cameraDistance = 16f * density
-        } else Modifier).width(width).aspectRatio(0.69f).shadow(if (shiny) 22.dp else 10.dp, shape, ambientColor = rc, spotColor = rc).clip(shape)
+        } else Modifier).width(width).aspectRatio(0.69f)
+            // Coloured shadows are costly; in grids (not lively) a small plain one looks the same at that size.
+            .shadow(if (!lively) 4.dp else if (shiny) 22.dp else 10.dp, shape, ambientColor = if (lively) rc else Color.Black, spotColor = if (lively) rc else Color.Black).clip(shape)
             .background(Brush.verticalGradient(listOf(rc.copy(alpha = 0.95f), Color(0xFF15112F), rc.copy(alpha = 0.8f))))
             .then(if (rarity >= Cards.Rarity.EPIC) (if (lively) Modifier.livingFrame(rc) else Modifier.staticFrame(rc)) else Modifier)
             .padding(width * 0.035f),

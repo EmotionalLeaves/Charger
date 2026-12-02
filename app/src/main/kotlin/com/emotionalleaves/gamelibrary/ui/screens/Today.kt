@@ -406,8 +406,8 @@ private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, re
 }
 
 @Composable
-fun KenBurns(modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
-    if (com.emotionalleaves.gamelibrary.ui.LocalCalm.current) { content(modifier.graphicsLayer { scaleX = 1.05f; scaleY = 1.05f }); return }
+fun KenBurns(modifier: Modifier = Modifier, still: Boolean = false, content: @Composable (Modifier) -> Unit) {
+    if (still || com.emotionalleaves.gamelibrary.ui.LocalCalm.current) { content(modifier.graphicsLayer { scaleX = 1.05f; scaleY = 1.05f }); return }
     val t = rememberInfiniteTransition(label = "kb")
     val s by t.animateFloat(1f, 1.1f, infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Reverse), label = "s")
     content(modifier.graphicsLayer { scaleX = s; scaleY = s })
@@ -431,9 +431,9 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).pressable { state.push(Screen.Game(g.appid)) }
             .then(Modifier.holoFoil(false))) {
             // Parallax: the art drifts against your phone's tilt, like looking through a window.
-            KenBurns(Modifier.fillMaxSize().graphicsLayer { translationX = -tilt.value.x * 22.dp.toPx(); translationY = -tilt.value.y * 14.dp.toPx(); scaleX = 1.08f; scaleY = 1.08f }) { m -> HeroArt(g, m) { artGlow = it } }
-            // Like a console dashboard: on Wi-Fi the pick's trailer quietly plays behind it.
+            // Like a console dashboard: on Wi-Fi the pick's trailer quietly plays behind it (then the art holds still underneath).
             val autoplay = remember { trailerAutoplayOk(state.context) }
+            KenBurns(Modifier.fillMaxSize().graphicsLayer { translationX = -tilt.value.x * 22.dp.toPx(); translationY = -tilt.value.y * 14.dp.toPx(); scaleX = 1.08f; scaleY = 1.08f }, still = autoplay) { m -> HeroArt(g, m) { artGlow = it } }
             if (autoplay) {
                 val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, g.appid) { value = null; value = state.repo.media(g.appid) }
                 // Keyed by game, so a new pick gets a fresh player (and never the last pick's trailer).
