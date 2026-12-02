@@ -95,11 +95,23 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
     }
     private val parsedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, JsonElement>>()
 
+    /**
+     * Settings writes often run off the main thread now, so two quick taps can race. Readers see the newest value at
+     * once (cache first), and whichever write finishes last makes sure the newest value is what's stored. No locks:
+     * a lock here could deadlock against a transaction on another thread.
+     */
     fun setJson(key: String, value: JsonElement) {
-        val cv = ContentValues().apply { put("key", key); put("value", value.toString()) }
-        if (w.insertWithOnConflict("settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE) == -1L) settingsCache.remove(key)
-        else settingsCache[key] = value.toString()
+        val v = value.toString()
+        val seq = settingsSeq.incrementAndGet()
+        settingsLatest[key] = seq
+        settingsCache[key] = v
+        fun write(text: String) = w.insertWithOnConflict("settings", null, ContentValues().apply { put("key", key); put("value", text) }, SQLiteDatabase.CONFLICT_REPLACE)
+        if (write(v) == -1L) { if (settingsLatest[key] == seq) settingsCache.remove(key); return }
+        // A newer write for this key started meanwhile; if it finished first, ours just overwrote it — put the newest back.
+        if (settingsLatest[key] != seq) settingsCache[key]?.let { write(it) }
     }
+    private val settingsSeq = java.util.concurrent.atomic.AtomicLong()
+    private val settingsLatest = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     fun str(key: String, default: String = ""): String = getJson(key)?.let { (it as? JsonPrimitive)?.content } ?: default
     fun int(key: String, default: Int = 0): Int = getJson(key)?.let { (it as? JsonPrimitive)?.intOrNull ?: (it as? JsonPrimitive)?.doubleOrNull?.toInt() } ?: default
