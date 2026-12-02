@@ -327,8 +327,10 @@ private fun MapView(state: AppState, games: List<GameView>) {
     }
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) {
         val fit = MapLayout.fitScale(layout.width, maxWidth.value)
+        // The map starts a little below the top so the hint pill never sits on the first node.
+        val home = with(density) { Offset(0f, 36.dp.toPx()) }
         // Opens fitted to the screen width every time (the camera never starts somewhere odd).
-        LaunchedEffect(Unit) { scale.snapTo(fit); pan.value = Offset.Zero }
+        LaunchedEffect(Unit) { scale.snapTo(fit); pan.value = home }
         Box(
             Modifier.fillMaxSize().pointerInput(Unit) {
                 detectTransformGestures { centroid, panBy, zoom, _ ->
@@ -339,7 +341,7 @@ private fun MapView(state: AppState, games: List<GameView>) {
                     pan.value = (pan.value - centroid) * (new / old) + centroid + panBy
                 }
             }.pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { scope.launch { scale.animateTo(if (scale.value < fit * 1.4f) fit * 1.8f else fit, tween(300)) }; pan.value = Offset.Zero })
+                detectTapGestures(onDoubleTap = { scope.launch { scale.animateTo(if (scale.value < fit * 1.4f) fit * 1.8f else fit, tween(300)) }; pan.value = home })
             },
         ) {
             Box(
@@ -365,7 +367,7 @@ private fun MapView(state: AppState, games: List<GameView>) {
             }
             Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (expanded.isNotEmpty()) MapButton(Icons.Rounded.UnfoldLess) { expanded = emptySet(); state.repo.db.setStrs("map_expanded", emptyList()) }
-                MapButton(Icons.Rounded.ZoomOutMap) { scope.launch { scale.animateTo(fit, tween(300)) }; pan.value = Offset.Zero }
+                MapButton(Icons.Rounded.ZoomOutMap) { scope.launch { scale.animateTo(fit, tween(300)) }; pan.value = home }
             }
             Text("Tap a genre to open it · pinch to zoom", color = Muted, style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(10.dp)).background(p.surface.copy(alpha = 0.8f)).padding(horizontal = 8.dp, vertical = 4.dp))
