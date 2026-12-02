@@ -796,4 +796,12 @@ class DomainTest {
         assertEquals("4:30 pm", Remind.label(990)); assertEquals("10 am", Remind.label(600)); assertEquals("12 pm", Remind.label(720))
         assertEquals(21 * 60 + 30, Remind.step(21 * 60 + 30, 1)); assertEquals(8 * 60, Remind.step(8 * 60, -1)); assertEquals(17 * 60, Remind.step(990, 1))
     }
+
+    @Test fun exploreListsEveryFeatureExactlyOnce() {
+        val names = com.emotionalleaves.gamelibrary.ui.screens.FEATURES.map { it.name }
+        val listed = com.emotionalleaves.gamelibrary.ui.screens.EXPLORE_GROUPS.flatMap { it.second }
+        assertEquals(listed.size, listed.toSet().size)
+        assertEquals(emptyList<String>(), listed.filter { it !in names })      // no typos
+        assertEquals(emptyList<String>(), names.filter { it !in listed })      // nothing forgotten
+    }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.57.1
+- Explore
+- New: 🧭 Explore (Progress → Explore all): everything Game Library can do on one calm page, grouped by what you're in the mood for — help picking a game, your companion, collecting, looking back.
+
 ## 2.57.0
 - Companion forms
 - ✨ Your companion now finds its own style when it grows into a Fluff, inspired by the games you play most: Mage, Scrapper, Puzzler, Meadow, Tinker, Wanderer, Ace, Snug, Confetti or Classic.
@@ -63,9 +67,3 @@
 - Plans start at the right length
 - Includes everything from 2.49.0 (Play plan).
 - A game you planned starts its timer at the length you planned (e.g. 30 min), from Today or from the plan.
-
-## 2.49.0
-- Play plan
-- New: 🗓️ Play plan. Put up to two games on any day this week or next, each with a length and an optional morning, afternoon or evening — or tap "Plan my week for me" to fill a few evenings and the weekend, with rest days in between.
-- Today's pick follows your plan (📅 Planned for today), and a small Today card shows what's next. Games you actually play get a ✓ and +15 XP.
-- Plans that don't happen just quietly slide off — no red, no "missed". At most a gentle "Want to move it to another day?". Find it in Progress, on Today, or by searching "plan".

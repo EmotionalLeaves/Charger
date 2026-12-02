@@ -208,6 +208,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.Friends -> com.emotionalleaves.gamelibrary.ui.screens.FriendsScreen(state)
                     Screen.Dna -> com.emotionalleaves.gamelibrary.ui.screens.DnaScreen(state)
                     Screen.Showdown -> com.emotionalleaves.gamelibrary.ui.screens.ShowdownScreen(state)
+                    Screen.Explore -> com.emotionalleaves.gamelibrary.ui.screens.ExploreScreen(state)
                     Screen.Sky -> com.emotionalleaves.gamelibrary.ui.screens.SkyScreen(state)
                     Screen.Week -> com.emotionalleaves.gamelibrary.ui.screens.WeekScreen(state)
                     Screen.Journey -> com.emotionalleaves.gamelibrary.ui.screens.JourneyScreen(state)

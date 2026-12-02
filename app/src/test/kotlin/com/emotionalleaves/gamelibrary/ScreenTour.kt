@@ -235,6 +235,7 @@ class ScreenTour {
             tap("Wrapped"); shot("06b_wrapped"); back()
             runCatching { tap("Your DNA"); shot("06e_dna"); back() }
             runCatching { tap("Your sky"); shot("06f_sky"); back() }
+            runCatching { tap("Explore all"); shot("06s_explore"); back() }
             runCatching {
                 tap("Your week"); shot("06g_week")
                 repeat(4) { k -> runCatching { rule.onNode(hasContentDescription("Next slide")).performClick() }; shot("06g_week_${k + 2}") }

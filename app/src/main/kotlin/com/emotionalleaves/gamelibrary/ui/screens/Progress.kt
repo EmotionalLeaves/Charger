@@ -212,6 +212,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
     }
     // Everything else about your progress, as a tidy grid of tiles (no squashed labels).
     val tiles = buildList<Triple<String, String, () -> Unit>> {
+        add(Triple("🧭", "Explore all") { state.push(Screen.Explore) })
         add(Triple("🧬", "Your DNA") { state.push(Screen.Dna) })
         add(Triple("🎁", "Wrapped") { state.push(Screen.Wrapped) })
         add(Triple("✨", "Your sky") { state.push(Screen.Sky) })
