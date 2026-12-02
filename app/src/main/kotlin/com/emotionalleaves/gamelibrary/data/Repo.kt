@@ -35,6 +35,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     /** Bumps whenever anything changes, so screens can recompute cheaply. */
     val version: StateFlow<Int> = _version.asStateFlow()
     private val _syncing = MutableStateFlow(false)
+    private val syncGate = java.util.concurrent.atomic.AtomicBoolean(false)
     val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
 
     val persona get() = db.str("persona")
@@ -109,6 +110,8 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     suspend fun sync(force: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
         if (!hasAccount) return@withContext SyncResult(false)
         if (!force && ProgressStore.now() - db.lng("last_sync") < SYNC_GAP) return@withContext SyncResult(false, _games.value.size)
+        // One sync at a time (launch and resume both ask for one).
+        if (!syncGate.compareAndSet(false, true)) return@withContext SyncResult(false, _games.value.size)
         _syncing.value = true
         try {
             steam.apiKey = db.str("steam_key")
@@ -122,7 +125,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             runCatching { steam.summary(steamid) }.getOrNull()?.let { (n, a) -> if (n.isNotEmpty()) { db.set("persona", n); db.set("avatar", a) } }
             _games.value = loadGames()
             res
-        } finally { _syncing.value = false; bump() }
+        } finally { _syncing.value = false; syncGate.set(false); bump() }
     }
 
     /** Play that happened outside the app still earns XP, packs and counts for quests. */

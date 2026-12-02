@@ -244,7 +244,8 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
             if (r.code == 401 || r.code == 403) throw SteamError("Steam didn't accept the API key", "auth", r.code)
             if (r.code == 429) throw SteamError("Steam asked us to slow down", "other", 429)
             if (r.code >= 400) throw SteamError("Steam answered ${r.code}", if (r.code == 404) "notfound" else "other", r.code)
-            val body = r.body?.string() ?: throw SteamError("Empty answer from Steam")
+            // The download itself can fail halfway on mobile data: that's "offline", not a crash.
+            val body = try { r.body?.string() } catch (e: IOException) { throw SteamError("Couldn't reach Steam", "offline") } ?: throw SteamError("Empty answer from Steam")
             return runCatching { SteamParse.parse(body) }.getOrElse { throw SteamError("Steam sent something unexpected") }
         }
     }

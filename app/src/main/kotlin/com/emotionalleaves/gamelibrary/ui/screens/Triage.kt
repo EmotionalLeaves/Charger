@@ -69,6 +69,7 @@ fun triagePool(games: List<GameView>, skipped: Set<Int>): List<GameView> = games
 fun TriageScreen(state: AppState) {
     val repo = state.repo
     val skipped = remember { repo.db.intList("triage_skipped").toMutableSet() }
+    val decided = remember { mutableSetOf<Int>() }
     val deck = remember { mutableStateListOf<GameView>().apply { addAll(triagePool(repo.games.value, skipped).take(TRIAGE_ROUND)) } }
     var want by remember { mutableIntStateOf(0) }
     var nope by remember { mutableIntStateOf(0) }
@@ -81,6 +82,7 @@ fun TriageScreen(state: AppState) {
 
     fun decide(choice: String) {
         val g = deck.firstOrNull() ?: return
+        decided += g.appid
         scope.launch {
             val target = when (choice) { "want" -> Offset(1400f, 0f); "nope" -> Offset(-1400f, 0f); else -> Offset(0f, -1800f) }
             state.sfx.play("flip", 0.5f)
@@ -126,8 +128,10 @@ fun TriageScreen(state: AppState) {
                     Text("Round done!", style = MaterialTheme.typography.headlineMedium, color = TextMain)
                     Text("$want to play · $nope not for you · $later for later", color = Muted, textAlign = TextAlign.Center)
                     Text("Your choices make Pick-for-me smarter.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    val more = triagePool(repo.games.value, skipped).isNotEmpty()
-                    if (more) PrimaryButton("Another round") { deck.addAll(triagePool(repo.games.value, skipped).take(TRIAGE_ROUND)) }
+                    // Leave out everything decided this session and everything already in Up next.
+                    val seen = skipped + decided + repo.db.intList("up_next")
+                    val more = triagePool(repo.games.value, seen).isNotEmpty()
+                    if (more) PrimaryButton("Another round") { deck.addAll(triagePool(repo.games.value, seen).take(TRIAGE_ROUND)) }
                     else PrimaryButton("Done") { state.pop() }
                 }
             } else {

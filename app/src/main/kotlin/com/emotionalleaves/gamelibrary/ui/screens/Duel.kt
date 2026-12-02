@@ -76,12 +76,17 @@ fun DuelScreen(state: AppState) {
     val boss = remember { Duel.bossFor(java.time.LocalDate.now()) }
     // Counted the same way the deal is (cards for tools/demos don't play), and re-checked once games load.
     val gamesNow by repo.games.collectAsState()
-    val dealt by rememberIO(Triple(game, mode, gamesNow.isEmpty()), null as Pair<List<Duel.Fighter>, List<Duel.Fighter>>?) {
-        if (mode == null) return@rememberIO null
+    // first = finished dealing; reset on every new deal so a stale "not enough games" never flashes.
+    val dealState by androidx.compose.runtime.produceState(false to (null as Pair<List<Duel.Fighter>, List<Duel.Fighter>>?), game, mode, gamesNow.isEmpty()) {
+        value = false to null
+        value = true to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (mode == null) return@withContext null
         val (mine, lib) = repo.duelFighters()
-        val d = Duel.deal(mine, lib) ?: return@rememberIO null
+        val d = Duel.deal(mine, lib) ?: return@withContext null
         if (mode == "boss") Duel.bossDeck(boss, mine, lib, hand = d.first)?.let { d.first to it } else d
     }
+    }
+    val dealt = dealState.second
     val ownedCount by rememberIO(gamesNow.size, -1) { if (gamesNow.isEmpty()) -1 else repo.duelFighters().first.size }
     val beaten by rememberIO(game to mode, false) { repo.bossBeaten() }
     androidx.activity.compose.BackHandler(enabled = mode != null) { mode = null }
@@ -114,7 +119,7 @@ fun DuelScreen(state: AppState) {
                 PrimaryButton("Open packs", Modifier.fillMaxWidth()) { state.push(com.emotionalleaves.gamelibrary.ui.Screen.Packs) }
             }
             d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(if (ownedCount < 0) "Shuffling…" else "Not enough games to build a rival deck yet. Sync your library and try again.", color = Muted,
+                Text(if (!dealState.first || ownedCount < 0) "Shuffling…" else "Not enough games to build a rival deck yet. Sync your library and try again.", color = Muted,
                     textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
             }
             else -> androidx.compose.runtime.key(d) { DuelTable(state, d.first, d.second, if (mode == "boss") boss else null) { game++ } }

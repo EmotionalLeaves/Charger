@@ -549,7 +549,9 @@ private fun CardStats(g: GameView, card: Repo.OwnedCard?, width: Dp) {
 fun DailyDrawCard(state: AppState) {
     val repo = state.repo
     var pull by remember { mutableStateOf<Pair<Cards.Pull, Boolean>?>(null) }
-    val ready = remember { repo.dailyDrawReady() }
+    val libraryLoaded = repo.games.collectAsState().value.isNotEmpty()
+    val version by repo.version.collectAsState()
+    val ready = remember(version, libraryLoaded) { repo.dailyDrawReady() }
     if (!ready && pull == null) return
     val haptic = LocalHapticFeedback.current
     val p = LocalPalette.current

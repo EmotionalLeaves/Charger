@@ -41,8 +41,8 @@ class BingoWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as GameLibraryApp
         val b = withContext(Dispatchers.IO) {
-            if (app.repo.games.value.isEmpty()) app.repo.loadGames()
-            runCatching { app.repo.progress.bingo(app.repo.gameMap()) }.getOrNull()
+            val gm = app.repo.games.value.ifEmpty { app.repo.loadGames() }.associateBy { it.appid }
+            runCatching { app.repo.progress.bingo(gm) }.getOrNull()
         }
         provideContent { Content(context, b) }
     }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.27.3
+- Sturdier on bad days
+- 🛡️ A Steam download cut off halfway (patchy mobile data) no longer crashes the app; it's treated as offline and retried later.
+- 📱 Opening the app from the widget's Play button, the 🎡 shortcut or a notification works even when the app was fully closed (no more blank Play screen or 'Nothing to spin').
+- 🔄 Rotating the phone no longer throws you back to Today mid-duel or mid-timer. Only one Steam sync runs at a time, so no double 'Nice, you played…' toasts.
+- 🃏 The daily draw shows up reliably after a cold start. Triage's 'Another round' never re-deals games you just sorted. The Bingo widget ticks genre squares correctly.
+
 ## 2.27.2
 - Review scores
 - 👍 Game pages show the Steam review score: how positive it is and across how many reviews.
