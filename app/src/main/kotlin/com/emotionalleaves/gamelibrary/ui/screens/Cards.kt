@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -100,6 +102,18 @@ fun Modifier.holo(on: Boolean, phase: Float, tilt: Float = 0f): Modifier = if (!
     drawRect(Brush.linearGradient(RAINBOW, start = Offset(x, 0f), end = Offset(x + w, size.height)), blendMode = BlendMode.Screen)
 }
 
+/** Epic and Legendary cards get a frame where light runs round the edge. */
+@Composable
+private fun Modifier.livingFrame(c: Color): Modifier {
+    val t = rememberInfiniteTransition(label = "frame")
+    val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "a")
+    return this.drawBehind {
+        rotate(a) {
+            drawCircle(Brush.sweepGradient(listOf(c, Color.White, c, c.copy(alpha = 0.4f), Color(0xFFF472B6), c.copy(alpha = 0.4f), c)), size.maxDimension, center)
+        }
+    }
+}
+
 /** A collectible game card. */
 @Composable
 fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, copies: Int = 0, isNew: Boolean = false, width: Dp = 150.dp, tilt: Offset = Offset.Zero) {
@@ -115,6 +129,7 @@ fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, 
             rotationY = t.x * 10f; rotationX = -t.y * 8f; cameraDistance = 16f * density
         }.width(width).aspectRatio(0.69f).shadow(if (shiny) 22.dp else 10.dp, shape, ambientColor = rc, spotColor = rc).clip(shape)
             .background(Brush.verticalGradient(listOf(rc.copy(alpha = 0.95f), Color(0xFF15112F), rc.copy(alpha = 0.8f))))
+            .then(if (rarity >= Cards.Rarity.EPIC) Modifier.livingFrame(rc) else Modifier)
             .padding(width * 0.035f),
     ) {
         Column(Modifier.fillMaxSize().clip(RoundedCornerShape(width * 0.06f)).background(Color(0xFF110D28))) {
