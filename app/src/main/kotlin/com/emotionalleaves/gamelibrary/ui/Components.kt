@@ -265,12 +265,10 @@ fun Cover(appid: Int, name: String, modifier: Modifier = Modifier, wide: Boolean
 @Composable
 fun Shimmer(modifier: Modifier = Modifier.fillMaxSize()) {
     val p = LocalPalette.current
-    val t = rememberInfiniteTransition(label = "shimmer")
-    val x by t.animateFloat(-1f, 2f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "x")
-    Box(modifier.drawBehind {
-        drawRect(p.cardHi)
-        drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.08f), Color.Transparent),
-            start = Offset(size.width * x, 0f), end = Offset(size.width * (x + 0.6f), size.height)))
+    // A still, soft highlight while the picture loads (one animation per tile, in long grids, added up to real jank).
+    Box(modifier.drawWithCache {
+        val hi = Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.07f), Color.Transparent), start = Offset(0f, 0f), end = Offset(size.width, size.height))
+        onDrawBehind { drawRect(p.cardHi); drawRect(hi) }
     })
 }
 
