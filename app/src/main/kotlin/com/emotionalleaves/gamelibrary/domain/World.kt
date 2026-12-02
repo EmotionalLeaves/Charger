@@ -86,8 +86,8 @@ object World {
     }
 
     /** Fog puffs that cover the unexplored share of the island. */
-    fun fog(island: Island): List<Triple<Float, Float, Float>> {
-        val unexplored = 1f - island.explored
+    fun fog(island: Island, explored: Float = island.explored): List<Triple<Float, Float, Float>> {
+        val unexplored = 1f - explored
         if (unexplored <= 0.02f) return emptyList()
         val rng = Random(island.seed xor 0x5f3759df)
         val count = (6 + island.r / 9f * unexplored).toInt()

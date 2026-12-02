@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.4
+- Watch the fog lift on your world map
+- 🌫️ When you open your world after playing, the fog over those lands melts away in front of you.
+
 ## 2.0.3
 - Card sets: complete a genre, win packs
 - 📚 Sets in the Cards tab: each genre is a set. See which cards you're missing (tap a ? to open that game), and complete a set to get 2 packs.

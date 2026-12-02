@@ -111,6 +111,24 @@ fun WorldScreen(state: AppState) {
         repo.bump()
     }
 
+    // Fog that lifted since your last visit melts away on screen.
+    val seen = remember { repo.db.getJson("world_seen") as? kotlinx.serialization.json.JsonObject }
+    val lift = remember { Animatable(0f) }
+    val lifted = remember(map) { map.islands.filter { isl -> (seen?.get(isl.group) as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()?.let { it < isl.tried } == true } }
+    fun shownExplored(isl: World.Island): Float {
+        val before = (seen?.get(isl.group) as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: return isl.explored
+        if (before >= isl.tried || isl.total == 0) return isl.explored
+        return (before + (isl.tried - before) * lift.value) / isl.total
+    }
+    LaunchedEffect(map) {
+        if (lifted.isNotEmpty()) {
+            kotlinx.coroutines.delay(700)
+            state.toast("The fog lifted over ${lifted.joinToString(", ") { it.group }} ✨")
+            state.sfx.play("chime", 0.4f)
+            lift.animateTo(1f, tween(2600))
+        }
+        repo.db.setJson("world_seen", kotlinx.serialization.json.JsonObject(map.islands.associate { it.group to kotlinx.serialization.json.JsonPrimitive(it.tried) }))
+    }
     val explored = map.islands.count { it.discovered }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(SEA_TOP, SEA_BOTTOM)))) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -177,7 +195,7 @@ fun WorldScreen(state: AppState) {
                                 drawCircle(Gold, 3.2f * d, Offset(x * d, y * d))
                             }
                             // fog of war over the unplayed share
-                            World.fog(isl).forEachIndexed { k, (x, y, r) ->
+                            World.fog(isl, shownExplored(isl)).forEachIndexed { k, (x, y, r) ->
                                 val dx = cos(k + drift * 3f) * 6f * d; val dy = sin(k * 1.7f + drift * 2f) * 4f * d
                                 drawCircle(Brush.radialGradient(listOf(Color(0xE6C7C3E6), Color(0x00C7C3E6)), Offset(x * d + dx, y * d + dy), r * d),
                                     r * d, Offset(x * d + dx, y * d + dy))
