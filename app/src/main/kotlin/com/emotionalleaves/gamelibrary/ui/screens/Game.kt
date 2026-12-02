@@ -174,6 +174,11 @@ fun GameScreen(state: AppState, appid: Int) {
                     if (g.recent > 0) Stat("2 weeks", Logic.fmtHours(g.recent), Modifier.weight(1f)) else Stat("Sessions", "${ex?.sessions ?: 0}", Modifier.weight(1f))
                 }
                 PrimaryButton("Play for ${repo.db.int("session_minutes", DURATION_DEFAULT)} minutes", Modifier.fillMaxWidth(), Icons.Rounded.PlayArrow) { state.push(Screen.Play(null, appid)) }
+                val onGfn = appid in state.gfn; val onBoost = appid in state.boost
+                if (onGfn || onBoost) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (onGfn) SoftButton("☁️ GeForce NOW", Modifier.weight(1f)) { state.openUrl(com.emotionalleaves.gamelibrary.data.CloudParse.gfnPlayUrl(state.gfn[appid] ?: 0)) }
+                    if (onBoost) SoftButton("☁️ Boosteroid", Modifier.weight(1f)) { state.openUrl(com.emotionalleaves.gamelibrary.data.CloudParse.BOOSTEROID_URL) }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton("Open in Steam", Modifier.weight(1f), Icons.Rounded.SportsEsports) { state.launchGame(appid) }
                     SoftButton("Store page", Modifier.weight(1f), Icons.Rounded.Storefront) { state.openUrl(SteamUrls.store(appid)) }

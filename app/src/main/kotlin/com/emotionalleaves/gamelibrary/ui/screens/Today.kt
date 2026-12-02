@@ -112,6 +112,7 @@ private data class TodayData(
     val level: Gamify.Level, val quests: List<QuestState>, val canSwap: Boolean, val next: Triple<Gamify.Badge, Int, Int>?,
     val packs: Int, val running: RunningSession?, val followup: RunningSession?, val insight: String?, val recap: Triple<Int, Int, Int>?,
     val lastNotes: Map<Int, String>, val recentMood: Double?, val nearly: Triple<GameView, Int, Int>? = null,
+    val rec: com.emotionalleaves.gamelibrary.data.Rec? = null,
 )
 
 data class RunningSession(val id: Long, val appid: Int, val startedAt: Long, val minutes: Int)
@@ -146,9 +147,10 @@ fun TodayScreen(state: AppState) {
             repo.db.query("SELECT appid, note FROM sessions WHERE note IS NOT NULL ORDER BY started_at") { it.getInt(0) to it.getString(1) }.toMap(),
             repo.progress.recentMood(),
             repo.nearlyThere(1).firstOrNull(),
+            repo.recs().firstOrNull(),
         )
     }
-    val pick = remember(games, mood, reroll, data?.recentMood) { todaysPick(state, games, mood, reroll, data?.recentMood) }
+    val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost) { todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood) }
     // The home-screen widget shows the same pick.
     LaunchedEffect(pick?.appid) { pick?.let { repo.db.set("today_pick", "${LocalDate.now()}:${it.appid}") } }
     LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("pick:${LocalDate.now()}", it.appid) } } }
@@ -181,6 +183,13 @@ fun TodayScreen(state: AppState) {
                 TextButton({ reroll++; repo.db.set("reroll", reroll) }) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
             }
         }
+        if (state.cloudMode.isNotEmpty()) add {
+            Row(Modifier.clip(RoundedCornerShape(14.dp)).background(p.accent2.copy(alpha = 0.18f)).pressable { state.setCloud("") }.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("☁️ Only games on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}", color = TextMain, style = MaterialTheme.typography.labelLarge)
+                Text("Show all ✕", color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
         add {
             if (pick == null) Glass { Text("Once your library syncs, your pick shows up here.", color = Muted) }
             else HeroCard(state, pick, Logic.pickReason(pick, mood, d?.lastNotes?.get(pick.appid)), mood)
@@ -208,6 +217,17 @@ fun TodayScreen(state: AppState) {
             if (d.packs > 0) add { PackTeaser(state, d.packs) }
             add { QuestsCard(state, d.quests, d.canSwap) }
             d.next?.let { nb -> add { NextTrophy(state, nb) } }
+            d.rec?.let { r -> add {
+                Glass(padding = 0.dp, onClick = { state.push(Screen.Discover) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Cover(r.hit.appid, r.hit.name, Modifier.size(120.dp, 56.dp), wide = true, radius = 0.dp)
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text("🛒 You might like ${r.hit.name}", style = MaterialTheme.typography.titleSmall, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Because you love ${r.because.joinToString(" and ")} · see more", color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            } }
             d.nearly?.let { (g, got, total) -> add {
                 Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

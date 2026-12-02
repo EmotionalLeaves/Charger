@@ -1,0 +1,154 @@
+package com.emotionalleaves.gamelibrary.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.emotionalleaves.gamelibrary.data.CloudParse
+import com.emotionalleaves.gamelibrary.data.Rec
+import com.emotionalleaves.gamelibrary.data.SteamUrls
+import com.emotionalleaves.gamelibrary.ui.AppState
+import com.emotionalleaves.gamelibrary.ui.Chip
+import com.emotionalleaves.gamelibrary.ui.Cover
+import com.emotionalleaves.gamelibrary.ui.Glass
+import com.emotionalleaves.gamelibrary.ui.Gold
+import com.emotionalleaves.gamelibrary.ui.Green
+import com.emotionalleaves.gamelibrary.ui.LocalPalette
+import com.emotionalleaves.gamelibrary.ui.Muted
+import com.emotionalleaves.gamelibrary.ui.PrimaryButton
+import com.emotionalleaves.gamelibrary.ui.SoftButton
+import com.emotionalleaves.gamelibrary.ui.TextMain
+import com.emotionalleaves.gamelibrary.ui.holoFoil
+import com.emotionalleaves.gamelibrary.ui.pressable
+import kotlinx.coroutines.launch
+
+/** Small badges showing which cloud services stream a game. */
+@Composable
+fun CloudBadges(state: AppState, appid: Int, modifier: Modifier = Modifier) {
+    val gfn = appid in state.gfn
+    val boost = appid in state.boost
+    if (!gfn && !boost) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (gfn) Badge("GFN", Color(0xFF76B900))
+        if (boost) Badge("BOOST", Color(0xFF7C3AED))
+    }
+}
+
+@Composable
+private fun Badge(t: String, c: Color) = Text(t, color = Color.White, fontSize = 8.sp, style = MaterialTheme.typography.labelSmall,
+    modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(c).padding(horizontal = 4.dp, vertical = 1.dp))
+
+/** Row of chips to pick the cloud mode. */
+@Composable
+fun CloudModeChips(state: AppState) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CloudParse.MODES.forEach { (k, v) ->
+            Chip(if (k.isEmpty()) "☁️ $v" else v, state.cloudMode == k, if (k == "gfn") Color(0xFF76B900) else if (k == "boost") Color(0xFF7C3AED) else LocalPalette.current.accent) {
+                state.setCloud(k)
+                if (k.isNotEmpty() && state.gfn.isEmpty() && state.boost.isEmpty()) state.scope.launch {
+                    state.toast("Checking which games stream on ${v}…"); state.repo.refreshCloud(force = true); state.reloadCloud()
+                }
+            }
+        }
+    }
+}
+
+/** "Games you might like": store games that match what you actually play. */
+@Composable
+fun DiscoverScreen(state: AppState) {
+    val repo = state.repo
+    val version by repo.version.collectAsState()
+    val recs by rememberIO(version, null as List<Rec>?) { repo.recs() }
+    var loading by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (repo.recs().isEmpty()) { loading = true; runCatching { repo.refreshRecs(force = true) }; loading = false }
+    }
+    val shown = recs?.filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }
+    Column(Modifier.fillMaxSize()) {
+        ScreenBar(state, "Games you might like")
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Picked from the store by what you play most. Not ads, nothing sponsored.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    CloudModeChips(state)
+                }
+            }
+            when {
+                loading || recs == null -> item { Glass { Text("Looking through the Steam store for you…", color = Muted) } }
+                shown.isNullOrEmpty() -> item {
+                    Glass {
+                        Text(if (state.cloudMode.isNotEmpty()) "Nothing here streams on that service yet. Try another." else "No suggestions yet. Play a little and check back, or refresh.", color = Muted)
+                        SoftButton("Refresh") { state.scope.launch { loading = true; runCatching { repo.refreshRecs(force = true) }; loading = false } }
+                    }
+                }
+                else -> {
+                    items(shown, key = { it.hit.appid }) { r -> RecCard(state, r, Modifier.animateItem()) }
+                    item {
+                        SoftButton("Find fresh suggestions", Modifier.fillMaxWidth()) {
+                            state.scope.launch { loading = true; val n = runCatching { repo.refreshRecs(force = true) }.getOrDefault(0); loading = false; state.toast("$n suggestions.") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecCard(state: AppState, r: Rec, modifier: Modifier) {
+    val p = LocalPalette.current
+    Glass(modifier, padding = 0.dp) {
+        Box(Modifier.fillMaxWidth().aspectRatio(460f / 215f).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).holoFoil(false)
+            .pressable { state.openUrl(SteamUrls.store(r.hit.appid)) }) {
+            Cover(r.hit.appid, r.hit.name, Modifier.fillMaxSize(), wide = true, radius = 0.dp)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xCC0D0A22)))))
+            if (r.hit.discount > 0) Text("-${r.hit.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(8.dp)).background(Green).padding(horizontal = 8.dp, vertical = 2.dp))
+            CloudBadges(state, r.hit.appid, Modifier.align(Alignment.TopStart).padding(10.dp))
+        }
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(r.hit.name, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(r.hit.priceText.ifEmpty { "—" }, color = if (r.hit.discount > 0) Green else Gold, style = MaterialTheme.typography.titleMedium)
+            }
+            Text("Because you love ${r.because.joinToString(" and ")}", color = p.accent2, style = MaterialTheme.typography.bodySmall)
+            Text("👍 ${r.hit.reviewPct}% of ${"%,d".format(r.hit.reviews)} reviews" + if (r.hit.released.isNotEmpty()) " · ${r.hit.released}" else "",
+                color = Muted, style = MaterialTheme.typography.labelSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PrimaryButton("Store page", Modifier.weight(1f)) { state.openUrl(SteamUrls.store(r.hit.appid)) }
+                SoftButton("Not for me", Modifier.weight(1f)) { repo(state).hideRec(r.hit.appid); state.toast("Hidden. You won't see it here again.") }
+            }
+        }
+    }
+}
+
+private fun repo(state: AppState) = state.repo

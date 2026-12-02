@@ -181,7 +181,7 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
 
 @Composable
 private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) {
-    val games = state.repo.games.value
+    val games = state.cloudFilter(state.repo.games.value)
     var wMood by remember { mutableStateOf(mood) }
     val slices = remember(wMood) { (Logic.moodFilter(games, wMood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games.filter(Logic::eligible) }.shuffled().take(8) }
     val rot = remember { Animatable(0f) }

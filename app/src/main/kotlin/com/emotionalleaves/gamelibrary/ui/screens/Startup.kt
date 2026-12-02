@@ -72,7 +72,12 @@ suspend fun syncNow(state: AppState, force: Boolean = false) {
     } else if (res.error?.kind == "auth") state.repo.bump()
     // Sorting and details run quietly after the library is on screen.
     com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(state.context)
-    state.scope.launch { repo.tagsPass(); repo.achievementsPass(); repo.detailsPass(); refreshStore(state) }
+    state.scope.launch {
+        repo.tagsPass()
+        runCatching { repo.refreshCloud(); state.reloadCloud() }
+        runCatching { repo.refreshRecs() }
+        repo.achievementsPass(); repo.detailsPass(); refreshStore(state)
+    }
 }
 
 suspend fun checkUpdates(state: AppState, app: GameLibraryApp) {

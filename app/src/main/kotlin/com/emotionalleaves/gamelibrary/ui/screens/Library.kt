@@ -101,6 +101,7 @@ fun CoverTile(state: AppState, g: GameView, width: Dp = 112.dp, modifier: Modifi
         Box {
             Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).holoFoil(false), radius = 14.dp)
             STATUS_DOT[g.status]?.let { c -> Box(Modifier.padding(6.dp).align(Alignment.TopEnd)) { Dot(c, 10.dp) } }
+            CloudBadges(state, g.appid, Modifier.align(Alignment.BottomStart).padding(5.dp))
             if (g.playtime == 0) Text("NEW", color = Color(0xFF1A1033), fontSize = 9.sp, style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF34D399)).padding(horizontal = 5.dp, vertical = 1.dp))
         }
@@ -122,7 +123,9 @@ fun SearchField(query: String, placeholder: String, onChange: (String) -> Unit) 
 
 @Composable
 fun LibraryScreen(state: AppState) {
-    val games by state.repo.games.collectAsState()
+    val allGames by state.repo.games.collectAsState()
+    // Cloud mode shows only games that stream on the chosen service.
+    val games = remember(allGames, state.cloudMode, state.gfn, state.boost) { state.cloudFilter(allGames) }
     var query by rememberSaveable { mutableStateOf("") }
     var view by rememberSaveable { mutableStateOf(state.repo.db.str("library_view", "shelf").ifEmpty { "shelf" }) }
     Column(Modifier.fillMaxSize()) {
@@ -130,8 +133,14 @@ fun LibraryScreen(state: AppState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Library", style = MaterialTheme.typography.headlineLarge, color = TextMain)
-                    Text("${games.size} games · ${games.count { it.playtime > 0 }} played", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(if (state.cloudMode.isEmpty()) "${games.size} games · ${games.count { it.playtime > 0 }} played"
+                        else "${games.size} of ${allGames.size} stream on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}",
+                        color = if (state.cloudMode.isEmpty()) Muted else LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall)
                 }
+                Box(Modifier.size(48.dp).clip(CircleShape).background(LocalPalette.current.cardHi).pressable { state.push(Screen.Discover) }, contentAlignment = Alignment.Center) {
+                    Text("🛒", fontSize = 22.sp)
+                }
+                Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(48.dp).clip(CircleShape).background(LocalPalette.current.cardHi).pressable { state.push(Screen.World) }, contentAlignment = Alignment.Center) {
                     Text("🗺️", fontSize = 22.sp)
                 }
@@ -145,10 +154,12 @@ fun LibraryScreen(state: AppState) {
                     Chip(v, view == k) { view = k; state.repo.db.set("library_view", k) }
                 }
             }
+            CloudModeChips(state)
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             when {
                 query.isNotBlank() -> GameGrid(state, Logic.search(games, query, 120), "Nothing called \"$query\". Try fewer letters.")
+                games.isEmpty() && state.cloudMode.isNotEmpty() -> Text("None of your games are on that service's list yet (lists refresh weekly).", color = Muted, modifier = Modifier.padding(20.dp))
                 games.isEmpty() -> Text("Your games will show up here after the first sync.", color = Muted, modifier = Modifier.padding(20.dp))
                 view == "map" -> MapView(state, games)
                 view == "all" -> GameGrid(state, games.sortedBy { it.name.lowercase() }, "")

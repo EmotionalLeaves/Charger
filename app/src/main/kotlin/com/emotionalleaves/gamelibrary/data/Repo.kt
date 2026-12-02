@@ -299,6 +299,88 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             .take(limit)
     }
 
+    // ------------------------------------------------------------------ cloud gaming (GeForce NOW, Boosteroid)
+    fun gfnIds(): Map<Int, Long> = (db.getJson("cloud_gfn") as? JsonObject)?.mapNotNull { (k, v) ->
+        k.toIntOrNull()?.let { it to ((v as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L) } }?.toMap() ?: emptyMap()
+    fun boosteroidIds(): Set<Int> = db.intList("cloud_boost").toSet()
+
+    /** Weekly refresh of which games stream on each service. Keeps the old lists if a service can't be reached. */
+    suspend fun refreshCloud(force: Boolean = false) = withContext(Dispatchers.IO) {
+        if (!force && ProgressStore.now() - db.lng("cloud_at") < 7 * 86400 && db.getJson("cloud_gfn") != null) return@withContext
+        runCatching {
+            val gfn = CloudParse.geforceNow(steam.publicText(CloudParse.GFN_LIST, store = false))
+            if (gfn.size > 100) db.setJson("cloud_gfn", JsonObject(gfn.map { (k, v) -> k.toString() to JsonPrimitive(v) }.toMap()))
+        }
+        runCatching {
+            val all = LinkedHashSet<Int>()
+            var start = 0; var total = Int.MAX_VALUE
+            while (start < total && start < 3000) {
+                val (ids, t) = CloudParse.curator(steam.publicText("https://store.steampowered.com/curator/${CloudParse.BOOSTEROID_CURATOR}/ajaxgetfilteredrecommendations/?query=&start=$start&count=100"))
+                if (ids.isEmpty()) break
+                all += ids; total = t; start += 100
+            }
+            if (all.size > 100) db.setInts("cloud_boost", all.toList())
+        }
+        db.set("cloud_at", ProgressStore.now())
+        bump()
+    }
+
+    /** Whether a game streams on the chosen service ("" = no filter, "any" = either). */
+    fun cloudOk(appid: Int, mode: String, gfn: Map<Int, Long> = gfnIds(), boost: Set<Int> = boosteroidIds()): Boolean = when (mode) {
+        "gfn" -> appid in gfn
+        "boost" -> appid in boost
+        "any" -> appid in gfn || appid in boost
+        else -> true
+    }
+
+    // ------------------------------------------------------------------ games you might like
+    /** Cached recommendations (refreshed weekly or on demand). */
+    fun recs(): List<Rec> = runCatching {
+        (db.getJson("recs") as? JsonArray)?.map { e ->
+            val o = e as JsonObject
+            fun s(k: String) = o[k]?.jsonPrimitive?.content ?: ""
+            fun i(k: String) = s(k).toIntOrNull() ?: 0
+            Rec(StoreHit(i("appid"), s("name"), s("tags").split(',').mapNotNull { it.toIntOrNull() }, i("pct"), i("reviews"), i("cents"), i("discount"), s("price"), s("released")),
+                s("score").toDoubleOrNull() ?: 0.0, s("because").split('|').filter { it.isNotBlank() })
+        } ?: emptyList()
+    }.getOrDefault(emptyList())
+
+    fun hideRec(appid: Int) { db.setInts("recs_hidden", (db.intList("recs_hidden") + appid).distinct()); db.setJson("recs", JsonArray(recsJson(recs().filter { it.hit.appid != appid }))); bump() }
+
+    private fun recsJson(list: List<Rec>) = list.map { r ->
+        JsonObject(mapOf("appid" to JsonPrimitive(r.hit.appid), "name" to JsonPrimitive(r.hit.name), "tags" to JsonPrimitive(r.hit.tagIds.joinToString(",")),
+            "pct" to JsonPrimitive(r.hit.reviewPct), "reviews" to JsonPrimitive(r.hit.reviews), "cents" to JsonPrimitive(r.hit.priceCents),
+            "discount" to JsonPrimitive(r.hit.discount), "price" to JsonPrimitive(r.hit.priceText), "released" to JsonPrimitive(r.hit.released),
+            "score" to JsonPrimitive(r.score), "because" to JsonPrimitive(r.because.joinToString("|"))))
+    }
+
+    /** Builds "games you might like" from your top tags via Steam store search. Returns how many it found. */
+    suspend fun refreshRecs(force: Boolean = false): Int = withContext(Dispatchers.IO) {
+        if (!force && ProgressStore.now() - db.lng("recs_at") < 5 * 86400 && recs().isNotEmpty()) return@withContext recs().size
+        val names = runCatching { steam.tagNames() }.getOrDefault(emptyMap())
+        if (names.isEmpty()) return@withContext recs().size
+        val byName = names.entries.associate { it.value to it.key }
+        val owned = db.query("SELECT g.appid, t.tags, g.playtime_forever, u.feel, u.status FROM games g LEFT JOIN store_tags t ON t.appid=g.appid LEFT JOIN user_game u ON u.appid=g.appid") {
+            Triple(it.getInt(0), Taste.Owned(jlist(it.getStringOrNull(1)), it.getInt(2), if (it.isNull(3)) null else it.getInt(3), it.getStringOrNull(4)), Unit)
+        }
+        val w = Taste.weights(owned.map { it.second })
+        val top = Taste.topTags(w, 5)
+        val hits = ArrayList<StoreHit>()
+        for (t in top) {
+            val id = byName[t] ?: continue
+            runCatching { hits += RecsParse.searchJson(steam.publicText("https://store.steampowered.com/search/results/?query&start=0&count=60&tags=$id&category1=998&infinite=1&cc=us&l=english")) }
+        }
+        // Pairs of your top tags find games that fit you on more than one axis.
+        for ((a, b) in top.zipWithNext().take(2)) {
+            val ia = byName[a] ?: continue; val ib = byName[b] ?: continue
+            runCatching { hits += RecsParse.searchJson(steam.publicText("https://store.steampowered.com/search/results/?query&start=0&count=60&tags=$ia,$ib&category1=998&infinite=1&cc=us&l=english")) }
+        }
+        val ranked = Taste.rank(hits, w, names, owned.map { it.first }.toSet() + ownedApps(), db.intList("recs_hidden").toSet())
+        if (ranked.isNotEmpty()) { db.setJson("recs", JsonArray(recsJson(ranked))); db.set("recs_at", ProgressStore.now()) }
+        bump()
+        ranked.size
+    }
+
     // ------------------------------------------------------------------ cards
     data class OwnedCard(val appid: Int, val copies: Int, val foil: Boolean, val firstAt: Long)
 

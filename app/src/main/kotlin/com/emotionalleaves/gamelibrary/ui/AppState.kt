@@ -31,6 +31,7 @@ sealed interface Screen {
     data object StoreLogin : Screen
     data object Wrapped : Screen
     data object Triage : Screen
+    data object Discover : Screen
 }
 
 /** Something to celebrate, shown one after another. */
@@ -63,6 +64,14 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     val sfx = Sfx(context).also { it.enabled = repo.db.bool("sound", true) }
     var ignoredInvites by mutableStateOf(0)
     var lastPick: Set<Int> = emptySet()
+    /** Cloud mode: "" (all games), "gfn", "boost" or "any". Filters the library, the wheel and today's pick. */
+    var cloudMode by mutableStateOf(repo.db.str("cloud_mode"))
+    var gfn by mutableStateOf(repo.gfnIds())
+    var boost by mutableStateOf(repo.boosteroidIds())
+    fun cloudOk(appid: Int) = repo.cloudOk(appid, cloudMode, gfn, boost)
+    fun cloudFilter(games: List<com.emotionalleaves.gamelibrary.domain.GameView>) = if (cloudMode.isEmpty()) games else games.filter { cloudOk(it.appid) }
+    fun setCloud(mode: String) { cloudMode = mode; repo.db.set("cloud_mode", mode); repo.bump() }
+    fun reloadCloud() { gfn = repo.gfnIds(); boost = repo.boosteroidIds() }
     var themeName by mutableStateOf(repo.db.str("theme", "Nebula").ifEmpty { "Nebula" })
 
     val palette get() = THEMES.firstOrNull { it.name == themeName } ?: THEMES[0]

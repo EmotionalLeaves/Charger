@@ -137,6 +137,17 @@ class ScreenTour {
                 appid, now, 1, "game", 0, "A game you own.", "[]", "[]", "[]", if (appid == 413150) "[1001,1002]" else "[]")
         }
         db.exec("INSERT INTO dlc_names(appid,parent,name) VALUES(1001,413150,'Stardew Valley Soundtrack')")
+        // Cloud lists and suggestions are seeded so the tour never waits on the network.
+        db.setJson("cloud_gfn", kotlinx.serialization.json.JsonObject(listOf(1091500, 292030, 1245620, 1145360).associate { it.toString() to JsonPrimitive(100000000L + it) }))
+        db.setInts("cloud_boost", listOf(1091500, 1245620, 105600)); db.set("cloud_at", now)
+        db.setJson("recs", JsonArray(listOf(
+            kotlinx.serialization.json.JsonObject(mapOf("appid" to JsonPrimitive(2379780), "name" to JsonPrimitive("Balatro"), "tags" to JsonPrimitive(""), "pct" to JsonPrimitive(97),
+                "reviews" to JsonPrimitive(120000), "cents" to JsonPrimitive(1499), "discount" to JsonPrimitive(20), "price" to JsonPrimitive("$11.99"), "released" to JsonPrimitive("Feb 20, 2024"),
+                "score" to JsonPrimitive(2.4), "because" to JsonPrimitive("Roguelike|Card Game"))),
+            kotlinx.serialization.json.JsonObject(mapOf("appid" to JsonPrimitive(1942280), "name" to JsonPrimitive("Brotato"), "tags" to JsonPrimitive(""), "pct" to JsonPrimitive(96),
+                "reviews" to JsonPrimitive(80000), "cents" to JsonPrimitive(499), "discount" to JsonPrimitive(0), "price" to JsonPrimitive("$4.99"), "released" to JsonPrimitive("Jun 23, 2023"),
+                "score" to JsonPrimitive(2.1), "because" to JsonPrimitive("Bullet Heaven|Roguelite"))))))
+        db.set("recs_at", now)
         db.updateUserGame(1145360, status = "Playing")
         db.updateUserGame(292030, status = "Finished")
         db.setInts("up_next", listOf(367520))
@@ -183,6 +194,11 @@ class ScreenTour {
             runCatching { rule.onAllNodes(hasText("🗺️"))[0].performClick() }
             settle(); shot("12_world")
             back()
+            runCatching { rule.onAllNodes(hasText("🛒"))[0].performClick() }
+            settle(); shot("14_discover")
+            back()
+            runCatching { rule.onAllNodes(hasText("GeForce NOW"))[0].performClick() }
+            settle(); shot("15_library_gfn")
             runCatching { rule.onAllNodes(hasText("🎲"))[0].performClick() }
             settle(); shot("13_wheel")
         }

@@ -234,6 +234,14 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
         return apps
     }
 
+    /** Plain GET of a public page/JSON (no key, no cookies), store-rate-limited. */
+    fun publicText(url: String, store: Boolean = true): String {
+        if (store) storeWait()
+        val req = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Linux; Android 14) GameLibrary/2").build()
+        return try { http.newCall(req).execute().use { if (it.code >= 400) throw SteamError("Answered ${it.code}"); it.body?.string() ?: "" } }
+        catch (e: IOException) { throw SteamError("Couldn't reach the store", "offline") }
+    }
+
     fun tagNames(): Map<Int, String> = SteamParse.tagList(get("https://$API_HOST/IStoreService/GetTagList/v1/", mapOf("language" to "english"), false))
 
     fun storeItems(appids: List<Int>, names: Map<Int, String>): Map<Int, StoreItem> {
