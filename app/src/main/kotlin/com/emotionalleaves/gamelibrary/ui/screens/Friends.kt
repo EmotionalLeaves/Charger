@@ -91,3 +91,16 @@ fun FriendsNowCard(state: AppState, playing: List<Friend>) {
         }
     }
 }
+
+/** "Ari has played 120 h. Bo and 3 more own it too." */
+fun friendOwnersLine(owners: List<com.emotionalleaves.gamelibrary.data.Repo.FriendOwner>): String {
+    if (owners.isEmpty()) return ""
+    val top = owners.first()
+    val rest = owners.drop(1)
+    val first = if (top.minutes >= 120) "${top.name} has played ${top.minutes / 60} h" else "${top.name} has it"
+    return when (rest.size) {
+        0 -> "$first."
+        1 -> "$first, and ${rest[0].name} too."
+        else -> "$first. ${rest[0].name} and ${rest.size - 1} more friend${if (rest.size > 2) "s" else ""} own it too."
+    }
+}

@@ -80,7 +80,7 @@ suspend fun syncNow(state: AppState, force: Boolean = false) {
         repo.tagsPass()
         runCatching { repo.refreshCloud(); state.reloadCloud() }
         runCatching { repo.refreshRecs() }
-        repo.achievementsPass(); repo.detailsPass(); refreshStore(state)
+        repo.achievementsPass(); runCatching { repo.friendsLibraryPass() }; repo.detailsPass(); refreshStore(state)
         runCatching { repo.refreshWishlist() }
     }
 }

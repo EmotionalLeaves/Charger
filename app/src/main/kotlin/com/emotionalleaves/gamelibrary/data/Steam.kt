@@ -270,6 +270,11 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
     }
 
     fun summary(steamid: String) = SteamParse.playerSummary(api("ISteamUser/GetPlayerSummaries/v2/", "steamids" to steamid))
+    /** A friend's games (ids and minutes only). Private libraries come back empty. */
+    fun friendOwned(steamid: String): List<Pair<Int, Int>> =
+        api("IPlayerService/GetOwnedGames/v1/", "steamid" to steamid, "include_played_free_games" to "1", "format" to "json")
+            .let { SteamParse.owned(it) }.map { it.appid to it.playtimeForever }
+
     fun ownedRaw(steamid: String) = api("IPlayerService/GetOwnedGames/v1/", "steamid" to steamid, "include_appinfo" to "1",
         "include_played_free_games" to "1", "format" to "json")
 

@@ -184,6 +184,12 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
             """,
             // 6: world map fog of war (regions explored)
             "CREATE TABLE IF NOT EXISTS world (region TEXT PRIMARY KEY, revealed_at INTEGER NOT NULL)",
+            // 7: which games your Steam friends own (refreshed daily; never backed up, it's re-fetchable)
+            """
+            CREATE TABLE IF NOT EXISTS friends (steamid TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT NOT NULL, synced_at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS friend_games (steamid TEXT NOT NULL, appid INTEGER NOT NULL, minutes INTEGER NOT NULL, PRIMARY KEY(steamid, appid));
+            CREATE INDEX IF NOT EXISTS friend_games_app ON friend_games(appid)
+            """,
         )
 
         /**

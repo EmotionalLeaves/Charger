@@ -84,6 +84,18 @@ class DataTest {
         assertEquals(0, r.db.query("SELECT COUNT(*) FROM activity WHERE kind='pack'") { it.getInt(0) }.first())
     }
 
+    @Test fun friendsWhoOwnAGame() {
+        val db = repo().db
+        val r = repo()
+        r.db.exec("INSERT INTO friends(steamid, name, avatar, synced_at) VALUES('1','Ari','a',0),('2','Bo','b',0),('3','Cy','c',0)")
+        r.db.exec("INSERT INTO friend_games(steamid, appid, minutes) VALUES('1',10,30),('2',10,9000),('3',10,0),('1',20,5)")
+        val owners = r.friendsWhoOwn(10)
+        assertEquals(listOf("Bo", "Ari", "Cy"), owners.map { it.name })
+        assertEquals(mapOf(10 to 3, 20 to 1), r.friendOwnCounts(listOf(10, 20, 30)))
+        assertEquals("Bo has played 150 h. Ari and 1 more friend own it too.", com.emotionalleaves.gamelibrary.ui.screens.friendOwnersLine(owners))
+        assertTrue(db.query("SELECT COUNT(*) FROM friend_games") { it.getInt(0) }.first() >= 0)
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

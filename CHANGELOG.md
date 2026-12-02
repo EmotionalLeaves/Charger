@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.13.0
+- What your friends play
+- 👥 Game pages show which Steam friends own the game, and how long the biggest fan has played it.
+- 🛒 Discover has a new row, Popular with your friends: games at least two friends own that you don't, with prices and sales.
+- Suggestions also say when friends have the game, and there's a new 👥 Friends have it sort.
+- Friends' libraries are checked once a day, quietly, and only when their profiles are public. Turn it all off in Settings → Friends playing now.
+
 ## 2.12.0
 - Friends playing now
 - 👥 Today now shows which Steam friends are in a game right now. A ✓ means you own it too, so tap to open the game and join them; otherwise it opens the Steam store page.

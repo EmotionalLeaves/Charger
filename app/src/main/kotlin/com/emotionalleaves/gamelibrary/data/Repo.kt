@@ -19,6 +19,9 @@ import java.time.LocalDate
 import kotlin.random.Random
 
 /** Everything the screens need, in one place. All database and network work happens off the main thread. */
+/** Friends whose libraries are checked each day; one quick API call each. */
+const val MAX_FRIEND_LIBRARIES = 80
+
 class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))) {
     val progress = ProgressStore(db)
 
@@ -393,6 +396,62 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             ?.sortedWith(compareByDescending<com.emotionalleaves.gamelibrary.data.Friend> { it.playing }.thenByDescending { it.online }.thenBy { it.name.lowercase() })
         friendsCache = now to list
         list
+    }
+
+    /** Once a day: which games each friend owns, so game pages and suggestions can say "3 friends have this". */
+    suspend fun friendsLibraryPass(force: Boolean = false) = withContext(Dispatchers.IO) {
+        if (!hasAccount || !db.bool("show_friends", true)) return@withContext
+        if (!force && ProgressStore.now() - db.lng("friends_lib_at") < 86400) return@withContext
+        val list = friends(force = true) ?: return@withContext
+        val now = ProgressStore.now()
+        for (f in list.take(MAX_FRIEND_LIBRARIES)) {
+            val games = try { steam.friendOwned(f.steamid) } catch (e: SteamError) { if (e.kind == "offline") return@withContext; continue }
+            db.tx {
+                db.exec("INSERT OR REPLACE INTO friends(steamid, name, avatar, synced_at) VALUES(?,?,?,?)", f.steamid, f.name, f.avatar, now)
+                db.exec("DELETE FROM friend_games WHERE steamid=?", f.steamid)
+                games.forEach { (a, m) -> db.exec("INSERT OR REPLACE INTO friend_games(steamid, appid, minutes) VALUES(?,?,?)", f.steamid, a, m) }
+            }
+            kotlinx.coroutines.delay(400)
+        }
+        // Forget people who aren't friends any more.
+        val keep = list.map { it.steamid }.toSet()
+        db.query("SELECT steamid FROM friends") { it.getString(0) }.filter { it !in keep }.forEach {
+            db.exec("DELETE FROM friend_games WHERE steamid=?", it); db.exec("DELETE FROM friends WHERE steamid=?", it)
+        }
+        db.set("friends_lib_at", now)
+        bump()
+    }
+
+    data class FriendOwner(val name: String, val avatar: String, val minutes: Int)
+
+    /** Friends who own this game, most-played first. */
+    fun friendsWhoOwn(appid: Int): List<FriendOwner> =
+        db.query("SELECT f.name, f.avatar, g.minutes FROM friend_games g JOIN friends f ON f.steamid=g.steamid WHERE g.appid=? ORDER BY g.minutes DESC", appid) {
+            FriendOwner(it.getString(0), it.getString(1), it.getInt(2))
+        }
+
+    /** How many friends own each game (for store suggestions). */
+    fun friendOwnCounts(appids: Collection<Int>): Map<Int, Int> {
+        if (appids.isEmpty()) return emptyMap()
+        return db.query("SELECT appid, COUNT(*) FROM friend_games WHERE appid IN (${appids.joinToString(",")}) GROUP BY appid") { it.getInt(0) to it.getInt(1) }.toMap()
+    }
+
+    @Volatile private var friendFavCache: Pair<Long, List<Pair<StoreHit, Int>>>? = null
+
+    /** Games at least two friends own that you don't, most-shared first, with store prices. Cached for the day's friends pass. */
+    suspend fun friendFavorites(): List<Pair<StoreHit, Int>> = withContext(Dispatchers.IO) {
+        val stamp = db.lng("friends_lib_at")
+        friendFavCache?.let { (at, l) -> if (at == stamp) return@withContext l }
+        val mine = _games.value.map { it.appid }.toSet() + ownedApps() + db.intList("recs_hidden")
+        val counts = db.query("SELECT appid, COUNT(*) c, SUM(minutes) m FROM friend_games GROUP BY appid HAVING c >= 2 ORDER BY c DESC, m DESC LIMIT 120") {
+            it.getInt(0) to it.getInt(1)
+        }.filter { it.first !in mine }.take(40)
+        if (counts.isEmpty()) return@withContext emptyList()
+        // Only real, buyable games (prices also filter out tools, servers and delisted apps).
+        val hits = counts.map { it.first }.chunked(50).flatMap { runCatching { steam.storePrices(it) }.getOrDefault(emptyList()) }.associateBy { it.appid }
+        val out = counts.mapNotNull { (a, c) -> hits[a]?.takeIf { it.name.isNotBlank() && it.reviews >= 50 }?.let { it to c } }.take(20)
+        friendFavCache = stamp to out
+        out
     }
 
     fun hideRec(appid: Int) { db.setInts("recs_hidden", (db.intList("recs_hidden") + appid).distinct()); db.setJson("recs", JsonArray(recsJson(recs().filter { it.hit.appid != appid }))); bump() }

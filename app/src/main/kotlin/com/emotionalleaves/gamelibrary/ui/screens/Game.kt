@@ -255,6 +255,7 @@ fun GameScreen(state: AppState, appid: Int) {
             }
         }
         ex?.dlc?.takeIf { it.isNotEmpty() }?.let { dlc -> item { DlcSection(state, dlc, Modifier.padding(horizontal = 16.dp)) } }
+        item { FriendsWhoOwn(state, appid) }
         item { SimilarOnStore(state, appid) }
     }
     if (picker) GroupPicker(g, { picker = false }) { choice ->
@@ -397,6 +398,26 @@ private fun AchRow(a: com.emotionalleaves.gamelibrary.data.Achievement) {
             if (a.desc.isNotEmpty()) Text(a.desc, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (a.pct >= 0f) Text(if (a.pct < 5f) "💎 ${"%.1f".format(a.pct)}%" else "${a.pct.toInt()}%", color = if (a.pct < 5f) Gold else Muted, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun FriendsWhoOwn(state: AppState, appid: Int) {
+    val owners by rememberIO(appid, emptyList<com.emotionalleaves.gamelibrary.data.Repo.FriendOwner>()) { state.repo.friendsWhoOwn(appid) }
+    if (owners.isEmpty()) return
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("👥 Friends who have it")
+        Text(friendOwnersLine(owners), color = Muted, style = MaterialTheme.typography.bodySmall)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(owners.take(20)) { o ->
+                Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    coil3.compose.AsyncImage(o.avatar, o.name, Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Text(o.name, color = TextMain, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (o.minutes >= 60) "${o.minutes / 60} h" else if (o.minutes > 0) "${o.minutes} min" else "unplayed", color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
     }
 }
 

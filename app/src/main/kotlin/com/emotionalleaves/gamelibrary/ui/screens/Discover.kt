@@ -98,10 +98,15 @@ fun DiscoverScreen(state: AppState) {
         if (withContext(Dispatchers.IO) { repo.recs() }.isEmpty()) { loading = true; runCatching { repo.refreshRecs(force = true) }; loading = false }
     }
     var sort by remember { mutableStateOf("match") }
+    val friendFavs by androidx.compose.runtime.produceState(emptyList<Pair<com.emotionalleaves.gamelibrary.data.StoreHit, Int>>(), version) {
+        value = runCatching { repo.friendFavorites() }.getOrDefault(emptyList())
+    }
+    val friendCounts by rememberIO(recs, emptyMap<Int, Int>()) { recs?.let { l -> repo.friendOwnCounts(l.map { it.hit.appid }) } ?: emptyMap() }
     val shown = recs?.filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }?.let { l ->
         when (sort) {
             "sale" -> l.filter { it.hit.discount > 0 }.sortedByDescending { it.hit.discount }
             "cheap" -> l.filter { it.hit.priceCents in 1..1000 || it.hit.priceText.contains("Free", true) }.sortedBy { it.hit.priceCents }
+            "friends" -> l.filter { (friendCounts[it.hit.appid] ?: 0) > 0 }.sortedByDescending { friendCounts[it.hit.appid] ?: 0 }
             else -> l
         }
     }
@@ -112,12 +117,16 @@ fun DiscoverScreen(state: AppState) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Picked from the store by what you play most. Not ads, nothing sponsored.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     CloudModeChips(state)
+                    if (friendFavs.isNotEmpty()) StoreRow(state, "👥 Popular with your friends", friendFavs.map { it.first }) { h ->
+                        friendFavs.firstOrNull { it.first.appid == h.appid }?.second?.let { "$it friends" } ?: ""
+                    }
                     if (wish.isNotEmpty()) WishlistRow(state, wish)
                     else if (!repo.storeConnected) Glass(padding = 12.dp, onClick = { state.go(4) }) {
                         Text("💜 Connect the Steam store in Settings to see your wishlist here, with sales first.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("match" to "✨ Best match", "sale" to "🏷️ On sale", "cheap" to "💸 Under $10").forEach { (k, v) -> Chip(v, sort == k) { sort = k } }
+                        (listOf("match" to "✨ Best match", "sale" to "🏷️ On sale", "cheap" to "💸 Under $10") +
+                            (if (friendCounts.isNotEmpty()) listOf("friends" to "👥 Friends have it") else emptyList())).forEach { (k, v) -> Chip(v, sort == k) { sort = k } }
                     }
                 }
             }
@@ -166,6 +175,8 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier) {
                 Text(r.hit.priceText.ifEmpty { "—" }, color = if (r.hit.discount > 0) Green else Gold, style = MaterialTheme.typography.titleMedium)
             }
             Text("Because you love ${r.because.joinToString(" and ")}", color = p.accent2, style = MaterialTheme.typography.bodySmall)
+            val owners by rememberIO(r.hit.appid, emptyList<com.emotionalleaves.gamelibrary.data.Repo.FriendOwner>()) { state.repo.friendsWhoOwn(r.hit.appid) }
+            if (owners.isNotEmpty()) Text("👥 " + friendOwnersLine(owners), color = TextMain, style = MaterialTheme.typography.bodySmall)
             Text("👍 ${r.hit.reviewPct}% of ${"%,d".format(r.hit.reviews)} reviews" + if (r.hit.released.isNotEmpty()) " · ${r.hit.released}" else "",
                 color = Muted, style = MaterialTheme.typography.labelSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -177,6 +188,28 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier) {
 }
 
 private fun repo(state: AppState) = state.repo
+
+@Composable
+private fun StoreRow(state: AppState, title: String, hits: List<com.emotionalleaves.gamelibrary.data.StoreHit>, extra: (com.emotionalleaves.gamelibrary.data.StoreHit) -> String) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            hits.forEach { h ->
+                Column(Modifier.width(150.dp).pressable { state.openUrl(SteamUrls.store(h.appid)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box {
+                        Cover(h.appid, h.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true, radius = 10.dp)
+                        if (h.discount > 0) Text("-${h.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).clip(RoundedCornerShape(6.dp)).background(Green).padding(horizontal = 6.dp, vertical = 1.dp))
+                        CloudBadges(state, h.appid, Modifier.align(Alignment.BottomStart).padding(4.dp))
+                    }
+                    Text(h.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOf(h.priceText.ifEmpty { "—" }, extra(h)).filter { it.isNotEmpty() }.joinToString(" · "),
+                        color = if (h.discount > 0) Green else Muted, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibrary.data.StoreHit>) {
