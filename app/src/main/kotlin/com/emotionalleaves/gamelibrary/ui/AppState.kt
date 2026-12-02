@@ -45,6 +45,7 @@ sealed interface Screen {
     data object Week : Screen
     data object StarCatch : Screen
     data object Room : Screen
+    data object TrophyRoom : Screen
     data object Journey : Screen
     data object Plan : Screen
 }

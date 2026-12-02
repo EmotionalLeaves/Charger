@@ -250,6 +250,19 @@ class ScreenTour {
                 runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performScrollToNode(hasText("Season star")); shot("06k_journey_finale") }
                 back()
             }
+            runCatching {
+                // A season star and a Showdown champion, so every wing of the Trophy room has something in it.
+                val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+                app.repo.db.setStrs("journey_stamps", listOf("2026-11")); app.repo.progress.log("showdown", 1145360); app.repo.bump()
+                tap("Trophy room"); shot("06p_trophy_room")
+                runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) } }
+                shot("06q_trophy_room_2")
+                rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("The Witcher 3: Wild Hunt exhibit"))
+                rule.onAllNodes(hasContentDescription("The Witcher 3: Wild Hunt exhibit") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                shot("06r_trophy_spotlight")
+                runCatching { tap("Close", last = true) }
+                back()
+            }
             runCatching { tap("Play plan"); shot("06l_plan"); tap("Plan my week for me"); shot("06m_plan_filled"); back()
                 runCatching { tap("Today", last = true); shot("06n_today_planned")
                     rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Winter Journey", substring = true))
