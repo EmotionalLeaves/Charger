@@ -114,6 +114,7 @@ fun CelebrationHost(state: AppState) {
                     Text(c.level.title, style = MaterialTheme.typography.headlineSmall, color = TextMain)
                     Text("You earned this just by playing. Enjoy it.", color = Muted, textAlign = TextAlign.Center)
                     if (c.packs > 0) Text("🃏 +${c.packs} card pack${if (c.packs > 1) "s" else ""}", color = TextMain, style = MaterialTheme.typography.titleMedium)
+                    if (c.unlockedSkins.isNotEmpty()) Text("🃏 New card back: ${c.unlockedSkins.joinToString()} (Cards tab)", color = p.accent2, textAlign = TextAlign.Center)
                     // New colour themes, with a one-tap try-on.
                     THEMES.filter { it.name in c.unlockedThemes }.forEach { t ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x22FFFFFF)).pressable {

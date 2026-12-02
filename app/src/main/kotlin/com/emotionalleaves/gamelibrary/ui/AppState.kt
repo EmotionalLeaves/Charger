@@ -42,7 +42,7 @@ sealed interface Screen {
 
 /** Something to celebrate, shown one after another. */
 sealed interface Celebration {
-    data class LevelUp(val level: Gamify.Level, val unlockedThemes: List<String>, val packs: Int) : Celebration
+    data class LevelUp(val level: Gamify.Level, val unlockedThemes: List<String>, val packs: Int, val unlockedSkins: List<String> = emptyList()) : Celebration
     data class Badge(val badge: Gamify.Badge) : Celebration
     data class Message(val title: String, val text: String) : Celebration
 }
@@ -106,7 +106,8 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
         }
         if (r.leveledUp) {
             val unlocked = THEMES.filter { it.month == 0 && r.levelBefore < it.level && it.level <= r.levelAfter }.map { it.name }
-            celebrations += Celebration.LevelUp(repo.progress.level(), unlocked, r.packs)
+            val skins = com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS.filter { r.levelBefore < it.level && it.level <= r.levelAfter }.map { it.name }
+            celebrations += Celebration.LevelUp(repo.progress.level(), unlocked, r.packs, skins)
             sfx.play("levelup"); confetti.burst(90)
         }
         r.badges.forEach { celebrations += Celebration.Badge(it) }
