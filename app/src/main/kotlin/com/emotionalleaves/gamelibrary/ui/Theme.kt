@@ -58,7 +58,11 @@ val AppType = Typography(
 )
 
 @Composable
-fun AppTheme(p: Palette, content: @Composable () -> Unit) {
+fun AppTheme(target: Palette, content: @Composable () -> Unit) {
+    // Switching themes morphs every colour smoothly instead of snapping.
+    @Composable fun a(c: Color) = androidx.compose.animation.animateColorAsState(c, androidx.compose.animation.core.tween(700), label = "theme").value
+    val p = target.copy(accent = a(target.accent), accentDeep = a(target.accentDeep), accent2 = a(target.accent2), bg = a(target.bg),
+        surface = a(target.surface), card = a(target.card), cardHi = a(target.cardHi), line = a(target.line))
     val scheme = darkColorScheme(
         primary = p.accent, onPrimary = Color.White, secondary = p.accent2, background = p.bg, surface = p.surface,
         surfaceVariant = p.card, onSurface = TextMain, onSurfaceVariant = Muted, outline = p.line,

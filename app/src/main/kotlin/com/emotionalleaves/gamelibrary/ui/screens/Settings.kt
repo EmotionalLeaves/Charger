@@ -140,7 +140,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                 THEMES.forEach { t ->
                     val open = level >= t.level
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pressable {
-                        if (open) { state.themeName = t.name; repo.db.set("theme", t.name) } else state.toast("${t.name} unlocks at level ${t.level}.")
+                        if (open) { if (state.themeName != t.name) { state.sfx.play("sparkle", 0.5f); state.confetti.burst(30) }; state.themeName = t.name; repo.db.set("theme", t.name) } else state.toast("${t.name} unlocks at level ${t.level}.")
                     }) {
                         Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(listOf(t.accent, t.accent2)))
                             .border(3.dp, if (state.themeName == t.name) Color.White else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
