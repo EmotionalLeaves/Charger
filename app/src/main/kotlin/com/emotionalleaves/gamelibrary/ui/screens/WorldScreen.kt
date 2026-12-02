@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -211,9 +212,26 @@ fun WorldScreen(state: AppState) {
                     Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(map.width.dp, map.height.dp)
                         .graphicsLayer { transformOrigin = TransformOrigin(0f, 0f); scaleX = scale.floatValue; scaleY = scale.floatValue; translationX = pan.x; translationY = pan.y },
                 ) {
+                    // Built once: tree shapes per island, and unit-size glow brushes that are moved and scaled per frame
+                    // (so the frame loop allocates almost nothing).
+                    val treePaths = remember(trees, density) {
+                        val d = density.density
+                        trees.map { list -> Path().apply { list.forEach { (x, y, big) ->
+                            val h = (if (big) 9f else 6f) * d
+                            moveTo(x * d, y * d - h); lineTo(x * d - h * 0.6f, y * d); lineTo(x * d + h * 0.6f, y * d); close()
+                        } } }
+                    }
+                    val puffA = remember { Brush.radialGradient(listOf(Color(0xCCD6D3EE), Color(0x00C7C3E6)), Offset.Zero, 1f) }
+                    val puffB = remember { Brush.radialGradient(listOf(Color(0x99FFFFFF), Color(0x00C7C3E6)), Offset.Zero, 1f) }
+                    val townGlow = remember { Brush.radialGradient(listOf(Gold, Color.Transparent), Offset.Zero, 1f) }
+                    val hull = remember { Path() }; val sail = remember { Path() }; val flag = remember { Path() }
                     Canvas(Modifier.fillMaxSize()) {
                         val d = density.density
                         val tv = tilt.value
+                        // What's on screen, in map units: lands outside it are skipped entirely.
+                        val sc = scale.floatValue
+                        val visL = -pan.x / d / sc; val visT = -pan.y / d / sc
+                        val visR = visL + vw / sc; val visB = visT + vh / sc
                         // Rolling swell lines across the whole sea.
                         // One wave shape, built once, slid sideways and bobbed per row (no new paths each frame).
                         val period = 60f * d * 6.2832f
@@ -235,12 +253,14 @@ fun WorldScreen(state: AppState) {
                             val bx = (a0.x + (b0.x - a0.x) * k) * d; val by = (a0.y + (b0.y - a0.y) * k) * d + 3f * d * sin(clock * 2f)
                             val dir = if (sin(clock * 0.12f) >= 0) 1f else -1f
                             drawOval(Color.White.copy(alpha = 0.12f), Offset(bx - (18f + 10f * dir) * d, by + 2f * d), androidx.compose.ui.geometry.Size(26f * d, 4f * d))
-                            val hull = Path().apply { moveTo(bx - 9f * d, by); lineTo(bx + 9f * d, by); lineTo(bx + 6f * d, by + 5f * d); lineTo(bx - 6f * d, by + 5f * d); close() }
+                            hull.apply { reset(); moveTo(bx - 9f * d, by); lineTo(bx + 9f * d, by); lineTo(bx + 6f * d, by + 5f * d); lineTo(bx - 6f * d, by + 5f * d); close() }
                             drawPath(hull, Color(0xFF7C4A2D))
-                            val sail = Path().apply { moveTo(bx, by - 1f * d); lineTo(bx, by - 15f * d); lineTo(bx + 9f * dir * d, by - 3f * d); close() }
+                            sail.apply { reset(); moveTo(bx, by - 1f * d); lineTo(bx, by - 15f * d); lineTo(bx + 9f * dir * d, by - 3f * d); close() }
                             drawPath(sail, Color(0xFFF8FAFC))
                         }
                         for ((idx, isl) in map.islands.withIndex()) {
+                            val m = isl.r * 1.8f + 40f
+                            if (isl.x + m < visL || isl.x - m > visR || isl.y + m < visT || isl.y - m > visB) continue
                             val c = Color(isl.color)
                             val path = paths[idx]
                             val ctr = Offset(isl.x * d, isl.y * d)
@@ -256,16 +276,14 @@ fun WorldScreen(state: AppState) {
                             drawPath(path, Color.White.copy(alpha = 0.10f + 0.06f * sin(clock * 1.6f + idx)), style = Stroke(9f * d))
                             drawPath(path, Color(0xFFFDE68A).copy(alpha = if (isl.discovered) 0.7f else 0.25f), style = Stroke(2.5f * d))
                             // trees and hills on lands you've visited
-                            if (isl.discovered) trees[idx].forEach { (x, y, big) ->
-                                val h = (if (big) 9f else 6f) * d
-                                val tri = Path().apply { moveTo(x * d, y * d - h); lineTo(x * d - h * 0.6f, y * d); lineTo(x * d + h * 0.6f, y * d); close() }
-                                drawPath(tri, Color(0xFF14532D).copy(alpha = 0.85f))
-                                drawPath(tri, Color.White.copy(alpha = 0.15f), style = Stroke(0.8f * d))
+                            if (isl.discovered) treePaths.getOrNull(idx)?.let { tp ->
+                                drawPath(tp, Color(0xFF14532D).copy(alpha = 0.85f))
+                                drawPath(tp, Color.White.copy(alpha = 0.15f), style = Stroke(0.8f * d))
                             }
                             // glowing settlements for every game you've played there
                             World.towns(isl).forEachIndexed { k, (_, x, y) ->
                                 val glowA = 0.35f + 0.25f * sin(clock * 2f + k)
-                                drawCircle(Brush.radialGradient(listOf(Gold.copy(alpha = glowA), Color.Transparent), Offset(x * d, y * d), 9f * d), 9f * d, Offset(x * d, y * d))
+                                translate(x * d, y * d) { scale(9f * d, Offset.Zero) { drawCircle(townGlow, 1f, Offset.Zero, alpha = glowA) } }
                                 drawCircle(Color(0x66000000), 3.8f * d, Offset(x * d, y * d + 1.5f * d))
                                 drawCircle(Color(0xFFFFF3C4), 2.8f * d, Offset(x * d, y * d))
                             }
@@ -274,7 +292,7 @@ fun WorldScreen(state: AppState) {
                                 val fx = ctr.x; val fy = ctr.y - isl.r * 0.15f * d
                                 drawLine(Color(0xFFE2E8F0), Offset(fx, fy), Offset(fx, fy - 22f * d), 2f * d)
                                 val flutter = 3f * d * sin(clock * 5f)
-                                val flag = Path().apply { moveTo(fx, fy - 22f * d); quadraticTo(fx + 8f * d, fy - 22f * d + flutter, fx + 16f * d, fy - 18f * d); lineTo(fx, fy - 13f * d); close() }
+                                flag.apply { reset(); moveTo(fx, fy - 22f * d); quadraticTo(fx + 8f * d, fy - 22f * d + flutter, fx + 16f * d, fy - 18f * d); lineTo(fx, fy - 13f * d); close() }
                                 drawPath(flag, Gold)
                             }
                             // fog of war over the unplayed share: two drifting layers that shift a little with your tilt
@@ -284,8 +302,7 @@ fun WorldScreen(state: AppState) {
                                 val dx = (cos(k + clock * 0.25f * sp) * 7f + tv.x * (6f + layer * 8f)) * d
                                 val dy = (sin(k * 1.7f + clock * 0.2f * sp) * 5f + tv.y * (4f + layer * 6f)) * d
                                 val rr = r * (if (layer == 0) 1f else 0.7f) * d
-                                drawCircle(Brush.radialGradient(listOf(Color(if (layer == 0) 0xCCD6D3EE else 0x99FFFFFF), Color(0x00C7C3E6)), Offset(x * d + dx, y * d + dy), rr),
-                                    rr, Offset(x * d + dx, y * d + dy))
+                                translate(x * d + dx, y * d + dy) { scale(rr, Offset.Zero) { drawCircle(if (layer == 0) puffA else puffB, 1f, Offset.Zero) } }
                             }
                             if (selected?.group == isl.group) {
                                 val pk = (clock * 1.2f) % 1f
