@@ -6,6 +6,7 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -53,9 +55,14 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
     LaunchedEffect(reaction) { if (reaction != null) { kotlinx.coroutines.delay(3500); reaction = null } }
     val said = reaction ?: pet.line
     val color = Color.hsv(pet.hue, 0.42f, 0.96f)
+    // A companion that was already grown before forms existed finds its style on the next visit: say so, once.
+    LaunchedEffect(pet.form) {
+        if (pet.stage >= Pet.FORM_STAGE && withContext(Dispatchers.IO) { state.repo.takePetFormNews() })
+            state.celebrations += Celebration.PetGrew(pet.name, pet.hue, pet.stage, pet.level, pet.form, found = true, grew = false)
+    }
     Glass(padding = 12.dp, glow = color.copy(alpha = 0.5f)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PetCreature(pet.stage, pet.hue, pet.mood, pet.level, Modifier.size(112.dp), hat = pet.hat,
+            PetCreature(pet.stage, pet.hue, pet.mood, pet.level, Modifier.size(112.dp), hat = pet.hat, form = pet.form,
                 onPat = {
                     scope.launch {
                         state.sfx.play("sparkle", 0.3f)
@@ -69,7 +76,7 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(pet.name, style = MaterialTheme.typography.titleMedium, color = TextMain, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Text(Pet.STAGES[pet.stage], color = color, style = MaterialTheme.typography.labelMedium,
+                    Text(Pet.STAGES[pet.stage] + (if (pet.stage >= Pet.FORM_STAGE && pet.form != Pet.CLASSIC) " · ${Pet.form(pet.form).name}" else ""), color = color, style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 2.dp))
                 }
                 // Speech bubble.
@@ -79,7 +86,7 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
                 }
                 val next = Pet.toNextStage(pet.level)
                 Text(
-                    (if (next != null) "Grows into a ${Pet.STAGES[pet.stage + 1]} in $next level${if (next > 1) "s" else ""}" else "Fully grown ✨") +
+                    (if (next != null) "Grows into a ${Pet.STAGES[pet.stage + 1]}${if (pet.stage + 1 == Pet.FORM_STAGE) " (and finds its style)" else ""} in $next level${if (next > 1) "s" else ""}" else "Fully grown ✨") +
                         if (!pet.pettedToday) " · tap for a pat" else "",
                     color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                 // Two small pills instead of two long links.
@@ -90,25 +97,26 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
             }
         }
     }
-    if (renaming) RenamePetDialog(pet, onDismiss = { renaming = false }) { name, hue, hat ->
+    if (renaming) RenamePetDialog(pet, onDismiss = { renaming = false }) { name, hue, hat, form ->
         renaming = false
-        scope.launch(Dispatchers.IO) { state.repo.renamePet(name, hue, hat) }
+        scope.launch(Dispatchers.IO) { state.repo.renamePet(name, hue, hat, form) }
     }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (String, Int, String) -> Unit) {
+private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (String, Int, String, String?) -> Unit) {
     val p = LocalPalette.current
     var name by remember { mutableStateOf(pet.name) }
     var hue by remember { mutableIntStateOf(Pet.HUES.indexOf(pet.hue).coerceAtLeast(0)) }
     var hat by remember { mutableStateOf(pet.hat) }
+    var form by remember { mutableStateOf(pet.form) }
     val today = remember { java.time.LocalDate.now() }
     AlertDialog(onDismiss, containerColor = p.surface,
         title = { Text("Your companion", color = TextMain) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                PetCreature(pet.stage, Pet.HUES[hue], Pet.Mood.Happy, pet.level, Modifier.size(96.dp), hat = hat)
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                PetCreature(pet.stage, Pet.HUES[hue], Pet.Mood.Happy, pet.level, Modifier.size(96.dp), hat = hat, form = form, bounceKey = form.hashCode())
                 OutlinedTextField(name, { name = it.take(16) }, singleLine = true, label = { Text("Name") },
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -117,6 +125,9 @@ private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (
                             .then(if (i == hue) Modifier.background(Color.White.copy(alpha = 0.25f)) else Modifier)
                             .pressable { hue = i }, contentAlignment = Alignment.Center) { if (i == hue) Text("✓", color = Color.Black.copy(alpha = 0.6f)) }
                     }
+                }
+                if (pet.stage >= Pet.FORM_STAGE) {
+                    FormPicker(pet.earnedForms, form) { form = it }
                 }
                 if (pet.stage > 0) {
                     Text("Something to wear", color = Muted, style = MaterialTheme.typography.labelMedium)
@@ -135,7 +146,7 @@ private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (
                 }
             }
         },
-        confirmButton = { TextButton({ onSave(name, hue, hat) }) { Text("Save", color = p.accent2) } },
+        confirmButton = { TextButton({ onSave(name, hue, hat, form.takeIf { it != pet.form }) }) { Text("Save", color = p.accent2) } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel", color = Muted) } })
 }
 
@@ -158,7 +169,9 @@ internal class Heart(val born: Float, val dx: Float, val size: Float)
 fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Modifier = Modifier,
                 onPat: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null, hat: String = "none",
                 /** Change this to make it hop, e.g. when something good happens nearby. */
-                bounceKey: Int = 0) {
+                bounceKey: Int = 0,
+                /** Its look from Fluff on (Pet.FORMS id). */
+                form: String = Pet.CLASSIC) {
     val clock = remember { mutableFloatStateOf(0f) }
     val calm = LocalCalm.current
     LaunchedEffect(calm) {
@@ -194,13 +207,13 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
     Canvas(modifier.then(input)) {
         val t = clock.floatValue
         for (i in hearts.indices.reversed()) if (t - hearts[i].born > 1.6f) hearts.removeAt(i)
-        drawPet(stage, hue, mood, level, t, look, bounce.value, awake, hearts, hat)
+        drawPet(stage, hue, mood, level, t, look, bounce.value, awake, hearts, hat, form)
     }
 }
 
 /** Draws the creature at time [t] (seconds). Shared by the app and the home-screen widget. */
 internal fun DrawScope.drawPet(stage: Int, hue: Float, mood: Pet.Mood, level: Int, t: Float, look: Offset = Offset.Zero, b: Float = 0f,
-                               awake: Float = -10f, hearts: List<Heart> = emptyList(), hat: String = "none") {
+                               awake: Float = -10f, hearts: List<Heart> = emptyList(), hat: String = "none", form: String = Pet.CLASSIC) {
     val body = Color.hsv(hue, 0.42f, 0.96f)
     val shade = Color.hsv(hue, 0.55f, 0.72f)
     val light = Color.hsv(hue, 0.18f, 1f)
@@ -217,8 +230,11 @@ internal fun DrawScope.drawPet(stage: Int, hue: Float, mood: Pet.Mood, level: In
 
     if (stage == 0) { drawEgg(t, level, body, shade, light, b); drawHearts(hearts, t); return }
 
-    val cx = w / 2; val baseY = h * 0.88f - lift
+    // Forms only show from Fluff on (the Sprout is still finding itself).
+    val fm = if (stage >= Pet.FORM_STAGE) form else Pet.CLASSIC
     val bw = w * 0.62f; val bh = h * 0.56f
+    val formUp = formLift(fm, t) * bh
+    val cx = w / 2; val baseY = h * 0.88f - lift - formUp
     val sy = 1f + breath - b * 0.12f; val sx = 1f - breath + b * 0.1f
     // Starling aura
     if (stage >= 4) for (i in 0 until 5) {
@@ -237,8 +253,9 @@ internal fun DrawScope.drawPet(stage: Int, hue: Float, mood: Pet.Mood, level: In
         }
     }
     scale(sx, sy, Offset(cx, baseY)) {
+        if (fm != Pet.CLASSIC) drawFormBack(fm, stage, cx, baseY, bw, bh, t, formUp, body, shade, light)
         // Ears
-        if (stage >= 2) for (side in SIDES) {
+        if (stage >= 2 && !drawFormEars(fm, cx, baseY, bw, bh, t, body, shade, light)) for (side in SIDES) {
             val ear = scratch().apply { reset();
                 val ex = cx + side * bw * 0.3f; val ey = baseY - bh * 0.9f
                 val wig = sin(t * 3f + side) * bw * 0.02f
@@ -251,6 +268,7 @@ internal fun DrawScope.drawPet(stage: Int, hue: Float, mood: Pet.Mood, level: In
             CornerRadius(bw * 0.48f, bh * 0.55f))
         // Belly
         drawOval(light.copy(alpha = 0.55f), Offset(cx - bw * 0.25f, baseY - bh * 0.45f), Size(bw * 0.5f, bh * 0.38f))
+        if (fm != Pet.CLASSIC) drawFormBody(fm, stage, cx, baseY, bw, bh, t, body, shade, light, hat)
         // Little feet
         for (side in SIDES) drawOval(shade, Offset(cx + side * bw * 0.22f - bw * 0.1f, baseY - bh * 0.06f), Size(bw * 0.2f, bh * 0.1f))
         // Face
@@ -288,6 +306,7 @@ internal fun DrawScope.drawPet(stage: Int, hue: Float, mood: Pet.Mood, level: In
             }
             else -> drawArc(Color(0xFF2A2238), 20f, 140f, false, Offset(cx - er * 0.7f, my - er * 0.6f), Size(er * 1.4f, er * 1.1f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
+        if (fm != Pet.CLASSIC) drawFormFront(fm, stage, cx, baseY, bw, bh, t, eyeY, eyeDx, er, sleepy, hat)
         if (hat != "none") drawHat(hat, cx, baseY - bh, bw, bh, t)
         // Crown (only when it isn't wearing something else)
         if (stage >= 4 && hat == "none") {
@@ -416,6 +435,31 @@ private fun DrawScope.drawHat(hat: String, cx: Float, top: Float, bw: Float, bh:
     }
 }
 
+
+/** Every look you've played a little of: switch freely, nothing to grind for. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun FormPicker(earned: Set<String>, selected: String, onPick: (String) -> Unit) {
+    val p = LocalPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Form", color = Muted, style = MaterialTheme.typography.labelMedium)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pet.FORMS.forEach { f ->
+                val open = f.id in earned
+                Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if (f.id == selected) p.accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f))
+                    .then(if (open) Modifier.pressable { onPick(f.id) } else Modifier).padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(f.emoji, fontSize = 20.sp, modifier = if (open) Modifier else Modifier.graphicsLayerAlpha(0.35f))
+                    Text(f.name, color = if (open) TextMain else Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
+        }
+        if (earned.size < Pet.FORMS.size)
+            Text("More looks appear as you dip into other kinds of games.", color = Muted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private fun Modifier.graphicsLayerAlpha(a: Float) = this.then(Modifier.graphicsLayer { alpha = a })
 
 @Composable
 private fun PetPill(text: String, onClick: () -> Unit) {

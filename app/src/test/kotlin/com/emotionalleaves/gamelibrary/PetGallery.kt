@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.emotionalleaves.gamelibrary.domain.Pet
 import com.emotionalleaves.gamelibrary.ui.screens.PetCreature
@@ -50,6 +52,50 @@ class PetGallery {
         rule.runOnUiThread { v.draw(android.graphics.Canvas(bmp)) }
         File(dir).mkdirs()
         File(dir, "pet_gallery.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Every form at Fluff, Wingling and Starling, then with hats and sleepy, at about the size Today and Journey show it. */
+    @Test fun forms() {
+        val hats = listOf("party", "wizard", "beanie", "headphones", "santa", "flower")
+        rule.setContent {
+            Column(Modifier.background(Color(0xFF15121F))) {
+                Pet.FORMS.forEachIndexed { fi, f ->
+                    Row {
+                        for (st in 2..4) PetCreature(st, Pet.HUES[fi % Pet.HUES.size], Pet.Mood.Content, Pet.STAGE_LEVELS[st], Modifier.size(64.dp), form = f.id)
+                        PetCreature(2, Pet.HUES[(fi + 2) % Pet.HUES.size], Pet.Mood.Content, 9, Modifier.size(64.dp), form = f.id, hat = hats[fi % hats.size])
+                        PetCreature(3, Pet.HUES[(fi + 4) % Pet.HUES.size], Pet.Mood.Sleepy, 20, Modifier.size(64.dp), form = f.id, hat = hats[(fi + 3) % hats.size])
+                        PetCreature(2, Pet.HUES[(fi + 1) % Pet.HUES.size], Pet.Mood.Happy, 9, Modifier.size(64.dp), form = f.id)
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(500)
+        val dir = System.getProperty("gl.screens") ?: return
+        val v = rule.activity.window.decorView
+        val bmp = android.graphics.Bitmap.createBitmap(v.width, minOf(v.height, (Pet.FORMS.size * 64 + 8) * 2), android.graphics.Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { v.draw(android.graphics.Canvas(bmp)) }
+        File(dir).mkdirs()
+        File(dir, "pet_forms.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The wardrobe's Form row: a few looks earned, the rest still to discover. */
+    @Test fun formPicker() {
+        var picked = "mage"
+        rule.setContent {
+            Column(Modifier.background(Color(0xFF221D33)).size(400.dp, 260.dp)) {
+                com.emotionalleaves.gamelibrary.ui.screens.FormPicker(setOf(Pet.CLASSIC, "mage", "scrapper", "snug"), picked) { picked = it }
+            }
+        }
+        rule.onNodeWithText("Snug").performClick()
+        org.junit.Assert.assertEquals("snug", picked)
+        rule.onNodeWithText("Ace").performClick()
+        org.junit.Assert.assertEquals("locked looks can't be picked", "snug", picked)
+        val dir = System.getProperty("gl.screens") ?: return
+        val v = rule.activity.window.decorView
+        val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height / 3, android.graphics.Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { v.draw(android.graphics.Canvas(bmp)) }
+        File(dir).mkdirs()
+        File(dir, "pet_form_picker.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun widgetRender() {

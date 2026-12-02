@@ -170,10 +170,23 @@ fun CelebrationHost(state: AppState) {
                     }
                 }
                 is Celebration.PetGrew -> {
-                    val stageName = com.emotionalleaves.gamelibrary.domain.Pet.STAGES[c.stage]
-                    Text(if (c.stage == 1) "${c.name} hatched!" else "${c.name} grew!", style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
-                    com.emotionalleaves.gamelibrary.ui.screens.PetCreature(c.stage, c.hue, com.emotionalleaves.gamelibrary.domain.Pet.Mood.Happy, c.level, Modifier.size(150.dp))
-                    Text(if (c.stage == 1) "Say hello to your new $stageName. It grows as you keep playing." else "${c.name} is now a $stageName.", color = Muted, textAlign = TextAlign.Center)
+                    val P = com.emotionalleaves.gamelibrary.domain.Pet
+                    val stageName = P.STAGES[c.stage]
+                    val f = P.form(c.form)
+                    val grew = c.grew
+                    Text(when {
+                        !grew -> "✨ ${c.name} found their style: ${f.name}"
+                        c.stage == 1 -> "${c.name} hatched!"
+                        else -> "${c.name} grew!"
+                    }, style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
+                    com.emotionalleaves.gamelibrary.ui.screens.PetCreature(c.stage, c.hue, com.emotionalleaves.gamelibrary.domain.Pet.Mood.Happy, c.level, Modifier.size(150.dp),
+                        form = c.form, bounceKey = 1)
+                    Text(when {
+                        c.stage == 1 -> "Say hello to your new $stageName. It grows as you keep playing."
+                        !grew -> "${f.emoji} Inspired by ${f.vibe}. You can switch looks any time: long-press ${c.name} on Today."
+                        c.found -> "${c.name} is now a $stageName, and found their style: ${f.emoji} ${f.name}, inspired by ${f.vibe}. Long-press them on Today to switch looks."
+                        else -> "${c.name} is now a $stageName."
+                    }, color = Muted, textAlign = TextAlign.Center)
                 }
             }
             PrimaryButton(if (c is Celebration.LevelUp) "Yay!" else "Nice!", Modifier.fillMaxWidth()) { state.celebrations.removeAt(0) }

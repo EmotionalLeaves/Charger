@@ -44,6 +44,30 @@ class DataTest {
         assertEquals(4L, r.db.long("SELECT COUNT(*) FROM snapshots"))
     }
 
+    @Test fun companionFindsItsFormOnceAndCanSwitch() {
+        val P = com.emotionalleaves.gamelibrary.domain.Pet
+        val empty = repo()
+        assertEquals("library still loading: nothing decided", P.CLASSIC, empty.petForm(3))
+        assertEquals("", empty.db.str("pet_form"))
+        val r = repo().withLibrary()
+        assertEquals("a Sprout hasn't found its form yet", P.CLASSIC, r.petForm(1))
+        assertEquals("", r.db.str("pet_form"))
+        assertFalse(r.takePetFormNews())
+        val f = r.petForm(2)
+        assertEquals(P.formFor(r.games.value), f)
+        assertEquals(f, r.db.str("pet_form"))
+        assertTrue("announced once", r.takePetFormNews()); assertFalse(r.takePetFormNews())
+        assertEquals("kept from then on", f, r.petForm(4))
+        assertEquals(f, r.pet().form)
+        assertTrue(f in r.pet().earnedForms)
+        r.renamePet("Bean", 0, "none", "snug")
+        assertEquals("snug", r.petForm(2))
+        r.renamePet("Bean", 0, "none", "bogus")
+        assertEquals("unknown forms are ignored", "snug", r.petForm(2))
+        r.renamePet("Bean", 0, "none")
+        assertEquals("snug", r.petForm(2))
+    }
+
     @Test fun xpAwardedOncePerRefAndOrganizeCapped() {
         val p = repo().progress
         assertTrue(p.award("session_done", "s:1") > 0)

@@ -56,7 +56,11 @@ sealed interface Celebration {
     data class Badge(val badge: Gamify.Badge) : Celebration
     data class Message(val title: String, val text: String) : Celebration
     data class WhatsNew(val entries: List<com.emotionalleaves.gamelibrary.domain.Changelog.Entry>, val lately: Boolean = false) : Celebration
-    data class PetGrew(val name: String, val hue: Float, val stage: Int, val level: Int) : Celebration
+    /**
+     * [found]: it just found its [form]. [grew] false: only that (a companion that was already grown before forms existed).
+     */
+    data class PetGrew(val name: String, val hue: Float, val stage: Int, val level: Int, val form: String = "classic", val found: Boolean = false,
+                       val grew: Boolean = true) : Celebration
 }
 
 class Sfx(context: Context) {
@@ -123,7 +127,13 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
             sfx.play("levelup"); confetti.burst(90)
             val P = com.emotionalleaves.gamelibrary.domain.Pet
             if (P.stage(r.levelBefore) < P.stage(r.levelAfter) && !repo.db.bool("pet_hidden") && repo.db.str("pet_name").isNotEmpty()) {
-                celebrations += Celebration.PetGrew(repo.db.str("pet_name"), P.HUES[repo.db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], P.stage(r.levelAfter), r.levelAfter)
+                // Reaching a Fluff is when it finds its form; this celebration announces it, so Today needn't.
+                val stageAfter = P.stage(r.levelAfter)
+                val hadForm = repo.db.str("pet_form").isNotEmpty()
+                val form = repo.petForm(stageAfter, announce = false)
+                val pending = repo.takePetFormNews()
+                celebrations += Celebration.PetGrew(repo.db.str("pet_name"), P.HUES[repo.db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], stageAfter, r.levelAfter,
+                    form, found = (!hadForm && repo.db.str("pet_form").isNotEmpty()) || pending)
             }
         }
         r.badges.forEach { celebrations += Celebration.Badge(it) }

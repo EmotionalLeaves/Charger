@@ -729,7 +729,7 @@ internal fun RoomScene(view: RoomStore.View, pet: Repo.PetState, modifier: Modif
                 val mood = when { sleeping -> Pet.Mood.Sleepy; pet.mood == Pet.Mood.Sleepy -> Pet.Mood.Content; else -> pet.mood }
                 val left = px - s / 2; val top = feet - s * 0.88f
                 inset(left, top, g.w - left - s, g.h - top - s) {
-                    drawPet(pet.stage, pet.hue, mood, pet.level, t, look, bounce.value, mover.awake, hearts, pet.hat)
+                    drawPet(pet.stage, pet.hue, mood, pet.level, t, look, bounce.value, mover.awake, hearts, pet.hat, pet.form)
                 }
                 if (playing && pet.stage > 0) {
                     // A little controller in its paws.

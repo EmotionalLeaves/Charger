@@ -517,8 +517,10 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
     if (petName != null) {
         val P = com.emotionalleaves.gamelibrary.domain.Pet
         val lvl = remember { state.repo.progress.level().level }
+        val form = remember { state.repo.db.str("pet_form").ifEmpty { P.CLASSIC } }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PetCreature(P.stage(lvl), P.HUES[state.repo.db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], com.emotionalleaves.gamelibrary.domain.Pet.Mood.Happy, lvl, Modifier.size(64.dp))
+            PetCreature(P.stage(lvl), P.HUES[state.repo.db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], com.emotionalleaves.gamelibrary.domain.Pet.Mood.Happy, lvl, Modifier.size(64.dp),
+                form = form)
             Text(if (P.stage(lvl) == 0) "Your egg wobbled happily!" else "$petName is wide awake and happy!", color = TextMain, style = MaterialTheme.typography.bodyMedium)
         }
     }

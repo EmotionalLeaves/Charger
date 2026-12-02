@@ -139,7 +139,7 @@ fun StarCatchScreen(state: AppState) {
             }
             pet?.let { pt ->
                 PetCreature(pt.stage, pt.hue, Pet.Mood.Happy, pt.level, Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp).size(120.dp),
-                    hat = pt.hat, bounceKey = hop)
+                    hat = pt.hat, bounceKey = hop, form = pt.form)
             }
             Text("⭐ $caught", color = TextMain, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.align(Alignment.TopCenter).padding(top = 18.dp))
             if (round == 0 || finished) Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
