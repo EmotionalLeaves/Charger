@@ -202,8 +202,9 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
 
     /** New achievements earned in a game: 10 XP each (up to 10 at a time), logged for quests, Bingo and trophies. */
     fun achievementsUnlocked(appid: Int, n: Int, nowAchieved: Int, name: String): Int {
-        log("ach_unlock", appid, mapOf("n" to n))
-        return award("ach_unlock", "ach:$appid:$nowAchieved", 10 * minOf(n, 10), appid, label = "$n new achievement${if (n > 1) "s" else ""} in $name")
+        val xp = award("ach_unlock", "ach:$appid:$nowAchieved", 10 * minOf(n, 10), appid, label = "$n new achievement${if (n > 1) "s" else ""} in $name")
+        if (xp > 0) log("ach_unlock", appid, mapOf("n" to n))   // counted once, even if two checks race
+        return xp
     }
 
     fun adventOpened(year: Int): Set<Int> = (1..Advent.DOORS).filter { db.bool("advent:$year:$it") }.toSet()

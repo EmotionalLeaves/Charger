@@ -127,7 +127,7 @@ class DataTest {
         assertEquals(30, r.progress.achievementsUnlocked(413150, 3, 12, "Stardew"))
         assertEquals("same level again pays nothing", 0, r.progress.achievementsUnlocked(413150, 3, 12, "Stardew"))
         assertEquals(100, r.progress.achievementsUnlocked(413150, 40, 52, "Stardew"))
-        assertEquals(46, r.progress.totals(gm).achUnlocks)
+        assertEquals("a repeat is not counted twice", 43, r.progress.totals(gm).achUnlocks)
     }
 
     @Test fun playCalendarFromSteamSnapshots() {
@@ -158,6 +158,19 @@ class DataTest {
         assertEquals(setOf(1, 5), r.progress.adventOpened(2026) - 24)
         assertEquals(24, com.emotionalleaves.gamelibrary.domain.Advent.LAYOUT.toSet().size)
         assertEquals((1..24).toSet(), com.emotionalleaves.gamelibrary.domain.Advent.LAYOUT.toSet())
+    }
+
+    @Test fun lowestPriceNeedsTwoWeeksOfWatching() {
+        val r = repo()
+        fun hit(c: Int, d: Int) = com.emotionalleaves.gamelibrary.data.StoreHit(7, "X", emptyList(), 90, 1000, c, d, "$", "")
+        val t0 = com.emotionalleaves.gamelibrary.data.ProgressStore.now()
+        r.db.setJson("price_low", kotlinx.serialization.json.JsonObject(mapOf("7" to kotlinx.serialization.json.JsonPrimitive("1999:${t0 - 20 * 86400}"))))
+        assertTrue(r.isLowestSeen(hit(999, 50)))
+        assertFalse("not on sale", r.isLowestSeen(hit(999, 0)))
+        r.db.setJson("price_low", kotlinx.serialization.json.JsonObject(mapOf("7" to kotlinx.serialization.json.JsonPrimitive("499:${t0 - 20 * 86400}"))))
+        assertFalse("seen cheaper before", r.isLowestSeen(hit(999, 50)))
+        r.db.setJson("price_low", kotlinx.serialization.json.JsonObject(mapOf("7" to kotlinx.serialization.json.JsonPrimitive("999:${t0 - 3 * 86400}"))))
+        assertFalse("not watched long enough", r.isLowestSeen(hit(999, 50)))
     }
 
     @Test fun settingsCacheFollowsWritesAndRestores() {

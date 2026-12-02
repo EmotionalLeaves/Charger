@@ -214,6 +214,7 @@ private fun StoreRow(state: AppState, title: String, hits: List<com.emotionallea
 @Composable
 private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibrary.data.StoreHit>) {
     val sales = wish.count { it.discount > 0 }
+    val lowest by rememberIO(wish, emptySet<Int>()) { wish.filter { state.repo.isLowestSeen(it) }.map { it.appid }.toSet() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (sales > 0) "💜 Your wishlist · $sales on sale now" else "💜 Your wishlist", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f))
@@ -237,6 +238,7 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
                     }
                     Text(h.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(h.priceText.ifEmpty { "—" }, color = if (h.discount > 0) Green else Muted, style = MaterialTheme.typography.labelMedium)
+                    if (h.appid in lowest) Text("📉 Lowest we've seen", color = Gold, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

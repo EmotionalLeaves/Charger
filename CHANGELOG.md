@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.20.1
+- Sturdier rewards
+- 🏅 Achievements are now compared by name. A hiccup from Steam (rate limit or outage) can't fake '37 new achievements' anymore, and two checks at once can't count the same ones twice.
+- ⬆️ Level-ups from advent doors, achievements and milestones now celebrate properly and give their level-up pack (they could be skipped before).
+- 🏆 Achievement % milestones reached in the background are no longer lost.
+- ⚔️ Duel: bosses never field a game that's in your hand, a double tap can't score a round twice, and it no longer gets stuck on 'Shuffling…'.
+- 📅 Play calendar totals cover exactly the days shown. 💜 Wishlist games show '📉 Lowest we've seen' (after two weeks of watching prices), and sale alerts mention it.
+- 📈 Game pages show your hours per month for the last half year.
+
 ## 2.20.0
 - Daily boss
 - 👹 Card Duel now has a Daily boss. Each day brings a new one with its own deck rule: The Hoarder (your most-played games), The Collector (Rare and up), The Stranger (games you've never played), The Gambler (luckiest cards), The Scholar (most achievements) or The Twin (your own best cards).

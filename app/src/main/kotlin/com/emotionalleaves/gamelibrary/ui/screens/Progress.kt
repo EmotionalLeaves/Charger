@@ -249,12 +249,12 @@ private fun Explored(state: AppState, games: List<com.emotionalleaves.gamelibrar
 private fun PlayCalendar(state: AppState) {
     val version by state.repo.version.collectAsState()
     val cal by rememberIO(version, null as Map<LocalDate, Int>?) { state.repo.playCalendar() }
-    val m = cal ?: return
     val p = LocalPalette.current
     val today = LocalDate.now()
     val weeks = 16
     // Columns are weeks (Monday first), the last column is this week.
     val firstMonday = today.minusDays((today.dayOfWeek.value - 1).toLong()).minusWeeks((weeks - 1).toLong())
+    val m = cal?.filterKeys { !it.isBefore(firstMonday) } ?: return   // totals cover exactly the days drawn
     val total = m.values.sum()
     val best = m.maxByOrNull { it.value }
     val activeDays = m.count { it.value > 0 }

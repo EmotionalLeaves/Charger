@@ -80,13 +80,13 @@ suspend fun syncNow(state: AppState, force: Boolean = false) {
         repo.tagsPass()
         runCatching { repo.refreshCloud(); state.reloadCloud() }
         runCatching { repo.refreshRecs() }
-        val unlocked = runCatching { repo.achievementsPass() }.getOrDefault(emptyList())
+        val (unlocked, achRewards) = runCatching { repo.achievementsPass() }.getOrDefault(emptyList<Triple<com.emotionalleaves.gamelibrary.domain.GameView, Int, Int>>() to null)
         if (unlocked.isNotEmpty()) {
             val n = unlocked.sumOf { it.second }
             val top = unlocked.maxBy { it.second }.first
             state.toast("🏅 $n new achievement${if (n > 1) "s" else ""}" + (if (unlocked.size == 1) " in ${top.name}" else " in ${top.name} and ${unlocked.size - 1} more") + ". +${unlocked.sumOf { it.third }} XP")
-            state.reward(withContext(Dispatchers.IO) { repo.progress.evaluate(repo.gameMap()) })
         }
+        state.reward(achRewards)
         runCatching { repo.friendsLibraryPass() }; repo.detailsPass(); refreshStore(state)
         runCatching { repo.refreshWishlist() }
     }

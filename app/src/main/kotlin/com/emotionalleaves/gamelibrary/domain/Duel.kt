@@ -73,13 +73,16 @@ object Duel {
     fun bossFor(day: LocalDate): Boss = BOSSES[Math.floorMod(day.toEpochDay(), BOSSES.size.toLong()).toInt()]
 
     /** The boss's five cards, chosen from your library by its rule (falls back to a normal rival deck if the rule finds too few). */
-    fun bossDeck(boss: Boss, mine: List<Fighter>, library: List<Fighter>, rng: Random = Random.Default): List<Fighter>? {
+    fun bossDeck(boss: Boss, mine: List<Fighter>, library: List<Fighter>, rng: Random = Random.Default, hand: List<Fighter> = emptyList()): List<Fighter>? {
+        // The boss never fields a game that's in your hand (except The Twin, whose whole point is mirroring you).
+        val handIds = hand.map { it.game.appid }.toSet()
+        val lib = library.filter { it.game.appid !in handIds }
         val pool = when (boss.id) {
-            "hoarder" -> library.sortedByDescending { it.game.playtime }.take(8)
-            "collector" -> library.filter { Cards.rarity(it.game) >= Cards.Rarity.RARE }.sortedByDescending { it[Stat.RARITY] }.take(10)
-            "stranger" -> library.filter { it.game.playtime == 0 }
-            "gambler" -> library.sortedByDescending { it[Stat.LUCK] }.take(8)
-            "scholar" -> library.sortedByDescending { it[Stat.MASTERY] }.take(8)
+            "hoarder" -> lib.sortedByDescending { it.game.playtime }.take(8)
+            "collector" -> lib.filter { Cards.rarity(it.game) >= Cards.Rarity.RARE }.sortedByDescending { it[Stat.RARITY] }.take(10)
+            "stranger" -> lib.filter { it.game.playtime == 0 }
+            "gambler" -> lib.sortedByDescending { it[Stat.LUCK] }.take(8)
+            "scholar" -> lib.sortedByDescending { it[Stat.MASTERY] }.take(8)
             "twin" -> mine.sortedByDescending { it.stats.values.sum() }.take(HAND)
             else -> emptyList()
         }

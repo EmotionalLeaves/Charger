@@ -30,7 +30,7 @@ class SaleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val top = fresh.maxBy { it.discount }
             val more = if (fresh.size > 1) " and ${fresh.size - 1} more from your wishlist" else ""
             Notifier.show(applicationContext, 3001, Notifier.CHANNEL_SALES, "${top.name} is ${top.discount}% off",
-                "${top.priceText} right now$more. Tap to see.")
+                "${top.priceText} right now${if (repo.isLowestSeen(top)) ", the lowest we've seen" else ""}$more. Tap to see.")
         }
         return Result.success()
     }

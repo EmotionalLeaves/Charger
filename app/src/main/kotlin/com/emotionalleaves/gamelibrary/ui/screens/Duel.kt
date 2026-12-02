@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,14 +74,16 @@ fun DuelScreen(state: AppState) {
     var game by remember { mutableIntStateOf(0) }   // bump to deal a new duel
     var mode by remember { mutableStateOf<String?>(null) }   // null = choosing, "quick" or "boss"
     val boss = remember { Duel.bossFor(java.time.LocalDate.now()) }
-    val dealt by rememberIO(game to mode, null as Pair<List<Duel.Fighter>, List<Duel.Fighter>>?) {
+    // Counted the same way the deal is (cards for tools/demos don't play), and re-checked once games load.
+    val gamesNow by repo.games.collectAsState()
+    val dealt by rememberIO(Triple(game, mode, gamesNow.isEmpty()), null as Pair<List<Duel.Fighter>, List<Duel.Fighter>>?) {
         if (mode == null) return@rememberIO null
         val (mine, lib) = repo.duelFighters()
         val d = Duel.deal(mine, lib) ?: return@rememberIO null
-        if (mode == "boss") Duel.bossDeck(boss, mine, lib)?.let { d.first to it } else d
+        if (mode == "boss") Duel.bossDeck(boss, mine, lib, hand = d.first)?.let { d.first to it } else d
     }
-    val ownedCount by rememberIO(Unit, -1) { repo.cards().size }
-    val beaten by rememberIO(game, false) { repo.bossBeaten() }
+    val ownedCount by rememberIO(gamesNow.size, -1) { if (gamesNow.isEmpty()) -1 else repo.duelFighters().first.size }
+    val beaten by rememberIO(game to mode, false) { repo.bossBeaten() }
     androidx.activity.compose.BackHandler(enabled = mode != null) { mode = null }
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, if (mode == "boss") "${boss.emoji} ${boss.name}" else "⚔️ Card Duel", onBack = { if (mode != null) mode = null else state.pop() })
@@ -110,7 +113,10 @@ fun DuelScreen(state: AppState) {
                 Text("You have $ownedCount. Open a pack or two, then come back.", color = Muted)
                 PrimaryButton("Open packs", Modifier.fillMaxWidth()) { state.push(com.emotionalleaves.gamelibrary.ui.Screen.Packs) }
             }
-            d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Shuffling…", color = Muted) }
+            d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(if (ownedCount < 0) "Shuffling…" else "Not enough games to build a rival deck yet. Sync your library and try again.", color = Muted,
+                    textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
+            }
             else -> androidx.compose.runtime.key(d) { DuelTable(state, d.first, d.second, if (mode == "boss") boss else null) { game++ } }
         }
     }
@@ -135,6 +141,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
     val theirs = rival[round.coerceAtMost(Duel.HAND - 1)]
 
     fun reveal(s: Duel.Stat) {
+        if (phase != DuelPhase.CHOOSE && phase != DuelPhase.RIVAL_THINKING) return   // a double tap can't score twice
         stat = s; outcome = Duel.round(mine, theirs, s); phase = DuelPhase.REVEAL
         results += outcome
         if (outcome > 0) me++ else if (outcome < 0) them++
@@ -142,7 +149,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
 
     // The rival takes its turns by itself, after a little "thinking".
     LaunchedEffect(round, phase) {
-        if (phase == DuelPhase.RIVAL_THINKING) { delay(1100); state.sfx.play("tick", 0.5f); reveal(Duel.rivalPick(theirs)) }
+        if (phase == DuelPhase.RIVAL_THINKING) { delay(1100); state.sfx.play("tick", 0.5f); reveal(Duel.rivalPick(theirs)); return@LaunchedEffect }
         if (phase == DuelPhase.REVEAL) {
             state.sfx.play("flip", 0.6f)
             delay(450)
@@ -154,6 +161,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
     }
 
     fun next() {
+        if (phase != DuelPhase.REVEAL) return
         if (round + 1 >= Duel.HAND) {
             phase = DuelPhase.DONE
             if (me > them) state.scope.launch {

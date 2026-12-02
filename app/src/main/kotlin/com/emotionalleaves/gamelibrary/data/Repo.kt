@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.data
 
+import kotlinx.coroutines.sync.withLock
 import com.emotionalleaves.gamelibrary.domain.Cards
 import com.emotionalleaves.gamelibrary.domain.Gamify
 import com.emotionalleaves.gamelibrary.domain.GameView
@@ -186,9 +187,14 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     fun dlcTotal(): Int = db.query("SELECT dlc FROM appdetails WHERE ok=1") { jlist(it.getStringOrNull(0)).size }.sum()
 
     // ------------------------------------------------------------------ achievements
-    data class AchState(val achieved: Int, val total: Int, val items: List<Achievement>, val milestone: Int?, val unlocked: Int = 0, val xp: Int = 0)
+    data class AchState(val achieved: Int, val total: Int, val items: List<Achievement>, val milestone: Int?, val unlocked: Int = 0, val xp: Int = 0,
+                        val rewards: Rewards? = null, val newOnes: List<Achievement> = emptyList())
 
-    suspend fun achievements(appid: Int, force: Boolean = false): AchState? = withContext(Dispatchers.IO) {
+    private val achLock = kotlinx.coroutines.sync.Mutex()
+
+    /** Achievements for a game (cached 6 h unless [force]). Newly earned ones and % milestones give XP here, once;
+     *  with [evaluate] the level-ups and trophies that XP causes come back in [AchState.rewards] for the screen to show. */
+    suspend fun achievements(appid: Int, force: Boolean = false, evaluate: Boolean = true): AchState? = withContext(Dispatchers.IO) { achLock.withLock {
         val cached = db.one("SELECT fetched_at, achieved, total, best_seen_pct, detail FROM achievements WHERE appid=?", appid) {
             listOf(it.getLong(0), it.getLong(1), it.getLong(2), it.getLong(3)) to (it.getStringOrNull(4) ?: "[]")
         }
@@ -203,9 +209,10 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         if (!force && cached != null && ProgressStore.now() - cached.first[0] < 6 * 3600) {
             return@withContext AchState(cached.first[1].toInt(), cached.first[2].toInt(), parseItems(cached.second), null)
         }
-        val items = try { steam.achievements(steamid, appid) } catch (e: SteamError) {
-            return@withContext cached?.let { AchState(it.first[1].toInt(), it.first[2].toInt(), parseItems(it.second), null) }
-        }
+        val cachedState = cached?.let { AchState(it.first[1].toInt(), it.first[2].toInt(), parseItems(it.second), null) }
+        val items = try { steam.achievements(steamid, appid) } catch (e: SteamError) { return@withLock cachedState }
+        // A game that had achievements doesn't lose them: an empty answer is Steam having a moment.
+        if (items.isEmpty() && (cachedState?.total ?: 0) > 0) return@withLock cachedState
         val got = items.count { it.achieved }
         val pct = if (items.isEmpty()) 0 else got * 100 / items.size
         val best = cached?.first?.get(3)?.toInt()
@@ -217,12 +224,21 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(?,?,?,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
             "fetched_at=excluded.fetched_at, achieved=excluded.achieved, total=excluded.total, best_seen_pct=MAX(best_seen_pct, excluded.best_seen_pct), detail=excluded.detail",
             appid, ProgressStore.now(), got, items.size, pct, detail)
-        // Achievements you earned in the game since we last looked: they count here too.
-        val before = cached?.first?.get(1)?.toInt()
-        val fresh = if (before != null && got > before) got - before else 0
-        val xp = if (fresh > 0) progress.achievementsUnlocked(appid, fresh, got, gameMap()[appid]?.name ?: "a game") else 0
-        AchState(got, items.size, items, milestone, fresh, xp)
-    }
+        // Achievements you earned in the game since we last looked (compared by name, not by count): they count here too.
+        val name = gameMap()[appid]?.name ?: "a game"
+        val hadBefore = cachedState?.items?.filter { it.achieved }?.map { it.name }?.toSet()
+        val newOnes = if (hadBefore == null || cachedState.total == 0) emptyList() else items.filter { it.achieved && it.name !in hadBefore }
+        val xpBefore = progress.totalXp()
+        var xp = 0
+        if (newOnes.isNotEmpty()) xp += progress.achievementsUnlocked(appid, newOnes.size, got, name)
+        if (milestone != null) {
+            val m = progress.award("milestone", "milestone:$appid:$milestone", appid = appid, label = "$milestone% achievements in $name")
+            if (m > 0) progress.log("milestone", appid)
+            xp += m
+        }
+        val rewards = if (evaluate && xp > 0) progress.evaluate(gameMap(), xpBefore).also { it.xp += xp } else null
+        AchState(got, items.size, items, milestone, newOnes.size, xp, rewards, newOnes.sortedByDescending { it.at })
+    } }
 
     // ------------------------------------------------------------------ DLC you own (needs the store sign-in)
     val storeConnected get() = db.bool("store_connected")
@@ -290,8 +306,9 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     /** Quietly checks achievements for games you've played, a few per launch, so "almost 100%" games can surface. */
     /** Returns achievements newly earned in your games since the last check: (game, how many, XP given). */
-    suspend fun achievementsPass(max: Int = 25): List<Triple<GameView, Int, Int>> = withContext(Dispatchers.IO) {
-        if (!hasAccount) return@withContext emptyList()
+    suspend fun achievementsPass(max: Int = 25): Pair<List<Triple<GameView, Int, Int>>, Rewards?> = withContext(Dispatchers.IO) {
+        if (!hasAccount) return@withContext emptyList<Triple<GameView, Int, Int>>() to null
+        val xpBefore = progress.totalXp()
         // Weekly for everything, but games you've played since the last check are looked at again within the hour.
         val now = ProgressStore.now()
         val todo = db.query("SELECT g.appid FROM games g LEFT JOIN achievements a ON a.appid=g.appid WHERE g.has_stats=1 AND g.playtime_forever>=60 " +
@@ -299,12 +316,14 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             now - 7 * 86400, now - 3600, max) { it.getInt(0) }
         val out = ArrayList<Triple<GameView, Int, Int>>()
         val gm = gameMap()
+        var gained = 0
         for (a in todo) {
-            val st = achievements(a) ?: break
+            val st = runCatching { achievements(a, evaluate = false) }.getOrNull() ?: break
+            gained += st.xp
             if (st.unlocked > 0) gm[a]?.let { out += Triple(it, st.unlocked, st.xp) }
         }
         if (todo.isNotEmpty()) bump()
-        out
+        out to (if (gained > 0) progress.evaluate(gameMap(), xpBefore).also { it.xp += gained } else null)
     }
 
     /** Minutes played per day, from the playtime Steam reports at each sync (so it includes play outside the app).
@@ -467,11 +486,34 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val items = ids.take(300).chunked(50).flatMap { runCatching { steam.storePrices(it) }.getOrDefault(emptyList()) }
             .sortedWith(compareByDescending<StoreHit> { it.discount }.thenBy { it.name })
         if (items.isEmpty()) return@withContext
+        notePrices(items)
         db.setJson("wishlist_items", JsonArray(items.map { h -> JsonObject(mapOf("appid" to JsonPrimitive(h.appid), "name" to JsonPrimitive(h.name),
             "pct" to JsonPrimitive(h.reviewPct), "reviews" to JsonPrimitive(h.reviews), "cents" to JsonPrimitive(h.priceCents),
             "discount" to JsonPrimitive(h.discount), "price" to JsonPrimitive(h.priceText))) }))
         db.set("wishlist_at", ProgressStore.now())
         bump()
+    }
+
+    /** Remembers the lowest price seen for each game, and since when we've been watching it. */
+    private fun notePrices(items: List<StoreHit>) {
+        val now = ProgressStore.now()
+        val old = (db.getJson("price_low") as? JsonObject).orEmpty()
+        val next = HashMap<String, kotlinx.serialization.json.JsonElement>(old)
+        for (h in items) if (h.priceCents > 0) {
+            val parts = (old["${h.appid}"] as? JsonPrimitive)?.content?.split(':')
+            val low = parts?.getOrNull(0)?.toIntOrNull(); val since = parts?.getOrNull(1)?.toLongOrNull() ?: now
+            next["${h.appid}"] = JsonPrimitive("${minOf(low ?: h.priceCents, h.priceCents)}:$since")
+        }
+        db.setJson("price_low", JsonObject(next))
+    }
+
+    /** True when this is the cheapest we've seen it after watching for at least two weeks. */
+    fun isLowestSeen(h: StoreHit, now: Long = ProgressStore.now()): Boolean {
+        if (h.priceCents <= 0 || h.discount <= 0) return false
+        val parts = ((db.getJson("price_low") as? JsonObject)?.get("${h.appid}") as? JsonPrimitive)?.content?.split(':') ?: return false
+        val low = parts.getOrNull(0)?.toIntOrNull() ?: return false
+        val since = parts.getOrNull(1)?.toLongOrNull() ?: return false
+        return now - since >= 14 * 86400 && h.priceCents <= low
     }
 
     // ------------------------------------------------------------------ games you might like

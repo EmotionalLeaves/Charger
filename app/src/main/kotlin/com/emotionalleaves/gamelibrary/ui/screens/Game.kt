@@ -117,9 +117,11 @@ fun GameScreen(state: AppState, appid: Int) {
     var playTrailer by remember { mutableStateOf(false) }
     val autoplay = autoplayOk || playTrailer
     LaunchedEffect(ach) {
-        val m = ach?.milestone ?: return@LaunchedEffect
-        state.record("milestone", appid, "milestone:$appid:$m", label = "$m% achievements in ${g?.name}")
-        state.celebrations += Celebration.Message("$m% of achievements", "You've reached $m% in ${g?.name}. Lovely.")
+        val a = ach ?: return@LaunchedEffect
+        // XP for these was already given (once) when they were fetched; this just tells you about it.
+        if (a.unlocked > 0) state.toast("🏅 ${a.unlocked} new achievement${if (a.unlocked > 1) "s" else ""} since last time!")
+        a.milestone?.let { m -> if (a.xp > 0) state.celebrations += Celebration.Message("$m% of achievements", "You've reached $m% in ${g?.name}. Lovely.") }
+        state.reward(a.rewards)
     }
     LaunchedEffect(appid) { if (repo.fillDlcNames(appid)) dlcTick++ }
     if (g == null) { Column { ScreenBar(state, "Game"); Text("This game isn't in your library any more.", color = Muted, modifier = Modifier.padding(20.dp)) }; return }

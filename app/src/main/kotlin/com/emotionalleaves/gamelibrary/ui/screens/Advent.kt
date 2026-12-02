@@ -91,11 +91,17 @@ fun AdventScreen(state: AppState) {
                 items(Advent.LAYOUT) { day ->
                     Door(day, open = day in opened, unlocked = Advent.unlocked(day, today), isToday = today.dayOfMonth == day && Advent.season(today)) {
                         state.scope.launch {
-                            val g = withContext(Dispatchers.IO) { state.repo.progress.openAdvent(day) } ?: return@launch
+                            val (g, r) = withContext(Dispatchers.IO) {
+                                val pr = state.repo.progress
+                                val before = pr.totalXp()
+                                val g = pr.openAdvent(day) ?: return@withContext null
+                                val gained = pr.totalXp() - before
+                                g to pr.evaluate(state.repo.gameMap(), before).also { it.xp += gained }
+                            } ?: return@launch
                             justOpened = day to g
                             state.sfx.play(if (g is Advent.Gift.Packs) "legendary" else "claim", 0.6f)
                             state.confetti.burst(if (g is Advent.Gift.Packs) 90 else 40)
-                            state.reward(withContext(Dispatchers.IO) { state.repo.progress.evaluate(state.repo.gameMap()) })
+                            state.reward(r)
                             state.repo.bump()
                         }
                     }

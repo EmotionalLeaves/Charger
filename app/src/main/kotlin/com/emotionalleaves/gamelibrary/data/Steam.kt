@@ -234,8 +234,8 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
         }
         resp.use { r ->
             if (r.code == 401 || r.code == 403) throw SteamError("Steam didn't accept the API key", "auth", r.code)
-            if (r.code == 429) throw SteamError("Steam asked us to slow down")
-            if (r.code >= 400) throw SteamError("Steam answered ${r.code}", if (r.code == 404) "notfound" else "other")
+            if (r.code == 429) throw SteamError("Steam asked us to slow down", "other", 429)
+            if (r.code >= 400) throw SteamError("Steam answered ${r.code}", if (r.code == 404) "notfound" else "other", r.code)
             val body = r.body?.string() ?: throw SteamError("Empty answer from Steam")
             return runCatching { SteamParse.parse(body) }.getOrElse { throw SteamError("Steam sent something unexpected") }
         }
@@ -280,7 +280,8 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
 
     fun achievements(steamid: String, appid: Int): List<Achievement> {
         val player = runCatching { api("ISteamUserStats/GetPlayerAchievements/v1/", "steamid" to steamid, "appid" to "$appid", "l" to "english") }
-            .getOrElse { e -> if (e is SteamError && e.kind == "offline") throw e else return emptyList() }
+            // 400/404 means the game has no achievements. Anything else (rate limit, Steam down) is an error, never "zero".
+            .getOrElse { e -> if (e is SteamError && (e.code == 400 || e.code == 404)) return emptyList() else throw e }
         val schema = runCatching { api("ISteamUserStats/GetSchemaForGame/v2/", "appid" to "$appid", "l" to "english") }.getOrNull()
         val list = SteamParse.achievements(player, schema)
         // How rare each one is (public stats, no key needed).
