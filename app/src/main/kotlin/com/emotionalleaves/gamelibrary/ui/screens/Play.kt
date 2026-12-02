@@ -189,16 +189,21 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val sweep = 360f / slices.size.coerceAtLeast(1)
+    val landedIdx = remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    val pointerKick = remember { Animatable(0f) }
     // A tick (sound + haptic) every time a slice edge passes the pointer, slowing down with the wheel.
     LaunchedEffect(Unit) {
         var lastSlice = 0
         snapshotFlow { rot.value }.collect { v ->
             val s = floor((v + sweep / 2) / sweep).toInt()
-            if (spinning && s != lastSlice) { lastSlice = s; state.sfx.play("tick", 0.35f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+            if (spinning && s != lastSlice) {
+                lastSlice = s; state.sfx.play("tick", 0.35f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                scope.launch { pointerKick.snapTo(-22f); pointerKick.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.3f, stiffness = 900f)) }
+            }
         }
     }
-    val bulbs = rememberInfiniteTransition(label = "bulbs")
-    val blink by bulbs.animateFloat(0f, 1f, infiniteRepeatable(tween(500, easing = LinearEasing), RepeatMode.Reverse), label = "blink")
+    val fx = rememberInfiniteTransition(label = "bulbs")
+    val clock by fx.animateFloat(0f, 1000f, infiniteRepeatable(tween(1_000_000, easing = LinearEasing)), label = "clock")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip("Anything", wMood == null) { if (!spinning) wMood = null }
         Logic.MOODS.forEach { (k, v) -> Chip(v, wMood == k) { if (!spinning) wMood = if (wMood == k) null else k } }
@@ -206,47 +211,79 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     if (slices.isEmpty()) { Text("Nothing to spin yet.", color = Muted); return }
     val ctx = state.context
     val typeface = remember { ResourcesCompat.getFont(ctx, R.font.jakarta_bold) }
-    Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().rotate(rot.value)) {
-            val r = size.minDimension / 2
-            val c = center
-            slices.forEachIndexed { i, g ->
-                val start = -90f - sweep / 2 + i * sweep
-                val col = WHEEL_COLORS[i % WHEEL_COLORS.size]
-                drawArc(Brush.radialGradient(listOf(col.copy(alpha = 0.75f), col), c, r), start, sweep, true)
-                drawArc(Color(0xFF0D0A22), start, sweep, true, style = Stroke(3.dp.toPx()))
-                // Labels on the left half would read upside down: turn those around so every name reads left to right.
-                val screenAngle = ((start + sweep / 2 + rot.value) % 360f + 360f) % 360f
-                val flip = screenAngle > 90f && screenAngle < 270f
-                rotate(start + sweep / 2 + if (flip) 180f else 0f, c) {
-                    val label = if (g.name.length > 16) g.name.take(15) + "…" else g.name
-                    val paint = android.graphics.Paint().apply {
-                        color = android.graphics.Color.WHITE; textSize = 12.sp.toPx(); isAntiAlias = true; this.typeface = typeface
-                        setShadowLayer(4f, 0f, 1f, android.graphics.Color.argb(140, 0, 0, 0))
-                        textAlign = if (flip) android.graphics.Paint.Align.RIGHT else android.graphics.Paint.Align.LEFT
+    val paint = remember {
+        android.graphics.Paint().apply { color = android.graphics.Color.WHITE; isAntiAlias = true; this.typeface = typeface; setShadowLayer(4f, 0f, 1f, android.graphics.Color.argb(140, 0, 0, 0)) }
+    }
+    val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
+    val landed = landedIdx.intValue
+    val rayPower by androidx.compose.animation.core.animateFloatAsState(if (landed >= 0) 1.1f else if (spinning) 0.45f else 0.2f, tween(500), label = "rays")
+    Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+        com.emotionalleaves.gamelibrary.ui.LightRays(if (landed >= 0) WHEEL_COLORS[landed % WHEEL_COLORS.size] else Gold, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.3f; scaleY = 1.3f }, intensity = rayPower)
+        Box(Modifier.fillMaxSize().padding(14.dp).graphicsLayer {
+            // A little 3D: the wheel leans back and follows your phone.
+            rotationX = 16f + tilt.value.y * 8f; rotationY = tilt.value.x * 10f; cameraDistance = 18f * density
+        }, contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().rotate(rot.value)) {
+                val r = size.minDimension / 2
+                val c = center
+                val speed = kotlin.math.abs(rot.velocity)
+                val blur = (speed / 1400f).coerceIn(0f, 1f)
+                paint.textSize = 12.sp.toPx()
+                paint.alpha = (255 * (1f - blur * 0.85f)).toInt()
+                slices.forEachIndexed { i, g ->
+                    val start = -90f - sweep / 2 + i * sweep
+                    val col = WHEEL_COLORS[i % WHEEL_COLORS.size]
+                    drawArc(Brush.radialGradient(listOf(col.copy(alpha = 0.7f), col, col.copy(red = col.red * 0.7f, green = col.green * 0.7f, blue = col.blue * 0.7f)), c, r), start, sweep, true)
+                    if (i == landed) {
+                        val pulse = 0.35f + 0.35f * sin(clock * 9f)
+                        drawArc(Color.White.copy(alpha = pulse), start, sweep, true)
                     }
-                    val x = if (flip) c.x - r * 0.22f else c.x + r * 0.22f
-                    drawContext.canvas.nativeCanvas.drawText(label, x, c.y + 5.dp.toPx(), paint)
+                    drawArc(Color(0xFF0D0A22), start, sweep, true, style = Stroke(3.dp.toPx()))
+                    // Labels on the left half would read upside down: turn those around so every name reads left to right.
+                    val screenAngle = ((start + sweep / 2 + rot.value) % 360f + 360f) % 360f
+                    val flip = screenAngle > 90f && screenAngle < 270f
+                    rotate(start + sweep / 2 + if (flip) 180f else 0f, c) {
+                        val label = if (g.name.length > 16) g.name.take(15) + "…" else g.name
+                        paint.textAlign = if (flip) android.graphics.Paint.Align.RIGHT else android.graphics.Paint.Align.LEFT
+                        val x = if (flip) c.x - r * 0.22f else c.x + r * 0.22f
+                        drawContext.canvas.nativeCanvas.drawText(label, x, c.y + 5.dp.toPx(), paint)
+                    }
                 }
+                // Motion blur at speed: soft spinning streaks over the face.
+                if (blur > 0.05f) for (k in 0 until 3) drawCircle(Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.22f * blur), Color.Transparent, Color.White.copy(alpha = 0.12f * blur), Color.Transparent), c),
+                    r * (0.45f + k * 0.18f), c, style = Stroke(r * 0.16f))
+                // Metallic rim with chasing lights (faster while spinning).
+                drawCircle(Brush.sweepGradient(listOf(Color(0xFF3A2F7A), Color(0xFFB4ADD6), Color(0xFF2A2160), Color(0xFFFDE68A), Color(0xFF3A2F7A)), c), r, c, style = Stroke(12.dp.toPx()))
+                val chase = (clock * (if (spinning) 14f else 2.5f)).toInt()
+                for (k in 0 until 24) {
+                    val a = (k * 15f) * PI.toFloat() / 180f
+                    val on = (k + chase) % 3 == 0
+                    val pos = Offset(c.x + cos(a) * (r - 1.dp.toPx()), c.y + sin(a) * (r - 1.dp.toPx()))
+                    if (on) drawCircle(Gold.copy(alpha = 0.35f), 8.dp.toPx(), pos)
+                    drawCircle(if (on) Color(0xFFFFF3C4) else Color(0xFF7D76A6), 3.5.dp.toPx(), pos)
+                }
+                drawCircle(Color(0xFF0D0A22), 30.dp.toPx(), c)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF7D6), Gold, Color(0xFFB45309)), c - Offset(6.dp.toPx(), 6.dp.toPx()), 30.dp.toPx()), 25.dp.toPx(), c)
             }
-            // rim + bulbs
-            drawCircle(Color(0xFF2A2160), r, c, style = Stroke(10.dp.toPx()))
-            for (k in 0 until 24) {
-                val a = (k * 15f) * PI.toFloat() / 180f
-                val on = (k % 2 == 0) == (blink > 0.5f)
-                drawCircle(if (on) Gold else Color(0xFF7D76A6), 3.5.dp.toPx(), Offset(c.x + cos(a) * (r - 1.dp.toPx()), c.y + sin(a) * (r - 1.dp.toPx())))
+            // Gloss that stays still while the wheel turns underneath, like light on glass.
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension / 2
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent), Offset(center.x - r * 0.35f - tilt.value.x * r * 0.2f, center.y - r * 0.45f), r * 0.9f), r - 6.dp.toPx(), center)
             }
-            drawCircle(Color(0xFF0D0A22), 28.dp.toPx(), c)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFDE68A), Gold), c, 24.dp.toPx()), 24.dp.toPx(), c)
         }
-        // pointer
-        Canvas(Modifier.size(34.dp).align(Alignment.TopCenter).offset(y = (-6).dp)) {
-            val path = Path().apply { moveTo(size.width / 2, size.height); lineTo(0f, 0f); lineTo(size.width, 0f); close() }
-            drawPath(path, Gold)
+        // Pointer: flicks back each time a peg passes it.
+        Canvas(Modifier.size(38.dp).align(Alignment.TopCenter).graphicsLayer {
+            rotationZ = pointerKick.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.1f)
+        }) {
+            val path = Path().apply { moveTo(size.width / 2, size.height); lineTo(size.width * 0.08f, 0f); lineTo(size.width * 0.92f, 0f); close() }
+            drawPath(path, Color(0x66000000), style = Stroke(6f))
+            drawPath(path, Brush.verticalGradient(listOf(Color(0xFFFFF3C4), Gold, Color(0xFFB45309))))
+            drawCircle(Color.White.copy(alpha = 0.8f), 3.dp.toPx(), Offset(size.width / 2, size.height * 0.22f))
         }
     }
     PrimaryButton(if (spinning) "Spinning…" else "Spin!", Modifier.fillMaxWidth(), Icons.Rounded.Casino, enabled = !spinning) {
         spinning = true
+        landedIdx.intValue = -1
         val idx = Random.nextInt(slices.size)
         val base = floor(rot.value / 360f) * 360f
         // Clockwise rotation that brings slice idx under the top pointer, plus 6 full turns.
@@ -254,12 +291,13 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
         scope.launch {
             rot.animateTo(target, tween(4200, easing = CubicBezierEasing(0.12f, 0.8f, 0.2f, 1f)))
             spinning = false
-            state.sfx.play("chime"); state.confetti.burst(70)
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            landedIdx.intValue = idx
+            state.sfx.play("legendary", 0.55f); state.confetti.burst(90)
+            com.emotionalleaves.gamelibrary.ui.Haptics.burst(state.context)
             val g = slices[idx]
             state.lastPick = setOf(g.appid)
             state.record("spin", g.appid)
-            delay(350)
+            delay(1100)
             onLanded(g)
         }
     }
