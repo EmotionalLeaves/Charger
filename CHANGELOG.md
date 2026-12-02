@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.2
+- Glowing tab bar, card showcase, flip-over cards
+- ✨ A glowing pill slides between tabs, icons bounce, and the Cards tab shows how many packs are waiting.
+- 🃏 The Cards tab opens with your three best cards fanned out under light rays. Tap any card to see it big, then tap again to flip it over and read its stats (power, hours, copies, when it evolves next).
+- 🪟 Game pages and Library covers move and catch the light as you tilt your phone. At level 10 your player card turns holographic.
+- 📤 Share the last slide of your Wrapped.
+- Includes everything from 2.5.1 (light-ray celebrations).
+
 ## 2.5.1
 - Cinematic celebrations and a living Today card
 - 🎉 Level-ups, trophies and news now burst in with light rays behind them; the level medallion spins in and shimmers. Gold trophies are holographic.
