@@ -96,6 +96,20 @@ fun ShowdownScreen(state: AppState) {
                 }
             }
             bracket?.let { BracketTree(it, byId) }
+            // Hall of champions: earlier winners, and whether you've played them since.
+            val past by rememberIO(bracket?.champion, emptyList<Pair<Int, Long>>()) { repo.pastChampions() }
+            val shown = past.mapNotNull { (id, at) -> byId[id]?.let { it to at } }.filter { it.first.appid != bracket?.champion }
+            if (shown.isNotEmpty()) Glass(padding = 12.dp) {
+                Text("🏆 Hall of champions", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                shown.forEach { (g, at) ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).pressable { state.push(Screen.Game(g.appid)) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Cover(g.appid, g.name, Modifier.size(64.dp, 30.dp), wide = true, small = true, radius = 6.dp)
+                        Text(g.name, color = TextMain, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(if (g.lastPlayed > at) "played ✓" else "waiting", color = if (g.lastPlayed > at) Color(0xFF4ADE80) else Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
         }
     }
 }

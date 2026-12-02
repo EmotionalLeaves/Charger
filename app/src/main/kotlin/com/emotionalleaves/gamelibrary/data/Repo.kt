@@ -609,6 +609,10 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     }
 
     // ------------------------------------------------------------------ showdown
+    /** Recent Showdown winners, newest first (each game once). */
+    fun pastChampions(limit: Int = 6): List<Pair<Int, Long>> =
+        db.query("SELECT appid, MAX(at) FROM activity WHERE kind='showdown' AND appid IS NOT NULL GROUP BY appid ORDER BY MAX(at) DESC LIMIT ?", limit) { it.getInt(0) to it.getLong(1) }
+
     /** The champion goes to the front of Up next; the first showdown of a day earns a little XP. */
     @Synchronized
     fun showdownWon(appid: Int, today: java.time.LocalDate = java.time.LocalDate.now()): Rewards? {

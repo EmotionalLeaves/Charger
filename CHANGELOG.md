@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.45.0
+- Hall of champions
+- Showdown now keeps a 🏆 Hall of champions: your past winners, and whether you've actually played each one since (played ✓ or waiting).
+- Your companion's idle animation runs a little lighter, which is easier on the battery while you sit on Today.
+
 ## 2.44.2
 - Showdown fix + polish
 - Fixed: Showdown crowned a champion after your very first pick. Now it really plays out all seven picks (and an undo mid-animation can't scramble it).

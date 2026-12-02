@@ -398,4 +398,21 @@ class DataTest {
         r.db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(1145360,0,49,49,100,'[]')")
         assertEquals(listOf(413150), r.nearlyThere().map { it.first.appid })
     }
+
+    @Test fun showdownPinsChampionPaysOncePerDayAndRemembersIt() {
+        val r = repo().withLibrary()
+        val ids = r.games.value.map { it.appid }
+        val d = java.time.LocalDate.of(2026, 12, 2)
+        val first = r.showdownWon(ids[0], d)
+        assertTrue(first != null && first.xp > 0)
+        assertEquals(ids[0], r.db.intList("up_next").first())
+        assertEquals(null, r.showdownWon(ids[1], d))           // second one that day: no more XP
+        assertEquals(ids[1], r.db.intList("up_next").first())  // but still pinned
+        assertEquals(listOf(ids[1], ids[0]).toSet(), r.pastChampions().map { it.first }.toSet())
+        // Pet basics: a name appears, one pat a day pays.
+        val pet = r.pet(d)
+        assertTrue(pet.name.isNotEmpty())
+        assertTrue(r.patPet(d) != null); assertEquals(null, r.patPet(d))
+        r.renamePet("  ", 2, "none"); assertEquals(pet.name, r.pet(d).name)   // blank keeps the old name
+    }
 }
