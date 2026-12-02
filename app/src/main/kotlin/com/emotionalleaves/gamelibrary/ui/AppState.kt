@@ -41,11 +41,13 @@ sealed interface Celebration {
 }
 
 class Sfx(context: Context) {
-    private val pool = SoundPool.Builder().setMaxStreams(4)
+    private val pool = SoundPool.Builder().setMaxStreams(6)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
     private val ids = mapOf(
         "tick" to pool.load(context, R.raw.sfx_tick, 1), "chime" to pool.load(context, R.raw.sfx_chime, 1),
         "claim" to pool.load(context, R.raw.sfx_claim, 1), "levelup" to pool.load(context, R.raw.sfx_levelup, 1),
+        "flip" to pool.load(context, R.raw.sfx_flip, 1), "burst" to pool.load(context, R.raw.sfx_burst, 1),
+        "legendary" to pool.load(context, R.raw.sfx_legendary, 1), "sparkle" to pool.load(context, R.raw.sfx_sparkle, 1),
     )
     var enabled = true
     fun play(name: String, volume: Float = 0.6f) { if (enabled) ids[name]?.let { pool.play(it, volume, volume, 1, 0, 1f) } }

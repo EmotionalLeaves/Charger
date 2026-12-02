@@ -226,7 +226,7 @@ fun PacksScreen(state: AppState) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); state.sfx.play("tick", 0.3f + k * 0.15f)
                                         charge.animateTo(k / 3f, tween(220))
                                     }
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.sfx.play("claim")
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.sfx.play("burst", 0.8f)
                                     val top = res.first.maxOf { it.rarity }
                                     flashColor = if (top >= Cards.Rarity.EPIC) Color(top.color) else Color.White
                                     launch { flash.snapTo(1f); flash.animateTo(0f, tween(650)) }
@@ -256,7 +256,12 @@ fun PacksScreen(state: AppState) {
                                         if (i !in flipped) {
                                             flipped += i
                                             val big = pull.rarity >= Cards.Rarity.EPIC || pull.foil
-                                            state.sfx.play(if (big) "levelup" else "tick", if (big) 0.5f else 0.6f)
+                                            state.sfx.play(when {
+                                                pull.rarity == Cards.Rarity.LEGENDARY -> "legendary"
+                                                big -> "levelup"
+                                                pull.rarity == Cards.Rarity.RARE -> "sparkle"
+                                                else -> "flip"
+                                            }, if (big) 0.6f else 0.55f)
                                             haptic.performHapticFeedback(if (big) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
                                             if (big) {
                                                 state.confetti.burst(if (pull.rarity == Cards.Rarity.LEGENDARY) 140 else 60)
@@ -459,7 +464,7 @@ private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onCl
                     rotationX = rx.coerceIn(-18f, 18f); rotationY = ry.coerceIn(-18f, 18f) + flip + (1f - enter.value) * 90f
                     scaleX = 0.6f + 0.4f * enter.value; scaleY = 0.6f + 0.4f * enter.value; cameraDistance = 12f * density
                 }.pointerInput(Unit) { detectDragGestures(onDragEnd = { tilt = Offset.Zero }) { ch, d -> ch.consume(); tilt += d } }
-                    .pressable { back = !back; state.sfx.play("tick", 0.5f) }) {
+                    .pressable { back = !back; state.sfx.play("flip", 0.6f) }) {
                     if (flip <= 90f) GameCard(g, foil = card?.foil == true, copies = card?.copies ?: 0, width = 270.dp, tilt = tilt)
                     else Box(Modifier.graphicsLayer { rotationY = 180f }) { CardStats(g, card, 270.dp) }
                 }
@@ -521,7 +526,7 @@ fun DailyDrawCard(state: AppState) {
                         val r = withContext(Dispatchers.IO) { repo.dailyDraw() } ?: return@launch
                         pull = r
                         val big = r.first.rarity >= Cards.Rarity.EPIC || r.first.foil
-                        state.sfx.play(if (big) "levelup" else "chime", 0.5f)
+                        state.sfx.play(if (r.first.rarity == Cards.Rarity.LEGENDARY) "legendary" else if (big) "levelup" else "sparkle", 0.55f)
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (big) state.confetti.burst(70)
                         state.reward(withContext(Dispatchers.IO) { repo.progress.evaluate(repo.gameMap()) })
