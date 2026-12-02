@@ -121,6 +121,13 @@ fun WorldScreen(state: AppState) {
             }
         }
     }
+    val wavePath = remember(map, density) {
+        val d = density.density
+        Path().apply {
+            moveTo(0f, 0f); var x = 0f
+            while (x <= map.width * d + 60f * d * 6.3f) { lineTo(x, 5f * d * kotlin.math.sin(x / (60f * d))); x += 18f * d }
+        }
+    }
     val boatRoute = remember(map) { map.islands.filter { it.discovered }.sortedByDescending { it.total }.take(2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }
 
     // First footsteps on a genre island: celebrate it once and hand out a pack.
@@ -207,15 +214,13 @@ fun WorldScreen(state: AppState) {
                         val d = density.density
                         val tv = tilt.value
                         // Rolling swell lines across the whole sea.
+                        // One wave shape, built once, slid sideways and bobbed per row (no new paths each frame).
+                        val period = 60f * d * 6.2832f
                         val rows = (size.height / (46f * d)).toInt() + 1
                         for (row in 0 until rows) {
                             val y0 = row * 46f * d + 10f * d * sin(clock * 0.6f + row)
-                            val wavePath = Path().apply {
-                                moveTo(0f, y0)
-                                var x = 0f
-                                while (x <= size.width) { lineTo(x, y0 + 5f * d * sin(x / (60f * d) + clock * 1.3f + row * 0.7f)); x += 18f * d }
-                            }
-                            drawPath(wavePath, Color.White.copy(alpha = 0.035f + 0.02f * sin(clock + row)), style = Stroke(1.2f * d))
+                            val shift = -((clock * 78f * d + row * 0.7f * 60f * d) % period)
+                            translate(shift, y0) { drawPath(wavePath, Color.White.copy(alpha = 0.035f + 0.02f * sin(clock + row)), style = Stroke(1.2f * d)) }
                         }
                         // Sea sparkle
                         for (k in 0 until 110) {
