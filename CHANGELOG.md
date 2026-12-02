@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.21.0
+- Wrapped, now with your year
+- 🎁 Your Wrapped (Progress → 🎁) has new slides: your busiest month of the year, achievements you earned while using the app (with your rarest), and your card duels and Bingo lines.
+- ⚡ Faster: the app now asks Android to pre-compile all of its code when it installs, which smooths first launches, scrolling and screen changes.
+
 ## 2.20.2
 - Your rarest achievements
 - 💎 The Achievements screen (Progress → 🏅) now opens with your rarest achievements across your whole library, with how few players have each. Tap one to open its game. The easy ones to go for are still below.

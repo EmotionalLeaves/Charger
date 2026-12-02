@@ -1,0 +1,4 @@
+# Ask ART to compile all of the app's own code ahead of time (the Compose libraries ship their own profiles).
+# profileinstaller applies this on sideloaded installs too, which smooths first scrolls and screen changes.
+HSPLcom/emotionalleaves/gamelibrary/**->**(**)**
+Lcom/emotionalleaves/gamelibrary/**;

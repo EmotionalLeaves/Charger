@@ -79,6 +79,8 @@ data class WrappedData(
     }
 }
 
+private data class YearExtras(val busiest: Pair<java.time.YearMonth, Int>?, val achievements: Int, val rarest: Repo.EasyWin?, val duels: Int, val bingo: Int)
+
 private val SLIDE_COLORS = listOf(
     listOf(Color(0xFF6D28D9), Color(0xFFDB2777)), listOf(Color(0xFF0EA5E9), Color(0xFF6D28D9)), listOf(Color(0xFFF59E0B), Color(0xFFDB2777)),
     listOf(Color(0xFF10B981), Color(0xFF0EA5E9)), listOf(Color(0xFF8B5CF6), Color(0xFF22D3EE)), listOf(Color(0xFFEC4899), Color(0xFFF59E0B)),
@@ -92,7 +94,20 @@ fun WrappedScreen(state: AppState) {
         WrappedData.from(repo.games.value, repo.cards(), repo.progress.level().level, repo.progress.earnedBadges().size,
             repo.db.long("SELECT COUNT(*) FROM sessions").toInt())
     }
+    // This year in the app: busiest month (from Steam playtime), achievements earned, duels and Bingo.
+    val year by rememberIO(Unit, null as YearExtras?) {
+        val y = java.time.LocalDate.now().year
+        val start = com.emotionalleaves.gamelibrary.domain.Logic.dayStart(java.time.LocalDate.of(y, 1, 1))
+        val months = repo.playCalendar(days = java.time.LocalDate.now().dayOfYear).entries.groupBy { java.time.YearMonth.from(it.key) }
+            .mapValues { (_, v) -> v.sumOf { it.value } }
+        fun count(kind: String) = repo.db.long("SELECT COUNT(*) FROM activity WHERE kind=? AND at>=?", kind, start).toInt()
+        val ach = repo.db.query("SELECT meta FROM activity WHERE kind='ach_unlock' AND at>=?", start) {
+            Regex("\"n\":(\\d+)").find(it.getString(0) ?: "")?.groupValues?.get(1)?.toIntOrNull() ?: 1
+        }.sum()
+        YearExtras(months.maxByOrNull { it.value }?.let { it.key to it.value / 60 }, ach, repo.rarestOwned(1).firstOrNull(), count("duel_win"), count("bingo"))
+    }
     val data = d ?: return
+    if (year == null) return   // wait for both, so slides don't appear mid-swipe
     val slides = buildList<@Composable () -> Unit> {
         add { Slide("Your library", data.hours, "hours played", WrappedData.hoursLine(data.hours)) }
         add { Slide("Across", data.played, "games you've tried", "out of ${data.games} you own.") }
@@ -100,6 +115,15 @@ fun WrappedScreen(state: AppState) {
         data.topGenre?.let { (g, h) -> add { Slide("Your genre", h, "hours of $g", "You've explored ${data.genres} genres in total.") } }
         add { Slide("Still waiting for you", data.waiting, "games never played", "Every one is a little discovery (+40 XP and a pack).") }
         add { Slide("Your collection", data.cards, "cards collected", "${data.foils} shiny foils · level ${data.level} · ${data.trophies} trophies.") }
+        year?.let { y ->
+            y.busiest?.takeIf { it.second > 0 }?.let { (m, h) ->
+                add { Slide("Your busiest month", h, "hours in ${m.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())}", "That's when you played the most this year.") }
+            }
+            if (y.achievements > 0 || y.rarest != null) add {
+                Slide("Achievements", y.achievements, "earned while using the app", y.rarest?.let { "Your rarest: ${it.ach.name} in ${it.game.name}, which only ${"%.1f".format(it.ach.pct)}% of players have." } ?: "Every one counted.")
+            }
+            if (y.duels + y.bingo > 0) add { Slide("Just for fun", y.duels, "card duels won", "and ${y.bingo} Bingo line${if (y.bingo == 1) "" else "s"} finished.") }
+        }
     }
     val pager = rememberPagerState { slides.size }
     val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
