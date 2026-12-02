@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.2
+- Calm visuals, smoother scrolling, smarter shopping
+- 🧘 New Settings → Calm visuals: fewer moving effects, smoother on older phones and easier on the battery. It turns on by itself in battery saver.
+- ⚡ Library and binder scroll more lightly, the sky updates 20 times a second instead of 60, button shines rest between sweeps, and the world's waves don't rebuild every frame.
+- 🛒 Games you might like can be sorted by Best match, On sale or Under $10, and Today shows a suggestion that's on sale first.
+- Includes everything from 2.7.1.
+
 ## 2.7.1
 - Calm visuals and smoother scrolling
 - 🧘 New Settings → Calm visuals: fewer moving effects, smoother on older phones and easier on the battery. It turns on by itself in battery saver.
