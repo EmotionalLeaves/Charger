@@ -198,6 +198,9 @@ fun GameScreen(state: AppState, appid: Int) {
                     SoftButton("Open in Steam", Modifier.weight(1f), Icons.Rounded.SportsEsports) { state.launchGame(appid) }
                     SoftButton("Store page", Modifier.weight(1f), Icons.Rounded.Storefront) { state.openUrl(SteamUrls.store(appid)) }
                 }
+                var colls by remember { mutableStateOf(false) }
+                if (colls) CollectionsDialog(state, appid) { colls = false }
+                SoftButton("📁 Add to a collection", Modifier.fillMaxWidth()) { colls = true }
                 SoftButton(if (pinned) "Unpin from Up next" else "Pin to Up next (shows on Today)", Modifier.fillMaxWidth(), if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin) {
                     val lst = repo.db.intList("up_next").toMutableList()
                     if (appid in lst) { lst.remove(appid); state.toast("Unpinned.") } else { lst.add(0, appid); state.toast("Pinned. It'll be your pick on Today.") }
@@ -483,6 +486,43 @@ private fun SimilarOnStore(state: AppState, appid: Int) {
                     }
                     Text(h.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${h.priceText.ifEmpty { "—" }} · 👍 ${h.reviewPct}%", color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+
+/** Tick the collections this game belongs to, or start a new one. */
+@Composable
+private fun CollectionsDialog(state: AppState, appid: Int, onClose: () -> Unit) {
+    var tick by remember { mutableStateOf(0) }
+    val colls by rememberIO(tick, LinkedHashMap<String, List<Int>>()) { state.repo.collections() }
+    var name by remember { mutableStateOf("") }
+    Dialog(onClose) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Collections", style = MaterialTheme.typography.titleLarge, color = TextMain)
+            if (colls.isEmpty()) Text("Make your own lists, like \"Couch co-op\" or \"Rainy day\". They show up as shelves in your Library.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            colls.forEach { (n, ids) ->
+                val inIt = appid in ids
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable {
+                    state.scope.launch { withContext(Dispatchers.IO) { state.repo.toggleInCollection(n, appid) }; tick++ }
+                }.padding(vertical = 8.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (inIt) "☑" else "☐", color = if (inIt) LocalPalette.current.accent2 else Muted, style = MaterialTheme.typography.titleMedium)
+                    Text("  $n", color = TextMain, modifier = Modifier.weight(1f))
+                    Text("${ids.size}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    Text("  🗑", modifier = Modifier.pressable {
+                        state.scope.launch { withContext(Dispatchers.IO) { state.repo.deleteCollection(n) }; tick++; state.toast("Deleted the $n collection (the games are untouched).") }
+                    })
+                }
+            }
+            androidx.compose.material3.OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("New collection…") },
+                shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SoftButton("Done", Modifier.weight(1f)) { onClose() }
+                PrimaryButton("Create & add", Modifier.weight(1f), enabled = name.isNotBlank()) {
+                    val n = name; name = ""
+                    state.scope.launch { withContext(Dispatchers.IO) { state.repo.createCollection(n, appid) }; tick++; state.toast("Added to $n.") }
                 }
             }
         }

@@ -188,6 +188,7 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     val tree = remember(games) { MapLayout.tree(games) }
     val version by state.repo.version.collectAsState()
     val nearly by rememberIO(version, emptyList<Triple<GameView, Int, Int>>()) { state.repo.nearlyThere() }
+    val collections by rememberIO(version, LinkedHashMap<String, List<Int>>()) { state.repo.collections() }
     // Games most people finish in an evening or two, that you haven't spent that long on yet.
     val shortOnes by rememberIO(version to games.size, emptyList<GameView>()) {
         val len = state.repo.lengths()
@@ -202,6 +203,11 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         if (playing.isNotEmpty()) item { ShelfRow(state, "▶ Continue", null, playing) }
         if (pinned.isNotEmpty()) item { ShelfRow(state, "📌 Up next", null, pinned) }
+        // Your own collections, in the order you made them.
+        collections.forEach { (name, ids) ->
+            val list = ids.mapNotNull { a -> games.firstOrNull { it.appid == a } }
+            if (list.isNotEmpty()) item(key = "coll:$name") { ShelfRow(state, "📁 $name", null, list) }
+        }
         if (nearly.isNotEmpty()) item { ShelfRow(state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
         if (fresh.isNotEmpty()) item {
             Glass(Modifier.padding(horizontal = 16.dp), padding = 14.dp, onClick = { state.push(Screen.Triage) }) {

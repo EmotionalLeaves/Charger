@@ -217,6 +217,19 @@ class DataTest {
         assertTrue(c.any { it.first.appid == ids[0] && it.third == 900 })
     }
 
+    @Test fun collectionsKeepOrderAndToggle() {
+        val r = repo()
+        assertTrue(r.createCollection(" Couch co-op ", 5))
+        r.createCollection("Rainy day", null)
+        assertEquals(listOf("Couch co-op", "Rainy day"), r.collections().keys.toList())
+        assertTrue(r.toggleInCollection("Rainy day", 7))
+        assertFalse(r.toggleInCollection("Couch co-op", 5))
+        assertEquals(emptyList<Int>(), r.collections()["Couch co-op"])
+        r.deleteCollection("Couch co-op")
+        assertEquals(listOf(7), r.collections()["Rainy day"])
+        assertFalse(r.createCollection("   ", 1))
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

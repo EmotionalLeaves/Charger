@@ -435,6 +435,44 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     /** Beating today's boss gives a card pack, once a day. */
     fun beatBoss(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean = progress.grantPacks(1, "boss:$today")
 
+    // ------------------------------------------------------------------ your own collections
+    /** Your named lists of games ("Couch co-op", "Rainy day"…), in the order you made them. */
+    fun collections(): LinkedHashMap<String, List<Int>> {
+        val out = LinkedHashMap<String, List<Int>>()
+        (db.getJson("collections") as? JsonObject)?.forEach { (k, v) ->
+            out[k] = runCatching { (v as JsonArray).mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() } }.getOrDefault(emptyList())
+        }
+        return out
+    }
+
+    private fun saveCollections(c: Map<String, List<Int>>) {
+        db.setJson("collections", JsonObject(c.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) }))
+        bump()
+    }
+
+    @Synchronized
+    fun toggleInCollection(name: String, appid: Int): Boolean {
+        val c = collections()
+        val now = c[name].orEmpty()
+        val added = appid !in now
+        c[name] = if (added) listOf(appid) + now else now - appid
+        saveCollections(c)
+        return added
+    }
+
+    @Synchronized
+    fun createCollection(name: String, firstGame: Int?): Boolean {
+        val n = name.trim().take(40)
+        if (n.isEmpty()) return false
+        val c = collections()
+        if (n in c) { if (firstGame != null && firstGame !in c.getValue(n)) c[n] = listOf(firstGame) + c.getValue(n) } else c[n] = listOfNotNull(firstGame)
+        saveCollections(c)
+        return true
+    }
+
+    @Synchronized
+    fun deleteCollection(name: String) { val c = collections(); c.remove(name); saveCollections(c) }
+
     // ------------------------------------------------------------------ world treasure
     fun treasureFound(today: java.time.LocalDate = java.time.LocalDate.now()) = db.bool("treasure:$today")
 

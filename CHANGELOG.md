@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.27.0
+- Your own collections
+- 📁 Make your own lists of games, like 'Couch co-op', 'With my boyfriend' or 'Rainy day': on a game page tap 📁 Add to a collection, then tick lists or create a new one.
+- Each collection becomes its own shelf in your Library, in the order you made them. They're part of your backup too.
+
 ## 2.26.1
 - A tidier Today
 - 🎯 Bingo on Today now folds into one line, with a tiny 3×3 preview of your progress. Tap it to open the full card (it remembers your choice). Lines still pay out by themselves.
