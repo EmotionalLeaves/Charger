@@ -164,7 +164,12 @@ fun LibraryScreen(state: AppState) {
                 Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(LocalPalette.current.accent, LocalPalette.current.accent2)))
                     .pressable { state.push(Screen.Play(null, null)) }, contentAlignment = Alignment.Center) { Text("🎲", fontSize = 22.sp) }
             }
-            SearchField(query, "Go to a game…") { query = it }
+            SearchField(query, "Go to a game… or a feature") { query = it }
+            // Features match too, so everything in the app is one search away ("sky", "duel", "packs"…).
+            val feats = remember(query) { if (query.isBlank()) emptyList() else FEATURES.filter { f -> f.matches(query) } }
+            if (feats.isNotEmpty()) Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                feats.forEach { f -> Chip("${f.emoji} ${f.name} ›", true) { query = ""; f.open(state) } }
+            }
             if (query.isBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("shelf" to "Shelf", "map" to "Map", "all" to "Grid").forEach { (k, v) ->
                     Chip(v, view == k) { view = k; state.repo.db.set("library_view", k) }
@@ -484,3 +489,32 @@ private class EdgeDraw(val path: Path, val pm: androidx.compose.ui.graphics.Path
 
 /** Only this many map branches carry moving sparks. */
 private const val MAX_SPARK_EDGES = 40
+
+
+/** Places in the app you can jump to from Library search. */
+class Feature(val emoji: String, val name: String, val words: String, val open: (AppState) -> Unit) {
+    fun matches(q: String): Boolean {
+        val t = q.trim().lowercase()
+        if (t.length < 2) return false
+        return name.lowercase().contains(t) || words.split(' ').any { it.startsWith(t) }
+    }
+}
+
+val FEATURES = listOf(
+    Feature("✨", "Your sky", "stars constellations sky space", { it.push(Screen.Sky) }),
+    Feature("⚔️", "Showdown", "showdown bracket choose decide versus tournament", { it.push(Screen.Showdown) }),
+    Feature("🌟", "Star Catch", "star catch minigame game companion pet", { it.push(Screen.StarCatch) }),
+    Feature("🎡", "Spin the wheel", "wheel spin random roulette", { it.push(Screen.Play(null, null)) }),
+    Feature("🧬", "Your DNA", "dna profile personality archetype", { it.push(Screen.Dna) }),
+    Feature("🎁", "Wrapped", "wrapped year review stats", { it.push(Screen.Wrapped) }),
+    Feature("📔", "Journal", "journal diary notes history", { it.push(Screen.Journal) }),
+    Feature("🏅", "Achievements", "achievements trophies easy wins", { it.push(Screen.EasyWins) }),
+    Feature("👥", "Friends", "friends compare social", { it.push(Screen.Friends) }),
+    Feature("🗺️", "World map", "world map treasure", { it.push(Screen.World) }),
+    Feature("🛒", "Games you might like", "store shop discover buy sale wishlist free", { it.push(Screen.Discover) }),
+    Feature("🃏", "Open packs", "packs cards open", { it.push(Screen.Packs) }),
+    Feature("⚔️", "Card duel", "duel battle boss cards fight", { it.push(Screen.Duel) }),
+    Feature("🎄", "Advent calendar", "advent christmas december calendar doors", { it.push(Screen.Advent) }),
+    Feature("👆", "Sort your backlog", "sort swipe triage backlog tinder", { it.push(Screen.Triage) }),
+    Feature("⚙️", "Settings", "settings options theme key sound widget", { it.go(4) }),
+)

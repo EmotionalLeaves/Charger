@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.47.1
+- Search finds features
+- Library search now finds places in the app too: type "sky", "duel", "packs", "wheel", "advent"… and jump straight there.
+
 ## 2.47.0
 - Choose Today's cards
 - New in Settings: 🧩 Choose Today's cards. Turn off any card you don't want on Today (daily draw, quests, bingo, advent, friends, shopping suggestions…) for a calmer screen. Your pick for today always stays.

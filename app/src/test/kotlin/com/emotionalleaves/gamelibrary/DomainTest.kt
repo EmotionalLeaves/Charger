@@ -385,4 +385,13 @@ class DomainTest {
         sky.flatMap { it.stars }.forEach { assertTrue(it.x in 0f..1f && it.y in 0f..S.HEIGHT) }
         assertTrue(S.magnitude(200.0) > S.magnitude(1.0))
     }
+
+    @Test fun librarySearchFindsFeatures() {
+        val F = com.emotionalleaves.gamelibrary.ui.screens.FEATURES
+        fun hits(q: String) = F.filter { it.matches(q) }.map { it.name }
+        assertTrue("Your sky" in hits("sky")); assertTrue("Your sky" in hits("Stars"))
+        assertTrue("Card duel" in hits("duel")); assertTrue("Open packs" in hits("pack"))
+        assertEquals(emptyList<String>(), hits("s"))   // one letter is too vague
+        assertEquals(emptyList<String>(), hits("hollow knight"))
+    }
 }
