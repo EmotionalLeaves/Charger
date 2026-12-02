@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.32.2
+- Lighter taps
+- ⚡ Every tappable thing (game tiles, cards, buttons) now uses a much lighter press effect that costs nothing until you actually touch it, which makes fast scrolling through big grids and shelves smoother.
+
 ## 2.32.1
 - Even smoother
 - ⚡ More smoothness: the level halo, light rays and celebration glows now just turn a pre-drawn layer instead of redrawing each frame; the trailer player is created a moment after Today appears (no hitch when it opens); the Play calendar uses one tap handler instead of 112; rerolling the pick and mood chips no longer touch the database on the main thread.

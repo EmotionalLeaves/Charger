@@ -1,5 +1,8 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.node.invalidateDraw
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.drawWithContent
@@ -125,10 +128,34 @@ fun Modifier.pressable(onLongClick: () -> Unit, onClick: () -> Unit): Modifier =
 private fun PressableModifier(onClick: () -> Unit): Modifier = Modifier.composedPress(onClick)
 
 private fun Modifier.composedPress(onClick: () -> Unit): Modifier = composed {
-    val source = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
-    val s = pressScale(source)
-    this.scale(s).clickable(source, null) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
+    // The press "squish" is an Indication node: nothing is created per tile until it's actually touched,
+    // and the scale is applied while drawing (no recomposition), which keeps long grids smooth.
+    this.clickable(interactionSource = null, indication = PressScale) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
+}
+
+/** Shrinks what's pressed to 96% and springs back. */
+private object PressScale : androidx.compose.foundation.IndicationNodeFactory {
+    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode = Node(interactionSource)
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 7
+
+    private class Node(private val source: androidx.compose.foundation.interaction.InteractionSource) :
+        androidx.compose.ui.Modifier.Node(), androidx.compose.ui.node.DrawModifierNode {
+        private val s = androidx.compose.animation.core.Animatable(1f)
+        override fun onAttach() {
+            coroutineScope.launch {
+                source.interactions.collect { i ->
+                    val to = when (i) { is androidx.compose.foundation.interaction.PressInteraction.Press -> 0.96f; else -> 1f }
+                    coroutineScope.launch { s.animateTo(to, spring(stiffness = 800f)) { invalidateDraw() } }
+                }
+            }
+        }
+        override fun androidx.compose.ui.graphics.drawscope.ContentDrawScope.draw() {
+            val v = s.value
+            if (v == 1f) drawContent() else withTransform({ scale(v, v) }) { this@draw.drawContent() }
+        }
+    }
 }
 
 /** A diagonal shine that sweeps across every few seconds, like light catching glossy plastic. Idle between sweeps. */
