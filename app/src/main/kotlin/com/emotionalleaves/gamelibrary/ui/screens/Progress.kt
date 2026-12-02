@@ -117,7 +117,17 @@ fun ProgressScreen(state: AppState) {
         val sorted = Gamify.BADGES.sortedWith(compareBy({ it.id !in data.earned }, { -(data.earned[it.id] ?: 0) }))
         items(sorted, key = { it.id }) { b ->
             Column(Modifier.pressable { badge = b }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Medal(b, b.id in data.earned, 58)
+                Box(contentAlignment = Alignment.Center) {
+                    Medal(b, b.id in data.earned, 58)
+                    // Unearned trophies show how close you are with a thin ring.
+                    if (b.id !in data.earned) {
+                        val (have, goal) = Gamify.badgeProgress(b, data.totals)
+                        val frac = have.toFloat() / goal.coerceAtLeast(1)
+                        if (frac > 0f) Canvas(Modifier.size(64.dp)) {
+                            drawArc(Color(b.color), -90f, 360f * frac, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+                        }
+                    }
+                }
                 Text(b.name, color = if (b.id in data.earned) TextMain else Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2,
                     textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
             }
