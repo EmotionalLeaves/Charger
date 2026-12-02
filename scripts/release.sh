@@ -21,3 +21,8 @@ git -c user.name="EmotionalLeaves" -c user.email="EmotionalLeaves@users.noreply.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01L2awDHtSmvAb65vXywdGoc"
 git -c push.negotiate=true push -q origin main 2>&1 | grep -v -i moved || true
+# Pushes from this environment sometimes don't start a build; if none appears for this commit, start one by hand.
+sha=$(git rev-parse HEAD)
+sleep 30
+n=$(gh api "repos/EmotionalLeaves/Charger/actions/runs?head_sha=$sha" -q '.total_count' 2>/dev/null || echo 1)
+if [ "$n" = "0" ]; then gh workflow run android.yml --ref main >/dev/null 2>&1 && echo "Started the build by hand."; fi
