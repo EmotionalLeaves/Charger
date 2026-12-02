@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.33.2
+- Target ideas
+- 🎯 No achievement target yet? 'More for today' suggests one: the easiest achievement you're missing (that most players have), with a one-tap 'Make it my target'.
+
 ## 2.33.1
 - Snappier Today
 - ⚡ Today loads its data faster: the database got indexes for the questions the app asks most, and Today only reads each game's latest note instead of every session ever.

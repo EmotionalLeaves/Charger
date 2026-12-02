@@ -165,6 +165,10 @@ fun TodayScreen(state: AppState) {
     val friendsPlaying = rememberFriendsPlaying(state)
     val treasureWaiting by rememberIO(repo.version.collectAsState().value, false) { repo.games.value.isNotEmpty() && !repo.treasureFound() && repo.db.long("SELECT COUNT(*) FROM world") > 0 }
     val target by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.AchTarget?) { repo.target() }
+    // No target yet? Offer the easiest achievement you're missing as one.
+    val targetIdea by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.EasyWin?) {
+        if (repo.target() != null) null else repo.easyWins(minPct = 40f, perGame = 1).firstOrNull { Logic.eligible(it.game) || it.game.status == "Playing" }
+    }
     val adventWaiting by rememberIO(repo.version.collectAsState().value, 0) {
         val t = LocalDate.now()
         if (!com.emotionalleaves.gamelibrary.domain.Advent.season(t)) 0
@@ -225,6 +229,22 @@ fun TodayScreen(state: AppState) {
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
             val extras = mutableListOf<Pair<String, @Composable () -> Unit>>()   // named keys: a card coming or going doesn't reshuffle the rest
             fun extra(key: String, c: @Composable () -> Unit) { extras.add(key to c) }
+            targetIdea?.let { w -> extra("x:targetidea") {
+                Glass(padding = 14.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        coil3.compose.AsyncImage(w.ach.icon, w.ach.name, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        Column(Modifier.weight(1f)) {
+                            Text("🎯 A target idea", color = Gold, style = MaterialTheme.typography.labelLarge)
+                            Text("${w.ach.name} in ${w.game.name}", color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text("${w.ach.pct.toInt()}% of players have it · +${com.emotionalleaves.gamelibrary.data.TARGET_XP} XP and a pack", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    SoftButton("Make it my target", Modifier.fillMaxWidth()) {
+                        state.scope.launch(Dispatchers.IO) { repo.toggleTarget(w.game.appid, w.ach) }
+                        state.toast("🎯 Target set. It's at the top of Today now.")
+                    }
+                }
+            } }
             if (treasureWaiting) extra("x:treasure") {
                 Glass(padding = 14.dp, onClick = { state.push(Screen.World) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
