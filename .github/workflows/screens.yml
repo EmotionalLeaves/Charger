@@ -21,5 +21,7 @@ jobs:
         if: always()
         with:
           name: screens
-          path: screens/
+          path: |
+            screens/
+            app/build/test-results/
           if-no-files-found: warn
