@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.7
+- Sturdier Progress screen
+- 🛠️ The Progress screen draws its player card in a safer way, so it can't fail on phones that draw without graphics acceleration. Includes everything from 2.1.6.
+
 ## 2.1.6
 - Share your player card
 - 📤 Progress → Share my card: send a picture of your level, XP, cards and trophies to anyone.

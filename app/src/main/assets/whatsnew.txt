@@ -1,2 +1,2 @@
-2.1.6
-📤 Progress → Share my card: send a picture of your level, XP, cards and trophies to anyone.
+2.1.7
+🛠️ The Progress screen draws its player card in a safer way, so it can't fail on phones that draw without graphics acceleration. Includes everything from 2.1.6.
