@@ -1,2 +1,6 @@
-2.29.0
-🔎 Discover now has a search box: look up any game on the Steam store by name. Results show price, sale, reviews, cloud badges, friends who own it and how long it usually takes, and games you already own are left out.
+2.29.1
+🏁 Marking a game Finished from the long-press menu now pays out (+100 XP, celebration) just like on its page, and other statuses can be undone.
+👆 The long-press menu stays open even if the tile moves (for example after unticking its collection), and Up next updates straight away when you pin.
+🃏 Triage: a quick double tap can't skip a card, and 'want' never pushes out games you pinned yourself.
+🔎 Store search never shows the previous search's results under new typing, and it no longer queues dozens of slow lookups.
+📁 Deleting a collection can be undone, the dialog scrolls when you have lots, and a collection with fewer than 2 games tells you why the wheel uses your whole library.

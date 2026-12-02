@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
@@ -135,20 +137,7 @@ fun GameScreen(state: AppState, appid: Int) {
     val status = ex?.ug?.status ?: "Backlog"
     val pinned = g.appid in repo.db.intList("up_next")
 
-    fun setStatus(s: String) {
-        state.scope.launch {
-            val before = withContext(Dispatchers.IO) { repo.db.updateUserGame(appid, status = s) }
-            repo.reload()
-            if (s == "Finished" && before.status != "Finished") {
-                state.record("finished", appid, "finished:$appid", label = "Finished ${g.name}")
-                state.celebrations += Celebration.Message("You finished it! 🏁", "${g.name} is done. That's a really nice thing to have done. Its card just became Epic or better.")
-                state.sfx.play("legendary", 0.6f); com.emotionalleaves.gamelibrary.ui.Haptics.legendary(state.context); state.confetti.burst(140)
-            } else {
-                state.toast(STATUS_NOTES[s] ?: "Marked as $s.") { state.scope.launch { withContext(Dispatchers.IO) { repo.db.updateUserGame(appid, status = before.status) }; repo.reload() } }
-                state.record("organize", appid, "organize:$appid:$s", label = "Sorted your library")
-            }
-        }
-    }
+    fun setStatus(s: String) = setGameStatus(state, g, s)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
@@ -504,7 +493,8 @@ internal fun CollectionsDialog(state: AppState, appid: Int, onClose: () -> Unit)
     val colls by rememberIO(tick, LinkedHashMap<String, List<Int>>()) { state.repo.collections() }
     var name by remember { mutableStateOf("") }
     Dialog(onClose) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Collections", style = MaterialTheme.typography.titleLarge, color = TextMain)
             if (colls.isEmpty()) Text("Make your own lists, like \"Couch co-op\" or \"Rainy day\". They show up as shelves in your Library.", color = Muted, style = MaterialTheme.typography.bodySmall)
             colls.forEach { (n, ids) ->
@@ -516,7 +506,12 @@ internal fun CollectionsDialog(state: AppState, appid: Int, onClose: () -> Unit)
                     Text("  $n", color = TextMain, modifier = Modifier.weight(1f))
                     Text("${ids.size}", color = Muted, style = MaterialTheme.typography.labelSmall)
                     Text("  🗑", modifier = Modifier.pressable {
-                        state.scope.launch { withContext(Dispatchers.IO) { state.repo.deleteCollection(n) }; tick++; state.toast("Deleted the $n collection (the games are untouched).") }
+                        state.scope.launch {
+                            val ids = withContext(Dispatchers.IO) { state.repo.deleteCollection(n) }; tick++
+                            state.toast("Deleted the $n collection (the games are untouched).") {
+                                state.scope.launch { withContext(Dispatchers.IO) { state.repo.restoreCollection(n, ids) }; tick++ }
+                            }
+                        }
                     })
                 }
             }
@@ -525,10 +520,28 @@ internal fun CollectionsDialog(state: AppState, appid: Int, onClose: () -> Unit)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SoftButton("Done", Modifier.weight(1f)) { onClose() }
                 PrimaryButton("Create & add", Modifier.weight(1f), enabled = name.isNotBlank()) {
-                    val n = name; name = ""
+                    val n = name.trim().take(40); name = ""
                     state.scope.launch { withContext(Dispatchers.IO) { state.repo.createCollection(n, appid) }; tick++; state.toast("Added to $n.") }
                 }
             }
+        }
+    }
+}
+
+
+/** Changing a game's status, from its page or a long-press: Finished pays out (once) and celebrates; anything else can be undone. */
+fun setGameStatus(state: AppState, g: GameView, s: String) {
+    val repo = state.repo
+    state.scope.launch {
+        val before = withContext(Dispatchers.IO) { repo.db.updateUserGame(g.appid, status = s) }
+        repo.reload()
+        if (s == "Finished" && before.status != "Finished") {
+            state.record("finished", g.appid, "finished:${g.appid}", label = "Finished ${g.name}")
+            state.celebrations += Celebration.Message("You finished it! 🏁", "${g.name} is done. That's a really nice thing to have done. Its card just became Epic or better.")
+            state.sfx.play("legendary", 0.6f); com.emotionalleaves.gamelibrary.ui.Haptics.legendary(state.context); state.confetti.burst(140)
+        } else {
+            state.toast(STATUS_NOTES[s] ?: "Marked as $s.") { state.scope.launch { withContext(Dispatchers.IO) { repo.db.updateUserGame(g.appid, status = before.status) }; repo.reload() } }
+            state.record("organize", g.appid, "organize:${g.appid}:$s", label = "Sorted your library")
         }
     }
 }

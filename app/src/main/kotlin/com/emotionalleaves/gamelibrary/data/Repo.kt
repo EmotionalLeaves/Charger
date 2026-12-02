@@ -395,6 +395,8 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             .filter { it.appid !in mine }.distinctBy { it.appid }
     }
 
+    fun knownLength(appid: Int): Int = db.one("SELECT median FROM game_length WHERE appid=?", appid) { it.getInt(0) } ?: 0
+
     /** How long one game usually takes (looked up on demand for store suggestions; remembered like the rest). 0 = unknown. */
     fun lengthFor(appid: Int): Int {
         db.one("SELECT median, fetched_at FROM game_length WHERE appid=?", appid) { it.getInt(0) to it.getLong(1) }?.let { (m, at) ->
@@ -487,8 +489,12 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return true
     }
 
+    /** Deletes a collection and returns its games, so the toast can offer Undo. */
     @Synchronized
-    fun deleteCollection(name: String) { val c = collections(); c.remove(name); saveCollections(c) }
+    fun deleteCollection(name: String): List<Int> { val c = collections(); val gone = c.remove(name).orEmpty(); saveCollections(c); return gone }
+
+    @Synchronized
+    fun restoreCollection(name: String, ids: List<Int>) { val c = collections(); c[name] = ids; saveCollections(c) }
 
     // ------------------------------------------------------------------ world treasure
     fun treasureFound(today: java.time.LocalDate = java.time.LocalDate.now()) = db.bool("treasure:$today")

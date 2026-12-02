@@ -70,6 +70,7 @@ fun TriageScreen(state: AppState) {
     val repo = state.repo
     val skipped = remember { repo.db.intList("triage_skipped").toMutableSet() }
     val decided = remember { mutableSetOf<Int>() }
+    var busy by remember { mutableStateOf(false) }
     val deck = remember { mutableStateListOf<GameView>().apply { addAll(triagePool(repo.games.value, skipped).take(TRIAGE_ROUND)) } }
     var want by remember { mutableIntStateOf(0) }
     var nope by remember { mutableIntStateOf(0) }
@@ -81,18 +82,20 @@ fun TriageScreen(state: AppState) {
     val p = LocalPalette.current
 
     fun decide(choice: String) {
+        if (busy || offset.isRunning) return   // a second tap mid-swipe would decide the same card twice and skip the next
+        busy = true
         val g = deck.firstOrNull() ?: return
         decided += g.appid
         scope.launch {
             val target = when (choice) { "want" -> Offset(1400f, 0f); "nope" -> Offset(-1400f, 0f); else -> Offset(0f, -1800f) }
             state.sfx.play("flip", 0.5f)
             offset.animateTo(target, tween(220))
-            deck.removeAt(0); offset.snapTo(Offset.Zero)
+            deck.removeAt(0); offset.snapTo(Offset.Zero); busy = false
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             last = g to choice
             withContext(Dispatchers.IO) {
                 when (choice) {
-                    "want" -> { want++; val l = repo.db.intList("up_next").toMutableList(); if (g.appid !in l) { l.add(g.appid) }; repo.db.setInts("up_next", l.takeLast(UP_NEXT_MAX)) }
+                    "want" -> { want++; val l = repo.db.intList("up_next"); if (g.appid !in l && l.size < UP_NEXT_MAX) repo.db.setInts("up_next", l + g.appid) }   // never pushes out your own pins
                     "nope" -> { nope++; repo.db.updateUserGame(g.appid, status = "Not for me") }
                     else -> { later++; skipped += g.appid; repo.db.setInts("triage_skipped", skipped.toList()) }
                 }

@@ -101,11 +101,13 @@ fun DiscoverScreen(state: AppState) {
     var sort by remember { mutableStateOf("match") }
     var query by rememberSaveable { mutableStateOf("") }
     // Searching waits until you pause typing, then asks the store.
-    val found by androidx.compose.runtime.produceState(null as List<Rec>?, query) {
-        if (query.isBlank()) { value = null; return@produceState }
+    // Results remember which query they're for, so old ones never show under new typing.
+    val searched by androidx.compose.runtime.produceState("" to (null as List<Rec>?), query) {
+        if (query.isBlank()) return@produceState
         kotlinx.coroutines.delay(500)
-        value = withContext(Dispatchers.IO) { runCatching { repo.searchStore(query) }.getOrDefault(emptyList()) }.map { Rec(it, 0.0, emptyList()) }
+        value = query to withContext(Dispatchers.IO) { runCatching { repo.searchStore(query) }.getOrDefault(emptyList()) }.map { Rec(it, 0.0, emptyList()) }
     }
+    val found = searched.second.takeIf { searched.first == query }
     val friendFavs by androidx.compose.runtime.produceState(emptyList<Pair<com.emotionalleaves.gamelibrary.data.StoreHit, Int>>(), version) {
         value = runCatching { repo.friendFavorites() }.getOrDefault(emptyList())
     }
@@ -143,7 +145,7 @@ fun DiscoverScreen(state: AppState) {
                 query.isNotBlank() -> when {
                     found == null -> item { Text("Searching…", color = Muted) }
                     found!!.isEmpty() -> item { Glass { Text("Nothing in the store matches \"$query\" (games you own are left out).", color = Muted) } }
-                    else -> items(found!!, key = { "s${it.hit.appid}" }) { r -> RecCard(state, r, Modifier.animateItem()) }
+                    else -> items(found!!, key = { "s${it.hit.appid}" }) { r -> RecCard(state, r, Modifier.animateItem(), lookUpLength = false) }
                 }
                 loading || recs == null -> item { Glass { Text("Looking through the Steam store for you…", color = Muted) } }
                 shown.isNullOrEmpty() -> item {
@@ -166,7 +168,7 @@ fun DiscoverScreen(state: AppState) {
 }
 
 @Composable
-private fun RecCard(state: AppState, r: Rec, modifier: Modifier) {
+private fun RecCard(state: AppState, r: Rec, modifier: Modifier, lookUpLength: Boolean = true) {
     val p = LocalPalette.current
     var trailer by remember { mutableStateOf(false) }
     Glass(modifier, padding = 0.dp) {
@@ -190,10 +192,11 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier) {
             }
             if (r.because.isNotEmpty()) Text("Because you love ${r.because.joinToString(" and ")}", color = p.accent2, style = MaterialTheme.typography.bodySmall)
             val owners by rememberIO(r.hit.appid, emptyList<com.emotionalleaves.gamelibrary.data.Repo.FriendOwner>()) { state.repo.friendsWhoOwn(r.hit.appid) }
-            val len by rememberIO(r.hit.appid, 0) { state.repo.lengthFor(r.hit.appid) }
+            // Search results only show a length we already know (looking each one up would queue dozens of slow requests).
+            val len by rememberIO(r.hit.appid, 0) { if (lookUpLength) state.repo.lengthFor(r.hit.appid) else state.repo.knownLength(r.hit.appid) }
             if (len > 0) Text("⏱️ About ${com.emotionalleaves.gamelibrary.domain.Logic.fmtHours(len)} for most players", color = Muted, style = MaterialTheme.typography.labelSmall)
             if (owners.isNotEmpty()) Text("👥 " + friendOwnersLine(owners), color = TextMain, style = MaterialTheme.typography.bodySmall)
-            Text("👍 ${r.hit.reviewPct}% of ${"%,d".format(r.hit.reviews)} reviews" + if (r.hit.released.isNotEmpty()) " · ${r.hit.released}" else "",
+            Text((if (r.hit.reviews > 0) "👍 ${r.hit.reviewPct}% of ${"%,d".format(r.hit.reviews)} reviews" else "No reviews yet") + if (r.hit.released.isNotEmpty()) " · ${r.hit.released}" else "",
                 color = Muted, style = MaterialTheme.typography.labelSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryButton("Store page", Modifier.weight(1f)) { state.openUrl(SteamUrls.store(r.hit.appid)) }

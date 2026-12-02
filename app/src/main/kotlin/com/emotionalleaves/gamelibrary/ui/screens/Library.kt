@@ -99,10 +99,9 @@ private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to Gol
 /** A cover with its name underneath, the building block of every grid and shelf. */
 @Composable
 fun CoverTile(state: AppState, g: GameView, width: Dp = 112.dp, modifier: Modifier = Modifier) {
-    var quick by remember { mutableStateOf(false) }
-    if (quick) QuickActions(state, g) { quick = false }
-    // Tap opens the game; long-press for quick actions (play, pin, collections, status).
-    Column(modifier.width(width).pressable(onLongClick = { quick = true }) { state.push(Screen.Game(g.appid)) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    // Tap opens the game; long-press for quick actions (play, pin, collections, status), shown by the app (not this tile,
+    // which may move or vanish while the menu is open).
+    Column(modifier.width(width).pressable(onLongClick = { state.quickGame = g }) { state.push(Screen.Game(g.appid)) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
             Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).holoFoil(false), radius = 14.dp)
             STATUS_DOT[g.status]?.let { c -> Box(Modifier.padding(6.dp).align(Alignment.TopEnd)) { Dot(c, 10.dp) } }
@@ -187,7 +186,8 @@ fun GameGrid(state: AppState, games: List<GameView>, empty: String, header: (@Co
 // ------------------------------------------------------------------ shelf
 @Composable
 private fun Shelf(state: AppState, games: List<GameView>) {
-    val pinned = remember(games) { state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } } }
+    val version0 by state.repo.version.collectAsState()
+    val pinned by rememberIO(version0 to games, emptyList<GameView>()) { state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } } }
     val playing = remember(games) { games.filter { it.status == "Playing" || (it.recent > 0 && it.status == null) }.sortedByDescending { it.lastPlayed }.take(12) }
     val fresh = remember(games) { games.filter { it.playtime == 0 && Logic.eligible(it) }.shuffled().take(12) }
     val tree = remember(games) { MapLayout.tree(games) }
@@ -440,11 +440,11 @@ fun GroupScreen(state: AppState, root: String?, group: String?) {
 
 /** Long-press menu for a game tile. */
 @Composable
-private fun QuickActions(state: AppState, g: GameView, onClose: () -> Unit) {
+internal fun QuickActions(state: AppState, g: GameView, onClose: () -> Unit) {
     val repo = state.repo
     var colls by remember { mutableStateOf(false) }
     if (colls) { CollectionsDialog(state, g.appid) { colls = false; onClose() }; return }
-    val pinned = remember { g.appid in repo.db.intList("up_next") }
+    val pinned by rememberIO(g.appid, false) { g.appid in repo.db.intList("up_next") }
     androidx.compose.ui.window.Dialog(onClose) {
         Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(g.name, style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -460,10 +460,7 @@ private fun QuickActions(state: AppState, g: GameView, onClose: () -> Unit) {
             SoftButton("📁 Add to a collection", Modifier.fillMaxWidth()) { colls = true }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Playing", "Finished", "Dropped", "Not for me").forEach { st ->
-                    Chip(st, g.status == st) {
-                        state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.db.updateUserGame(g.appid, status = if (g.status == st) "Backlog" else st); repo.reload() }
-                        state.toast("Marked ${g.name}: $st"); onClose()
-                    }
+                    Chip(st, g.status == st) { setGameStatus(state, g, if (g.status == st) "Backlog" else st); onClose() }
                 }
             }
         }

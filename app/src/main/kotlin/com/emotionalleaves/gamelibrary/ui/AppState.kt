@@ -82,6 +82,8 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     fun cloudFilter(games: List<com.emotionalleaves.gamelibrary.domain.GameView>) = if (cloudMode.isEmpty()) games else games.filter { cloudOk(it.appid) }
     fun setCloud(mode: String) { cloudMode = mode; repo.db.set("cloud_mode", mode); repo.bump() }
     fun reloadCloud() { gfn = repo.gfnIds(); boost = repo.boosteroidIds() }
+    /** The game whose long-press menu is open (shown above everything). */
+    var quickGame by mutableStateOf<com.emotionalleaves.gamelibrary.domain.GameView?>(null)
     var themeName by mutableStateOf(repo.db.str("theme", "Nebula").ifEmpty { "Nebula" })
 
     val palette get() = THEMES.firstOrNull { it.name == themeName } ?: THEMES[0]

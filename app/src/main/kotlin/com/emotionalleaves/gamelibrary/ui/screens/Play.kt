@@ -133,7 +133,11 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
     var game by remember { mutableStateOf(running?.let { repo.game(it.appid) } ?: appid?.let { repo.game(it) }) }
     // Opened from a widget or shortcut before the library loaded: pick the game up as soon as it arrives.
     val allGames by repo.games.collectAsState()
-    LaunchedEffect(allGames) { if (game == null) (running?.appid ?: appid)?.let { a -> allGames.firstOrNull { it.appid == a } }?.let { game = it } }
+    LaunchedEffect(allGames) {
+        if (game == null) (running?.appid ?: appid)?.let { a -> allGames.firstOrNull { it.appid == a } }?.let { game = it }
+        // The widget's game isn't in the library any more: let the wheel choose instead of showing an empty page.
+        if (game == null && allGames.isNotEmpty() && phase == Phase.PICK) phase = Phase.WHEEL
+    }
     var sid by remember { mutableLongStateOf(running?.id ?: -1L) }
     var starting by remember { mutableStateOf(false) }
     var startedAt by remember { mutableLongStateOf(running?.startedAt ?: 0L) }
@@ -193,6 +197,9 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     var wMood by remember { mutableStateOf(mood) }
     // "coll:<name>" spins only that collection (from its Library shelf).
     val collIds = remember(wMood) { wMood?.takeIf { it.startsWith("coll:") }?.let { state.repo.collections()[it.removePrefix("coll:")] }?.toSet() }
+    LaunchedEffect(wMood, games.isEmpty()) {
+        if (collIds != null && games.isNotEmpty() && games.count { it.appid in collIds } < 2) state.toast("That collection needs at least 2 games to spin, so the wheel uses your whole library.")
+    }
     val slices = remember(wMood, games.isEmpty()) { collIds?.let { ids -> games.filter { it.appid in ids }.takeIf { it.size >= 2 }?.shuffled()?.take(8) } ?: (Logic.moodFilter(games, wMood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games.filter(Logic::eligible) }.shuffled().take(8) }
     val rot = remember { Animatable(0f) }
     var spinning by remember { mutableStateOf(false) }
