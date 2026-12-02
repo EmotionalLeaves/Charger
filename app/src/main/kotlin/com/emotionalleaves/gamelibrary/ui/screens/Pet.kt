@@ -159,8 +159,9 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
     val clock = remember { mutableFloatStateOf(0f) }
     val calm = LocalCalm.current
     LaunchedEffect(calm) {
-        // Calm visuals: the same motion at ~12 fps, which is far lighter on the battery.
-        val step = if (calm) 80L else 0L
+        // Idle motion (breathing, blinking) looks just as smooth at ~30 fps and costs half the battery of 60 fps,
+        // which matters because Today is the screen you sit on. Calm visuals: ~12 fps.
+        val step = if (calm) 80L else 30L
         var last = -1000L
         val t0 = withInfiniteAnimationFrameMillis { it }
         while (true) withInfiniteAnimationFrameMillis { if (it - last >= step) { last = it; clock.floatValue = (it - t0) / 1000f } }
