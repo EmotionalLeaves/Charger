@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.3
+- New sounds and haptics for packs
+- 🔊 New sounds: a whoosh-and-boom when a pack bursts, a swish for each card flip, a sparkle for Rares and a bell fanfare for Legendaries.
+- 📳 Rich vibrations on phones that support them: the pack rumbles harder as it charges, thuds when it bursts, and a Legendary gets a spin and a sparkle of taps.
+
 ## 2.5.2
 - Glowing tab bar, card showcase, flip-over cards
 - ✨ A glowing pill slides between tabs, icons bounce, and the Cards tab shows how many packs are waiting.

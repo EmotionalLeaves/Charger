@@ -1,6 +1,3 @@
-2.5.2
-✨ A glowing pill slides between tabs, icons bounce, and the Cards tab shows how many packs are waiting.
-🃏 The Cards tab opens with your three best cards fanned out under light rays. Tap any card to see it big, then tap again to flip it over and read its stats (power, hours, copies, when it evolves next).
-🪟 Game pages and Library covers move and catch the light as you tilt your phone. At level 10 your player card turns holographic.
-📤 Share the last slide of your Wrapped.
-Includes everything from 2.5.1 (light-ray celebrations).
+2.5.3
+🔊 New sounds: a whoosh-and-boom when a pack bursts, a swish for each card flip, a sparkle for Rares and a bell fanfare for Legendaries.
+📳 Rich vibrations on phones that support them: the pack rumbles harder as it charges, thuds when it bursts, and a Legendary gets a spin and a sparkle of taps.
