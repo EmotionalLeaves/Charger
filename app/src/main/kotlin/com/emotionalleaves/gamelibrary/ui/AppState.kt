@@ -38,6 +38,7 @@ sealed interface Screen {
     data object Advent : Screen
     data object Journal : Screen
     data object Friends : Screen
+    data object Dna : Screen
 }
 
 /** Something to celebrate, shown one after another. */

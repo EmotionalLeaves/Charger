@@ -192,6 +192,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.Advent -> com.emotionalleaves.gamelibrary.ui.screens.AdventScreen(state)
                     Screen.Journal -> com.emotionalleaves.gamelibrary.ui.screens.JournalScreen(state)
                     Screen.Friends -> com.emotionalleaves.gamelibrary.ui.screens.FriendsScreen(state)
+                    Screen.Dna -> com.emotionalleaves.gamelibrary.ui.screens.DnaScreen(state)
                     Screen.Wrapped -> com.emotionalleaves.gamelibrary.ui.screens.WrappedScreen(state)
                     Screen.StoreLogin -> com.emotionalleaves.gamelibrary.ui.screens.StoreLoginScreen(state)
                 }

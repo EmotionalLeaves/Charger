@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.38.0
+- Your gaming DNA
+- 🧬 New on Progress: Your gaming DNA. It works out what kind of player you are (Deep Diver, Completionist, Genre Hopper, Explorer or Cozy Wanderer) with why, draws your genre shape as a spider chart that grows outward, shows a word cloud of the tags you love most (sized by your hours), and your key numbers.
+
 ## 2.37.1
 - A real level-up moment
 - 🏆 Levelling up is now a full-screen moment: the screen dims, two golden shockwaves ring out, your new level spins in on a shining gold medal, your new title types itself out, and the rewards (packs, card backs, themes, with a one-tap theme try-on) slide up one by one.

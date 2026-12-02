@@ -210,8 +210,9 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SoftButton("🎁 Your Wrapped", Modifier.weight(1f)) { state.push(Screen.Wrapped) }
-        SoftButton("Share my card", Modifier.weight(1f)) { shareCard(state, layer) }
+        SoftButton("🧬 Your DNA", Modifier.weight(1f)) { state.push(Screen.Dna) }
+        SoftButton("🎁 Wrapped", Modifier.weight(1f)) { state.push(Screen.Wrapped) }
+        SoftButton("📤 Share", Modifier.weight(1f)) { shareCard(state, layer) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SoftButton("🏅 Achievements", Modifier.weight(1f)) { state.push(Screen.EasyWins) }

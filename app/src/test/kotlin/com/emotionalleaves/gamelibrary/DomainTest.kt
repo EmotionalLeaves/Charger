@@ -327,4 +327,15 @@ class DomainTest {
         assertEquals(0f, noon.second); assertEquals(1f, midnight.second)
         assertTrue(dusk.third > 0.5f && dusk.second in 0.1f..0.9f)
     }
+
+    @Test fun gamingDnaArchetypes() {
+        fun gv(id: Int, mins: Int, group: String) = com.emotionalleaves.gamelibrary.domain.GameView(id, "G$id", mins, 0, "Games", group)
+        val D = com.emotionalleaves.gamelibrary.ui.screens.Dna
+        assertEquals("Deep Diver", D.of(listOf(gv(1, 6000, "RPGs"), gv(2, 100, "Shooters"), gv(3, 0, "Puzzle")), 0).archetype.name)
+        assertEquals("Completionist", D.of(listOf(gv(1, 100, "RPGs"), gv(2, 100, "Shooters"), gv(3, 100, "Puzzle"), gv(4, 100, "Racing")), 3).archetype.name)
+        val p = D.of(listOf(gv(1, 600, "RPGs"), gv(2, 150, "Shooters"), gv(3, 0, "Puzzle")), 0)
+        assertEquals(1f, p.axes.first().second); assertEquals(0.5f, p.axes[1].second)
+        assertEquals(66, p.playedShare)
+        assertEquals("Cozy Wanderer", D.of(emptyList(), 0).archetype.name)
+    }
 }
