@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.30.1
+- Library spreadsheet
+- 📊 Settings → Backup → Export library as a spreadsheet (CSV): every game with its genre, hours, status, last played, typical length, achievements and collections. Opens in Google Sheets or Excel.
+
 ## 2.30.0
 - Duel a friend
 - ⚔️ Card Duel against a friend's deck: open Progress → Compare with friends → a friend → Card duel. Their deck is the games you share, powered by their hours, so their favourites hit hard.

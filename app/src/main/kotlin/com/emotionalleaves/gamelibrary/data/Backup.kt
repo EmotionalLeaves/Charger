@@ -73,6 +73,22 @@ object Backup {
  * Weekly safety copy in Downloads/Game Library (no Steam key inside), so an uninstall or a new phone never loses
  * your progress. It stays on the phone; restore it from Settings → Backup → Restore.
  */
+/** Your library as CSV (opens in Sheets/Excel): name, genre, hours, status, last played, typical length, achievements, collections. */
+fun Backup.csv(repo: Repo): String {
+    fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
+    val len = repo.lengths()
+    val ach = repo.db.query("SELECT appid, achieved, total FROM achievements WHERE total>0") { it.getInt(0) to "${it.getInt(1)}/${it.getInt(2)}" }.toMap()
+    val colls = repo.collections()
+    val zone = java.time.ZoneId.systemDefault()
+    val rows = repo.games.value.ifEmpty { repo.loadGames() }.sortedBy { it.name.lowercase() }.map { g ->
+        listOf(q(g.name), "${g.appid}", q(g.group), "%.1f".format(java.util.Locale.US, g.playtime / 60.0), q(g.status ?: ""),
+            if (g.lastPlayed > 0) java.time.Instant.ofEpochSecond(g.lastPlayed).atZone(zone).toLocalDate().toString() else "",
+            len[g.appid]?.let { "%.1f".format(java.util.Locale.US, it / 60.0) } ?: "", ach[g.appid] ?: "",
+            q(colls.filterValues { g.appid in it }.keys.joinToString("; "))).joinToString(",")
+    }
+    return (listOf("Name,App ID,Genre,Hours played,Status,Last played,Typical hours,Achievements,Collections") + rows).joinToString("\n")
+}
+
 object AutoBackup {
     const val FILE = "game-library-backup.json"
     const val EVERY_SECONDS = 7 * 86400L

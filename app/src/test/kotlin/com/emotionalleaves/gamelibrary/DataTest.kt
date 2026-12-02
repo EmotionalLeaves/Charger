@@ -3,6 +3,7 @@ package com.emotionalleaves.gamelibrary
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.emotionalleaves.gamelibrary.data.Backup
+import com.emotionalleaves.gamelibrary.data.csv
 import com.emotionalleaves.gamelibrary.data.Db
 import com.emotionalleaves.gamelibrary.data.Repo
 import com.emotionalleaves.gamelibrary.data.SteamParse
@@ -237,6 +238,16 @@ class DataTest {
         val f = r.friendFighters("9")
         assertEquals(1, f.size)
         assertEquals(100, f[0][com.emotionalleaves.gamelibrary.domain.Duel.Stat.POWER])
+    }
+
+    @Test fun libraryCsvExport() {
+        val r = repo().withLibrary()
+        r.createCollection("Cosy, \"winter\"", r.gameMap().keys.first())
+        val csv = Backup.csv(r)
+        val lines = csv.lines()
+        assertTrue(lines[0].startsWith("Name,App ID,Genre"))
+        assertEquals(r.gameMap().size + 1, lines.size)
+        assertTrue(csv.contains("\"Cosy, \"\"winter\"\"\""))
     }
 
     @Test fun settingsCacheFollowsWritesAndRestores() {

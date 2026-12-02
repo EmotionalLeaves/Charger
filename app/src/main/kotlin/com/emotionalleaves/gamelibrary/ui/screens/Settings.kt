@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.data.csv
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -104,6 +105,13 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
     fun db() = repo.db.also { tick }
     val ctx = state.context
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val csvDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        state.scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(Backup.csv(repo).toByteArray()) } }.isSuccess }
+            state.toast(if (ok) "Library saved as a spreadsheet." else "Couldn't save it there. Try another folder.")
+        }
+    }
     val exportDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         state.scope.launch {
@@ -227,6 +235,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                 SoftButton("Save backup", Modifier.weight(1f)) { exportDoc.launch("game-library-backup.json") }
                 SoftButton("Restore", Modifier.weight(1f)) { importDoc.launch(arrayOf("application/json", "text/*", "*/*")) }
             }
+            SoftButton("📊 Export library as a spreadsheet (CSV)", Modifier.fillMaxWidth()) { csvDoc.launch("game-library.csv") }
         }
 
         Glass {
