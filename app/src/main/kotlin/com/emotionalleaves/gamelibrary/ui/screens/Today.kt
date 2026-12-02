@@ -158,7 +158,12 @@ fun TodayScreen(state: AppState) {
         )
     }
     val snoozedNow by rememberIO(version, emptySet<Int>()) { repo.snoozed() }
-    val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost, snoozedNow) { todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood) }
+    // Today's Play plan beats the normal pick (settings are cached, so the first frame already knows; what was played is checked off-thread).
+    val planOpen by rememberIO(version, remember { com.emotionalleaves.gamelibrary.domain.Plan.onDay(repo.plans.items(), LocalDate.now()) }) { repo.plans.openToday() }
+    val rerollBase = remember { reroll }
+    val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost, snoozedNow, planOpen) {
+        todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood, planOpen.map { it.appid }, reroll - rerollBase)
+    }
     // The home-screen widget shows the same pick.
     LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("today_pick", "${LocalDate.now()}:${it.appid}"); repo.db.set("pick:${LocalDate.now()}", it.appid)
         // Every game that was the pick today counts, so playing it (and the pick then moving on) never un-does the quest.
@@ -225,7 +230,8 @@ fun TodayScreen(state: AppState) {
         }
         item("hero") {
             if (pick == null) Glass { Text("Once your library syncs, your pick shows up here.", color = Muted) }
-            else HeroCard(state, pick, Logic.pickReason(pick, mood, d?.lastNotes?.get(pick.appid)), mood)
+            else HeroCard(state, pick, planOpen.firstOrNull { it.appid == pick.appid }?.let { "📅 Planned for today · " + com.emotionalleaves.gamelibrary.domain.Plan.describe(it) }
+                ?: Logic.pickReason(pick, mood, d?.lastNotes?.get(pick.appid)), mood)
         }
         item("moods") {
             Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,6 +243,7 @@ fun TodayScreen(state: AppState) {
         if (!simple && d != null) {
             pet?.let { pt -> item("pet") { PetCard(state, pt) } }
             item("journey") { JourneyCard(state) }
+            item("plan") { PlanCard(state) }
             if (friendsPlaying.isNotEmpty()) item("friends") { FriendsNowCard(state, friendsPlaying) }
             target?.let { t -> item("target") { TargetCard(state, t) } }
             if (adventWaiting > 0) item("advent") { AdventTeaser(state, adventWaiting) }
@@ -374,7 +381,11 @@ fun StaggerIn(index: Int, content: @Composable () -> Unit) {
 const val PRIVACY_STEPS = "Steam can't see your games yet. That's a privacy setting:\n1. Steam app → tap your picture → Profile → Edit profile.\n" +
     "2. Open Privacy settings.\n3. Set \"Game details\" to Public.\n4. Come back here and pull to refresh."
 
-private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, reroll: Int, recentMood: Double?): GameView? {
+private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, reroll: Int, recentMood: Double?,
+                       planned: List<Int> = emptyList(), planTurn: Int = 0): GameView? {
+    // Planned for today comes first; "Another" steps through today's plans, then on to the usual picks.
+    val plan = if (mood == null) planned.mapNotNull { a -> games.firstOrNull { it.appid == a } } else emptyList()
+    if (plan.isNotEmpty() && planTurn % (plan.size + 1) < plan.size) return plan[planTurn % (plan.size + 1)]
     val sn = state.repo.snoozed()
     val pinned = state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } }.filter { Logic.eligible(it) && it.appid !in sn }
     if (pinned.isNotEmpty() && mood == null && reroll % (pinned.size + 1) < pinned.size) return pinned[reroll % (pinned.size + 1)]

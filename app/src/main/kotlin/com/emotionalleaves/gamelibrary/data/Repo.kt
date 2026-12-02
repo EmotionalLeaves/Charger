@@ -36,6 +36,7 @@ const val SHARDS_PER_PACK = 10
 class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))) {
     val progress = ProgressStore(db)
     val journey = JourneyStore(db, progress)
+    val plans = PlanStore(db, progress)
 
     private val _games = MutableStateFlow<List<GameView>>(emptyList())
     val games: StateFlow<List<GameView>> = _games.asStateFlow()

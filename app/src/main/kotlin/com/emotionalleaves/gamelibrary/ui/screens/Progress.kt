@@ -216,6 +216,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
         add(Triple("✨", "Your sky") { state.push(Screen.Sky) })
         add(Triple("📅", "Your week") { state.push(Screen.Week) })
         add(Triple(com.emotionalleaves.gamelibrary.domain.Journey.season(LocalDate.now()).emoji, "Journey") { state.push(Screen.Journey) })
+        add(Triple("🗓️", "Play plan") { state.push(Screen.Plan) })
         add(Triple("🏅", "Achievements") { state.push(Screen.EasyWins) })
         add(Triple("📔", "Journal") { state.push(Screen.Journal) })
         if (state.repo.db.bool("show_friends", true)) add(Triple("👥", "Friends") { state.push(Screen.Friends) })

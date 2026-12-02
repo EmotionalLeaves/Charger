@@ -527,6 +527,7 @@ val FEATURES = listOf(
     Feature("🛒", "Games you might like", "store shop discover buy sale wishlist free", { it.push(Screen.Discover) }),
     Feature("🃏", "Open packs", "packs cards open", { it.push(Screen.Packs) }),
     Feature("⚔️", "Card duel", "duel battle boss cards fight", { it.push(Screen.Duel) }),
+    Feature("🗓️", "Play plan", "plan planner schedule week calendar", { it.push(Screen.Plan) }),
     Feature("🎄", "Advent calendar", "advent christmas december calendar doors", { it.push(Screen.Advent) }),
     Feature("👆", "Sort your backlog", "sort swipe triage backlog tinder", { it.push(Screen.Triage) }),
     Feature("⚙️", "Settings", "settings options theme key sound widget", { it.go(4) }),

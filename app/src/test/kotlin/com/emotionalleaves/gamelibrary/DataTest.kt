@@ -7,6 +7,7 @@ import com.emotionalleaves.gamelibrary.data.csv
 import com.emotionalleaves.gamelibrary.data.Db
 import com.emotionalleaves.gamelibrary.data.Repo
 import com.emotionalleaves.gamelibrary.data.SteamParse
+import com.emotionalleaves.gamelibrary.domain.Plan
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -576,5 +577,82 @@ class DataTest {
         assertEquals((1..5).toSet(), r.journey.claimed(java.time.YearMonth.of(2026, 11)))
         assertNull("only once", r.journey.settlePast(java.time.LocalDate.of(2026, 12, 3)))
         assertNull("can't claim a past month again", r.journey.claim(1, nov))
+    }
+
+    // ------------------------------------------------------------------ Play plan
+    private val planDay = java.time.LocalDate.of(2031, 3, 5)   // far from the fixture's play dates
+
+    @Test fun planStoresEditsAndPrunes() {
+        val r = repo().withLibrary()
+        val P = com.emotionalleaves.gamelibrary.domain.Plan
+        val d = planDay
+        assertTrue(r.plans.add(Plan.Item(d, 413150, 30, "evening")))
+        assertTrue(r.plans.add(Plan.Item(d, 1145360, 15)))
+        assertFalse("a day holds two", r.plans.add(Plan.Item(d, 730)))
+        assertEquals(listOf(413150, 1145360), r.plans.items().map { it.appid })
+        assertTrue(r.plans.update(Plan.Item(d, 1145360), 60, "morning"))
+        assertEquals(Plan.Item(d, 1145360, 60, "morning"), r.plans.items().first())   // stored in time-of-day order
+        assertTrue(r.plans.move(Plan.Item(d, 413150), d.plusDays(1)))
+        assertEquals(d.plusDays(1), r.plans.items().first { it.appid == 413150 }.date)
+        r.db.clearSettingsCache()                                                    // really in the database
+        assertEquals(2, r.plans.items().size)
+        r.plans.save(r.plans.items() + Plan.Item(java.time.LocalDate.now().minusDays(40), 730))
+        assertTrue("old plans are forgotten", r.plans.items().none { it.appid == 730 })
+        assertTrue(r.plans.remove(Plan.Item(d, 1145360)))
+        assertEquals(listOf(413150), r.plans.items().map { it.appid })
+    }
+
+    @Test fun keptPlanPaysOnceAndLeavesToday() {
+        val r = repo().withLibrary()
+        val P = com.emotionalleaves.gamelibrary.domain.Plan
+        val d = planDay
+        val t0 = com.emotionalleaves.gamelibrary.domain.Logic.dayStart(d)
+        r.plans.add(Plan.Item(d, 1145360, 30, "evening")); r.plans.add(Plan.Item(d, 730, 15, "morning"))
+        assertEquals(listOf(730, 1145360), r.plans.openToday(d).map { it.appid })
+        assertTrue(r.plans.claimKept(r.gameMap(), d).isEmpty)
+        // A session started for it that day: it's played.
+        r.progress.log("session_start", 1145360, at = t0 + 19 * 3600)
+        assertEquals(listOf(730), r.plans.openToday(d).map { it.appid })
+        val got = r.plans.claimKept(r.gameMap(), d)
+        assertEquals(P.KEPT_XP, got.xp); assertEquals("📅 Plan kept", got.note)
+        assertTrue("only once", r.plans.claimKept(r.gameMap(), d).isEmpty)
+        assertEquals(1L, r.db.long("SELECT COUNT(*) FROM xp_events WHERE ref=?", "plan:$d:1145360"))
+        // Steam playtime going up that day counts too.
+        r.db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(?,?,?)", 730, t0 + 3600, 500)
+        r.db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(?,?,?)", 730, t0 + 7200, 530)
+        assertTrue(r.plans.openToday(d).isEmpty())
+        assertEquals(P.KEPT_XP, r.plans.claimKept(r.gameMap(), d).xp)
+        val v = r.plans.view(P.weekStart(d), d)
+        assertEquals(2, v.week.kept); assertEquals("Planned 2, played 2 🎯", v.line)
+    }
+
+    @Test fun autoPlanUndoAndTheSoftMoveOffer() {
+        val r = repo().withLibrary()
+        val P = com.emotionalleaves.gamelibrary.domain.Plan
+        val mon = P.weekStart(planDay)
+        val added = r.plans.autoPlan(mon, r.games.value, emptySet(), mon)
+        assertEquals(5, added.size)
+        assertEquals(added.toSet(), r.plans.items().toSet())
+        assertTrue("nothing left to fill", r.plans.autoPlan(mon, r.games.value, emptySet(), mon).isEmpty())
+        r.plans.undo(added)
+        assertTrue(r.plans.items().isEmpty())
+        // Snoozed games are left out.
+        val all = r.games.value.map { it.appid }.toSet()
+        val keep = r.games.value.first { com.emotionalleaves.gamelibrary.domain.Logic.eligible(it) }.appid
+        assertTrue(r.plans.autoPlan(mon, r.games.value, all - keep, mon).all { it.appid == keep })
+        r.plans.save(emptyList())
+        // Yesterday's plan didn't happen: offered once, softly; "let it go" means it isn't asked again.
+        val slip = Plan.Item(mon, 413150, 30, "evening")
+        r.plans.add(slip)
+        assertEquals(slip, r.plans.slipped(mon.plusDays(1)))
+        r.plans.letGo(slip)
+        assertNull(r.plans.slipped(mon.plusDays(1)))
+        // Or it moves to the first free day.
+        val other = Plan.Item(mon, 730)
+        r.plans.add(other)
+        assertEquals(other, r.plans.slipped(mon.plusDays(1)))
+        assertEquals(mon.plusDays(1), r.plans.reschedule(other, mon.plusDays(1)))
+        assertEquals(mon.plusDays(1), r.plans.items().first { it.appid == 730 }.date)
+        assertNull(r.plans.slipped(mon.plusDays(1)))
     }
 }
