@@ -37,16 +37,21 @@ def avatar(url: str, size: int = 56) -> ft.Control:
 
 
 def level_header(name: str, avatar_url: str, lvl: gamify.Level, on_click=None) -> ft.Control:
-    badge = ft.Container(ft.Text(f"LV {lvl.level}", size=12, weight=ft.FontWeight.W_900, color="#1a1033"),
+    badge = ft.Container(ft.Text(f"LV {lvl.level}", size=12, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color="#1a1033"),
                          bgcolor=GOLD, border_radius=8, padding=ft.Padding.symmetric(horizontal=7, vertical=2),
                          shadow=T.glow(GOLD, 0.5))
+    ring = ft.Stack([
+        ft.ProgressRing(value=max(0.02, lvl.frac), width=70, height=70, stroke_width=5, color=GOLD,
+                        bgcolor=ft.Colors.with_opacity(0.15, T.TEXT)),
+        ft.Container(avatar(avatar_url, 56), left=7, top=7),
+    ], width=70, height=70)
     return ft.Container(
         ft.Row([
-            avatar(avatar_url),
+            ring,
             ft.Column([
-                ft.Row([ft.Text(name or "Player", size=20, weight=ft.FontWeight.BOLD, color=T.TEXT,
+                ft.Row([ft.Text(name or "Player", size=20, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD, color=T.TEXT,
                                 max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, expand=True), badge], spacing=8),
-                ft.Text(lvl.title, size=13, color=T.ACCENT_2, weight=ft.FontWeight.W_600),
+                ft.Text(lvl.title, size=13, color=T.ACCENT_2, weight=ft.FontWeight.W_600, font_family=T.F_BOLD),
                 xp_bar(lvl.frac),
                 ft.Text(f"{lvl.into} / {lvl.needed} XP to level {lvl.level + 1}", size=11, color=T.MUTED),
             ], spacing=4, expand=True),
@@ -59,7 +64,7 @@ def level_header(name: str, avatar_url: str, lvl: gamify.Level, on_click=None) -
 
 
 def xp_pill(xp: int, done: bool = False) -> ft.Control:
-    return ft.Container(ft.Text(f"+{xp} XP", size=12, weight=ft.FontWeight.BOLD,
+    return ft.Container(ft.Text(f"+{xp} XP", size=12, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD,
                                 color="#1a1033" if not done else T.MUTED),
                         bgcolor=GOLD if not done else ft.Colors.with_opacity(0.2, T.SOFT),
                         border_radius=10, padding=ft.Padding.symmetric(horizontal=8, vertical=3))
@@ -69,7 +74,7 @@ def quest_row(st, on_claim=None, on_swap=None) -> ft.Control:
     q = st.quest
     ready = st.done and not st.claimed
     if ready and on_claim:
-        claim_btn = ft.Container(ft.Text(f"Claim +{q.xp}", size=13, weight=ft.FontWeight.W_900, color="#1a1033"),
+        claim_btn = ft.Container(ft.Text(f"Claim +{q.xp}", size=13, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color="#1a1033"),
                                  bgcolor=GOLD, border_radius=14, padding=ft.Padding.symmetric(horizontal=12, vertical=8),
                                  shadow=T.glow(GOLD, 0.8), on_click=lambda e: on_claim(st), ink=True,
                                  animate_scale=ft.Animation(300, ft.AnimationCurve.ELASTIC_OUT))
@@ -81,7 +86,7 @@ def quest_row(st, on_claim=None, on_swap=None) -> ft.Control:
         width=36, height=36, border_radius=18, alignment=ft.Alignment.CENTER,
         bgcolor=GREEN if st.done else ft.Colors.with_opacity(0.12, T.TEXT),
         shadow=T.glow(GREEN, 0.5) if st.done else None)
-    title = ft.Text(q.title, size=15, color=T.MUTED if st_done_visual else T.TEXT, weight=ft.FontWeight.W_600,
+    title = ft.Text(q.title, size=15, color=T.MUTED if st_done_visual else T.TEXT, weight=ft.FontWeight.W_600, font_family=T.F_BOLD,
                     style=ft.TextStyle(decoration=ft.TextDecoration.LINE_THROUGH) if st_done_visual else None)
     sub: list[ft.Control] = [title]
     if st.goal > 1 and not st.done:
@@ -116,7 +121,7 @@ def quests_card(states, on_claim=None, on_swap=None) -> ft.Control:
 TIER_COLORS = {"Bronze": "#d97706", "Silver": "#cbd5e1", "Gold": "#fbbf24"}
 
 
-def badge_tile(b: gamify.BadgeDef, earned: bool, have: int = 0, goal: int = 1, size: int = 80,
+def badge_tile(b: gamify.BadgeDef, earned: bool, have: int = 0, goal: int = 1, size: int = 82,
                on_click=None) -> ft.Control:
     medal = ft.Container(
         ft.Text(b.emoji, size=28, opacity=1 if earned else 0.35), width=54, height=54, border_radius=27,
@@ -125,7 +130,7 @@ def badge_tile(b: gamify.BadgeDef, earned: bool, have: int = 0, goal: int = 1, s
         bgcolor=None if earned else ft.Colors.with_opacity(0.1, T.TEXT),
         border=ft.Border.all(3, TIER_COLORS[b.tier] if earned else ft.Colors.with_opacity(0.25, T.SOFT)),
         shadow=T.glow(b.color, 0.6) if earned else None)
-    lines: list[ft.Control] = [medal, ft.Text(b.name, size=11, weight=ft.FontWeight.W_600, color=T.TEXT if earned else T.MUTED,
+    lines: list[ft.Control] = [medal, ft.Text(b.name, size=10, weight=ft.FontWeight.W_600, font_family=T.F_BOLD, color=T.TEXT if earned else T.MUTED,
                                               text_align=ft.TextAlign.CENTER, max_lines=2)]
     if not earned:
         lines.append(ft.Text(f"{have}/{goal}", size=10, color=T.SOFT))
@@ -138,7 +143,7 @@ def badge_detail(b: gamify.BadgeDef, earned_at: int | None, have: int, goal: int
     import datetime as _dt
     earned = earned_at is not None
     lines = [ft.Container(badge_tile(b, earned, have, goal, size=150), alignment=ft.Alignment.CENTER),
-             ft.Container(ft.Text(b.tier.upper(), size=11, weight=ft.FontWeight.W_900, color="#1a1033"),
+             ft.Container(ft.Text(b.tier.upper(), size=11, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color="#1a1033"),
                           bgcolor=TIER_COLORS[b.tier], border_radius=8,
                           padding=ft.Padding.symmetric(horizontal=8, vertical=2)),
              ft.Text(b.desc, size=15, color=T.TEXT, text_align=ft.TextAlign.CENTER)]
@@ -174,7 +179,7 @@ def wheel(names: list[str], size: float = 300) -> ft.Control:
         tx, ty = r + math.cos(mid) * r * 0.58, r + math.sin(mid) * r * 0.58
         label = name if len(name) <= 14 else name[:13] + "…"
         shapes.append(cv.Text(tx, ty, label, alignment=ft.Alignment.CENTER, rotate=mid,
-                              style=ft.TextStyle(size=11, weight=ft.FontWeight.BOLD, color="#ffffff")))
+                              style=ft.TextStyle(size=11, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD, color="#ffffff")))
     shapes.append(cv.Circle(r, r, 26, paint=ft.Paint(color="#0d0a22")))
     shapes.append(cv.Circle(r, r, 22, paint=ft.Paint(color=GOLD)))
     return cv.Canvas(shapes=shapes, width=size, height=size)
@@ -236,15 +241,15 @@ class Confetti:
 
 
 def level_up_dialog(lvl: gamify.Level, on_close, unlocked: list[str] | None = None) -> ft.AlertDialog:
-    star = ft.Container(ft.Text(str(lvl.level), size=44, weight=ft.FontWeight.W_900, color="#1a1033"),
+    star = ft.Container(ft.Text(str(lvl.level), size=44, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color="#1a1033"),
                         width=110, height=110, border_radius=55, alignment=ft.Alignment.CENTER,
                         gradient=ft.RadialGradient(colors=["#fde68a", GOLD, "#d97706"]), shadow=T.glow(GOLD, 0.9))
     return ft.AlertDialog(
         bgcolor=T.CARD,
         content=ft.Column([
-            ft.Text("LEVEL UP!", size=28, weight=ft.FontWeight.W_900, color=GOLD, text_align=ft.TextAlign.CENTER),
+            ft.Text("LEVEL UP!", size=28, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color=GOLD, text_align=ft.TextAlign.CENTER),
             ft.Container(star, alignment=ft.Alignment.CENTER, padding=10),
-            ft.Text(lvl.title, size=20, weight=ft.FontWeight.BOLD, color=T.TEXT, text_align=ft.TextAlign.CENTER),
+            ft.Text(lvl.title, size=20, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD, color=T.TEXT, text_align=ft.TextAlign.CENTER),
             ft.Text("You earned this just by playing. Enjoy it.", size=14, color=T.MUTED,
                     text_align=ft.TextAlign.CENTER),
             *([ft.Container(ft.Text(f"🎨 New theme unlocked: {', '.join(unlocked)} (Settings → Theme)", size=13,
@@ -259,7 +264,7 @@ def badge_dialog(b: gamify.BadgeDef, on_close) -> ft.AlertDialog:
     return ft.AlertDialog(
         bgcolor=T.CARD,
         content=ft.Column([
-            ft.Text("NEW BADGE", size=14, weight=ft.FontWeight.W_900, color=b.color, text_align=ft.TextAlign.CENTER),
+            ft.Text("NEW BADGE", size=14, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color=b.color, text_align=ft.TextAlign.CENTER),
             ft.Container(badge_tile(b, True, size=140), alignment=ft.Alignment.CENTER),
             ft.Text(b.desc, size=14, color=T.MUTED, text_align=ft.TextAlign.CENTER),
             ft.Container(xp_pill(b.xp), alignment=ft.Alignment.CENTER, visible=b.xp > 0),
@@ -279,7 +284,7 @@ def hero_card(appid: int, name: str, group: str, sub: str, on_play, on_spin, on_
         ft.Container(ft.Row([T.dot(color, 8), ft.Text(group, size=12, color=T.TEXT)], spacing=6, tight=True),
                      left=12, top=12, bgcolor=ft.Colors.with_opacity(0.55, "#000000"), border_radius=12,
                      padding=ft.Padding.symmetric(horizontal=10, vertical=4)),
-        ft.Container(ft.Column([ft.Text(name, size=22, weight=ft.FontWeight.W_900, color=T.TEXT, max_lines=2),
+        ft.Container(ft.Column([ft.Text(name, size=22, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color=T.TEXT, max_lines=2),
                                 ft.Text(sub, size=12, color=T.MUTED)], spacing=0), left=14, right=14, bottom=10),
     ], height=200)
     return ft.Container(

@@ -99,6 +99,18 @@ class TodayScreen:
             from .setup import PRIVACY_STEPS
             c.append(T.card(ft.Column([T.h2("Steam is hiding your games"), T.muted(PRIVACY_STEPS, 15)], spacing=8),
                             color=T.CARD_HI))
+        from .session import running_session
+        run = running_session(app)
+        if run:
+            g = app.game(run["appid"])
+            left = max(0, run["started_at"] + run["planned_min"] * 60 - int(time.time()))
+            c.append(ft.Container(
+                ft.Row([ft.Text("⏱️", size=20),
+                        ft.Text(f"{g.name if g else 'Session'} · {left // 60} min left", color=T.TEXT,
+                                weight=ft.FontWeight.W_600, font_family=T.F_BOLD, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                        ft.Text("Back to timer", color=T.ACCENT_2, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD)], spacing=10),
+                padding=14, border_radius=18, bgcolor=T.CARD_HI, on_click=lambda e: app.resume_session(), ink=True,
+                border=ft.Border.all(1.5, T.ACCENT_2), shadow=T.glow(T.ACCENT_2, 0.35)))
         followup = self._followup_card()
         if followup:
             c.append(followup)
@@ -110,7 +122,7 @@ class TodayScreen:
             b, have, goal = nb
             c.append(T.card(ft.Row([
                 ft.Text(b.emoji, size=26),
-                ft.Column([ft.Text(f"Next trophy: {b.name}", size=14, weight=ft.FontWeight.W_600, color=T.TEXT),
+                ft.Column([ft.Text(f"Next trophy: {b.name}", size=14, weight=ft.FontWeight.W_600, font_family=T.F_BOLD, color=T.TEXT),
                            ft.Row([ft.Container(fx.xp_bar(have / goal if goal else 0, 6), expand=True),
                                    ft.Text(f"{have}/{goal}", size=11, color=T.MUTED)], spacing=8),
                            T.muted(b.desc, 12)], spacing=4, expand=True)], spacing=12),
@@ -145,7 +157,7 @@ class TodayScreen:
         return T.card(ft.Column([
             ft.Row([T.h2("Last week ✨"), ft.IconButton(ft.Icons.CLOSE, icon_color=T.SOFT, on_click=close)],
                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            ft.Row([ft.Column([ft.Text(str(v), size=24, weight=ft.FontWeight.W_900, color=fx.GOLD), T.muted(k, 12)],
+            ft.Row([ft.Column([ft.Text(str(v), size=24, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color=fx.GOLD), T.muted(k, 12)],
                               spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
                     for k, v in (("XP earned", recap["xp"]), ("sessions", recap["sessions"]),
                                  ("games", recap["games"]))]),
@@ -203,7 +215,7 @@ class TodayScreen:
                  "untouched": "Waiting quietly"}.get(kind, "")
         return ft.Container(
             ft.Column([T.header_img(g.appid, g.name, 400, 80, 12),
-                       ft.Text(g.name, size=14, weight=ft.FontWeight.W_600, color=T.TEXT, max_lines=1,
+                       ft.Text(g.name, size=14, weight=ft.FontWeight.W_600, font_family=T.F_BOLD, color=T.TEXT, max_lines=1,
                                overflow=ft.TextOverflow.ELLIPSIS),
                        ft.Text(label, size=12, color=T.MUTED, max_lines=1)], spacing=6),
             expand=True, padding=10, border_radius=18, bgcolor=T.CARD, ink=True,

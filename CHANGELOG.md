@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0
+- New look: custom font, glass cards, aurora glow, sounds
+- Fresh look: a custom font (Plus Jakarta Sans), see-through glass cards, and a soft aurora glow drifting behind every main screen. Your avatar now has a gold level ring.
+- Sound effects: the wheel ticks as it slows down, chimes when it lands, quests ring when you claim them, and level-ups get a fanfare. You can turn them off in Settings.
+- A running timer shows as a pill on Today, so you can tap straight back into it.
+- The Shelf view now starts with Continue and 📌 Up next shelves.
+
 ## 1.6.0
 - Trophy tiers, quest swaps, lucky bonuses and smarter search
 - Trophies now come in Bronze, Silver and Gold, and there are 3 new ones (Collector, Quest Master, Superstar). Tap any trophy to see your progress.

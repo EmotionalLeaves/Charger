@@ -24,6 +24,9 @@ WELCOME_XP_PER_GAME = 10
 WELCOME_MAX_XP = 1500
 
 
+SFX = ("tick", "chime", "claim", "levelup")
+
+
 class App:
     def __init__(self, page: ft.Page):
         self.page = page
@@ -40,6 +43,13 @@ class App:
         self.connectivity = ft.Connectivity()
         self.haptics = ft.HapticFeedback()
         self.clipboard = ft.Clipboard()
+        self.sfx = {}
+        try:
+            import flet_audio as fa
+            for name in SFX:
+                self.sfx[name] = fa.Audio(src=f"sfx/{name}.wav", volume=0.6)
+        except Exception:
+            self.sfx = {}
         self.notifications = None
         try:
             import flet_notifications as ftn
@@ -48,6 +58,7 @@ class App:
             self.notifications = None
         self.tab = 0
         self.nav = None
+        self.aurora = None
         self._last_push = 0.0
         self.screens = {}
         self.library = None
@@ -74,6 +85,7 @@ class App:
         p = self.page
         p.title = APP_NAME
         p.theme_mode = ft.ThemeMode.DARK
+        p.fonts = T.FONTS
         p.padding = 0
         p.on_view_pop = self._on_view_pop
         p.on_app_lifecycle_state_change = self._on_lifecycle
@@ -123,7 +135,13 @@ class App:
                 ft.NavigationBarDestination(icon=ft.Icons.TUNE, label="Settings"),
             ])
         self._show_tab()
-        self._set_root([ft.SafeArea(ft.Column([self.update_banner, self.body], spacing=0, expand=True), expand=True)], nav)
+        if self.aurora:
+            self.aurora.running = False
+        self.aurora = T.Aurora()
+        self._set_root([ft.Stack([self.aurora.root,
+                                  ft.SafeArea(ft.Column([self.update_banner, self.body], spacing=0, expand=True),
+                                              left=0, top=0, right=0, bottom=0)], expand=True)], nav)
+        self.page.run_task(self.aurora.run, self.page)
 
     def _on_tab(self, e):
         self.tab = e.control.selected_index
@@ -198,8 +216,18 @@ class App:
         self.push(build_group_view(self, root, group))
 
     def start_pick(self, mood=None, appid: int | None = None):
-        from .ui.session import build_session_view
+        from .ui.session import build_session_view, running_session
+        running = running_session(self)
+        if running:
+            self.push(build_session_view(self, resume=running))
+            return
         self.push(build_session_view(self, mood=mood, appid=appid))
+
+    def resume_session(self):
+        from .ui.session import build_session_view, running_session
+        running = running_session(self)
+        if running:
+            self.push(build_session_view(self, resume=running))
 
     def game(self, appid: int) -> GameView | None:
         return next((g for g in self.games if g.appid == appid), None)
@@ -295,6 +323,7 @@ class App:
                                                         color="#1a1033", weight=ft.FontWeight.BOLD, expand=True)]),
                 bgcolor=fx.GOLD, behavior=ft.SnackBarBehavior.FLOATING, duration=ft.Duration(seconds=3)))
             self._haptic("light")
+            self.play("chime")
             if self.today and self.tab == 0 and len(self.page.views) == 1:
                 self.today.refresh()
             return
@@ -316,6 +345,7 @@ class App:
                 ft.Row([ft.Text("✨", size=18), ft.Text(text, color="#1a1033", weight=ft.FontWeight.BOLD, expand=True)]),
                 bgcolor=fx.GOLD, behavior=ft.SnackBarBehavior.FLOATING, duration=ft.Duration(seconds=3)))
         self._haptic("heavy" if dialogs else "light")
+        self.play("levelup" if r.leveled_up else "chime" if r.badges else "claim")
         self._show_dialog_chain(dialogs)
         if self.today and self.tab == 0 and len(self.page.views) == 1:
             self.today.refresh()
@@ -329,6 +359,22 @@ class App:
             self.page.pop_dialog()
             self._show_dialog_chain(rest)
         self.page.show_dialog(first(close))
+
+    def play(self, name: str):
+        """Short sound effect, if sounds are on (Settings)."""
+        a = self.sfx.get(name)
+        if not a or not self.db.get("sound", True):
+            return
+
+        async def go():
+            try:
+                await a.play()
+            except Exception:
+                pass
+        try:
+            self.page.run_task(go)
+        except Exception:
+            pass
 
     def _haptic(self, kind: str = "light"):
         async def go():

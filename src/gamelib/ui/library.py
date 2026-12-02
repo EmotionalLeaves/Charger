@@ -79,7 +79,7 @@ class LibraryScreen:
         )
         self.goto = goto
         pick = ft.Container(
-            content=ft.Text("🎲 Pick", size=15, weight=ft.FontWeight.BOLD, color=T.TEXT),
+            content=ft.Text("🎲 Pick", size=15, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD, color=T.TEXT),
             padding=ft.Padding.symmetric(horizontal=16, vertical=10), border_radius=20,
             gradient=ft.LinearGradient(colors=[T.ACCENT, "#db2777"]), shadow=glow(T.ACCENT, 0.5),
             on_click=lambda e: self.app.start_pick(None), ink=True,
@@ -315,7 +315,7 @@ class LibraryScreen:
                                 gradient=ft.RadialGradient(colors=[T.ACCENT, T.ACCENT_DEEP]), shadow=glow(T.ACCENT, 0.7))
         if n.kind == "branch":
             return ft.Container(
-                ft.Row([dot(n.color, 12), ft.Text(n.label, color=T.TEXT, weight=ft.FontWeight.BOLD, size=14,
+                ft.Row([dot(n.color, 12), ft.Text(n.label, color=T.TEXT, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD, size=14,
                                                   expand=True, max_lines=2), ft.Text(str(n.count), color=T.MUTED)],
                        spacing=8),
                 left=n.x, top=n.y, width=n.w, height=n.h, padding=ft.Padding.symmetric(horizontal=12),
@@ -334,7 +334,7 @@ class LibraryScreen:
                                         border=ft.Border.all(1, T.BG), border_radius=5)
                            for i, a in enumerate(n.appids[:2])], width=44 + 14, height=24)
         return ft.Container(
-            ft.Row([dot(n.color), ft.Column([ft.Text(n.label, color=T.TEXT, size=14, weight=ft.FontWeight.W_600,
+            ft.Row([dot(n.color), ft.Column([ft.Text(n.label, color=T.TEXT, size=14, weight=ft.FontWeight.W_600, font_family=T.F_BOLD,
                                                      max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                                              ft.Text(f"{n.count}", color=T.MUTED, size=12)], spacing=0, expand=True),
                     thumbs,
@@ -369,7 +369,7 @@ class LibraryScreen:
                                 alignment=ft.Alignment.CENTER, bgcolor=T.ACCENT_DEEP,
                                 border=ft.Border.all(3, T.ACCENT), shadow=glow(T.ACCENT, 0.8))
         if n.kind == "hub":
-            return ft.Container(ft.Text(n.label, color=T.TEXT, size=11, weight=ft.FontWeight.BOLD,
+            return ft.Container(ft.Text(n.label, color=T.TEXT, size=11, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD,
                                         text_align=ft.TextAlign.CENTER, max_lines=2),
                                 left=n.x, top=n.y, width=n.w, height=n.h, border_radius=n.h / 2,
                                 alignment=ft.Alignment.CENTER, bgcolor=T.CARD_HI, border=ft.Border.all(1.5, n.color),
@@ -386,7 +386,7 @@ class LibraryScreen:
             collage = ft.Stack(tiles, width=d, height=d)
         bubble = ft.Container(collage, width=d, height=d, border_radius=d, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
                               border=ft.Border.all(2.5, n.color), shadow=glow(n.color, 0.6))
-        badge = ft.Container(ft.Text(str(n.count), size=11, color=T.TEXT, weight=ft.FontWeight.BOLD),
+        badge = ft.Container(ft.Text(str(n.count), size=11, color=T.TEXT, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD),
                              bgcolor=n.color, border_radius=10, padding=ft.Padding.symmetric(horizontal=6, vertical=1),
                              right=0, top=0)
         label = ft.Text(n.label, size=11, color=T.TEXT, text_align=ft.TextAlign.CENTER, max_lines=2, width=d + 60)
@@ -399,11 +399,21 @@ class LibraryScreen:
     # ---- shelf
     def _shelf(self) -> ft.Control:
         shelves: list[ft.Control] = []
+        cont = sorted([g for g in self.app.games if g.recent > 0 or g.status == "Playing"],
+                      key=lambda g: -(g.last_played or 0))[:SHELF_MAX]
+        pinned = [self.app.game(a) for a in (self.app.db.get("up_next", []) or [])]
+        for title, items, color in (("Continue", cont, T.ACCENT_2), ("📌 Up next", [p for p in pinned if p], fx.GOLD)):
+            if items:
+                shelves.append(ft.Container(ft.Column([
+                    ft.Row([dot(color), ft.Text(title, color=T.TEXT, size=16, weight=ft.FontWeight.W_600, font_family=T.F_BOLD)], spacing=8),
+                    ft.ListView([fx.cover_card(g, 104, 156, lambda e, a=g.appid: self.app.open_game(a)) for g in items],
+                                horizontal=True, height=184, spacing=10)], spacing=6),
+                    padding=ft.Padding.symmetric(horizontal=16, vertical=6)))
         for root, groups in L.tree(self.app.games).items():
             shelves.append(ft.Container(muted(root.upper(), 12), padding=ft.Padding.only(left=16, top=12)))
             for group, games in groups.items():
                 color = genres.COLORS.get(group, "#94a3b8")
-                head = ft.Row([dot(color), ft.Text(group, color=T.TEXT, size=16, weight=ft.FontWeight.W_600, expand=True),
+                head = ft.Row([dot(color), ft.Text(group, color=T.TEXT, size=16, weight=ft.FontWeight.W_600, font_family=T.F_BOLD, expand=True),
                                ft.TextButton(f"See all {len(games)}",
                                              on_click=lambda e, r=root, g=group: self.app.open_group(r, g))],
                               spacing=8)

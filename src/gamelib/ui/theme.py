@@ -20,6 +20,10 @@ SOFT = "#7d76a6"
 
 ACCENT_DEEP = "#6d28d9"
 
+# Plus Jakarta Sans (SIL OFL), as three static weights: Flet maps one file per family.
+F_BODY, F_BOLD, F_BLACK = "Jakarta", "JakartaBold", "JakartaBlack"
+FONTS = {F_BODY: "fonts/Jakarta-500.ttf", F_BOLD: "fonts/Jakarta-700.ttf", F_BLACK: "fonts/Jakarta-800.ttf"}
+
 # Colour themes unlock as you level up: a reward you can see everywhere in the app.
 THEMES = {
     "Nebula": {"level": 1, "ACCENT": "#8b5cf6", "ACCENT_DEEP": "#6d28d9", "ACCENT_2": "#22d3ee",
@@ -44,7 +48,48 @@ def apply_theme(name: str) -> None:
 
 
 def theme() -> ft.Theme:
-    return ft.Theme(color_scheme_seed=ACCENT, use_material3=True)
+    return ft.Theme(color_scheme_seed=ACCENT, use_material3=True, font_family=F_BODY)
+
+
+# Glass cards: slightly see-through with a backdrop blur, so the aurora behind them glows through.
+GLASS_OPACITY = 0.72
+GLASS_BLUR = 14
+
+
+class Aurora:
+    """Slow-drifting coloured light behind the main screens. Three soft orbs, moved every few seconds."""
+
+    DRIFT_MS = 9000
+
+    def __init__(self):
+        import random as _r
+        self._r = _r.Random()
+        self.orbs = []
+        for color, size in ((ACCENT, 420), (ACCENT_2, 360), ("#f472b6", 300)):
+            o = ft.Container(width=size, height=size, border_radius=size,
+                             gradient=ft.RadialGradient(colors=[ft.Colors.with_opacity(0.5, color),
+                                                                ft.Colors.with_opacity(0.0, color)]),
+                             left=self._r.uniform(-150, 250), top=self._r.uniform(-120, 600),
+                             animate_position=ft.Animation(self.DRIFT_MS, ft.AnimationCurve.EASE_IN_OUT_SINE))
+            self.orbs.append(o)
+        self.root = ft.Stack(self.orbs, left=0, top=0, right=0, bottom=0)
+        self.running = False
+
+    def step(self):
+        for o in self.orbs:
+            o.left = self._r.uniform(-200, 260)
+            o.top = self._r.uniform(-160, 640)
+
+    async def run(self, page):
+        import asyncio as _a
+        self.running = True
+        while self.running:
+            await _a.sleep(self.DRIFT_MS / 1000)
+            try:
+                self.step()
+                self.root.update()
+            except Exception:
+                return
 
 
 def glow(color: str | None = None, strength: float = 0.35) -> list[ft.BoxShadow]:
@@ -56,7 +101,8 @@ def glow(color: str | None = None, strength: float = 0.35) -> list[ft.BoxShadow]
 def card(content: ft.Control, *, padding: int = 16, color: str | None = None, glow_color: str | None = None,
          on_click=None, radius: int = 20, margin=None, expand=None) -> ft.Container:
     return ft.Container(
-        content=content, padding=padding, bgcolor=color or CARD, border_radius=radius,
+        content=content, padding=padding, border_radius=radius, blur=GLASS_BLUR,
+        bgcolor=color or ft.Colors.with_opacity(GLASS_OPACITY, CARD),
         shadow=glow(glow_color) if glow_color else None, on_click=on_click, margin=margin,
         border=ft.Border.all(1, ft.Colors.with_opacity(0.35, LINE)), expand=expand,
         ink=on_click is not None,
@@ -64,11 +110,11 @@ def card(content: ft.Control, *, padding: int = 16, color: str | None = None, gl
 
 
 def h1(text: str, size: int = 26) -> ft.Text:
-    return ft.Text(text, size=size, weight=ft.FontWeight.BOLD, color=TEXT)
+    return ft.Text(text, size=size, weight=ft.FontWeight.BOLD, font_family=F_BOLD, color=TEXT)
 
 
 def h2(text: str, size: int = 18) -> ft.Text:
-    return ft.Text(text, size=size, weight=ft.FontWeight.W_600, color=TEXT)
+    return ft.Text(text, size=size, weight=ft.FontWeight.W_600, font_family=F_BOLD, color=TEXT)
 
 
 def muted(text: str, size: int = 14, **kw) -> ft.Text:
@@ -84,7 +130,7 @@ def primary_button(text: str, on_click, icon=None, expand=False, height: int = 5
     return ft.Container(
         content=ft.Row(
             ([ft.Icon(icon, color=TEXT, size=22)] if icon else []) +
-            [ft.Text(text, size=17, weight=ft.FontWeight.BOLD, color=TEXT)],
+            [ft.Text(text, size=17, weight=ft.FontWeight.BOLD, font_family=F_BOLD, color=TEXT)],
             spacing=8, alignment=ft.MainAxisAlignment.CENTER),
         height=height, border_radius=height // 2, on_click=on_click, ink=True, expand=expand,
         gradient=ft.LinearGradient(begin=ft.Alignment.CENTER_LEFT, end=ft.Alignment.CENTER_RIGHT,
@@ -107,7 +153,7 @@ def chip(text: str, *, selected: bool = False, on_click=None, color: str | None 
     color = color or ACCENT
     return ft.Container(
         content=ft.Text(text, size=14, color=TEXT if selected else MUTED,
-                        weight=ft.FontWeight.W_600 if selected else None),
+                        weight=ft.FontWeight.W_600 if selected else None, font_family=F_BOLD if selected else None),
         padding=ft.Padding.symmetric(horizontal=14, vertical=10), border_radius=20,
         bgcolor=ft.Colors.with_opacity(0.35, color) if selected else CARD,
         border=ft.Border.all(1, color if selected else ft.Colors.with_opacity(0.4, LINE)),

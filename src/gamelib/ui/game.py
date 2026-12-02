@@ -102,13 +102,13 @@ def build_game_view(app, appid: int) -> ft.View:
                          left=12, top=12, bgcolor=ft.Colors.with_opacity(0.55, "#000000"), border_radius=12,
                          padding=ft.Padding.symmetric(horizontal=10, vertical=4), on_click=lambda e: pick_group(),
                          tooltip="Tap to move it to another genre"),
-            ft.Container(ft.Text(name, size=24, weight=ft.FontWeight.W_900, color=T.TEXT, max_lines=2),
+            ft.Container(ft.Text(name, size=24, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color=T.TEXT, max_lines=2),
                          left=14, right=14, bottom=12),
         ], height=210), border_radius=20, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             border=ft.Border.all(1.5, ft.Colors.with_opacity(0.7, color)), shadow=T.glow(color, 0.35))
 
         def stat(k, v):
-            return ft.Container(ft.Column([T.muted(k, 11), ft.Text(v, color=T.TEXT, size=16, weight=ft.FontWeight.BOLD)],
+            return ft.Container(ft.Column([T.muted(k, 11), ft.Text(v, color=T.TEXT, size=16, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD)],
                                           spacing=2), expand=True, padding=12, border_radius=16, bgcolor=T.CARD)
         up_next = list(app.db.get("up_next", []) or [])
         pinned = appid in up_next
@@ -205,7 +205,7 @@ def build_game_view(app, appid: int) -> ft.View:
                                   tooltip=i["name"], opacity=1 if i.get("achieved") else 0.45)
                      for i in got + todo if i.get("icon")]
             ach_box.controls = [ft.Row([ft.Container(fx.xp_bar(pct, 10), expand=True),
-                                        ft.Text(f"{round(pct * 100)}%", color=T.TEXT, weight=ft.FontWeight.BOLD)]),
+                                        ft.Text(f"{round(pct * 100)}%", color=T.TEXT, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD)]),
                                 T.muted(f"{ach['achieved']} of {ach['total']} unlocked", 13)]
             if icons:
                 ach_box.controls.append(ft.Row(icons, wrap=True, spacing=8, run_spacing=8))

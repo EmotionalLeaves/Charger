@@ -23,7 +23,7 @@ WHEEL_SIZE = 300
 
 
 class Session:
-    def __init__(self, app, mood=None, appid=None):
+    def __init__(self, app, mood=None, appid=None, resume: dict | None = None):
         self.app = app
         self.mood = mood
         self.minutes = int(app.db.get("session_minutes", 15) or 15)
@@ -37,10 +37,17 @@ class Session:
         self.game = app.game(appid) if appid else None
         self.content = ft.Column(spacing=16, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
         self.confetti = fx.Confetti(width=420, height=760)
-        self.timer_text = ft.Text("", size=56, weight=ft.FontWeight.W_900, color=T.TEXT, text_align=ft.TextAlign.CENTER)
+        self.timer_text = ft.Text("", size=56, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color=T.TEXT, text_align=ft.TextAlign.CENTER)
         self.ring = ft.ProgressRing(value=0, width=230, height=230, stroke_width=12, color=T.ACCENT_2,
                                     bgcolor=ft.Colors.with_opacity(0.15, T.SOFT))
-        if self.game:
+        if resume:
+            # Back to a timer that's still running (the app was closed or you went back to Today).
+            self.game = app.game(resume["appid"])
+            self.sid, self.started, self.minutes = resume["id"], resume["started_at"], resume["planned_min"]
+            self.running = True
+            self.show_timer()
+            app.page.run_task(self.tick)
+        elif self.game:
             self.show_pick()
         else:
             self.show_wheel_idle()
@@ -79,7 +86,17 @@ class Session:
         self.spin_btn.opacity = 0.4
         self.app._haptic("light")
         self.app.page.update()
-        await asyncio.sleep(SPIN_SECONDS + 0.15)
+        # Ticks that slow down with the wheel (ease-out), then a chime when it lands.
+        elapsed = 0.0
+        for k in range(14):
+            gap = 0.06 + 0.035 * k
+            if elapsed + gap > SPIN_SECONDS:
+                break
+            await asyncio.sleep(gap)
+            elapsed += gap
+            self.app.play("tick")
+        await asyncio.sleep(max(0.0, SPIN_SECONDS + 0.15 - elapsed))
+        self.app.play("chime")
         self.game = self.slices[idx]
         self.app.last_pick = {self.game.appid}
         self.app._haptic("heavy")
@@ -103,7 +120,7 @@ class Session:
         reward = gamify.XP["session_start"] + gamify.XP["session_done"]
         self.content.controls = [
             ft.Text("🎉 The wheel picked" if landed else "Ready when you are", size=14,
-                    color=fx.GOLD if landed else T.MUTED, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+                    color=fx.GOLD if landed else T.MUTED, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD, text_align=ft.TextAlign.CENTER),
             ft.Container(T.header_img(g.appid, g.name, 380, 178, 18), alignment=ft.Alignment.CENTER,
                          shadow=T.glow(T.ACCENT, 0.4), border_radius=18,
                          on_click=lambda e: self.app.open_game(g.appid)),
@@ -261,7 +278,7 @@ class Session:
                         for i, f in enumerate(logic.MOOD_FACES)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
         self.content.controls = [
             ft.Text("🏆", size=56, text_align=ft.TextAlign.CENTER),
-            ft.Text(title, size=22, weight=ft.FontWeight.W_900, color=T.TEXT, text_align=ft.TextAlign.CENTER),
+            ft.Text(title, size=22, weight=ft.FontWeight.W_900, font_family=T.F_BLACK, color=T.TEXT, text_align=ft.TextAlign.CENTER),
             ft.Container(fx.xp_pill(gamify.XP["session_done"]), alignment=ft.Alignment.CENTER),
             T.muted(logic.celebration(), 15),
             T.card(ft.Column([T.muted("How do you feel now? Tap to collect (+5 XP)", 13), faces], spacing=8),
@@ -272,8 +289,16 @@ class Session:
         ]
 
 
-def build_session_view(app, mood=None, appid=None) -> ft.View:
-    s = Session(app, mood, appid)
+def running_session(app) -> dict | None:
+    """A session whose timer is still counting down, if any."""
+    now = int(time.time())
+    r = app.db.one("SELECT * FROM sessions WHERE ended_at IS NULL AND started_at + planned_min*60 > ? "
+                   "ORDER BY started_at DESC LIMIT 1", (now,))
+    return dict(r) if r and app.game(r["appid"]) else None
+
+
+def build_session_view(app, mood=None, appid=None, resume: dict | None = None) -> ft.View:
+    s = Session(app, mood, appid, resume)
     body = ft.Stack([ft.Container(ft.ListView([s.content], padding=20), left=0, top=0, right=0, bottom=0),
                      s.confetti.root], expand=True)
     v = app.detail_view("Let's play", [body], route="/session")

@@ -36,7 +36,7 @@ def build_stats(app) -> ft.Control:
     since = app.db.one("SELECT MIN(taken_at) FROM snapshots")[0]
 
     def tile(label, value):
-        return T.card(ft.Column([T.muted(label, 13), ft.Text(value, size=24, weight=ft.FontWeight.BOLD, color=T.TEXT)],
+        return T.card(ft.Column([T.muted(label, 13), ft.Text(value, size=24, weight=ft.FontWeight.BOLD, font_family=T.F_BOLD, color=T.TEXT)],
                                 spacing=2), expand=True, padding=14)
 
     c: list[ft.Control] = []
@@ -58,8 +58,8 @@ def build_stats(app) -> ft.Control:
                                    on_click=lambda e, b=b, h=have, g=goal: show(b, h, g)))
     c.append(T.card(ft.Column([
         ft.Row([T.h2("Trophies"), ft.Text(f"{len(earned)}/{len(gamify.BADGES)}", color=fx.GOLD,
-                                          weight=ft.FontWeight.BOLD)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-        ft.Row(tiles, wrap=True, spacing=4, run_spacing=8, alignment=ft.MainAxisAlignment.SPACE_AROUND),
+                                          weight=ft.FontWeight.BOLD, font_family=T.F_BOLD)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+        ft.Row(tiles, wrap=True, spacing=2, run_spacing=10, alignment=ft.MainAxisAlignment.START),
     ], spacing=12)))
 
     # library explored ring
@@ -68,7 +68,7 @@ def build_stats(app) -> ft.Control:
         frac = tried / total_lib
         ring = ft.Stack([ft.ProgressRing(value=frac, width=96, height=96, stroke_width=10, color=fx.GOLD,
                                          bgcolor=ft.Colors.with_opacity(0.15, T.SOFT)),
-                         ft.Container(ft.Text(f"{round(frac * 100)}%", size=20, weight=ft.FontWeight.W_900,
+                         ft.Container(ft.Text(f"{round(frac * 100)}%", size=20, weight=ft.FontWeight.W_900, font_family=T.F_BLACK,
                                               color=T.TEXT), width=96, height=96, alignment=ft.Alignment.CENTER)],
                         width=96, height=96)
         c.append(T.card(ft.Row([ring, ft.Column([T.h2("Library explored"),
