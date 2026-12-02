@@ -50,14 +50,31 @@ def build_stats(app) -> ft.Control:
     tot = progress.totals(app.db, app.games_by_id())
     order = sorted(gamify.BADGES, key=lambda b: (b.id not in earned, -earned.get(b.id, 0)))
     tiles = []
+    def show(b, have, goal):
+        app.page.show_dialog(fx.badge_detail(b, earned.get(b.id), have, goal, lambda e: app.page.pop_dialog()))
     for b in order:
         have, goal = gamify.badge_progress(b, tot)
-        tiles.append(fx.badge_tile(b, b.id in earned, have, goal))
+        tiles.append(fx.badge_tile(b, b.id in earned, have, goal,
+                                   on_click=lambda e, b=b, h=have, g=goal: show(b, h, g)))
     c.append(T.card(ft.Column([
         ft.Row([T.h2("Trophies"), ft.Text(f"{len(earned)}/{len(gamify.BADGES)}", color=fx.GOLD,
                                           weight=ft.FontWeight.BOLD)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
         ft.Row(tiles, wrap=True, spacing=4, run_spacing=8, alignment=ft.MainAxisAlignment.SPACE_AROUND),
     ], spacing=12)))
+
+    # library explored ring
+    tried, total_lib = progress.library_explored(app.games)
+    if total_lib:
+        frac = tried / total_lib
+        ring = ft.Stack([ft.ProgressRing(value=frac, width=96, height=96, stroke_width=10, color=fx.GOLD,
+                                         bgcolor=ft.Colors.with_opacity(0.15, T.SOFT)),
+                         ft.Container(ft.Text(f"{round(frac * 100)}%", size=20, weight=ft.FontWeight.W_900,
+                                              color=T.TEXT), width=96, height=96, alignment=ft.Alignment.CENTER)],
+                        width=96, height=96)
+        c.append(T.card(ft.Row([ring, ft.Column([T.h2("Library explored"),
+                                                 T.muted(f"{tried} of {total_lib} games played at least once. "
+                                                         "Every new one is +40 XP.", 13)], spacing=4, expand=True)],
+                               spacing=16)))
 
     # genre discovery
     disc = progress.genre_discovery(app.games)[:10]

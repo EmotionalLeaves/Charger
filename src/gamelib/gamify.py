@@ -28,6 +28,7 @@ XP = {
     "organize": 2,       # setting a status / feeling; capped per day
     "milestone": 25,     # achievement milestone
     "comeback": 25,      # came back to a game after 60+ days
+    "lucky": 25,         # occasional surprise bonus after a session
     "quest": 0,          # quests carry their own XP
     "badge": 0,          # badges carry their own XP
 }
@@ -117,6 +118,7 @@ DAILY_POOL = [
     QuestDef("organize", "Sort one game", "Mark a status or how it felt", 15, "🗂️"),
     QuestDef("short5", "Try a 5-minute session", "Tiny steps are real steps", 30, "⏱️"),
     QuestDef("spin", "Spin the wheel", "Let it choose for you", 15, "🎡"),
+    QuestDef("pick", "Play your pick of the day", "The big card on Today", 45, "⭐"),
 ]
 WEEKLY_POOL = [
     QuestDef("w_three_days", "Play on 3 different days", "This week, at your own pace", 120, "🌟"),
@@ -129,9 +131,11 @@ def _seed(*parts) -> int:
     return int(hashlib.sha256("|".join(map(str, parts)).encode()).hexdigest(), 16)
 
 
-def daily_quests(day: date, n: int = 3) -> list[QuestDef]:
-    """Three quests per day, the same all day, different tomorrow. 'any_session' is always one."""
-    rest = [q for q in DAILY_POOL if q.id != "any_session"]
+def daily_quests(day: date, n: int = 3, skip: set | list | None = None) -> list[QuestDef]:
+    """Three quests per day, the same all day, different tomorrow. 'any_session' is always one.
+    `skip` holds quests swapped out today; the next one in today's order takes their place."""
+    skip = set(skip or [])
+    rest = [q for q in DAILY_POOL if q.id != "any_session" and q.id not in skip]
     rest.sort(key=lambda q: _seed(day.isoformat(), q.id))
     return [DAILY_POOL[0]] + rest[: n - 1]
 
@@ -154,6 +158,7 @@ class Facts:
     spins: int = 0
     play_days: int = 0
     genres_played: int = 0
+    pick_sessions: int = 0
 
 
 def quest_done(q: QuestDef, f: Facts) -> bool:
@@ -166,6 +171,7 @@ def quest_done(q: QuestDef, f: Facts) -> bool:
         "organize": f.organized >= 1,
         "short5": f.short_sessions >= 1,
         "spin": f.spins >= 1,
+        "pick": f.pick_sessions >= 1,
         "w_three_days": f.play_days >= 3,
         "w_two_genres": f.genres_played >= 2,
         "w_discover": f.new_games >= 1,
@@ -190,6 +196,13 @@ class BadgeDef:
     xp: int
     color: str
 
+    @property
+    def tier(self) -> str:
+        """Bronze / Silver / Gold, from how much effort the trophy takes."""
+        if self.id.startswith("level") or self.xp >= 250:
+            return "Gold"
+        return "Silver" if self.xp >= 120 else "Bronze"
+
 
 BADGES = [
     BadgeDef("first_steps", "First Steps", "Finish your first session", "👣", 50, "#a78bfa"),
@@ -207,6 +220,9 @@ BADGES = [
     BadgeDef("wheel", "Wheel of Fun", "Spin the wheel 10 times", "🎡", 80, "#e879f9"),
     BadgeDef("level5", "Rising Star", "Reach level 5", "⭐", 0, "#facc15"),
     BadgeDef("level10", "Shining Star", "Reach level 10", "🌟", 0, "#fbbf24"),
+    BadgeDef("collector", "Collector", "Discover 30 new games", "💎", 500, "#67e8f9"),
+    BadgeDef("quest_master", "Quest Master", "Complete 40 quests", "👑", 400, "#fde047"),
+    BadgeDef("level20", "Superstar", "Reach level 20", "🌠", 0, "#f0abfc"),
 ]
 BADGE_BY_ID = {b.id: b for b in BADGES}
 
@@ -244,6 +260,9 @@ def badge_earned(b: BadgeDef, t: Totals) -> bool:
         "wheel": t.spins >= 10,
         "level5": t.level >= 5,
         "level10": t.level >= 10,
+        "collector": t.discoveries >= 30,
+        "quest_master": t.quests >= 40,
+        "level20": t.level >= 20,
     }.get(b.id, False)
 
 
@@ -252,6 +271,11 @@ def badge_progress(b: BadgeDef, t: Totals) -> tuple[int, int]:
                "finisher": (t.finished, 1), "completionist": (t.finished, 5), "genre_hopper": (t.genres_played, 5),
                "cozy_soul": (t.cozy_sessions, 5), "heart_check": (t.mood_checks, 10), "comeback": (t.comebacks, 1),
                "tiny_steps": (t.short_sessions, 3), "quester": (t.quests, 10), "librarian": (t.organized, 20),
-               "wheel": (t.spins, 10), "level5": (t.level, 5), "level10": (t.level, 10)}
+               "wheel": (t.spins, 10), "level5": (t.level, 5), "level10": (t.level, 10),
+               "collector": (t.discoveries, 30), "quest_master": (t.quests, 40), "level20": (t.level, 20)}
     have, goal = goal_of.get(b.id, (0, 1))
     return min(have, goal), goal
+
+
+# Roughly one session in six gets a surprise bonus: rare enough to feel like luck, never something to grind.
+LUCKY_CHANCE = 1 / 6

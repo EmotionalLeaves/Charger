@@ -99,3 +99,15 @@ def test_next_badge_and_recap(tmp_path):
     r = progress.week_recap(db, monday)
     assert r and r["xp"] >= 100
     assert progress.week_recap(db, monday + timedelta(days=14)) is None
+
+
+def test_swap_quest_once_per_day(tmp_path):
+    db = DB(tmp_path / "s.db")
+    d = date.today()
+    first = [s.quest.id for s in progress.quest_states(db, {}, d) if not s.weekly]
+    target = first[1]
+    assert progress.swap_quest(db, target, d)
+    after = [s.quest.id for s in progress.quest_states(db, {}, d) if not s.weekly]
+    assert target not in after and len(after) == 3
+    assert not progress.swap_quest(db, after[1], d)
+    assert not progress.can_swap(db, d)

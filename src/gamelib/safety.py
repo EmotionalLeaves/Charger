@@ -66,3 +66,28 @@ def install(on_error=None) -> None:
 
     safe_trigger._safe = True
     BaseControl._trigger_event = safe_trigger
+
+
+# Anything slower than this on the phone gets a line in the diagnostics log, so slowness can be found.
+SLOW_MS = 150
+
+
+class timed:
+    """`with timed("today.refresh"):` logs the block if it was slow."""
+
+    def __init__(self, name: str):
+        self.name = name
+
+    def __enter__(self):
+        self.t = time.perf_counter()
+        return self
+
+    def __exit__(self, *exc):
+        ms = (time.perf_counter() - self.t) * 1000
+        if ms >= SLOW_MS:
+            try:
+                with open(log_path(), "a", encoding="utf-8") as f:
+                    f.write(f"slow {self.name}: {ms:.0f} ms ({time.strftime('%H:%M:%S')})\n")
+            except OSError:
+                pass
+        return False

@@ -24,6 +24,7 @@ def _day_bounds(d: date) -> tuple[int, int]:
 def facts(db: DB, games_by_id: dict, start: int, end: int) -> Facts:
     rows = db.q("SELECT kind, appid, at, meta FROM activity WHERE at>=? AND at<?", (start, end))
     f = Facts()
+    pick = db.get(f"pick:{date.fromtimestamp(start).isoformat()}") if end - start <= 86400 else None
     days, groups = set(), set()
     for kind, appid, at, meta in rows:
         g = games_by_id.get(appid)
@@ -36,6 +37,8 @@ def facts(db: DB, games_by_id: dict, start: int, end: int) -> Facts:
                 f.cozy_sessions += 1
             if g and g.playtime >= 120:
                 f.known_sessions += 1
+            if pick and appid == pick:
+                f.pick_sessions += 1
         elif kind == "mood":
             f.mood_checks += 1
         elif kind == "discovery":
@@ -106,6 +109,7 @@ class Rewards:
     badges: list = field(default_factory=list)   # BadgeDef
     level_before: int = 1
     level_after: int = 1
+    note: str = ""
 
     @property
     def leveled_up(self) -> bool:
@@ -125,7 +129,7 @@ def quest_states(db: DB, games_by_id: dict, today: date | None = None) -> list[Q
     fd = facts(db, games_by_id, s, e)
     claimed = {r[0] for r in db.q("SELECT ref FROM xp_events WHERE kind='quest'")}
     out = []
-    for q in gamify.daily_quests(today):
+    for q in gamify.daily_quests(today, skip=db.get(f"quest_skip:{today.isoformat()}", []) or []):
         have, goal = gamify.quest_progress(q, fd)
         ref = f"quest:{today.isoformat()}:{q.id}"
         out.append(QuestState(q, gamify.quest_done(q, fd), have, goal, claimed=ref in claimed, ref=ref))
@@ -248,3 +252,25 @@ def recent_mood(db: DB, n: int = 3) -> float | None:
                 "IS NOT NULL ORDER BY started_at DESC LIMIT ?", (n,))
     vals = [r[0] for r in rows]
     return sum(vals) / len(vals) if len(vals) >= 2 else None
+
+
+def swap_quest(db: DB, quest_id: str, today: date | None = None) -> bool:
+    """Swap one daily quest for another, once a day. Returns False if today's swap is used."""
+    today = today or date.today()
+    key = f"quest_skip:{today.isoformat()}"
+    used = db.get(key, []) or []
+    if used or quest_id == "any_session":
+        return False
+    db.set(key, [quest_id])
+    return True
+
+
+def can_swap(db: DB, today: date | None = None) -> bool:
+    today = today or date.today()
+    return not (db.get(f"quest_skip:{today.isoformat()}", []) or [])
+
+
+def library_explored(games) -> tuple[int, int]:
+    from . import genres
+    pool = [g for g in games if g.root not in (genres.ROOT_TOOLS, genres.ROOT_DEMOS)]
+    return sum(1 for g in pool if g.playtime > 0), len(pool)

@@ -63,6 +63,11 @@ class TodayScreen:
 
     # ------------------------------------------------------------------ build
     def refresh(self, update: bool = True):
+        from ..safety import timed
+        with timed("today.refresh"):
+            self._refresh(update)
+
+    def _refresh(self, update: bool = True):
         app = self.app
         c: list[ft.Control] = []
         lvl = gamify.level_for(gamify.total_xp(app.db))
@@ -83,6 +88,13 @@ class TodayScreen:
         recap = progress.week_recap(app.db) if date.today().weekday() == 0 else None
         if recap and app.db.get("recap_seen") != recap["week_of"].isoformat():
             c.append(self._recap_card(recap))
+        if app.db.get("key_problem"):
+            c.append(T.card(ft.Column([
+                T.h2("Steam needs a fresh key"),
+                T.muted("Your Steam API key stopped working (it may have been reset). Your games and progress are "
+                        "safe here. Grab a new key and paste it in.", 14),
+                T.soft_button("Update key", lambda e: app.show_setup(editing=True), ft.Icons.KEY)], spacing=10),
+                color=T.CARD_HI))
         if app.db.get("library_hidden"):
             from .setup import PRIVACY_STEPS
             c.append(T.card(ft.Column([T.h2("Steam is hiding your games"), T.muted(PRIVACY_STEPS, 15)], spacing=8),
@@ -91,7 +103,8 @@ class TodayScreen:
         if followup:
             c.append(followup)
         c.append(self._hero())
-        c.append(fx.quests_card(progress.quest_states(app.db, app.games_by_id()), on_claim=self._claim))
+        c.append(fx.quests_card(progress.quest_states(app.db, app.games_by_id()), on_claim=self._claim,
+                                on_swap=self._swap if progress.can_swap(app.db) else None))
         nb = progress.next_badge(app.db, app.games_by_id())
         if nb:
             b, have, goal = nb
@@ -139,6 +152,11 @@ class TodayScreen:
             T.muted("Every bit of that counted. Here's to this week.", 13),
         ], spacing=10), glow_color=fx.GOLD)
 
+    def _swap(self, st):
+        if progress.swap_quest(self.app.db, st.quest.id):
+            self.app.toast("Swapped. Here's a different one.")
+        self.refresh()
+
     def _claim(self, st):
         r = progress.claim(self.app.db, self.app.games_by_id(), st)
         self.app.reward(r)
@@ -147,6 +165,8 @@ class TodayScreen:
 
     def _hero(self) -> ft.Control:
         g = self._todays_pick()
+        if g:
+            self.app.db.set(f"pick:{date.today().isoformat()}", g.appid)
         minutes = int(self.app.db.get("session_minutes", 15) or 15)
 
         def set_mood(m):

@@ -44,7 +44,7 @@ COLORS = {g: c for g, c, _ in GROUPS}
 COLORS.update({
     UNSORTED: "#64748b",
     ROOT_GAMES: "#a78bfa", ROOT_FREE: "#34d399", ROOT_DEMOS: "#fbbf24", ROOT_TOOLS: "#60a5fa",
-    "Aim Trainers": "#f87171", "Streaming & Desktop Apps": "#818cf8", "Utilities": "#94a3b8",
+    "Aim Trainers": "#f87171", "Test branches & servers": "#64748b", "Streaming & Desktop Apps": "#818cf8", "Utilities": "#94a3b8",
     "Free-to-Play": "#34d399", "Demos & Prologues": "#fbbf24",
 })
 
@@ -52,6 +52,9 @@ TOOL_GENRES = {"utilities", "software training", "video production", "animation 
                "design & illustration", "audio production", "web publishing", "photo editing",
                "game development", "education", "accounting"}
 DEMO_RE = re.compile(r"\b(demo|prologue|playtest|trial|test server|public test|beta)\b", re.I)
+# Test branches, dedicated servers and SDKs show up in libraries but aren't games to pick.
+TESTBRANCH_RE = re.compile(r"(\bexperimental$|staging branch|public test(ing)?\b|\btest server|dedicated server|"
+                           r"\bsdk\b|\bbenchmark\b|\bsoundtrack\b|- testing$|\bplaytest\b)", re.I)
 AIM_RE = re.compile(r"aim ?lab|kovaak|aimbeast|aim hero|aim trainer|3d aim", re.I)
 STREAM_RE = re.compile(r"wallpaper engine|\\bobs\\b|streamlabs|voicemod|soundpad|lossless scaling|vtube", re.I)
 
@@ -62,6 +65,8 @@ def root_for(name: str, *, app_type: str = "", is_free: bool = False, genres: li
     tags_l = {t.lower() for t in (tags or [])}
     if app_type in ("demo", "advertising") or DEMO_RE.search(name or ""):
         return ROOT_DEMOS
+    if TESTBRANCH_RE.search(name or ""):
+        return ROOT_TOOLS
     if app_type in ("tool", "application", "software") or genres_l & TOOL_GENRES or AIM_RE.search(name or "") \
             or STREAM_RE.search(name or "") or {"utilities", "software"} & {t.lower() for t in (tags or [])[:2]}:
         return ROOT_TOOLS
@@ -72,6 +77,8 @@ def root_for(name: str, *, app_type: str = "", is_free: bool = False, genres: li
 
 def tool_subgroup(name: str, tags: list[str] | None = None) -> str:
     tl = " ".join(tags or []).lower()
+    if TESTBRANCH_RE.search(name or ""):
+        return "Test branches & servers"
     if AIM_RE.search(name or "") or "aim" in tl and "trainer" in tl:
         return "Aim Trainers"
     if STREAM_RE.search(name or "") or "streaming" in tl:

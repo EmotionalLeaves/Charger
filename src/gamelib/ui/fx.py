@@ -65,7 +65,7 @@ def xp_pill(xp: int, done: bool = False) -> ft.Control:
                         border_radius=10, padding=ft.Padding.symmetric(horizontal=8, vertical=3))
 
 
-def quest_row(st, on_claim=None) -> ft.Control:
+def quest_row(st, on_claim=None, on_swap=None) -> ft.Control:
     q = st.quest
     ready = st.done and not st.claimed
     if ready and on_claim:
@@ -90,38 +90,68 @@ def quest_row(st, on_claim=None) -> ft.Control:
     else:
         sub.append(ft.Text("Collected!" if st.claimed else ("Done! Tap to claim" if ready else q.hint),
                            size=12, color=GOLD if ready else T.MUTED))
-    return ft.Row([check, ft.Column(sub, spacing=2, expand=True), claim_btn], spacing=12,
+    swap = []
+    if on_swap and not st.done and not st.weekly and st.quest.id != "any_session":
+        swap = [ft.IconButton(ft.Icons.SWAP_HORIZ_ROUNDED, icon_color=T.SOFT, icon_size=18, tooltip="Swap this quest",
+                              on_click=lambda e: on_swap(st), width=32, height=32, padding=0)]
+    return ft.Row([check, ft.Column(sub, spacing=2, expand=True)] + swap + [claim_btn], spacing=8,
                   vertical_alignment=ft.CrossAxisAlignment.CENTER)
 
 
-def quests_card(states, on_claim=None) -> ft.Control:
+def quests_card(states, on_claim=None, on_swap=None) -> ft.Control:
     daily = [s for s in states if not s.weekly]
     weekly = [s for s in states if s.weekly]
     done = sum(1 for s in daily if s.claimed)
     rows: list[ft.Control] = [ft.Row([T.h2("Today's quests"), ft.Text(f"{done}/{len(daily)}", color=T.MUTED)],
                                      alignment=ft.MainAxisAlignment.SPACE_BETWEEN)]
-    rows += [quest_row(s, on_claim) for s in daily]
+    rows += [quest_row(s, on_claim, on_swap) for s in daily]
     if weekly:
         rows += [ft.Divider(height=8, color=ft.Colors.with_opacity(0.2, T.LINE)),
                  T.muted("This week", 12), quest_row(weekly[0], on_claim)]
-    rows.append(T.muted("Optional, always. New ones every day.", 11))
+    rows.append(T.muted("Optional, always. New ones every day." +
+                        (" You can swap one ↔ per day." if on_swap else ""), 11))
     return T.card(ft.Column(rows, spacing=12), padding=16)
 
 
-def badge_tile(b: gamify.BadgeDef, earned: bool, have: int = 0, goal: int = 1, size: int = 96) -> ft.Control:
+TIER_COLORS = {"Bronze": "#d97706", "Silver": "#cbd5e1", "Gold": "#fbbf24"}
+
+
+def badge_tile(b: gamify.BadgeDef, earned: bool, have: int = 0, goal: int = 1, size: int = 80,
+               on_click=None) -> ft.Control:
     medal = ft.Container(
-        ft.Text(b.emoji, size=30, opacity=1 if earned else 0.35), width=58, height=58, border_radius=29,
+        ft.Text(b.emoji, size=28, opacity=1 if earned else 0.35), width=54, height=54, border_radius=27,
         alignment=ft.Alignment.CENTER,
         gradient=ft.RadialGradient(colors=[b.color, ft.Colors.with_opacity(0.3, b.color)]) if earned else None,
         bgcolor=None if earned else ft.Colors.with_opacity(0.1, T.TEXT),
-        border=ft.Border.all(2, b.color if earned else ft.Colors.with_opacity(0.25, T.SOFT)),
+        border=ft.Border.all(3, TIER_COLORS[b.tier] if earned else ft.Colors.with_opacity(0.25, T.SOFT)),
         shadow=T.glow(b.color, 0.6) if earned else None)
-    lines: list[ft.Control] = [medal, ft.Text(b.name, size=12, weight=ft.FontWeight.W_600, color=T.TEXT if earned else T.MUTED,
-                                              text_align=ft.TextAlign.CENTER, max_lines=1)]
+    lines: list[ft.Control] = [medal, ft.Text(b.name, size=11, weight=ft.FontWeight.W_600, color=T.TEXT if earned else T.MUTED,
+                                              text_align=ft.TextAlign.CENTER, max_lines=2)]
     if not earned:
         lines.append(ft.Text(f"{have}/{goal}", size=10, color=T.SOFT))
     return ft.Container(ft.Column(lines, spacing=4, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                        width=size, tooltip=b.desc, padding=4)
+                        width=size, tooltip=b.desc, padding=4, on_click=on_click, ink=on_click is not None,
+                        border_radius=12)
+
+
+def badge_detail(b: gamify.BadgeDef, earned_at: int | None, have: int, goal: int, on_close) -> ft.AlertDialog:
+    import datetime as _dt
+    earned = earned_at is not None
+    lines = [ft.Container(badge_tile(b, earned, have, goal, size=150), alignment=ft.Alignment.CENTER),
+             ft.Container(ft.Text(b.tier.upper(), size=11, weight=ft.FontWeight.W_900, color="#1a1033"),
+                          bgcolor=TIER_COLORS[b.tier], border_radius=8,
+                          padding=ft.Padding.symmetric(horizontal=8, vertical=2)),
+             ft.Text(b.desc, size=15, color=T.TEXT, text_align=ft.TextAlign.CENTER)]
+    if earned:
+        lines.append(T.muted(f"Earned {_dt.date.fromtimestamp(earned_at):%-d %b %Y}" if earned_at else "Earned", 13))
+    else:
+        lines += [ft.Container(xp_bar(have / goal if goal else 0, 10), width=220), T.muted(f"{have} / {goal}", 13)]
+    if b.xp:
+        lines.append(xp_pill(b.xp, earned))
+    return ft.AlertDialog(bgcolor=T.CARD, content=ft.Column(lines, tight=True, spacing=10,
+                                                             horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                          actions=[ft.TextButton("Close", on_click=on_close)],
+                          actions_alignment=ft.MainAxisAlignment.CENTER)
 
 
 # ------------------------------------------------------------------ spin wheel

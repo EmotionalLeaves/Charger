@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0
+- Trophy tiers, quest swaps, lucky bonuses and smarter search
+- Trophies now come in Bronze, Silver and Gold, and there are 3 new ones (Collector, Quest Master, Superstar). Tap any trophy to see your progress.
+- You can swap one daily quest per day (↔). There's a new quest: play your pick of the day.
+- Sometimes a finished session gives a 🍀 Lucky bonus.
+- Search finds games by genre or tag too (try "cozy" or "roguelike").
+- Progress shows how much of your library you've explored. Test branches and servers get their own group instead of cluttering your genres.
+- If your Steam key stops working, Today tells you calmly and lets you paste a new one. The Library shows when it last synced.
+
 ## 1.5.0
 - Themes to unlock, an Up next queue, and a next-trophy card
 - Colour themes unlock as you level up: Ocean (Lv 3), Sakura (Lv 6), Ember (Lv 10), Aurora (Lv 15). Pick one in Settings → Theme.

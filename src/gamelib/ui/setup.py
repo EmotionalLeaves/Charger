@@ -63,6 +63,7 @@ def build_setup(app, editing: bool = False) -> ft.Control:
             }.get(err.kind, str(err))
         else:
             app.db.set("steam_key", k)
+            app.db.set("key_problem", False)
             app.db.set("steamid", steamid)
             app.db.set("profile_input", p)
             app.db.set("persona", summary.get("personaname", ""))
@@ -78,7 +79,10 @@ def build_setup(app, editing: bool = False) -> ft.Control:
                 app.show_shell()
                 app.toast(f"Found {res.count} games. Sorting them onto shelves now.")
                 app.page.run_task(app.enrich_loop)
-                app.show_onboarding(after=app.welcome_bonus)
+                if app.db.get("onboarded"):
+                    app.welcome_bonus()
+                else:
+                    app.show_onboarding(after=app.welcome_bonus)
                 return
         busy.visible = False
         app.page.update()

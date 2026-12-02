@@ -231,7 +231,11 @@ class Session:
         if mood:
             progress.log(self.app.db, "mood", g.appid)
             gamify.award(self.app.db, "mood", f"mood:{self.sid}:after", appid=g.appid, label="Mood check-in")
-        self.app.record("session_done", appid=g.appid, ref=f"session:{self.sid}:done", label=f"Played {g.name}")
+        lucky = 0
+        if random.random() < gamify.LUCKY_CHANCE:
+            lucky = gamify.award(self.app.db, "lucky", f"lucky:{self.sid}", appid=g.appid, label="🍀 Lucky bonus")
+        self.app.record("session_done", appid=g.appid, ref=f"session:{self.sid}:done", label=f"Played {g.name}",
+                        bonus=("🍀 Lucky bonus!", lucky) if lucky else None)
 
     def show_after(self, timer_done: bool):
         g = self.game

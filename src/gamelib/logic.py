@@ -301,3 +301,25 @@ def pick_reason(g: GameView, mood: str | None, last_note: str | None = None) -> 
     if g.playtime >= 600:
         return f"An old favourite · {fmt_hours(g.playtime)} played"
     return f"{fmt_hours(g.playtime)} played · worth another look"
+
+
+def _norm(text: str) -> str:
+    import re as _re
+    text = (text or "").lower().replace("™", "").replace("®", "").replace("’", "'")
+    return _re.sub(r"[^a-z0-9' ]+", " ", text)
+
+
+def search(games: list[GameView], query: str, limit: int = 60) -> list[GameView]:
+    """Every word must appear in the name, genre or tags. Name matches rank first."""
+    words = _norm(query).split()
+    if not words:
+        return []
+    scored = []
+    for g in games:
+        name = _norm(g.name)
+        hay = f"{name} {_norm(g.group)} {_norm(' '.join(g.tags[:12]))}"
+        if all(w in hay for w in words):
+            score = (0 if name.startswith(words[0]) else 1 if all(w in name for w in words) else 2)
+            scored.append((score, -g.playtime, g.name.lower(), g))
+    scored.sort(key=lambda x: x[:3])
+    return [x[3] for x in scored[:limit]]

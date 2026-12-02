@@ -495,3 +495,13 @@ def test_backup_keeps_xp(tmp_path):
     backup.restore(b, json.loads(backup.export_bytes(a)))
     assert gamify.total_xp(b) == gamify.XP["finished"]
     assert b.one("SELECT COUNT(*) FROM badges")[0] == 1
+
+
+def test_search_names_genres_tags():
+    gs = [logic.GameView(1, "Hades™", 10, 0, genres.ROOT_GAMES, "Roguelikes & Roguelites", tags=("Action Roguelike",)),
+          logic.GameView(2, "Stardew Valley", 0, 0, genres.ROOT_GAMES, "Farming & Life Sims", tags=("Cozy",)),
+          logic.GameView(3, "Hades II", 0, 0, genres.ROOT_GAMES, "Roguelikes & Roguelites")]
+    assert [g.appid for g in logic.search(gs, "hades")] == [1, 3]
+    assert [g.appid for g in logic.search(gs, "cozy")] == [2]
+    assert [g.appid for g in logic.search(gs, "roguelike hades ii")] == [3]
+    assert logic.search(gs, "   ") == []

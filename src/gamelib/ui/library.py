@@ -49,7 +49,12 @@ class LibraryScreen:
         games = self.app.games
         n_groups = len({(g.root, g.group) for g in games if g.group != genres.UNSORTED})
         dlc = self.app.dlc_total
-        return f"{len(games)} games & apps · {dlc} DLC available · {n_groups} genres"
+        import time as _t
+        last = self.app.db.get("last_sync", 0) or 0
+        mins = int((_t.time() - last) / 60) if last else None
+        synced = "" if mins is None else (" · synced just now" if mins < 2 else
+                                          f" · synced {mins} min ago" if mins < 120 else f" · synced {mins // 60} h ago")
+        return f"{len(games)} games & apps · {dlc} DLC available · {n_groups} genres{synced}"
 
     def _build(self) -> ft.Control:
         name = self.app.persona or "Your"
@@ -192,6 +197,11 @@ class LibraryScreen:
 
     # ------------------------------------------------------------ body
     def _render_body(self):
+        from ..safety import timed
+        with timed(f"library.{self.mode}{'.search' if self.query else ''}"):
+            self._render_body_inner()
+
+    def _render_body_inner(self):
         if not self.app.games:
             self._zoom_buttons(False)
             self.body.content = ft.Container(
@@ -218,8 +228,8 @@ class LibraryScreen:
 
     # ---- search
     def _search_results(self) -> ft.Control:
-        q = self.query.lower()
-        games = [g for g in self.app.games if q in g.name.lower()][:60]
+        from ..logic import search
+        games = search(self.app.games, self.query)
         dlc = self.app.db.q("SELECT d.appid, d.name, d.parent, g.name AS pname FROM dlc_names d "
                             "LEFT JOIN games g ON g.appid=d.parent WHERE d.name LIKE ? LIMIT 30", (f"%{self.query}%",))
         rows: list[ft.Control] = []

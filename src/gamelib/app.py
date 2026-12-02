@@ -139,6 +139,10 @@ class App:
         self.page.update()
 
     def _show_tab(self):
+        with safety.timed(f"tab{self.tab}"):
+            self._show_tab_inner()
+
+    def _show_tab_inner(self):
         if self.tab == 0:
             self.today.refresh(update=False)
             self.body.content = self.today.root
@@ -267,7 +271,7 @@ class App:
         except Exception:
             return set()
 
-    def record(self, kind: str, **kw) -> "progress.Rewards":
+    def record(self, kind: str, bonus: tuple | None = None, **kw) -> "progress.Rewards":
         ready_before = self._ready_quests()
         try:
             r = progress.record(self.db, self.games_by_id(), kind, **kw)
@@ -275,6 +279,9 @@ class App:
             safety.record(ex, f"record {kind}")
             return progress.Rewards()
         newly = self._ready_quests() - ready_before
+        if bonus:
+            r.xp += bonus[1]
+            r.note = bonus[0]
         self.reward(r, quest_ready=bool(newly))
         return r
 
@@ -282,7 +289,8 @@ class App:
         """Celebrate in order of size: level-up, then badges, then a small XP pop."""
         if quest_ready and r and not r.badges and not r.leveled_up:
             self.page.show_dialog(ft.SnackBar(
-                ft.Row([ft.Text("🎁", size=18), ft.Text(f"Quest complete! Claim it on Today" +
+                ft.Row([ft.Text("🎁", size=18), ft.Text((f"{r.note} " if r.note else "") +
+                                                        "Quest complete! Claim it on Today" +
                                                         (f"  ·  +{r.xp} XP" if r.xp else ""),
                                                         color="#1a1033", weight=ft.FontWeight.BOLD, expand=True)]),
                 bgcolor=fx.GOLD, behavior=ft.SnackBarBehavior.FLOATING, duration=ft.Duration(seconds=3)))
@@ -302,6 +310,8 @@ class App:
         if r.xp:
             bits = [q.title for q in r.quests][:2]
             text = f"+{r.xp} XP" + (f" · Quest done: {bits[0]}" if bits else "")
+            if getattr(r, "note", ""):
+                text = f"{r.note} {text}"
             self.page.show_dialog(ft.SnackBar(
                 ft.Row([ft.Text("✨", size=18), ft.Text(text, color="#1a1033", weight=ft.FontWeight.BOLD, expand=True)]),
                 bgcolor=fx.GOLD, behavior=ft.SnackBarBehavior.FLOATING, duration=ft.Duration(seconds=3)))
@@ -403,8 +413,9 @@ class App:
                 self._sync_rewards(res)
             if self.db.get("onboarded"):
                 self.welcome_bonus()
+            self.db.set("key_problem", bool(res.error and res.error.kind == "auth"))
             if res.error and res.error.kind == "auth":
-                self.toast("Steam didn't accept the API key. You can update it in Settings.")
+                self.refresh_all()
             if not self._enriching:
                 self.page.run_task(self.enrich_loop)
             return res
