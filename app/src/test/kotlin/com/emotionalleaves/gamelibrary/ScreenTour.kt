@@ -81,8 +81,20 @@ class ScreenTour {
         (f.get(g) as List<android.view.View>).toList()
     }.getOrDefault(emptyList())
 
+    /** Closes any celebration that popped up by itself (level-ups and the like arrive on their own timing). */
+    private fun dismissPopups() {
+        repeat(3) {
+            runCatching {
+                val n = rule.onAllNodes((hasText("Yay", substring = true) or hasText("Nice", substring = true) or hasText("Lovely", substring = true) or
+                    hasText("Got it", substring = true) or hasText("Woohoo", substring = true)) and hasClickAction())
+                if (n.fetchSemanticsNodes().isNotEmpty()) { n[0].performSemanticsAction(SemanticsActions.OnClick); settle() }
+            }
+        }
+    }
+
     private fun tap(text: String, last: Boolean = false) {
         settle()
+        if (rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isEmpty()) dismissPopups()
         val clickable = rule.onAllNodes(hasText(text, substring = true) and hasClickAction())
         val n = clickable.fetchSemanticsNodes().size
         if (n > 0) clickable[if (last) n - 1 else 0].performSemanticsAction(SemanticsActions.OnClick)
