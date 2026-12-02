@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Game Library</string>
     <string name="widget_description">Your pick for today, one tap from playing.</string>
+    <string name="bingo_widget_description">This week\'s Bingo card, filling in as you play.</string>
 </resources>

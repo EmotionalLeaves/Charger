@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.26.0
+- Bingo widget
+- 🏠 New home-screen widget: Weekly Bingo. Your 3×3 card on the home screen, ticking itself off as you play, with your line count. Long-press the home screen → Widgets → Game Library.
+
 ## 2.25.1
 - Review fixes
 - 🛡️ A double tap on Start can't begin two sessions (or pay its XP twice), and the Play journal can no longer crash on duplicate sessions. Journal times show how long you actually played, not when you checked in.
