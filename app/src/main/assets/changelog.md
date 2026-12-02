@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.52.0
+- Today board widget
+- New home-screen widget: 📋 Today board. Today's pick with a Play button, this week's Play plan, your Journey tier and level — all at a glance. Long-press your home screen → Widgets → Game Library → Today board.
+- Make it bigger (4x4) to add your companion (tap for a pat), today's quests and a kind word. Tap the week to open your plan, or the 🎁 chip to claim Journey rewards.
+- Your companion now looks forward to the game you planned for today, and its card has tidy Star Catch and room buttons.
+
 ## 2.51.0
 - What's new, properly
 - After an update you now see everything new since you last opened the app, with buttons that jump straight to new features. Settings → What's new lately shows it any time.
@@ -58,8 +64,3 @@
 - Small polish
 - The low-energy toggle on Today now has a little "Calm" label so it's clear what it does.
 - Play-length hints no longer split the number from its unit ("30 h" stays together).
-
-## 2.45.0
-- Hall of champions
-- Showdown now keeps a 🏆 Hall of champions: your past winners, and whether you've actually played each one since (played ✓ or waiting).
-- Your companion's idle animation runs a little lighter, which is easier on the battery while you sit on Today.
