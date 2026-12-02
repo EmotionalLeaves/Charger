@@ -276,7 +276,15 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, packs: Int, onC
             Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(p.cardHi, p.surface))).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            LevelRing(lvl.frac, 70.dp) { Avatar(avatar, 56.dp) }
+            Box(contentAlignment = Alignment.Center) {
+                // A soft halo slowly turns around your level ring.
+                val spin = rememberInfiniteTransition(label = "halo")
+                val ang by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "ang")
+                Canvas(Modifier.size(86.dp)) {
+                    rotate(ang) { drawCircle(Brush.sweepGradient(listOf(Color.Transparent, p.accent2.copy(alpha = 0.55f), Color.Transparent, Gold.copy(alpha = 0.45f), Color.Transparent)), size.minDimension / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx())) }
+                }
+                LevelRing(lvl.frac, 70.dp) { Avatar(avatar, 56.dp) }
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(name.ifEmpty { "Player" }, style = MaterialTheme.typography.headlineSmall, color = TextMain, maxLines = 1,
@@ -287,7 +295,9 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, packs: Int, onC
                 Text(lvl.title, style = MaterialTheme.typography.labelMedium, color = p.accent2)
                 XpBar(lvl.frac)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${lvl.into} / ${lvl.needed} XP", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f))
+                    // The XP number counts up when it changes.
+                    val shown by androidx.compose.animation.core.animateIntAsState(lvl.into, tween(900, easing = FastOutSlowInEasing), label = "xpCount")
+                    Text("$shown / ${lvl.needed} XP", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f))
                     if (packs > 0) PackBadge(packs, onPacks)
                 }
             }
