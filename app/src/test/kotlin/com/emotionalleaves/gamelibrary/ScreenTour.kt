@@ -165,6 +165,7 @@ class ScreenTour {
             tap("Map"); shot("03_library_map")
             tap("Grid"); shot("04_library_grid")
             tap("Cards", last = true); shot("05_binder")
+            tap("Sets"); shot("05b_sets"); tap("All")
             tap("Progress", last = true); shot("06_progress")
             tap("Settings", last = true); shot("07_settings")
             tap("Library", last = true); tap("Shelf")
