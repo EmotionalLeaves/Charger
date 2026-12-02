@@ -168,14 +168,22 @@ def gv(appid, group="RPGs", playtime=0, status=None, root=genres.ROOT_GAMES, las
 
 
 def test_mood_filters():
-    games = [gv(1, "Farming & Life Sims", 0), gv(2, "Shooters", 500), gv(3, "RPGs", 5000),
+    games = [gv(1, "Farming & Life Sims", 0), gv(2, "Arcade & Casual", 500), gv(3, "RPGs", 5000),
              gv(4, "Utilities", 0, root=genres.ROOT_TOOLS), gv(5, "RPGs", 0, status="Finished")]
-    assert {g.appid for g in logic.mood_filter(games, "cozy")} == {1}
+    assert {g.appid for g in logic.mood_filter(games, "cozy")} == {1, 2}
     assert {g.appid for g in logic.mood_filter(games, "short")} == {2}
     assert {g.appid for g in logic.mood_filter(games, "known")} == {2, 3}
     assert {g.appid for g in logic.mood_filter(games, "new")} == {1}
     assert 4 not in {g.appid for g in logic.mood_filter(games, None)}
     assert 5 not in {g.appid for g in logic.mood_filter(games, None)}
+
+
+def test_mood_tags():
+    horror = logic.GameView(9, "H", 0, 0, genres.ROOT_GAMES, "Puzzle & Platformers", tags=("Horror", "Puzzle"))
+    cozy = logic.GameView(8, "C", 0, 0, genres.ROOT_GAMES, "Simulation", tags=("Relaxing", "Cute", "Building"))
+    epic = logic.GameView(7, "E", 0, 0, genres.ROOT_GAMES, "Arcade & Casual", tags=("Open World", "Casual"))
+    assert not logic.is_cozy(horror) and logic.is_cozy(cozy)
+    assert logic.is_short(horror) and not logic.is_short(epic)
 
 
 def test_pick_falls_back_when_mood_empty():

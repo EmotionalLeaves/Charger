@@ -165,7 +165,7 @@ def load_games(db: DB) -> list[GameView]:
                                           tags=tags, override=r["group_override"])
         out.append(GameView(appid=r["appid"], name=r["name"], playtime=r["playtime_forever"],
                             last_played=r["rtime_last_played"], root=root, group=group, status=r["status"],
-                            first_seen=r["first_seen"], recent=r["playtime_2weeks"]))
+                            first_seen=r["first_seen"], recent=r["playtime_2weeks"], tags=tuple(tags)))
     out.sort(key=lambda g: g.name.lower())
     return out
 

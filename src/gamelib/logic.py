@@ -24,6 +24,7 @@ class GameView:
     status: str | None = None
     first_seen: int = 0
     recent: int = 0  # minutes in the last two weeks
+    tags: tuple = ()  # Steam store tags, most-voted first
 
     @property
     def hours(self) -> float:
@@ -38,9 +39,34 @@ MOODS = {
     "new": "Something new",
 }
 COZY_GROUPS = {"Farming & Life Sims", "Puzzle & Platformers", "Arcade & Casual", "Idle & Incremental",
-               "City/Colony & Management", "Story & Narrative", "Sandbox & Physics", "Factory & Automation"}
-SHORT_GROUPS = {"Arcade & Casual", "Roguelikes & Roguelites", "Puzzle & Platformers", "Shooters",
-                "Idle & Incremental", "Co-op/Heist & Party"}
+               "City/Colony & Management"}
+COZY_TAGS = {"Cozy", "Relaxing", "Wholesome", "Cute", "Farming Sim", "Life Sim", "Family Friendly", "Colorful",
+             "Casual", "Idler", "Building", "Nature"}
+NOT_COZY_TAGS = {"Horror", "Psychological Horror", "Survival Horror", "Gore", "Violent", "Difficult", "Souls-like",
+                 "PvP", "Competitive", "Military", "War", "Precision Platformer"}
+SHORT_GROUPS = {"Arcade & Casual", "Roguelikes & Roguelites", "Puzzle & Platformers", "Idle & Incremental"}
+SHORT_TAGS = {"Short", "Arcade", "Roguelike", "Roguelite", "Action Roguelike", "Score Attack", "Bullet Heaven",
+              "Party Game", "Casual", "Puzzle", "Rhythm", "Card Game", "Idler", "Minigames", "Level Editor"}
+NOT_SHORT_TAGS = {"Open World", "Open World Survival Craft", "MMORPG", "Massively Multiplayer", "Story Rich",
+                  "Grand Strategy", "4X", "Colony Sim", "City Builder", "Automation"}
+
+
+def _top(g, n=8) -> set:
+    return set(list(g.tags)[:n])
+
+
+def is_cozy(g: GameView) -> bool:
+    top = _top(g)
+    if top & NOT_COZY_TAGS:
+        return False
+    return g.group in COZY_GROUPS or len(top & COZY_TAGS) >= 2
+
+
+def is_short(g: GameView) -> bool:
+    top = _top(g)
+    if top & NOT_SHORT_TAGS:
+        return False
+    return g.group in SHORT_GROUPS or bool(top & SHORT_TAGS)
 
 
 def eligible(g: GameView) -> bool:
@@ -51,9 +77,9 @@ def eligible(g: GameView) -> bool:
 def mood_filter(games: list[GameView], mood: str | None) -> list[GameView]:
     pool = [g for g in games if eligible(g)]
     if mood == "cozy":
-        pool = [g for g in pool if g.group in COZY_GROUPS]
+        pool = [g for g in pool if is_cozy(g)]
     elif mood == "short":
-        pool = [g for g in pool if g.group in SHORT_GROUPS]
+        pool = [g for g in pool if is_short(g)]
     elif mood == "known":
         pool = [g for g in pool if g.playtime >= 120]
     elif mood == "new":

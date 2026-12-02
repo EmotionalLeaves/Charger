@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+- Spin-to-pick and better mood picks
+- Pick for me now does a quick spin through your games before it lands on one.
+- "Something cozy" and "Something short" use Steam's tags, so cozy picks skip horror and war games, and short picks skip big open-world ones.
+
 ## 1.1.0
 - Updates install themselves, and shelves fill in seconds
 - Auto-update: new versions download in the background (on Wi-Fi by default) and Android's installer opens by itself. You just tap Install. Install this version once by hand; after that it updates itself.

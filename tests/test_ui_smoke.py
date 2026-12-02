@@ -142,3 +142,13 @@ def test_ready_banner(app, tmp_path):
     app.tab = 3
     app._show_tab()
     _pack(app.body)
+
+
+def test_spin_lands_on_a_game(app, monkeypatch):
+    import asyncio
+    from gamelib.ui import session
+    monkeypatch.setattr(session, "SPIN_DELAYS", [0, 0, 0])
+    s = session.Session(app, None, None)
+    asyncio.run(s.spin())
+    assert s.game is not None
+    _pack(s.content)

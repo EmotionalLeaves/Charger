@@ -13,6 +13,8 @@ from ..logic import MOODS, fmt_hours
 from . import theme as T
 
 NOTIFY_ID = 1501
+# Gets slower like a wheel settling; total ~1.3 s so it stays fun, not a wait.
+SPIN_DELAYS = [0.06, 0.06, 0.07, 0.08, 0.1, 0.12, 0.15, 0.2, 0.26, 0.3]
 
 
 class Session:
@@ -72,8 +74,29 @@ class Session:
         self.show_pick()
         self.app.page.update()
 
-    def another(self, e=None):
-        self.game = self._pick()
+    async def another(self, e=None):
+        await self.spin()
+
+    async def spin(self):
+        """A short slot-machine shuffle before landing on the pick. Pure fun, about a second."""
+        final = self._pick()
+        pool = logic.mood_filter(self.app.games, self.mood) or logic.mood_filter(self.app.games, None)
+        if not final or len(pool) < 2:
+            self.game = final
+            self.show_pick()
+            self.app.page.update()
+            return
+        img = ft.Container(alignment=ft.Alignment.CENTER)
+        name = ft.Text("", size=22, weight=ft.FontWeight.BOLD, color=T.TEXT, text_align=ft.TextAlign.CENTER)
+        self.content.controls = [T.muted("Spinning…", 14), img, name]
+        rng = random.Random()
+        for delay in SPIN_DELAYS:
+            g = rng.choice(pool)
+            img.content = T.header_img(g.appid, g.name, 360, 168, 18)
+            name.value = g.name
+            self.app.page.update()
+            await asyncio.sleep(delay)
+        self.game = final
         self.show_pick()
         self.app.page.update()
 
@@ -191,6 +214,8 @@ def build_session_view(app, mood=None, appid=None) -> ft.View:
     s = Session(app, mood, appid)
     v = app.detail_view("Just 15 minutes", [ft.ListView([s.content], padding=20, expand=True)], route="/session")
     v.data = s
+    if not appid:
+        app.page.run_task(s.spin)
 
     def on_back(e):
         s.running = False
