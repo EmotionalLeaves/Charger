@@ -7,6 +7,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.random.Random
 
+@androidx.compose.runtime.Immutable
 data class GameView(
     val appid: Int,
     val name: String,

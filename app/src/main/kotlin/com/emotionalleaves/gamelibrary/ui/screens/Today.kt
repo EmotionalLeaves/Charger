@@ -128,11 +128,31 @@ const val SETTLE_MS = 300L
 @Composable
 fun <T> rememberIO(key: Any?, initial: T, block: () -> T): State<T> = produceState(initial, key) { value = withContext(Dispatchers.IO) { block() } }
 
+@androidx.compose.runtime.Immutable
 private data class TodayData(
     val level: Gamify.Level, val quests: List<QuestState>, val canSwap: Boolean, val next: Triple<Gamify.Badge, Int, Int>?,
     val packs: Int, val running: RunningSession?, val followup: RunningSession?, val insight: String?, val recap: Triple<Int, Int, Int>?,
     val lastNotes: Map<Int, String>, val recentMood: Double?, val nearly: Triple<GameView, Int, Int>? = null,
     val rec: com.emotionalleaves.gamelibrary.data.Rec? = null,
+)
+
+/**
+ * Everything Today's cards read from the database, loaded off the main thread in one go per settled version
+ * (it used to be a dozen separate loads, each reading the same plan and activity again).
+ */
+@androidx.compose.runtime.Immutable
+private data class TodaySnapshot(
+    val data: TodayData,
+    val snoozed: Set<Int>,
+    val planView: com.emotionalleaves.gamelibrary.data.PlanStore.View,
+    val planOpen: List<com.emotionalleaves.gamelibrary.domain.Plan.Item>,
+    val treasureWaiting: Boolean,
+    val target: com.emotionalleaves.gamelibrary.data.Repo.AchTarget?,
+    val adventWaiting: Int,
+    val pet: com.emotionalleaves.gamelibrary.data.Repo.PetState?,
+    val journey: com.emotionalleaves.gamelibrary.data.JourneyStore.State,
+    val bingo: ProgressStore.BingoState?,
+    val drawReady: Boolean,
 )
 
 data class RunningSession(val id: Long, val appid: Int, val startedAt: Long, val minutes: Int)
@@ -147,6 +167,49 @@ private fun followupSession(state: AppState): RunningSession? = state.repo.db.on
     ProgressStore.now() - 12 * 3600, ProgressStore.now(),
 ) { RunningSession(it.getLong(0), it.getInt(1), it.getLong(2), it.getInt(3)) }
 
+/** Reads Today in one pass (off the main thread). Shared reads (the plan, this week's activity, the library map) happen once. */
+private fun loadToday(state: AppState): TodaySnapshot {
+    val repo = state.repo
+    val gm = repo.gameMap()
+    val today = LocalDate.now()
+    val week = repo.progress.week(today)
+    val planView = repo.plans.view(today = today)
+    val planOpen = repo.plans.openToday(planView)
+    val data = TodayData(
+        repo.progress.level(), repo.progress.questStates(gm, today, week), repo.progress.canSwap(), repo.progress.nextBadge(gm),
+        repo.progress.packsAvailable(), runningSession(state), followupSession(state),
+        Logic.moodInsight(repo.db.query("SELECT mood_before, mood_after FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL ORDER BY started_at DESC LIMIT 60") { it.getInt(0) to it.getInt(1) }),
+        if (today.dayOfWeek.value == 1 && repo.db.str("recap_seen") != today.toString()) repo.progress.weekRecap() else null,
+        // Each game's latest note (one row per game, not every session ever).
+        repo.db.query("SELECT appid, note FROM sessions s WHERE note IS NOT NULL AND started_at = (SELECT MAX(started_at) FROM sessions WHERE appid = s.appid AND note IS NOT NULL)") { it.getInt(0) to it.getString(1) }.toMap(),
+        repo.progress.recentMood(),
+        repo.nearlyThere(1).firstOrNull(),
+        // Something on your wishlist that's on sale beats everything; then a suggestion on sale; then the best suggestion.
+        repo.wishlist().filter { it.discount > 0 }.maxByOrNull { it.discount }?.let { com.emotionalleaves.gamelibrary.data.Rec(it, 9.0, listOf("your wishlist")) } ?:
+        repo.recs().filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }.let { l -> l.filter { it.hit.discount > 0 }.maxByOrNull { it.hit.discount } ?: l.firstOrNull() },
+    )
+    val advent = if (!com.emotionalleaves.gamelibrary.domain.Advent.season(today)) 0
+        else repo.progress.adventOpened(today.year).let { o -> (1..minOf(today.dayOfMonth, com.emotionalleaves.gamelibrary.domain.Advent.DOORS)).count { it !in o } }
+    return TodaySnapshot(
+        data = data,
+        snoozed = repo.snoozed(),
+        planView = planView,
+        planOpen = planOpen,
+        treasureWaiting = gm.isNotEmpty() && !repo.treasureFound() && repo.db.long("SELECT COUNT(*) FROM world") > 0,
+        target = repo.target(),
+        adventWaiting = advent,
+        pet = if (repo.db.bool("pet_hidden")) null else repo.pet(today, planOpen),
+        journey = repo.journey.state(today),
+        // Waits for the library, so a cold start never builds (and saves) a Bingo card without your genres.
+        bingo = if (gm.isEmpty()) null else repo.progress.bingo(gm, today, week),
+        drawReady = repo.dailyDrawReady(today),
+    )
+}
+
+/** The same object back while the value is equal, so cards given it can skip (a reload makes equal but new lists). */
+@Composable
+private fun <T> same(v: T): T = remember(v) { v }
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(state: AppState) {
@@ -154,38 +217,26 @@ fun TodayScreen(state: AppState) {
     val games by repo.games.collectAsState()
     // Today's many cards reload from a settled version: a burst of changes (e.g. a sync) reloads them once, not ten times.
     val version = rememberSettledVersion(repo)
-    val p = LocalPalette.current
     var mood by rememberSaveable { mutableStateOf(repo.db.str("last_mood").ifEmpty { null }) }
     var reroll by remember { mutableStateOf(repo.db.int("reroll", 0)) }
-    val simple = remember(version) { repo.db.bool("simple_mode") }
-    val data by rememberIO(version, null as TodayData?) {
-        val gm = repo.gameMap()
-        TodayData(
-            repo.progress.level(), repo.progress.questStates(gm), repo.progress.canSwap(), repo.progress.nextBadge(gm),
-            repo.progress.packsAvailable(), runningSession(state), followupSession(state),
-            Logic.moodInsight(repo.db.query("SELECT mood_before, mood_after FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL ORDER BY started_at DESC LIMIT 60") { it.getInt(0) to it.getInt(1) }),
-            if (LocalDate.now().dayOfWeek.value == 1 && repo.db.str("recap_seen") != LocalDate.now().toString()) repo.progress.weekRecap() else null,
-            // Each game's latest note (one row per game, not every session ever).
-            repo.db.query("SELECT appid, note FROM sessions s WHERE note IS NOT NULL AND started_at = (SELECT MAX(started_at) FROM sessions WHERE appid = s.appid AND note IS NOT NULL)") { it.getInt(0) to it.getString(1) }.toMap(),
-            repo.progress.recentMood(),
-            repo.nearlyThere(1).firstOrNull(),
-            // Something on your wishlist that's on sale beats everything; then a suggestion on sale; then the best suggestion.
-            repo.wishlist().filter { it.discount > 0 }.maxByOrNull { it.discount }?.let { com.emotionalleaves.gamelibrary.data.Rec(it, 9.0, listOf("your wishlist")) } ?:
-            repo.recs().filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }.let { l -> l.filter { it.hit.discount > 0 }.maxByOrNull { it.hit.discount } ?: l.firstOrNull() },
-        )
-    }
-    val snoozedNow by rememberIO(version, emptySet<Int>()) { repo.snoozed() }
+    // Flips at once when tapped; saved off the main thread, and re-read whenever the data changes.
+    var simple by remember { mutableStateOf(repo.db.bool("simple_mode")) }
+    LaunchedEffect(version) { simple = repo.db.bool("simple_mode") }
+    val snap by rememberIO(version, null as TodaySnapshot?) { loadToday(state) }
+    val d = snap?.data
+    val snoozedNow = same(snap?.snoozed ?: emptySet())
     // Today's Play plan beats the normal pick (settings are cached, so the first frame already knows; what was played is checked off-thread).
-    val planOpenAll by rememberIO(version, remember { repo.plans.openTodayCached() }) { repo.plans.openToday() }
+    val planCached = remember { repo.plans.openTodayCached() }
+    val planOpenAll = snap?.planOpen ?: planCached
     // A snoozed game rests, even if it was planned.
-    val planOpen = planOpenAll.filter { it.appid !in snoozedNow }
+    val planOpen = same(planOpenAll.filter { it.appid !in snoozedNow })
     // "Another" steps past today's plans; where it started is remembered for the day, so coming back doesn't undo it.
     val rerollBase = remember(reroll) {
         val k = "plan_reroll_base:${LocalDate.now()}"
-        repo.db.int(k, -1).takeIf { it >= 0 && it <= reroll } ?: reroll.also { repo.db.set(k, it) }
+        repo.db.int(k, -1).takeIf { it >= 0 && it <= reroll } ?: reroll.also { b -> state.scope.launch(Dispatchers.IO) { repo.db.set(k, b) } }
     }
-    val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost, snoozedNow, planOpen) {
-        todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood, planOpen.map { it.appid }, reroll - rerollBase)
+    val pick = remember(games, mood, reroll, d?.recentMood, state.cloudMode, state.gfn, state.boost, snoozedNow, planOpen) {
+        todaysPick(state, state.cloudFilter(games), mood, reroll, d?.recentMood, planOpen.map { it.appid }, reroll - rerollBase)
     }
     // The home-screen widget shows the same pick.
     LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("today_pick", "${LocalDate.now()}:${it.appid}"); repo.db.set("pick:${LocalDate.now()}", it.appid)
@@ -198,188 +249,82 @@ fun TodayScreen(state: AppState) {
     val rediscover = remember(games) { Logic.rediscovery(games, ProgressStore.now()) }   // not reshuffled on every rebuild
     val friendsPlaying = rememberFriendsPlaying(state)
     val memory by rememberIO(LocalDate.now(), null as Triple<String, GameView, Int>?) { repo.onThisDay() }
-    val treasureWaiting by rememberIO(version, false) { repo.games.value.isNotEmpty() && !repo.treasureFound() && repo.db.long("SELECT COUNT(*) FROM world") > 0 }
-    val target by rememberIO(version, null as com.emotionalleaves.gamelibrary.data.Repo.AchTarget?) { repo.target() }
+    val target = snap?.target
     // No target yet? Offer the easiest achievement you're missing as one.
     // Heavy (reads every game's achievements), so only redone when the library or the target changes, not on every bump.
     val targetIdea by rememberIO(games to (target == null), null as com.emotionalleaves.gamelibrary.data.Repo.EasyWin?) {
         if (repo.target() != null) null else repo.easyWins(minPct = 40f, perGame = 1).firstOrNull { Logic.eligible(it.game) || it.game.status == "Playing" }
     }
-    val adventWaiting by rememberIO(version, 0) {
-        val t = LocalDate.now()
-        if (!com.emotionalleaves.gamelibrary.domain.Advent.season(t)) 0
-        else repo.progress.adventOpened(t.year).let { o -> (1..minOf(t.dayOfMonth, com.emotionalleaves.gamelibrary.domain.Advent.DOORS)).count { it !in o } }
-    }
-    val pet by rememberIO(version, null as com.emotionalleaves.gamelibrary.data.Repo.PetState?) { if (repo.db.bool("pet_hidden")) null else repo.pet() }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
-    val items = buildList<Pair<String, @Composable () -> Unit>> {
-        // Stable keys: cards appearing above the pick (a running session, a recap) mustn't rebuild the hero and its trailer.
-        // Cards you've chosen to hide in Settings → Today's cards simply don't appear.
-        val hiddenCards = repo.db.strList("today_hidden").toSet()
-        fun item(key: String, c: @Composable () -> Unit) { if (key !in hiddenCards) add(key to c) }
-        val d = data
-        item("level") { LevelHeader(repo.persona, repo.avatar, d?.level ?: Gamify.levelFor(0), d?.packs ?: 0, onClick = { state.tab = 3 }, onPacks = { state.push(Screen.Packs) }) }
-        upd?.let { u -> item("update") { UpdateBanner(state, app, u) } }
-        if (repo.db.bool("key_problem")) item("key") {
-            Glass {
-                Text("Steam needs a fresh key", style = MaterialTheme.typography.titleLarge, color = TextMain)
-                Text("Your Steam API key stopped working. Your games and progress are safe here. Paste a new one and you're back.", color = Muted)
-                SoftButton("Update key") { state.push(Screen.Setup) }
-            }
+    // Cards you've chosen to hide in Settings → Today's cards simply don't appear (a cached setting, cheap to read).
+    val hiddenCards = remember(version) { repo.db.strList("today_hidden").toSet() }
+    val keyProblem = remember(version) { repo.db.bool("key_problem") }
+    val libraryHidden = remember(version) { repo.db.bool("library_hidden") }
+    val reason = remember(pick, planOpen, mood, d?.lastNotes) {
+        pick?.let { pk -> planOpen.firstOrNull { it.appid == pk.appid }?.let { "📅 Planned for today · " + com.emotionalleaves.gamelibrary.domain.Plan.describe(it) }
+            ?: Logic.pickReason(pk, mood, d?.lastNotes?.get(pk.appid)) }
+    }
+    val sugg = remember(rediscover, pick?.appid) { rediscover.filter { it.second.appid != pick?.appid }.take(2) }
+    val quests = same(d?.quests.orEmpty())
+    val onSimple = remember(state) {
+        { now: Boolean ->
+            simple = !now
+            state.scope.launch(Dispatchers.IO) { repo.db.set("simple_mode", !now); repo.bump() }
+            if (!now) state.toast("Low-energy mode: just one thing. Tap 🧘 again for everything.")
         }
-        if (repo.db.bool("library_hidden")) item("hidden") {
-            Glass { Text("Steam is hiding your games", style = MaterialTheme.typography.titleLarge, color = TextMain); Text(PRIVACY_STEPS, color = Muted) }
-        }
-        d?.running?.let { r -> item("running") { RunningPill(state, r) } }
-        d?.followup?.let { r -> item("followup") { FollowupCard(state, r) } }
-        d?.recap?.let { rc -> item("recap") { RecapCard(state, rc) } }
-        item("pickhead") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Your pick for today", style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
-                IconButton({ repo.db.set("simple_mode", !simple); repo.bump(); if (!simple) state.toast("Low-energy mode: just one thing. Tap 🧘 again for everything.") }) {
-                    // A tiny label so it's clear what the icon does.
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.SelfImprovement, "Low-energy mode", tint = if (simple) p.accent2 else Muted, modifier = Modifier.size(20.dp))
-                        Text("Simple", color = if (simple) p.accent2 else Muted, fontSize = 9.sp, lineHeight = 10.sp)
-                    }
-                }
-                TextButton({ reroll++; val r = reroll; state.scope.launch(Dispatchers.IO) { repo.db.set("reroll", r) } }) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
-            }
-        }
-        if (state.cloudMode.isNotEmpty()) item("cloud") {
-            Row(Modifier.clip(RoundedCornerShape(14.dp)).background(p.accent2.copy(alpha = 0.18f)).pressable { state.setCloud("") }.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("☁️ Only games on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}", color = TextMain, style = MaterialTheme.typography.labelLarge)
-                Text("Show all ✕", color = Muted, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        item("hero") {
-            if (pick == null) Glass { Text("Once your library syncs, your pick shows up here.", color = Muted) }
-            else HeroCard(state, pick, planOpen.firstOrNull { it.appid == pick.appid }?.let { "📅 Planned for today · " + com.emotionalleaves.gamelibrary.domain.Plan.describe(it) }
-                ?: Logic.pickReason(pick, mood, d?.lastNotes?.get(pick.appid)), mood)
-        }
-        item("moods") {
-            Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Logic.MOODS.forEach { (k, label) ->
-                    Chip(label, mood == k) { mood = if (mood == k) null else k; val m = mood ?: ""; state.scope.launch(Dispatchers.IO) { repo.db.set("last_mood", m) } }
-                }
-            }
-        }
-        if (!simple && d != null) {
-            pet?.let { pt -> item("pet") { PetCard(state, pt) } }
-            item("journey") { JourneyCard(state) }
-            item("plan") { PlanCard(state) }
-            if (friendsPlaying.isNotEmpty()) item("friends") { FriendsNowCard(state, friendsPlaying) }
-            target?.let { t -> item("target") { TargetCard(state, t) } }
-            if (adventWaiting > 0) item("advent") { AdventTeaser(state, adventWaiting) }
-            item("draw") { DailyDrawCard(state) }
+    }
+    val onAnother = remember(state) { { reroll++; val r = reroll; state.scope.launch(Dispatchers.IO) { repo.db.set("reroll", r) }; Unit } }
+    val onMood = remember(state) { { k: String -> mood = if (mood == k) null else k; val m = mood ?: ""; state.scope.launch(Dispatchers.IO) { repo.db.set("last_mood", m) }; Unit } }
+    val onMore = remember { { moreOpen = !moreOpen } }
+
+    // Stable keys (cards appearing above the pick, like a running session or a recap, mustn't rebuild the hero and its trailer),
+    // and each card is its own small composable with plain values, so a reload that changes one card leaves the rest alone.
+    var moreCount = 0
+    val keys = buildList {
+        fun item(key: String) { if (key !in hiddenCards) add(key) }
+        item("level")
+        if (upd != null) item("update")
+        if (keyProblem) item("key")
+        if (libraryHidden) item("hidden")
+        if (d?.running != null) item("running")
+        if (d?.followup != null) item("followup")
+        if (d?.recap != null) item("recap")
+        item("pickhead")
+        if (state.cloudMode.isNotEmpty()) item("cloud")
+        item("hero")
+        item("moods")
+        val s = snap
+        if (!simple && s != null && d != null) {
+            if (s.pet != null) item("pet")
+            item("journey")
+            item("plan")
+            if (friendsPlaying.isNotEmpty()) item("friends")
+            if (target != null) item("target")
+            if (s.adventWaiting > 0) item("advent")
+            item("draw")
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
-            val extras = mutableListOf<Pair<String, @Composable () -> Unit>>()   // named keys: a card coming or going doesn't reshuffle the rest
-            fun extra(key: String, c: @Composable () -> Unit) { if (key !in hiddenCards) extras.add(key to c) }
-            targetIdea?.let { w -> extra("x:targetidea") {
-                Glass(padding = 14.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        coil3.compose.AsyncImage(w.ach.icon, w.ach.name, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        Column(Modifier.weight(1f)) {
-                            Text("🎯 A target idea", color = Gold, style = MaterialTheme.typography.labelLarge)
-                            Text("${w.ach.name} in ${w.game.name}", color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            Text("${w.ach.pct.toInt()}% of players have it · +${com.emotionalleaves.gamelibrary.data.TARGET_XP} XP and a pack", color = Muted, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                    SoftButton("Make it my target", Modifier.fillMaxWidth()) {
-                        state.scope.launch { if (withContext(Dispatchers.IO) { repo.setTargetIfNone(w.game.appid, w.ach) }) state.toast("🎯 Target set. It's at the top of Today now.") }
-                    }
-                }
-            } }
-            memory?.let { (label, g, mins) -> extra("x:memory") {
-                Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        com.emotionalleaves.gamelibrary.ui.Cover(g.appid, g.name, Modifier.width(92.dp).height(43.dp), wide = true, radius = 8.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text("📅 $label this week", color = Gold, style = MaterialTheme.typography.labelLarge)
-                            Text("you were playing ${g.name} (${Logic.fmtHours(mins)}).", color = TextMain, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                        }
-                    }
-                }
-            } }
-            if (treasureWaiting) extra("x:treasure") {
-                Glass(padding = 14.dp, onClick = { state.push(Screen.World) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("🎁", fontSize = 28.sp)
-                        Column(Modifier.weight(1f)) {
-                            Text("A treasure is on your map", style = MaterialTheme.typography.titleSmall, color = TextMain)
-                            Text("It's on a different land each day. Tap to go and find it.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-            if (LocalDate.now().monthValue == 12) extra("x:wrapped") {
-                Glass(glow = Color(0xFFF472B6), padding = 14.dp, onClick = { state.push(Screen.Wrapped) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("🎁", fontSize = 30.sp)
-                        Column(Modifier.weight(1f)) {
-                            Text("Your Game Library Wrapped", style = MaterialTheme.typography.titleMedium, color = TextMain)
-                            Text("Your hours, top games and collection, in a few swipes.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-            if (d.packs > 0) item("packs") { PackTeaser(state, d.packs) }
-            item("quests") { QuestsCard(state, d.quests, d.canSwap) }
-            item("bingo") { BingoCard(state) }
-            if (games.size >= 4) extra("x:showdown") {
-                Glass(padding = 12.dp, onClick = { state.push(Screen.Showdown) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("⚔️", fontSize = 26.sp)
-                        Column(Modifier.weight(1f)) {
-                            Text("Can't decide? Showdown", style = MaterialTheme.typography.titleSmall, color = TextMain)
-                            Text("Eight games, this-or-that, one champion. Seven taps.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-            d.next?.let { nb -> extra("x:trophy") { NextTrophy(state, nb) } }
-            d.rec?.let { r -> extra("x:rec") {
-                Glass(padding = 0.dp, onClick = { state.push(Screen.Discover) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Cover(r.hit.appid, r.hit.name, Modifier.size(120.dp, 56.dp), wide = true, radius = 0.dp)
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text((if (r.hit.discount > 0) "🏷️ -${r.hit.discount}% · " else "🛒 You might like ") + r.hit.name, style = MaterialTheme.typography.titleSmall, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (r.because == listOf("your wishlist")) "On your wishlist · ${r.hit.priceText} now" else "Because you love ${r.because.joinToString(" and ")} · see more", color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            } }
-            d.nearly?.let { (g, got, total) -> extra("x:nearly") {
-                Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("🏅", fontSize = 26.sp)
-                        Column(Modifier.weight(1f)) {
-                            Text("${total - got} achievement${if (total - got == 1) "" else "s"} from 100%", style = MaterialTheme.typography.titleSmall, color = TextMain)
-                            Text("${g.name} · $got of $total", color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            } }
-            val sugg = rediscover.filter { it.second.appid != pick?.appid }.take(2)
-            if (sugg.isNotEmpty()) {
-                extra("x:sugg_title") { SectionTitle("Maybe these?") }
-                extra("x:sugg") { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { sugg.forEach { (k, g) -> Suggestion(state, k, g, Modifier.weight(1f)) } } }
-            }
-            d.insight?.let { ins -> extra("x:insight") { Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(ins, color = Muted) } } } }
+            val extras = mutableListOf<String>()   // named keys: a card coming or going doesn't reshuffle the rest
+            fun extra(key: String) { if (key !in hiddenCards) extras.add(key) }
+            if (targetIdea != null) extra("x:targetidea")
+            if (memory != null) extra("x:memory")
+            if (s.treasureWaiting) extra("x:treasure")
+            if (LocalDate.now().monthValue == 12) extra("x:wrapped")
+            if (d.packs > 0) item("packs")
+            item("quests")
+            if (s.bingo != null) item("bingo")
+            if (games.size >= 4) extra("x:showdown")
+            if (d.next != null) extra("x:trophy")
+            if (d.rec != null) extra("x:rec")
+            if (d.nearly != null) extra("x:nearly")
+            if (sugg.isNotEmpty()) { extra("x:sugg_title"); extra("x:sugg") }
+            if (d.insight != null) extra("x:insight")
             if (extras.isNotEmpty()) {
                 if (moreOpen) addAll(extras)
-                item("more") {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        TextButton({ moreOpen = !moreOpen }) {
-                            Text(if (moreOpen) "Show less" else "More for today (${extras.count()})", color = p.accent2)
-                            Icon(if (moreOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = p.accent2, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
+                item("more")
+                moreCount = extras.size
             }
         }
-        if (simple) item("simple") { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButton({ repo.db.set("simple_mode", false); repo.bump() }) { Text("Show everything", color = p.accent2) } } }
+        if (simple) item("simple")
     }
     var pulled by remember { mutableStateOf(false) }
     // Pull down to sync with Steam right now.
@@ -388,9 +333,232 @@ fun TodayScreen(state: AppState) {
         state.scope.launch { syncNow(state, force = true); pulled = false }
     }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            items(items.size, key = { items[it].first }) { i -> StaggerIn(i) { items[i].second() } }
+            items(keys.size, key = { keys[it] }, contentType = { keys[it] }) { i ->
+                val key = keys[i]
+                StaggerIn(i) {
+                    when (key) {
+                        "level" -> TodayLevel(state, d?.level ?: Gamify.levelFor(0), d?.packs ?: 0)
+                        "update" -> upd?.let { UpdateBanner(state, app, it) }
+                        "key" -> KeyProblemCard(state)
+                        "hidden" -> LibraryHiddenCard()
+                        "running" -> d?.running?.let { RunningPill(state, it) }
+                        "followup" -> d?.followup?.let { FollowupCard(state, it) }
+                        "recap" -> d?.recap?.let { RecapCard(state, it) }
+                        "pickhead" -> PickHeader(simple, onSimple, onAnother)
+                        "cloud" -> CloudPill(state, state.cloudMode)
+                        "hero" -> HeroSlot(state, pick, reason, mood)
+                        "moods" -> MoodChips(mood, onMood)
+                        "pet" -> snap?.pet?.let { PetCard(state, it) }
+                        "journey" -> snap?.journey?.let { JourneyCard(state, it) }
+                        "plan" -> snap?.planView?.let { PlanCard(state, it) }
+                        "friends" -> FriendsNowCard(state, friendsPlaying)
+                        "target" -> target?.let { TargetCard(state, it) }
+                        "advent" -> AdventTeaser(state, snap?.adventWaiting ?: 0)
+                        "draw" -> DailyDrawCard(state, snap?.drawReady == true)
+                        "packs" -> PackTeaser(state, d?.packs ?: 0)
+                        "quests" -> QuestsCard(state, quests, d?.canSwap == true)
+                        "bingo" -> snap?.bingo?.let { BingoCard(state, it) }
+                        "x:targetidea" -> targetIdea?.let { TargetIdeaCard(state, it) }
+                        "x:memory" -> memory?.let { (label, g, mins) -> MemoryCard(state, label, g, mins) }
+                        "x:treasure" -> TreasureCard(state)
+                        "x:wrapped" -> WrappedTeaser(state)
+                        "x:showdown" -> ShowdownTeaser(state)
+                        "x:trophy" -> d?.next?.let { NextTrophy(state, it) }
+                        "x:rec" -> d?.rec?.let { RecCard(state, it) }
+                        "x:nearly" -> d?.nearly?.let { (g, got, total) -> NearlyCard(state, g, got, total) }
+                        "x:sugg_title" -> SectionTitle("Maybe these?")
+                        "x:sugg" -> SuggestionRow(state, sugg)
+                        "x:insight" -> d?.insight?.let { InsightCard(it) }
+                        "more" -> MoreToggle(moreOpen, moreCount, onMore)
+                        "simple" -> ShowEverything(onSimple)
+                    }
+                }
+            }
         }
     }
+}
+
+// ------------------------------------------------------------------ Today's small cards
+// Each is its own composable taking plain values, so Compose can skip the ones whose values didn't change.
+
+@Composable
+private fun TodayLevel(state: AppState, level: Gamify.Level, packs: Int) {
+    LevelHeader(state.repo.persona, state.repo.avatar, level, packs, onClick = { state.tab = 3 }, onPacks = { state.push(Screen.Packs) })
+}
+
+@Composable
+private fun KeyProblemCard(state: AppState) {
+    Glass {
+        Text("Steam needs a fresh key", style = MaterialTheme.typography.titleLarge, color = TextMain)
+        Text("Your Steam API key stopped working. Your games and progress are safe here. Paste a new one and you're back.", color = Muted)
+        SoftButton("Update key") { state.push(Screen.Setup) }
+    }
+}
+
+@Composable
+private fun LibraryHiddenCard() {
+    Glass { Text("Steam is hiding your games", style = MaterialTheme.typography.titleLarge, color = TextMain); Text(PRIVACY_STEPS, color = Muted) }
+}
+
+@Composable
+private fun PickHeader(simple: Boolean, onSimple: (Boolean) -> Unit, onAnother: () -> Unit) {
+    val p = LocalPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Your pick for today", style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
+        IconButton({ onSimple(simple) }) {
+            // A tiny label so it's clear what the icon does.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.SelfImprovement, "Low-energy mode", tint = if (simple) p.accent2 else Muted, modifier = Modifier.size(20.dp))
+                Text("Simple", color = if (simple) p.accent2 else Muted, fontSize = 9.sp, lineHeight = 10.sp)
+            }
+        }
+        TextButton(onAnother) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
+    }
+}
+
+@Composable
+private fun CloudPill(state: AppState, mode: String) {
+    val p = LocalPalette.current
+    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(p.accent2.copy(alpha = 0.18f)).pressable { state.setCloud("") }.padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("☁️ Only games on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[mode]}", color = TextMain, style = MaterialTheme.typography.labelLarge)
+        Text("Show all ✕", color = Muted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun HeroSlot(state: AppState, pick: GameView?, reason: String?, mood: String?) {
+    if (pick == null) Glass { Text("Once your library syncs, your pick shows up here.", color = Muted) }
+    else HeroCard(state, pick, reason.orEmpty(), mood)
+}
+
+@Composable
+private fun MoodChips(mood: String?, onMood: (String) -> Unit) {
+    Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Logic.MOODS.forEach { (k, label) -> Chip(label, mood == k) { onMood(k) } }
+    }
+}
+
+@Composable
+private fun TargetIdeaCard(state: AppState, w: com.emotionalleaves.gamelibrary.data.Repo.EasyWin) {
+    Glass(padding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            coil3.compose.AsyncImage(w.ach.icon, w.ach.name, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Column(Modifier.weight(1f)) {
+                Text("🎯 A target idea", color = Gold, style = MaterialTheme.typography.labelLarge)
+                Text("${w.ach.name} in ${w.game.name}", color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("${w.ach.pct.toInt()}% of players have it · +${com.emotionalleaves.gamelibrary.data.TARGET_XP} XP and a pack", color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        SoftButton("Make it my target", Modifier.fillMaxWidth()) {
+            state.scope.launch { if (withContext(Dispatchers.IO) { state.repo.setTargetIfNone(w.game.appid, w.ach) }) state.toast("🎯 Target set. It's at the top of Today now.") }
+        }
+    }
+}
+
+@Composable
+private fun MemoryCard(state: AppState, label: String, g: GameView, mins: Int) {
+    Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            com.emotionalleaves.gamelibrary.ui.Cover(g.appid, g.name, Modifier.width(92.dp).height(43.dp), wide = true, radius = 8.dp)
+            Column(Modifier.weight(1f)) {
+                Text("📅 $label this week", color = Gold, style = MaterialTheme.typography.labelLarge)
+                Text("you were playing ${g.name} (${Logic.fmtHours(mins)}).", color = TextMain, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TreasureCard(state: AppState) {
+    Glass(padding = 14.dp, onClick = { state.push(Screen.World) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("🎁", fontSize = 28.sp)
+            Column(Modifier.weight(1f)) {
+                Text("A treasure is on your map", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                Text("It's on a different land each day. Tap to go and find it.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WrappedTeaser(state: AppState) {
+    Glass(glow = Color(0xFFF472B6), padding = 14.dp, onClick = { state.push(Screen.Wrapped) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("🎁", fontSize = 30.sp)
+            Column(Modifier.weight(1f)) {
+                Text("Your Game Library Wrapped", style = MaterialTheme.typography.titleMedium, color = TextMain)
+                Text("Your hours, top games and collection, in a few swipes.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShowdownTeaser(state: AppState) {
+    Glass(padding = 12.dp, onClick = { state.push(Screen.Showdown) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("⚔️", fontSize = 26.sp)
+            Column(Modifier.weight(1f)) {
+                Text("Can't decide? Showdown", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                Text("Eight games, this-or-that, one champion. Seven taps.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecCard(state: AppState, r: com.emotionalleaves.gamelibrary.data.Rec) {
+    Glass(padding = 0.dp, onClick = { state.push(Screen.Discover) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Cover(r.hit.appid, r.hit.name, Modifier.size(120.dp, 56.dp), wide = true, radius = 0.dp)
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text((if (r.hit.discount > 0) "🏷️ -${r.hit.discount}% · " else "🛒 You might like ") + r.hit.name, style = MaterialTheme.typography.titleSmall, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (r.because == listOf("your wishlist")) "On your wishlist · ${r.hit.priceText} now" else "Because you love ${r.because.joinToString(" and ")} · see more", color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NearlyCard(state: AppState, g: GameView, got: Int, total: Int) {
+    Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("🏅", fontSize = 26.sp)
+            Column(Modifier.weight(1f)) {
+                Text("${total - got} achievement${if (total - got == 1) "" else "s"} from 100%", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                Text("${g.name} · $got of $total", color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionRow(state: AppState, sugg: List<Pair<String, GameView>>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { sugg.forEach { (k, g) -> Suggestion(state, k, g, Modifier.weight(1f)) } }
+}
+
+@Composable
+private fun InsightCard(text: String) {
+    Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(text, color = Muted) } }
+}
+
+@Composable
+private fun MoreToggle(open: Boolean, count: Int, onToggle: () -> Unit) {
+    val p = LocalPalette.current
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        TextButton(onToggle) {
+            Text(if (open) "Show less" else "More for today ($count)", color = p.accent2)
+            Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = p.accent2, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun ShowEverything(onSimple: (Boolean) -> Unit) {
+    val p = LocalPalette.current
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButton({ onSimple(true) }) { Text("Show everything", color = p.accent2) } }
 }
 
 /** Cards rise and fade in one after another the first time they appear. */
@@ -515,8 +683,9 @@ internal fun artColor(img: coil3.Image): Color? {
 
 @Composable
 private fun PackTeaser(state: AppState, n: Int) {
-    val t = rememberInfiniteTransition(label = "teaser")
-    val shift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "shift")
+    // Calm visuals hold the colours still.
+    val shiftAnim = if (com.emotionalleaves.gamelibrary.ui.LocalCalm.current) null
+        else rememberInfiniteTransition(label = "teaser").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "shift")
     Row(
         Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(22.dp), ambientColor = Color(0xFFF472B6), spotColor = Color(0xFFF472B6))
             .clip(RoundedCornerShape(22.dp))
@@ -526,7 +695,7 @@ private fun PackTeaser(state: AppState, n: Int) {
                 val b = Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFFF472B6), Color(0xFF22D3EE), Color(0xFF8B5CF6)),
                     start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(1000f, 400f), tileMode = androidx.compose.ui.graphics.TileMode.Repeated)
                 onDrawBehind {
-                    val tx = 1000f * shift - 500f
+                    val tx = 1000f * (shiftAnim?.value ?: 0f) - 500f
                     translate(tx, 0f) {
                         drawRect(b, topLeft = androidx.compose.ui.geometry.Offset(-tx, 0f), size = size)
                     }
@@ -687,7 +856,7 @@ private fun FollowupCard(state: AppState, r: RunningSession) {
 @Composable
 private fun RecapCard(state: AppState, rc: Triple<Int, Int, Int>) {
     Glass(glow = Gold, onClick = { state.push(Screen.Week) }) {
-        SectionTitle("Last week ✨") { TextButton({ state.repo.db.set("recap_seen", LocalDate.now().toString()); state.repo.bump() }) { Text("Close", color = Muted) } }
+        SectionTitle("Last week ✨") { TextButton({ state.scope.launch(Dispatchers.IO) { state.repo.db.set("recap_seen", LocalDate.now().toString()); state.repo.bump() } }) { Text("Close", color = Muted) } }
         Row {
             listOf("XP earned" to rc.first, "sessions" to rc.second, "games" to rc.third).forEach { (k, v) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -70,7 +70,8 @@ import kotlin.random.Random
 /** Pays any kept-plan XP that's due (off the main thread), whenever something changes. */
 @Composable
 private fun ClaimKeptPlans(state: AppState) {
-    val version by state.repo.version.collectAsState()
+    // Settled: a burst of changes checks once, not once per change.
+    val version = rememberSettledVersion(state.repo)
     LaunchedEffect(version) {
         val r = withContext(Dispatchers.IO) { state.repo.plans.claimKept(state.repo.gameMap()) }
         if (!r.isEmpty) state.reward(r)
@@ -444,12 +445,10 @@ private fun EditSheet(state: AppState, item: Plan.Item, g: GameView, today: Loca
 
 /** Compact Today card: today's plan (or the next one), a little week strip, or a gentle "Plan your week?". */
 @Composable
-fun PlanCard(state: AppState) {
-    val version by state.repo.version.collectAsState()
+fun PlanCard(state: AppState, view: PlanStore.View) {
+    // [view] comes from Today's snapshot, which reads the plan once for this card, the pick and the companion.
     val games by state.repo.games.collectAsState()
-    val v by rememberIO(version, null as PlanStore.View?) { state.repo.plans.view() }
     ClaimKeptPlans(state)
-    val view = v ?: return
     val p = LocalPalette.current
     val gm = remember(games) { games.associateBy { it.appid } }
     val todayItem = (view.openToday.firstOrNull() ?: view.todayItems.firstOrNull())?.takeIf { gm[it.appid] != null }

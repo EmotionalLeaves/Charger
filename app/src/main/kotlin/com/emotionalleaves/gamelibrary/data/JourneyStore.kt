@@ -16,6 +16,7 @@ import java.time.ZoneId
  */
 class JourneyStore(private val db: Db, private val progress: ProgressStore, private val zone: ZoneId = ZoneId.systemDefault()) {
 
+    @androidx.compose.runtime.Immutable
     data class State(val month: YearMonth, val season: Journey.Season, val points: Int, val tier: Int, val claimed: Set<Int>, val daysLeft: Int,
                      val stamps: List<String> = emptyList()) {
         /** Reached and not yet claimed, lowest first. */

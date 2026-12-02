@@ -150,7 +150,7 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null
         // Ask once, the first time you play: the timer needs it to tell you when time's up.
         if (android.os.Build.VERSION.SDK_INT >= 33 && !repo.db.bool("asked_notif") &&
             state.context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            repo.db.set("asked_notif", true); notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            state.scope.launch(Dispatchers.IO) { repo.db.set("asked_notif", true) }; notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -162,7 +162,7 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null
                 when (ph) {
                     Phase.WHEEL -> Wheel(state, mood) { g -> game = g; landed = true; phase = Phase.PICK }
                     Phase.PICK -> game?.let { g ->
-                        PickView(state, g, landed, minutes, moodBefore, onMinutes = { minutes = it; repo.db.set("session_minutes", it) },
+                        PickView(state, g, landed, minutes, moodBefore, onMinutes = { minutes = it; state.scope.launch(Dispatchers.IO) { repo.db.set("session_minutes", it) } },
                             onMood = { moodBefore = if (moodBefore == it) null else it }, onRespin = { landed = false; phase = Phase.WHEEL }) {
                             if (starting) return@PickView   // a double tap must not start two sessions
                             starting = true

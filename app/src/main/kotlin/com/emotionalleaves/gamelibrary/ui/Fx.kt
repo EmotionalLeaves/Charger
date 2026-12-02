@@ -239,7 +239,7 @@ private class NebulaShader { val s = RuntimeShader(NEBULA_SRC) }
 @Composable
 fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     val sh = remember { if (shaderOk) runCatching { NebulaShader() }.onFailure { android.util.Log.w("GL", "nebula shader", it) }.getOrNull() else null }
-    if (sh == null || Build.VERSION.SDK_INT < 33) { Aurora(modifier); return }
+    if (sh == null || Build.VERSION.SDK_INT < 33) { Aurora(modifier, animate); return }
     val p = LocalPalette.current
     // The clouds drift slowly, so 20 updates a second looks the same as 60 and costs a third. It stops entirely
     // when something covers it or in calm mode.
@@ -258,6 +258,7 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
             }
         }
     }
+    val brush = remember(sh) { ShaderBrush(sh.s) }   // one brush; each frame only updates the shader's values
     // Drawn at half resolution and scaled up: a quarter of the pixels to shade, and the soft clouds look the same.
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
     Canvas(Modifier.requiredSize(maxWidth / 3 + 1.dp, maxHeight / 3 + 1.dp).align(androidx.compose.ui.Alignment.TopStart).graphicsLayer {
@@ -272,7 +273,7 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
         fun col(name: String, c: Color) { val a = c.toArgb(); sh.s.setFloatUniform(name, ((a shr 16) and 255) / 255f, ((a shr 8) and 255) / 255f, (a and 255) / 255f, 1f) }
         col("c1", p.accent); col("c2", p.accent2); col("c3", Color(0xFFF472B6)); col("bg", p.bg)
         sh.s.setFloatUniform("tilt", 0f, 0f)   // tilt no longer redraws the whole background (it was most of the lag)
-        drawRect(ShaderBrush(sh.s))
+        drawRect(brush)
     }
     }
 }

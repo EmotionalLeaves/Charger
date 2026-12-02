@@ -52,7 +52,9 @@ fun rememberFriendsPlaying(state: AppState): List<Friend> {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val on = repo.hasAccount && repo.db.bool("show_friends", true)
     LaunchedEffect(tick, on) { friends = if (!on) null else runCatching { repo.friends() }.getOrNull() ?: friends }
-    return friends.orEmpty().filter { it.playing }
+    // The same list until the friends list itself changes, so Today's card can skip rebuilding.
+    val f = friends
+    return remember(f) { f.orEmpty().filter { it.playing } }
 }
 
 @Composable

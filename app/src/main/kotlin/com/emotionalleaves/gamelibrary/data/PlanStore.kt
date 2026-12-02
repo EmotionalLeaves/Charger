@@ -76,6 +76,7 @@ class PlanStore(private val db: Db, private val progress: ProgressStore, private
     }
 
     /** Everything a plan view needs for one week, in one read. */
+    @androidx.compose.runtime.Immutable
     data class View(val weekStart: LocalDate, val today: LocalDate, val items: List<Plan.Item>, val played: com.emotionalleaves.gamelibrary.domain.Played) {
         fun kept(i: Plan.Item) = Plan.isKept(i, played)
         val week: Plan.Week get() = Plan.week(items, weekStart, today, played)
@@ -96,6 +97,13 @@ class PlanStore(private val db: Db, private val progress: ProgressStore, private
         val items = items()
         val open = if (items.none { it.date == today }) emptyList() else Plan.openToday(items, today, played(today, today, items))
         lastOpen = today to open
+        return open
+    }
+
+    /** Today's open plans from a [view] already read (its played days cover today), so nothing is read twice. */
+    fun openToday(view: View): List<Plan.Item> {
+        val open = if (view.items.none { it.date == view.today }) emptyList() else Plan.openToday(view.items, view.today, view.played)
+        lastOpen = view.today to open
         return open
     }
 

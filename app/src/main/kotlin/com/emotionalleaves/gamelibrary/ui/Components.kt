@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -167,14 +168,18 @@ fun Modifier.sheen(periodMs: Int = 3400, strength: Float = 0.28f): Modifier {
     val ph by rememberInfiniteTransition(label = "sheen").animateFloat(0f, 1f, infiniteRepeatable(androidx.compose.animation.core.keyframes {
         durationMillis = periodMs; 0f at 0 using LinearEasing; 1f at periodMs * 45 / 100; 1f at periodMs
     }, initialStartOffset = androidx.compose.animation.core.StartOffset((periodMs * kotlin.random.Random.nextFloat()).toInt())), label = "ph")
-    return this.drawWithContent {
-        drawContent()
-        val k = ph
-        if (k < 1f) {
-            val w = size.width
-            val x = -w * 0.4f + k * w * 1.8f
-            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = strength), Color.Transparent),
-                start = Offset(x, 0f), end = Offset(x + size.height * 1.6f, size.height)))
+    return this.drawWithCache {
+        // One gradient per size; each frame only slides it along (nothing new is made per frame).
+        val shine = Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = strength), Color.Transparent),
+            start = Offset.Zero, end = Offset(size.height * 1.6f, size.height))
+        onDrawWithContent {
+            drawContent()
+            val k = ph
+            if (k < 1f) {
+                val w = size.width
+                val x = -w * 0.4f + k * w * 1.8f
+                translate(x, 0f) { drawRect(shine, topLeft = Offset(-x, 0f), size = size) }
+            }
         }
     }
 }
@@ -273,21 +278,44 @@ fun Shimmer(modifier: Modifier = Modifier.fillMaxSize()) {
     })
 }
 
-/** Slowly drifting coloured light behind the main screens. */
+/**
+ * Slowly drifting coloured light behind the main screens (where the shader background isn't available).
+ * Like the shader one, it holds still when something covers it ([animate] false) or in calm mode.
+ */
 @Composable
-fun Aurora(modifier: Modifier = Modifier) {
+fun Aurora(modifier: Modifier = Modifier, animate: Boolean = true) {
     val p = LocalPalette.current
-    val t = rememberInfiniteTransition(label = "aurora")
-    val a by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "a")
-    val b by t.animateFloat(0f, 1f, infiniteRepeatable(tween(19000, easing = LinearEasing), RepeatMode.Reverse), label = "b")
-    Canvas(modifier.fillMaxSize()) {
-        drawRect(p.bg)
-        fun orb(c: Color, cx: Float, cy: Float, r: Float) = drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.42f), Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy))
-        orb(p.accent, size.width * (0.1f + 0.7f * a), size.height * (0.15f + 0.2f * b), size.width * 0.75f)
-        orb(p.accent2, size.width * (0.9f - 0.6f * b), size.height * (0.55f + 0.25f * a), size.width * 0.6f)
-        orb(Color(0xFFF472B6), size.width * (0.3f + 0.5f * b), size.height * (0.95f - 0.2f * a), size.width * 0.5f)
+    val calm = LocalCalm.current
+    // Seconds of drift so far; pausing keeps the place, so it carries on from there.
+    val time = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(animate, calm) {
+        if (!animate || calm) return@LaunchedEffect
+        val base = time.floatValue
+        var start = -1L
+        while (true) androidx.compose.animation.core.withInfiniteAnimationFrameNanos { now ->
+            if (start < 0) start = now
+            time.floatValue = base + (now - start) / 1e9f
+        }
     }
+    Spacer(modifier.fillMaxSize().drawWithCache {
+        // Each glow is built once per size, centred on the origin; a frame only moves it (nothing new per frame).
+        fun glow(c: Color, r: Float) = Brush.radialGradient(listOf(c.copy(alpha = 0.42f), Color.Transparent), Offset.Zero, r)
+        val r1 = size.width * 0.75f; val r2 = size.width * 0.6f; val r3 = size.width * 0.5f
+        val g1 = glow(p.accent, r1); val g2 = glow(p.accent2, r2); val g3 = glow(Color(0xFFF472B6), r3)
+        onDrawBehind {
+            drawRect(p.bg)
+            val t = time.floatValue
+            val a = pingPong(t, 14f); val b = pingPong(t, 19f)
+            fun orb(br: Brush, cx: Float, cy: Float, r: Float) = translate(cx, cy) { drawCircle(br, r, Offset.Zero) }
+            orb(g1, size.width * (0.1f + 0.7f * a), size.height * (0.15f + 0.2f * b), r1)
+            orb(g2, size.width * (0.9f - 0.6f * b), size.height * (0.55f + 0.25f * a), r2)
+            orb(g3, size.width * (0.3f + 0.5f * b), size.height * (0.95f - 0.2f * a), r3)
+        }
+    })
 }
+
+/** 0 → 1 → 0 over twice [period] seconds, in straight lines (what a reversing linear animation does). */
+private fun pingPong(t: Float, period: Float): Float { val ph = (t / period) % 2f; return if (ph <= 1f) ph else 2f - ph }
 
 @Composable
 fun Avatar(url: String, size: Dp) {
@@ -356,10 +384,10 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, packs: Int, onC
 
 @Composable
 fun PackBadge(n: Int, onClick: () -> Unit) {
-    val t = rememberInfiniteTransition(label = "pack")
-    val s by t.animateFloat(1f, 1.08f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "s")
+    // A gentle pulse, read while drawing (only the layer changes); calm visuals hold it still.
+    val s = if (LocalCalm.current) null else rememberInfiniteTransition(label = "pack").animateFloat(1f, 1.08f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "s")
     Row(
-        Modifier.graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(12.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFF472B6), Color(0xFF8B5CF6))))
+        Modifier.graphicsLayer { val k = s?.value ?: 1f; scaleX = k; scaleY = k }.clip(RoundedCornerShape(12.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFF472B6), Color(0xFF8B5CF6))))
             .pressable(onClick).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { Text("🃏 $n pack${if (n == 1) "" else "s"}", style = MaterialTheme.typography.labelSmall, color = Color.White) }

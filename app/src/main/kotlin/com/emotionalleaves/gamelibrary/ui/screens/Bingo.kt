@@ -57,13 +57,9 @@ import kotlinx.coroutines.withContext
 
 /** This week's Bingo card. Finished lines pay out by themselves (with a little party) the moment you see them. */
 @Composable
-fun BingoCard(state: AppState) {
+fun BingoCard(state: AppState, st: ProgressStore.BingoState) {
+    // [st] comes from Today's snapshot (which waits for the library, so a cold start never builds a card without your genres).
     val repo = state.repo
-    val version = rememberSettledVersion(repo)
-    val loaded = repo.games.collectAsState().value.isNotEmpty()
-    // Waits for the library, so a cold start never builds (and saves) a card without your genres.
-    val b by rememberIO(version to loaded, null as ProgressStore.BingoState?) { if (!loaded) null else repo.progress.bingo(repo.gameMap()) }
-    val st = b ?: return
     val p = LocalPalette.current
     val done = st.done
     val unclaimed = st.lines.filter { it !in st.claimed }
