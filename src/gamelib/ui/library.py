@@ -31,11 +31,12 @@ class LibraryScreen:
         self.viewer: ft.InteractiveViewer | None = None
         self.body = ft.Container(left=0, top=0, right=0, bottom=0)
         self.zoom_col = ft.Column(spacing=10)
-        self.progress = muted("", size=12)
+        self.progress = muted("", size=12, visible=False)
         self._fit_factor = 1.0
         self._viewers: dict = {}
         self._shown_mode = ""
         self._needs_fit = False
+        self._dirty = True  # built lazily the first time the tab opens
         self.root = self._build()
 
     # ------------------------------------------------------------ frame
@@ -78,7 +79,6 @@ class LibraryScreen:
             ft.Column([self.title, self.stats, self.progress, self.search, controls_row], spacing=10),
             padding=ft.Padding.only(left=16, right=16, top=12, bottom=8),
         )
-        self._render_body()
         zoom = ft.Container(self.zoom_col, right=16, bottom=16)
         return ft.Column([header, ft.Stack([self.body, zoom], expand=True)], spacing=0, expand=True)
 
@@ -91,12 +91,28 @@ class LibraryScreen:
                     on_click=lambda e, r=root, g=group: self.app.open_group(r, g)))
         return items
 
+    def _visible(self) -> bool:
+        return self.app.tab == 1 and len(self.app.page.views) == 1
+
+    def mark_dirty(self):
+        """Data changed. Rebuild now if on screen, otherwise next time the tab opens."""
+        self._dirty = True
+        if self._visible():
+            self.refresh()
+
     def refresh(self):
+        self._dirty = False
         self.title.value = f"{self.app.persona}'s library" if self.app.persona else "Your library"
         self.stats.value = self._stats_line()
         self.goto.items = self._goto_items()
         self._render_body()
-        self.app.page.update()
+        self._update()
+
+    def _update(self):
+        try:
+            self.root.update()
+        except Exception:
+            self.app.page.update()
 
     def set_progress(self, text: str):
         self.progress.value = text
@@ -108,12 +124,12 @@ class LibraryScreen:
         self.mode = sel[0] if sel else "map"
         self.app.db.set("library_mode", self.mode)
         self._render_body()
-        self.app.page.update()
+        self._update()
 
     def _on_search(self, e):
         self.query = (self.search.value or "").strip()
         self._render_body()
-        self.app.page.update()
+        self._update()
 
     async def _zoom(self, factor):
         if self.viewer:
@@ -150,6 +166,12 @@ class LibraryScreen:
                 pass
 
     def on_show(self):
+        if self._dirty:
+            self._dirty = False
+            self.title.value = f"{self.app.persona}'s library" if self.app.persona else "Your library"
+            self.stats.value = self._stats_line()
+            self.goto.items = self._goto_items()
+            self._render_body()
         if self._needs_fit and self.viewer:
             self._schedule_fit()
 
@@ -221,7 +243,7 @@ class LibraryScreen:
             self.expanded.add(gid)
         self.app.db.set("map_expanded", sorted(self.expanded))
         self._render_body()
-        self.app.page.update()
+        self._update()
 
     def _map(self) -> ft.Control:
         nodes, edges, w, h = L.map_layout(self.app.games, self.expanded)

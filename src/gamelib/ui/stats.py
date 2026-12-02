@@ -1,4 +1,4 @@
-"""Stats: neutral numbers, simple bars. No money, no shaming."""
+"""Progress: level, trophies, genre discovery, then neutral play stats. No money, no shaming."""
 from __future__ import annotations
 
 import time
@@ -6,7 +6,8 @@ from datetime import date, timedelta
 
 import flet as ft
 
-from .. import genres, logic, sync
+from .. import gamify, genres, logic, progress, sync
+from . import fx
 from ..logic import fmt_hours
 from . import theme as T
 
@@ -38,7 +39,42 @@ def build_stats(app) -> ft.Control:
         return T.card(ft.Column([T.muted(label, 13), ft.Text(value, size=24, weight=ft.FontWeight.BOLD, color=T.TEXT)],
                                 spacing=2), expand=True, padding=14)
 
-    c: list[ft.Control] = [T.h1("Your play", 24)]
+    c: list[ft.Control] = []
+    xp = gamify.total_xp(app.db)
+    lvl = gamify.level_for(xp)
+    c.append(fx.level_header(app.persona, app.db.get("avatar", ""), lvl))
+    c.append(ft.Row([T.muted(f"{xp} XP earned in total. It only ever goes up.", 13)]))
+
+    # trophies
+    earned = progress.earned_badges(app.db)
+    tot = progress.totals(app.db, app.games_by_id())
+    order = sorted(gamify.BADGES, key=lambda b: (b.id not in earned, -earned.get(b.id, 0)))
+    tiles = []
+    for b in order:
+        have, goal = gamify.badge_progress(b, tot)
+        tiles.append(fx.badge_tile(b, b.id in earned, have, goal))
+    c.append(T.card(ft.Column([
+        ft.Row([T.h2("Trophies"), ft.Text(f"{len(earned)}/{len(gamify.BADGES)}", color=fx.GOLD,
+                                          weight=ft.FontWeight.BOLD)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+        ft.Row(tiles, wrap=True, spacing=4, run_spacing=8, alignment=ft.MainAxisAlignment.SPACE_AROUND),
+    ], spacing=12)))
+
+    # genre discovery
+    disc = progress.genre_discovery(app.games)[:10]
+    if disc:
+        rows = [T.h2("Genres discovered")]
+        for group, tried, total_g in disc:
+            rows.append(_bar(group, tried, total_g, genres.COLORS.get(group, T.SOFT), f"{tried} / {total_g}"))
+        c.append(T.card(ft.Column(rows, spacing=12)))
+
+    # recent XP
+    rec = progress.recent_xp(app.db, 5)
+    if rec:
+        c.append(T.card(ft.Column([T.h2("Recent rewards")] + [
+            ft.Row([ft.Text(label, color=T.TEXT, size=14, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                    fx.xp_pill(amount)]) for label, amount, _ in rec], spacing=10)))
+
+    c.append(T.h2("Your play", 20))
     c.append(ft.Row([tile("All time", fmt_hours(total)), tile("This week", fmt_hours(week))], spacing=12))
     c.append(ft.Row([tile("This month", fmt_hours(month)), tile("Games started", f"{started}")], spacing=12))
     c.append(T.muted(f"{started} played at least once · {untouched} still to discover", 14))

@@ -11,11 +11,17 @@ import flet as ft
 
 from version import APP_NAME, APP_VERSION
 
-from . import android_install, steam, sync, updater
+from . import android_install, gamify, progress, steam, sync, updater
 from .db import DB
 from .logic import GameView, ignored_reminders, played_message
 from .steam import SteamClient, SteamError
+from .ui import fx
 from .ui import theme as T
+
+
+# Your history counts: 10 XP per game you'd already played, up to level ~7, so day one feels like progress.
+WELCOME_XP_PER_GAME = 10
+WELCOME_MAX_XP = 1500
 
 
 class App:
@@ -32,6 +38,7 @@ class App:
         self.share = ft.Share()
         self.picker = ft.FilePicker()
         self.connectivity = ft.Connectivity()
+        self.haptics = ft.HapticFeedback()
         self.notifications = None
         try:
             import flet_notifications as ftn
@@ -39,6 +46,7 @@ class App:
         except Exception:
             self.notifications = None
         self.tab = 0
+        self.nav = None
         self.screens = {}
         self.library = None
         self.today = None
@@ -67,6 +75,7 @@ class App:
             self.show_setup()
         else:
             self.show_shell()
+            self.welcome_bonus()
             p.run_task(self.background_sync)
         p.run_task(self.check_updates, False)
 
@@ -93,13 +102,14 @@ class App:
         from .ui.today import TodayScreen
         self.today = TodayScreen(self)
         self.library = LibraryScreen(self)
-        nav = ft.NavigationBar(
+        self.nav = nav = ft.NavigationBar(
             selected_index=self.tab, bgcolor=T.SURFACE, indicator_color=ft.Colors.with_opacity(0.35, T.ACCENT),
             on_change=self._on_tab,
             destinations=[
                 ft.NavigationBarDestination(icon=ft.Icons.WB_SUNNY_OUTLINED, selected_icon=ft.Icons.WB_SUNNY, label="Today"),
                 ft.NavigationBarDestination(icon=ft.Icons.GRID_VIEW_OUTLINED, selected_icon=ft.Icons.GRID_VIEW, label="Library"),
-                ft.NavigationBarDestination(icon=ft.Icons.INSIGHTS_OUTLINED, selected_icon=ft.Icons.INSIGHTS, label="Stats"),
+                ft.NavigationBarDestination(icon=ft.Icons.EMOJI_EVENTS_OUTLINED, selected_icon=ft.Icons.EMOJI_EVENTS,
+                                            label="Progress"),
                 ft.NavigationBarDestination(icon=ft.Icons.TUNE, label="Settings"),
             ])
         self._show_tab()
@@ -107,6 +117,14 @@ class App:
 
     def _on_tab(self, e):
         self.tab = e.control.selected_index
+        self._show_tab()
+        self._haptic("light")
+        self.page.update()
+
+    def go_tab(self, i: int):
+        self.tab = i
+        if self.nav:
+            self.nav.selected_index = i
         self._show_tab()
         self.page.update()
 
@@ -127,8 +145,8 @@ class App:
     def refresh_all(self):
         self.reload_games()
         if self.library:
-            self.library.refresh()
-        if self.today and self.tab == 0:
+            self.library.mark_dirty()
+        if self.today and self.tab == 0 and len(self.page.views) == 1:
             self.today.refresh()
 
     def push(self, view: ft.View):
@@ -166,6 +184,76 @@ class App:
 
     def game(self, appid: int) -> GameView | None:
         return next((g for g in self.games if g.appid == appid), None)
+
+    # ------------------------------------------------------------------ rewards
+    def welcome_bonus(self):
+        """One-time XP for the games you'd already played before installing, so you don't start from zero."""
+        played = sum(1 for g in self.games if g.playtime > 0)
+        if not played or self.db.one("SELECT 1 FROM xp_events WHERE ref='welcome:v1'"):
+            return
+        before = gamify.level_for(gamify.total_xp(self.db)).level
+        amount = min(WELCOME_MAX_XP, played * WELCOME_XP_PER_GAME)
+        gamify.award(self.db, "welcome", "welcome:v1", amount, label=f"Welcome bonus: {played} games already played")
+        r = progress.evaluate(self.db, self.games_by_id())
+        r.xp += amount
+        r.level_before = before
+        self.reward(r)
+
+    def games_by_id(self) -> dict:
+        return {g.appid: g for g in self.games}
+
+    def record(self, kind: str, **kw) -> "progress.Rewards":
+        try:
+            r = progress.record(self.db, self.games_by_id(), kind, **kw)
+        except Exception:
+            traceback.print_exc()
+            return progress.Rewards()
+        self.reward(r)
+        return r
+
+    def reward(self, r: "progress.Rewards"):
+        """Celebrate in order of size: level-up, then badges, then a small XP pop."""
+        if not r or (not r.xp and not r.badges):
+            return
+        dialogs = []
+        if r.leveled_up:
+            dialogs.append(lambda close: fx.level_up_dialog(gamify.level_for(gamify.total_xp(self.db)), close))
+        for b in r.badges:
+            dialogs.append(lambda close, b=b: fx.badge_dialog(b, close))
+        if r.xp:
+            bits = [q.title for q in r.quests][:2]
+            text = f"+{r.xp} XP" + (f" · Quest done: {bits[0]}" if bits else "")
+            self.page.show_dialog(ft.SnackBar(
+                ft.Row([ft.Text("✨", size=18), ft.Text(text, color="#1a1033", weight=ft.FontWeight.BOLD, expand=True)]),
+                bgcolor=fx.GOLD, behavior=ft.SnackBarBehavior.FLOATING, duration=ft.Duration(seconds=3)))
+        self._haptic("heavy" if dialogs else "light")
+        self._show_dialog_chain(dialogs)
+        if self.today and self.tab == 0 and len(self.page.views) == 1:
+            self.today.refresh()
+
+    def _show_dialog_chain(self, makers: list):
+        if not makers:
+            return
+        first, rest = makers[0], makers[1:]
+
+        def close(e):
+            self.page.pop_dialog()
+            self._show_dialog_chain(rest)
+        self.page.show_dialog(first(close))
+
+    def _haptic(self, kind: str = "light"):
+        async def go():
+            try:
+                if kind == "heavy":
+                    await self.haptics.heavy_impact()
+                else:
+                    await self.haptics.light_impact()
+            except Exception:
+                pass
+        try:
+            self.page.run_task(go)
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------ feedback
     def toast(self, text: str, undo=None):
@@ -232,6 +320,9 @@ class App:
             msg = played_message(res.gains or {}, {g.appid: g.name for g in self.games})
             if msg:
                 self.toast(msg)
+            if res.ran:
+                self._sync_rewards(res)
+            self.welcome_bonus()
             if res.error and res.error.kind == "auth":
                 self.toast("Steam didn't accept the API key. You can update it in Settings.")
             if not self._enriching:
@@ -240,6 +331,27 @@ class App:
         except Exception:
             traceback.print_exc()
             return None
+
+    def _sync_rewards(self, res):
+        """Play that happened outside the app still earns XP and counts for quests."""
+        from datetime import date as _date
+        day = _date.today().isoformat()
+        total = progress.Rewards(level_before=gamify.level_for(gamify.total_xp(self.db)).level)
+        gid = self.games_by_id()
+        names = {g.appid: g.name for g in self.games}
+        try:
+            for appid in res.discoveries or []:
+                total.merge(progress.record(self.db, gid, "discovery", appid=appid, ref=f"discovery:{appid}",
+                                            label=f"Discovered {names.get(appid, 'a game')}"))
+            for appid in res.comebacks or []:
+                total.merge(progress.record(self.db, gid, "comeback", appid=appid, ref=f"comeback:{appid}:{day}",
+                                            label=f"Back to {names.get(appid, 'a game')}"))
+            for appid in (res.gains or {}):
+                total.merge(progress.record(self.db, gid, "played", appid=appid, ref=f"played:{appid}:{day}",
+                                            label=f"Played {names.get(appid, 'a game')}"))
+        except Exception:
+            traceback.print_exc()
+        self.reward(total)
 
     async def enrich_loop(self):
         """Fetch store details + tags in the background, gently, so games sort into genres."""
@@ -251,14 +363,10 @@ class App:
                     self.refresh_all()
             except SteamError:
                 pass
-            # 2) Store details (descriptions, DLC) slowly, one game at a time.
+            # 2) Store details (descriptions, DLC) slowly, one game at a time. This runs quietly:
+            #    nothing on screen is rebuilt while it works, so the app stays smooth.
             todo = await asyncio.to_thread(sync.pending_details, self.db)
-            total = len(todo)
-            for i, appid in enumerate(todo, 1):
-                if self.library:
-                    self.library.set_progress(f"Fetching game details… {i}/{total}")
-                    if i % 5 == 1:
-                        self.page.update()
+            for appid in todo:
                 try:
                     await asyncio.to_thread(sync.enrich_one, self.db, self.client, appid)
                 except SteamError as e:
@@ -268,13 +376,10 @@ class App:
                         await asyncio.sleep(60)
                 except Exception:
                     traceback.print_exc()
-                if i % 15 == 0 or i == total:
-                    self.reload_games()
-                    if self.library:
-                        self.library.refresh()
-            if self.library:
-                self.library.set_progress("")
-            self.refresh_all()
+            if todo:
+                self.reload_games()
+                if self.library:
+                    self.library.mark_dirty()
         finally:
             self._enriching = False
 

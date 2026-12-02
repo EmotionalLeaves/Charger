@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+- XP, levels, quests, trophies and a spin wheel. Faster too.
+- Big update: you now earn XP and level up just by playing. Levels only ever go up, nothing can be lost.
+- Today's quests: three small optional quests a day plus one for the week, each with XP. Missed ones just quietly swap out.
+- Trophies: 15 badges to unlock (Explorer, Finisher, Genre Hopper, Cozy Soul…). See them in the new Progress tab.
+- A real spin wheel with your games on it, and confetti when it lands.
+- Today has a big cover-art pick of the day, and you get a welcome bonus for the games you've already played.
+- Faster: the app no longer rebuilds screens in the background, and the map keeps its camera when you open a genre.
+
 ## 1.2.1
 - A map that fits your phone
 - Map view opens zoomed to fit your screen. Expanding a genre lists its games right underneath (no sideways scrolling), and it keeps your zoom.

@@ -11,6 +11,7 @@ from .logic import GameView, snapshot_rows
 from .steam import SteamClient, SteamError, owned_games_hidden, parse_owned_games
 
 SYNC_GAP = 30 * 60
+COMEBACK_GAP = 60 * 86400  # "Comeback": playing a game again after two months away
 DETAILS_MAX_AGE = 30 * 86400
 ACH_MAX_AGE = 6 * 3600
 
@@ -22,6 +23,8 @@ class SyncResult:
     hidden: bool = False
     error: SteamError | None = None
     gains: dict | None = None  # appid -> minutes played since the previous sync
+    discoveries: list | None = None  # first time ever played (playtime went from 0 to >0)
+    comebacks: list | None = None    # played again after 60+ days away
 
 
 def store_owned(db: DB, raw: dict, now: int | None = None) -> SyncResult:
@@ -29,6 +32,7 @@ def store_owned(db: DB, raw: dict, now: int | None = None) -> SyncResult:
     if owned_games_hidden(raw):
         return SyncResult(ran=True, count=0, hidden=True)
     games = parse_owned_games(raw)
+    prev = {r[0]: (r[1], r[2]) for r in db.q("SELECT appid, playtime_forever, rtime_last_played FROM games")}
     rows = [(g.appid, g.name, g.playtime_forever, g.playtime_2weeks, g.rtime_last_played, g.img_icon_url,
              int(g.has_stats), now, now) for g in games]
     db.xmany(
@@ -50,7 +54,11 @@ def store_owned(db: DB, raw: dict, now: int | None = None) -> SyncResult:
                  [(a, now, p) for a, p in changed])
     db.set("last_sync", now)
     gains = {a: p - last[a] for a, p in changed if a in last and p > last[a]}
-    return SyncResult(ran=True, count=len(games), gains=gains)
+    discoveries = [g.appid for g in games if g.appid in prev and prev[g.appid][0] == 0 and g.playtime_forever > 0]
+    comebacks = [g.appid for g in games if g.appid in prev and prev[g.appid][0] > 0
+                 and g.playtime_forever > prev[g.appid][0] and prev[g.appid][1]
+                 and g.rtime_last_played - prev[g.appid][1] > COMEBACK_GAP]
+    return SyncResult(ran=True, count=len(games), gains=gains, discoveries=discoveries, comebacks=comebacks)
 
 
 def sync_library(db: DB, client: SteamClient, steamid: str, *, force: bool = False) -> SyncResult:

@@ -146,9 +146,27 @@ def test_ready_banner(app, tmp_path):
 
 def test_spin_lands_on_a_game(app, monkeypatch):
     import asyncio
-    from gamelib.ui import session
-    monkeypatch.setattr(session, "SPIN_DELAYS", [0, 0, 0])
+    from gamelib.ui import session, fx
+    monkeypatch.setattr(session, "SPIN_SECONDS", 0)
+
+    async def no_burst(self, page):
+        return None
+    monkeypatch.setattr(fx.Confetti, "burst", no_burst)
     s = session.Session(app, None, None)
+    _pack(s.content)
     asyncio.run(s.spin())
     assert s.game is not None
     _pack(s.content)
+    s.show_after(True)
+    _pack(s.content)
+
+
+def test_rewards_ui(app):
+    from gamelib import gamify, progress
+    r = progress.Rewards(xp=50, quests=[gamify.DAILY_POOL[0]], badges=[gamify.BADGES[0]], level_before=1, level_after=2)
+    app.reward(r)
+    for d in app.page.dialogs:
+        _pack(d)
+    app.tab = 2
+    app._show_tab()
+    _pack(app.body)

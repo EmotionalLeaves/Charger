@@ -47,13 +47,17 @@ def build_game_view(app, appid: int) -> ft.View:
                 app.reload_games()
                 render()
                 app.page.update()
-            app.toast(note or f"Marked as {s}.", undo=undo)
             if s == "Finished" and before.get("status") != "Finished":
-                app.celebrate("You finished it!", f"{name} is done. That's a really nice thing to have done.")
+                app.record("finished", appid=appid, ref=f"finished:{appid}", label=f"Finished {name}")
+                app.celebrate("You finished it! 🏁", f"{name} is done. That's a really nice thing to have done.")
+            else:
+                app.toast(note or f"Marked as {s}.", undo=undo)
+                app.record("organize", appid=appid, ref=f"organize:{appid}:{s}", label="Sorted your library")
             app.page.update()
 
         def set_feel(v):
             app.db.update_user_game(appid, feel=None if ug.get("feel") == v else v)
+            app.record("organize", appid=appid, ref=f"feel:{appid}", label="Rated how a game felt")
             render()
             app.page.update()
 
@@ -150,6 +154,8 @@ def build_game_view(app, appid: int) -> ft.View:
             ach_box.controls = [T.muted("No achievements to show for this one.", 14)]
         app.page.update()
         if milestone:
+            app.record("milestone", appid=appid, ref=f"milestone:{appid}:{milestone}",
+                       label=f"{milestone}% achievements in {name}")
             app.celebrate(f"{milestone}% of achievements", f"You've reached {milestone}% in {name}. Lovely.")
         # DLC names (lazy, gentle)
         det = sync.details(app.db, appid)

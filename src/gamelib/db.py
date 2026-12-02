@@ -92,6 +92,30 @@ MIGRATIONS: list[str] = [
         tags TEXT
     );
     """,
+    # 3: rewards. XP ledger (each ref counted once), activity log for quests/badges, earned badges
+    """
+    CREATE TABLE IF NOT EXISTS xp_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        ref TEXT NOT NULL UNIQUE,
+        amount INTEGER NOT NULL,
+        appid INTEGER,
+        label TEXT,
+        at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS activity (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        appid INTEGER,
+        at INTEGER NOT NULL,
+        meta TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_activity ON activity(kind, at);
+    CREATE TABLE IF NOT EXISTS badges (
+        id TEXT PRIMARY KEY,
+        earned_at INTEGER NOT NULL
+    );
+    """,
 ]
 
 
