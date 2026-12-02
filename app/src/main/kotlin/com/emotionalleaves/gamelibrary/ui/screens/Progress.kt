@@ -102,7 +102,7 @@ fun ProgressScreen(state: AppState) {
             repo.db.query("SELECT COALESCE(mood_after, mood_before) FROM sessions WHERE COALESCE(mood_after, mood_before) IS NOT NULL ORDER BY started_at DESC LIMIT 20") { it.getInt(0) }.reversed(),
             repo.progress.recentXp(5), repo.db.long("SELECT COUNT(*) FROM sessions").toInt(), repo.db.long("SELECT COUNT(*) FROM cards").toInt(),
             games.groupingBy { it.status ?: "Backlog" }.eachCount(),
-            Logic.moodInsight(repo.db.query("SELECT mood_before, mood_after FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL") { it.getInt(0) to it.getInt(1) }),
+            Logic.moodInsight(repo.db.query("SELECT mood_before, mood_after FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL ORDER BY started_at DESC LIMIT 60") { it.getInt(0) to it.getInt(1) }),
         )
     }
     var badge by remember { mutableStateOf<Gamify.Badge?>(null) }
