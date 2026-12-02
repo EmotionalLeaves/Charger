@@ -130,7 +130,8 @@ fun GameScreen(state: AppState, appid: Int) {
             repo.reload()
             if (s == "Finished" && before.status != "Finished") {
                 state.record("finished", appid, "finished:$appid", label = "Finished ${g.name}")
-                state.celebrations += Celebration.Message("You finished it! 🏁", "${g.name} is done. That's a really nice thing to have done.")
+                state.celebrations += Celebration.Message("You finished it! 🏁", "${g.name} is done. That's a really nice thing to have done. Its card just became Epic or better.")
+                state.sfx.play("legendary", 0.6f); com.emotionalleaves.gamelibrary.ui.Haptics.legendary(state.context); state.confetti.burst(140)
             } else {
                 state.toast(STATUS_NOTES[s] ?: "Marked as $s.") { state.scope.launch { withContext(Dispatchers.IO) { repo.db.updateUserGame(appid, status = before.status) }; repo.reload() } }
                 state.record("organize", appid, "organize:$appid:$s", label = "Sorted your library")
