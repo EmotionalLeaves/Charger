@@ -511,6 +511,16 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
     Text("Session complete!", style = MaterialTheme.typography.headlineMedium, color = TextMain, textAlign = TextAlign.Center)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { XpPill(Gamify.XP.getValue("session_done")); Text("+🃏 card pack", color = TextMain) }
     Text(remember { Logic.CELEBRATIONS.random() }, color = Muted)
+    // Your companion is thrilled too.
+    val petName = remember { state.repo.db.str("pet_name").takeIf { it.isNotEmpty() && !state.repo.db.bool("pet_hidden") } }
+    if (petName != null) {
+        val P = com.emotionalleaves.gamelibrary.domain.Pet
+        val lvl = remember { state.repo.progress.level().level }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PetCreature(P.stage(lvl), P.HUES[state.repo.db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], com.emotionalleaves.gamelibrary.domain.Pet.Mood.Happy, lvl, Modifier.size(64.dp))
+            Text(if (P.stage(lvl) == 0) "Your egg wobbled happily!" else "$petName is wide awake and happy!", color = TextMain, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
     if (newAch.isNotEmpty()) Glass(padding = 12.dp, glow = Gold) {
         Text("🏅 You earned ${newAch.size} achievement${if (newAch.size > 1) "s" else ""} this session!" + if (newAchXp > 0) " +$newAchXp XP" else "", color = Gold, style = MaterialTheme.typography.titleSmall)
         newAch.take(4).forEach { a ->

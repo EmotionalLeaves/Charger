@@ -57,6 +57,7 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
             PetCreature(pet.stage, pet.hue, pet.mood, pet.level, Modifier.size(112.dp),
                 onPat = {
                     scope.launch {
+                        state.sfx.play("sparkle", 0.3f)
                         val r = withContext(Dispatchers.IO) { state.repo.patPet() }
                         reaction = listOf("Hehe ♥", "Again!", "*purr*", "That's the spot.", "♥♥♥").filter { it != reaction }.random()
                         state.reward(r)

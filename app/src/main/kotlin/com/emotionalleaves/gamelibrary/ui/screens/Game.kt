@@ -198,11 +198,13 @@ fun GameScreen(state: AppState, appid: Int) {
                 }
                 var colls by remember { mutableStateOf(false) }
                 if (colls) CollectionsDialog(state, appid) { colls = false }
-                SoftButton("📁 Add to a collection", Modifier.fillMaxWidth()) { colls = true }
-                SoftButton(if (pinned) "Unpin from Up next" else "Pin to Up next (shows on Today)", Modifier.fillMaxWidth(), if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin) {
-                    val lst = repo.db.intList("up_next").toMutableList()
-                    if (appid in lst) { lst.remove(appid); state.toast("Unpinned.") } else { lst.add(0, appid); state.toast("Pinned. It'll be your pick on Today.") }
-                    repo.db.setInts("up_next", lst.take(UP_NEXT_MAX)); repo.bump()
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SoftButton("📁 Collection", Modifier.weight(1f)) { colls = true }
+                    SoftButton(if (pinned) "Pinned ✓" else "Up next", Modifier.weight(1f), if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin) {
+                        val lst = repo.db.intList("up_next").toMutableList()
+                        if (appid in lst) { lst.remove(appid); state.toast("Unpinned from Up next.") } else { lst.add(0, appid); state.toast("Pinned to Up next. It'll be your pick on Today.") }
+                        repo.db.setInts("up_next", lst.take(UP_NEXT_MAX)); repo.bump()
+                    }
                 }
             }
         }
