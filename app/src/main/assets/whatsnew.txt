@@ -1,3 +1,2 @@
-2.23.1
-📔 New on Progress: your Play journal. Every session you've played through the app, by day, with how long it lasted, how you felt before → after, and your 'where I left off' notes. Tap one to open the game.
-📚 The Library grid can now sort by ⏱️ Shortest (typical playthrough).
+2.23.2
+🎁 Each day a treasure appears on one of your lands on the world map (Library → 🗺️). Tap it for XP, sometimes ✨ shards, and now and then a card pack. A new one tomorrow, on a different land.

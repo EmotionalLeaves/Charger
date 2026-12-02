@@ -168,6 +168,7 @@ fun WorldScreen(state: AppState) {
         }
         repo.db.setJson("world_seen", kotlinx.serialization.json.JsonObject(map.islands.associate { it.group to kotlinx.serialization.json.JsonPrimitive(it.tried) }))
     }
+    var treasureTick by remember { mutableStateOf(0) }
     val explored = map.islands.count { it.discovered }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(SEA_TOP, SEA_BOTTOM)))) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -310,6 +311,24 @@ fun WorldScreen(state: AppState) {
                                 drawPath(path, Color.White, style = Stroke(3f * d))
                             }
                         }
+                    }
+                    // Today's treasure sits on one of your lands (a different one each day).
+                    val found by rememberIO(treasureTick, true) { state.repo.treasureFound() }
+                    val lands = map.islands.filter { it.discovered }
+                    if (!found && lands.isNotEmpty()) {
+                        val isl = lands[Math.floorMod(java.time.LocalDate.now().toEpochDay() * 31, lands.size.toLong()).toInt()]
+                        val bob = rememberInfiniteTransition(label = "chest").animateFloat(-4f, 4f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "b")
+                        Text("🎁", fontSize = 26.sp, modifier = Modifier.offset((isl.x + isl.r * 0.35f - 13).dp, (isl.y - isl.r * 0.55f - 13).dp)
+                            .graphicsLayer { translationY = bob.value * 3f }
+                            .pressable {
+                                state.scope.launch {
+                                    val res = withContext(Dispatchers.IO) { state.repo.claimTreasure() } ?: return@launch
+                                    treasureTick++
+                                    state.sfx.play("claim", 0.7f); state.confetti.burst(60)
+                                    state.toast("🎁 Treasure on ${isl.group}: ${res.first}! Come back tomorrow for another.")
+                                    state.reward(res.second)
+                                }
+                            })
                     }
                     map.islands.forEach { isl ->
                         Column(Modifier.offset((isl.x - 80).dp, (isl.y + isl.r + 4).dp).width(160.dp), horizontalAlignment = Alignment.CenterHorizontally) {

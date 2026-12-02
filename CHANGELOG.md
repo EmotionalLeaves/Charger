@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.23.2
+- Treasure on your map
+- 🎁 Each day a treasure appears on one of your lands on the world map (Library → 🗺️). Tap it for XP, sometimes ✨ shards, and now and then a card pack. A new one tomorrow, on a different land.
+
 ## 2.23.1
 - Play journal
 - 📔 New on Progress: your Play journal. Every session you've played through the app, by day, with how long it lasted, how you felt before → after, and your 'where I left off' notes. Tap one to open the game.

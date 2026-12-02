@@ -421,6 +421,26 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     /** Beating today's boss gives a card pack, once a day. */
     fun beatBoss(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean = progress.grantPacks(1, "boss:$today")
 
+    // ------------------------------------------------------------------ world treasure
+    fun treasureFound(today: java.time.LocalDate = java.time.LocalDate.now()) = db.bool("treasure:$today")
+
+    /** Today's treasure on the world map: usually XP, sometimes shards, now and then a pack. Once a day. Returns a label and the rewards. */
+    @Synchronized
+    fun claimTreasure(today: java.time.LocalDate = java.time.LocalDate.now()): Pair<String, Rewards>? {
+        if (treasureFound(today)) return null
+        db.set("treasure:$today", true)
+        val before = progress.totalXp()
+        val roll = Math.floorMod(today.toEpochDay() * 2654435761L, 100L)
+        val label = when {
+            roll < 10 -> { progress.grantPacks(1, "treasure:$today"); "a card pack 🃏" }
+            roll < 40 -> { db.set("shards_spent", db.int("shards_spent") - 2); "✨ 2 shards" }
+            else -> { progress.award("treasure", "treasure:$today", 25, label = "World treasure"); "+25 XP" }
+        }
+        progress.log("treasure")
+        val gained = progress.totalXp() - before
+        return label to progress.evaluate(gameMap(), before).also { it.xp += gained }
+    }
+
     // ------------------------------------------------------------------ achievement target
     data class AchTarget(val appid: Int, val api: String, val name: String, val icon: String, val desc: String, val pct: Float)
 

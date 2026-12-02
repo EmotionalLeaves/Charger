@@ -196,6 +196,15 @@ class DataTest {
         assertNull(r.takeTargetNews())
     }
 
+    @Test fun worldTreasureOncePerDay() {
+        val r = repo().withLibrary()
+        val d = java.time.LocalDate.of(2026, 12, 9)
+        assertNotNull(r.claimTreasure(d))
+        assertNull(r.claimTreasure(d))
+        assertTrue(r.treasureFound(d))
+        assertFalse(r.treasureFound(d.plusDays(1)))
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))
