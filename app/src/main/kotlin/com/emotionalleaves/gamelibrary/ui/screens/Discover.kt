@@ -245,7 +245,7 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
                 on = !on; state.repo.db.set("sale_alerts", on)
                 com.emotionalleaves.gamelibrary.notify.SaleWorker.schedule(state.context, on)
                 if (on && android.os.Build.VERSION.SDK_INT >= 33) perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                state.toast(if (on) "I'll tell you (at most twice a day) when something on your wishlist goes on sale." else "Sale alerts off.")
+                state.toast(if (on) "I'll tell you (at most twice a day) when something on your wishlist goes on sale, or a game is free to keep." else "Sale alerts off.")
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
