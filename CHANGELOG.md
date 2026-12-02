@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.1
+- Livelier Today screen
+- ✅ Quest ticks draw themselves, and claiming a quest bursts with golden sparks and a sparkle sound.
+- 🌀 A soft halo turns around your level ring, and your XP counts up when it changes.
+- 🪄 Today's cards spring into place when you open the app.
+
 ## 2.6.0
 - The spectacle update
 - 🎡 The wheel is now a 3D showpiece: a metallic rim with chasing lights, motion blur at speed, a pointer that flicks on every peg, and light rays and a pulse when it lands. The winning game's card then spins in under a spotlight.
