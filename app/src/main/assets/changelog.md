@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.58.1
+- Settings always stick
+- Fixed: tapping a toggle twice quickly (like Simple mode or a Library view) could leave the older choice saved. The newest tap always wins now.
+
 ## 2.58.0
 - Snappier Today, take two
 - Today feels snappier: all its cards now load together in one quick pass and only redraw when something on them actually changes (about a dozen database reads per change became one).
@@ -61,9 +65,3 @@
 - After an update you now see everything new since you last opened the app, with buttons that jump straight to new features. Settings → What's new lately shows it any time.
 - Play plan fixes: Today's pick no longer flickers to a game you've already played; only play after you make a plan counts toward it; a snoozed game rests even if it was planned; "Another" stays put when you come back; 60-minute sessions are an option; plans stay right past midnight.
 - Room fixes: a slot you emptied on purpose stays empty when new decor unlocks, colour changes never snap back, and the room is lighter to draw.
-
-## 2.50.0
-- Companion's room
-- New: 🏠 your companion has its own cosy room! It wanders, naps in bed at night, sits on the beanbag, plays the console and watches the sky outside, which follows the real time of day.
-- Things you already do unlock decor — levels, trophies, cards, sessions, achievements, finished games, a Journey season (and a tree in December). New decor moves in by itself; Decorate lets you rearrange it and pick wall and floor colours.
-- Tap your companion for a pat, or tap things: the lamp switches, the plant sways, the fish darts, the poster shows your top game. Open it from your companion's card on Today, or search "room".

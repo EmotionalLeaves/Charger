@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.58.1
+- Settings always stick
+- Fixed: tapping a toggle twice quickly (like Simple mode or a Library view) could leave the older choice saved. The newest tap always wins now.
+
 ## 2.58.0
 - Snappier Today, take two
 - Today feels snappier: all its cards now load together in one quick pass and only redraw when something on them actually changes (about a dozen database reads per change became one).
