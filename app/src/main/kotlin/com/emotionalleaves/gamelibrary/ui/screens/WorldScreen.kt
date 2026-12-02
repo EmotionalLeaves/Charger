@@ -71,6 +71,7 @@ import com.emotionalleaves.gamelibrary.ui.Screen
 import com.emotionalleaves.gamelibrary.ui.SoftButton
 import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.XpBar
+import com.emotionalleaves.gamelibrary.ui.pressable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -307,6 +308,24 @@ fun WorldScreen(state: AppState) {
             ScreenBar(state, "Your world")
             Text("$explored of ${map.islands.size} lands discovered · play a game to lift its fog", color = Muted, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp))
+            // A one-tap expedition: a game from a land you haven't set foot on yet (or the foggiest one).
+            val gm = remember(games) { games.associateBy { it.appid } }
+            val target = remember(map) {
+                (map.islands.filter { !it.discovered }.ifEmpty { map.islands.filter { it.explored < 1f }.sortedBy { it.explored } })
+                    .firstNotNullOfOrNull { isl -> isl.appids.mapNotNull { gm[it] }.filter { it.playtime == 0 && Logic.eligible(it) }.randomOrNull()?.let { isl to it } }
+            }
+            target?.let { (isl, g) ->
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(isl.color).copy(alpha = 0.55f), Color(0x660D0A22))))
+                    .pressable { state.push(Screen.Play(null, g.appid)) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🧭", fontSize = 18.sp)
+                    Column {
+                        Text("Set sail for ${isl.group}", color = TextMain, style = MaterialTheme.typography.labelLarge)
+                        Text("Try ${g.name} · +40 XP and a pack", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
         AnimatedVisibility(selected != null, Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
             selected?.let { isl -> IslandSheet(state, isl, games) { selected = null } }
