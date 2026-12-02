@@ -1,5 +1,13 @@
 package com.emotionalleaves.gamelibrary
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -119,8 +127,12 @@ fun App(state: AppState, app: GameLibraryApp) {
             AnimatedContent(
                 targetState = if (needsSetup) Screen.Setup else top,
                 transitionSpec = {
-                    if (targetState != null && (initialState == null || state.stack.size > 0)) (slideInHorizontally(tween(320)) { it / 3 } + fadeIn(tween(260))) togetherWith fadeOut(tween(180))
-                    else fadeIn(tween(220)) togetherWith (slideOutHorizontally(tween(280)) { it / 3 } + fadeOut(tween(200)))
+                    // Forward: the new screen zooms up from slightly behind. Back: the old one sinks away.
+                    if (targetState != null && (initialState == null || state.stack.size > 0))
+                        (androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f), 0.9f) + slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(220))) togetherWith
+                            (androidx.compose.animation.scaleOut(tween(260), 0.96f) + fadeOut(tween(200)))
+                    else (androidx.compose.animation.scaleIn(tween(260), 1.04f) + fadeIn(tween(220))) togetherWith
+                        (androidx.compose.animation.scaleOut(tween(260), 0.88f) + slideOutHorizontally(tween(280)) { it / 4 } + fadeOut(tween(220)))
                 },
                 label = "nav",
             ) { screen ->
@@ -170,22 +182,39 @@ private fun NavBar(state: AppState) {
         Icons.Rounded.WbSunny to "Today", Icons.Rounded.GridView to "Library", Icons.Rounded.Style to "Cards",
         Icons.Rounded.EmojiEvents to "Progress", Icons.Rounded.Tune to "Settings",
     )
-    Row(
-        Modifier.fillMaxWidth().background(p.surface.copy(alpha = 0.92f)).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
+    val version by state.repo.version.collectAsState()
+    val packs = remember(version) { state.repo.progress.packsAvailable() }
+    // A glowing pill slides under the selected tab.
+    val pos by androidx.compose.animation.core.animateFloatAsState(state.tab.toFloat(),
+        androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 380f), label = "tab")
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(p.surface.copy(alpha = 0.75f), p.surface.copy(alpha = 0.97f))))
+            .navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        items.forEachIndexed { i, (icon, label) -> NavItem(icon, label, state.tab == i) { state.tab = i } }
+        val w = maxWidth / items.size
+        Box(Modifier.offset(x = w * pos + (w - 64.dp) / 2, y = 2.dp).size(64.dp, 32.dp)
+            .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = p.accent, spotColor = p.accent).clip(RoundedCornerShape(16.dp))
+            .background(Brush.horizontalGradient(listOf(p.accent.copy(alpha = 0.55f), p.accent2.copy(alpha = 0.45f)))))
+        Row(Modifier.fillMaxWidth()) {
+            items.forEachIndexed { i, (icon, label) ->
+                NavItem(icon, label, state.tab == i, badge = if (i == 2 && packs > 0) packs else 0, modifier = Modifier.weight(1f)) { state.tab = i }
+            }
+        }
     }
 }
 
 @Composable
-private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    Column(Modifier.clip(RoundedCornerShape(16.dp)).pressable(onClick).padding(horizontal = 6.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.clip(RoundedCornerShape(16.dp)).background(if (selected) p.accent.copy(alpha = 0.3f) else Color.Transparent)
-                .padding(horizontal = 16.dp, vertical = 5.dp),
-        ) { Icon(icon, label, tint = if (selected) Color.White else Muted, modifier = Modifier.size(24.dp)) }
+private fun NavItem(icon: ImageVector, label: String, selected: Boolean, badge: Int = 0, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(selected) {
+        if (selected) { bounce.snapTo(0.7f); bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 500f)) }
+    }
+    Column(modifier.clip(RoundedCornerShape(16.dp)).pressable(onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+            Icon(icon, label, tint = if (selected) Color.White else Muted, modifier = Modifier.size(24.dp).graphicsLayer { scaleX = bounce.value; scaleY = bounce.value })
+            if (badge > 0) Text("$badge", color = Color(0xFF1A1033), fontSize = 10.sp, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp).clip(CircleShape).background(com.emotionalleaves.gamelibrary.ui.Gold).padding(horizontal = 5.dp))
+        }
         Spacer(Modifier.height(2.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) Color.White else Muted)
     }
