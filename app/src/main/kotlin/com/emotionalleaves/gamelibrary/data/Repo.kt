@@ -334,6 +334,15 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         else -> true
     }
 
+    // ------------------------------------------------------------------ screenshots and trailers (memory cache)
+    private val mediaCache = object : LinkedHashMap<Int, Media>(32, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, Media>?) = size > 40 }
+    suspend fun media(appid: Int): Media? = withContext(Dispatchers.IO) {
+        synchronized(mediaCache) { mediaCache[appid] }?.let { return@withContext it }
+        val m = runCatching { steam.media(appid) }.getOrNull() ?: return@withContext null
+        synchronized(mediaCache) { mediaCache[appid] = m }
+        m
+    }
+
     // ------------------------------------------------------------------ wishlist (needs the store sign-in)
     fun wishlist(): List<StoreHit> = runCatching {
         (db.getJson("wishlist_items") as? JsonArray)?.map { e ->

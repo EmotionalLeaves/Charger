@@ -30,6 +30,9 @@ data class AppDetails(
     val dlc: List<Int> = emptyList(),
 )
 
+/** Screenshots (thumbnail, full) and trailers (name, thumbnail, HLS stream) from store appdetails. */
+data class Media(val shots: List<Pair<String, String>>, val trailers: List<Triple<String, String, String>>)
+
 data class StoreItem(val tags: List<String>, val type: String, val isFree: Boolean)
 
 data class Achievement(val name: String, val achieved: Boolean, val icon: String, val at: Long)
@@ -98,6 +101,17 @@ object SteamParse {
     }
 
     private val STORE_TYPE = mapOf(0 to "game", 1 to "demo", 4 to "dlc", 6 to "software", 7 to "video", 8 to "hardware", 11 to "music")
+
+    fun media(appid: Int, j: JsonElement): Media {
+        val d = j.obj()?.get(appid.toString()).obj()?.get("data").obj() ?: return Media(emptyList(), emptyList())
+        val shots = d["screenshots"].arr()?.mapNotNull { s -> val o = s.obj(); val t = o?.get("path_thumbnail").str(); val f = o?.get("path_full").str(); if (t != null && f != null) t to f else null } ?: emptyList()
+        val movies = d["movies"].arr()?.mapNotNull { m ->
+            val o = m.obj() ?: return@mapNotNull null
+            val hls = o["hls_h264"].str() ?: return@mapNotNull null
+            Triple(o["name"].str() ?: "Trailer", o["thumbnail"].str() ?: "", hls)
+        } ?: emptyList()
+        return Media(shots, movies)
+    }
 
     fun tagList(j: JsonElement): Map<Int, String> = j.obj()?.get("response").obj()?.get("tags").arr()?.mapNotNull { t ->
         val o = t.obj() ?: return@mapNotNull null
@@ -225,6 +239,11 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
     fun appDetails(appid: Int): AppDetails {
         storeWait()
         return SteamParse.appDetails(appid, get("https://store.steampowered.com/api/appdetails", mapOf("appids" to "$appid", "l" to "english"), false))
+    }
+
+    fun media(appid: Int): Media {
+        storeWait()
+        return SteamParse.media(appid, get("https://store.steampowered.com/api/appdetails", mapOf("appids" to "$appid", "l" to "english"), false))
     }
 
     fun dlcName(appid: Int): String? {

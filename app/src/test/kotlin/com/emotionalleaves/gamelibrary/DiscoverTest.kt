@@ -64,4 +64,12 @@ class DiscoverTest {
         assertEquals(listOf(10, 20), com.emotionalleaves.gamelibrary.data.StoreParse.wishlist("""{"rgWishlist":[10,20],"rgOwnedApps":[1]}"""))
         assertEquals(listOf(30), com.emotionalleaves.gamelibrary.data.StoreParse.wishlist("""{"rgWishlist":[{"appid":30,"priority":1}]}"""))
     }
+
+    @Test fun screenshotsAndTrailers() {
+        val m = com.emotionalleaves.gamelibrary.data.SteamParse.media(1145360, com.emotionalleaves.gamelibrary.data.SteamParse.parse(fixture("appdetails_hades_full.json")))
+        assertEquals(11, m.shots.size)
+        assertTrue(m.shots[0].second.contains("1920x1080"))
+        assertEquals(3, m.trailers.size)
+        assertTrue(m.trailers[0].third.endsWith(".m3u8") || m.trailers[0].third.contains("hls"))
+    }
 }

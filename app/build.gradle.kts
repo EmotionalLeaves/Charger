@@ -109,6 +109,10 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.glance.appwidget)
+    // Game trailers (Steam serves HLS streams).
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.hls)
+    implementation(libs.media3.ui)
     // Installs Compose's ahead-of-time compiled code paths for sideloaded installs: much less jank in the first minutes.
     implementation(libs.profileinstaller)
     debugImplementation(libs.compose.ui.tooling)

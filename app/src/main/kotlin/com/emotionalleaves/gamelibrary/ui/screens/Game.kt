@@ -112,6 +112,10 @@ fun GameScreen(state: AppState, appid: Int) {
     }
     val ach by androidx.compose.runtime.produceState(null as Repo.AchState?, appid) { value = repo.achievements(appid) ?: Repo.AchState(0, 0, emptyList(), null) }
     var picker by remember { mutableStateOf(false) }
+    val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, appid) { value = repo.media(appid) }
+    val autoplayOk = remember { trailerAutoplayOk(state.context) }
+    var playTrailer by remember { mutableStateOf(false) }
+    val autoplay = autoplayOk || playTrailer
     LaunchedEffect(ach) {
         val m = ach?.milestone ?: return@LaunchedEffect
         state.record("milestone", appid, "milestone:$appid:$m", label = "$m% achievements in ${g?.name}")
@@ -147,6 +151,7 @@ fun GameScreen(state: AppState, appid: Int) {
                 KenBurns(Modifier.fillMaxSize().graphicsLayer {
                     translationX = -tilt.value.x * 26.dp.toPx(); translationY = -tilt.value.y * 16.dp.toPx(); scaleX = 1.12f; scaleY = 1.12f
                 }) { m -> HeroArt(g, m) }
+                media?.trailers?.firstOrNull()?.let { tr -> if (autoplay) TrailerLayer(tr.third, Modifier.fillMaxSize()) }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x660D0A22), Color.Transparent, p.bg.copy(alpha = 0.6f), p.bg))))
                 Row(Modifier.statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x88000000)).pressable { state.pop() }, contentAlignment = Alignment.Center) {
@@ -228,6 +233,15 @@ fun GameScreen(state: AppState, appid: Int) {
                 }
             }
         }
+        media?.shots?.takeIf { it.isNotEmpty() }?.let { shots -> item {
+            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Screenshots", Modifier.padding(horizontal = 16.dp)) {
+                    media?.trailers?.firstOrNull()?.let { tr -> if (!autoplay) Text("▶ Watch trailer", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.pressable { playTrailer = true }) }
+                }
+                ScreenshotStrip(shots, Modifier.padding(horizontal = 16.dp))
+            }
+        } }
         item { Achievements(ach, Modifier.padding(horizontal = 16.dp)) }
         item { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }
         ex?.details?.description?.takeIf { it.isNotBlank() }?.let { d -> item { Text(d, color = Muted, modifier = Modifier.padding(horizontal = 16.dp)) } }

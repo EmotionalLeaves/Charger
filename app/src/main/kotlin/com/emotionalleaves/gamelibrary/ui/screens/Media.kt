@@ -1,0 +1,131 @@
+package com.emotionalleaves.gamelibrary.ui.screens
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.view.ViewGroup
+import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import coil3.compose.AsyncImage
+import com.emotionalleaves.gamelibrary.ui.LocalCalm
+import com.emotionalleaves.gamelibrary.ui.pressable
+import kotlinx.coroutines.delay
+
+/** Trailers autoplay (muted) only on Wi-Fi and outside calm mode, so they never eat mobile data or battery unasked. */
+fun trailerAutoplayOk(ctx: Context): Boolean = runCatching {
+    val cm = ctx.getSystemService(ConnectivityManager::class.java)
+    cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+}.getOrDefault(false)
+
+/** A muted, looping trailer that fades in over the hero art. Tap the speaker to hear it. */
+@OptIn(UnstableApi::class)
+@Composable
+fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    if (LocalCalm.current) return
+    var ready by remember(url) { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(true) }
+    val player = remember(url) {
+        ExoPlayer.Builder(ctx).build().apply {
+            setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f; playWhenReady = true
+            addListener(object : Player.Listener {
+                override fun onRenderedFirstFrame() { ready = true }
+            })
+        }
+    }
+    LaunchedEffect(url) { delay(900); player.prepare() }
+    DisposableEffect(url) { onDispose { player.release() } }
+    AnimatedVisibility(ready, modifier, enter = fadeIn(tween(900))) {
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(factory = { c ->
+                PlayerView(c).apply {
+                    useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; this.player = player
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                }
+            }, modifier = Modifier.fillMaxSize())
+            Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(40.dp).clip(CircleShape).background(Color(0x99000000))
+                .pressable { muted = !muted; player.volume = if (muted) 0f else 1f }, contentAlignment = Alignment.Center) {
+                Text(if (muted) "🔇" else "🔊", fontSize = 18.sp)
+            }
+        }
+    }
+}
+
+/** Swipeable screenshots; tap one to see it full screen with pinch-to-zoom. */
+@Composable
+fun ScreenshotStrip(shots: List<Pair<String, String>>, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf<Int?>(null) }
+    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        shots.forEachIndexed { i, (thumb, _) ->
+            AsyncImage(thumb, "Screenshot ${i + 1}", contentScale = ContentScale.Crop,
+                modifier = Modifier.height(120.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1E1844)).pressable { open = i })
+        }
+    }
+    open?.let { start ->
+        Dialog({ open = null }, DialogProperties(usePlatformDefaultWidth = false)) {
+            val pager = rememberPagerState(start) { shots.size }
+            Box(Modifier.fillMaxSize().background(Color(0xF0000000))) {
+                HorizontalPager(pager, Modifier.fillMaxSize()) { i ->
+                    var scale by remember { mutableFloatStateOf(1f) }
+                    var pan by remember { mutableStateOf(Offset.Zero) }
+                    Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                        detectTransformGestures { _, p, z, _ -> scale = (scale * z).coerceIn(1f, 4f); pan = if (scale > 1f) pan + p else Offset.Zero }
+                    }, contentAlignment = Alignment.Center) {
+                        AsyncImage(shots[i].second, "Screenshot ${i + 1}", contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale; translationX = pan.x; translationY = pan.y })
+                    }
+                }
+                Text("✕", color = Color.White, fontSize = 22.sp, modifier = Modifier.align(Alignment.TopEnd).padding(24.dp).pressable { open = null })
+                Text("${pager.currentPage + 1} / ${shots.size}", color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
+            }
+        }
+    }
+}
