@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.43.1
+- Polish pass
+- Buttons that sit side by side are now the same height, and sideways-scrolling chip rows fade at the edge so you can tell there's more.
+- Duels have clear Start and Challenge buttons; Progress stats are evenly spaced (and say "1 trophy"); the map hint no longer covers a genre; Today's pick shows its full reason; tidier expand arrows.
+
 ## 2.43.0
 - Dress up your companion
 - Your companion can wear things now: a flower, a party hat, headphones, a beanie, a wizard hat — each unlocks as you level up — plus a Santa hat all December 🎅. Long-press it to choose.
