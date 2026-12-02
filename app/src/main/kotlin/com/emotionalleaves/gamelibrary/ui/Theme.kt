@@ -33,6 +33,8 @@ val THEMES = listOf(
     Palette("Sakura", 6, Color(0xFFEC4899), Color(0xFFBE185D), Color(0xFFFDA4AF), Color(0xFF1A0B16), Color(0xFF241020), Color(0xFF2E1529), Color(0xFF3D1C37), Color(0xFF5C2A52)),
     Palette("Ember", 10, Color(0xFFF97316), Color(0xFFC2410C), Color(0xFFFACC15), Color(0xFF160C06), Color(0xFF20120A), Color(0xFF2A180E), Color(0xFF3A2213), Color(0xFF5A3519)),
     Palette("Aurora", 15, Color(0xFF10B981), Color(0xFF047857), Color(0xFFA78BFA), Color(0xFF04140F), Color(0xFF081D16), Color(0xFF0C271E), Color(0xFF123629), Color(0xFF1D5440)),
+    Palette("Midnight Gold", 20, Color(0xFFEAB308), Color(0xFFA16207), Color(0xFFF5F5F4), Color(0xFF0A0906), Color(0xFF14110B), Color(0xFF1C1810), Color(0xFF2A2416), Color(0xFF453B22)),
+    Palette("Holo", 25, Color(0xFFE879F9), Color(0xFF7C3AED), Color(0xFF5EEAD4), Color(0xFF0B0B1E), Color(0xFF121230), Color(0xFF1A1A40), Color(0xFF252557), Color(0xFF39397A)),
 )
 
 val LocalPalette = staticCompositionLocalOf { THEMES[0] }

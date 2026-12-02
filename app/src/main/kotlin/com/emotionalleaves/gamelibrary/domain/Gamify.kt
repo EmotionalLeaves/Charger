@@ -57,6 +57,7 @@ object Gamify {
         QuestDef("spin", "Spin the wheel", "Let it choose for you", 15, "🎡"),
         QuestDef("pick", "Play your pick of the day", "The big card on Today", 45, "⭐"),
         QuestDef("pack", "Open a card pack", "Packs come from playing", 20, "🃏"),
+        QuestDef("draw", "Flip your daily card", "The free card on Today", 10, "🎴"),
     )
     val WEEKLY_POOL = listOf(
         QuestDef("w_three_days", "Play on 3 different days", "This week, at your own pace", 120, "🌟"),
@@ -81,7 +82,7 @@ object Gamify {
     data class Facts(
         var sessions: Int = 0, var shortSessions: Int = 0, var moodChecks: Int = 0, var cozySessions: Int = 0,
         var knownSessions: Int = 0, var newGames: Int = 0, var organized: Int = 0, var spins: Int = 0,
-        var playDays: Int = 0, var genresPlayed: Int = 0, var pickSessions: Int = 0, var packs: Int = 0,
+        var playDays: Int = 0, var genresPlayed: Int = 0, var pickSessions: Int = 0, var packs: Int = 0, var draws: Int = 0,
     )
 
     fun questDone(q: QuestDef, f: Facts): Boolean = when (q.id) {
@@ -95,6 +96,7 @@ object Gamify {
         "spin" -> f.spins >= 1
         "pick" -> f.pickSessions >= 1
         "pack" -> f.packs >= 1
+        "draw" -> f.draws >= 1
         "w_three_days" -> f.playDays >= 3
         "w_two_genres" -> f.genresPlayed >= 2
         else -> false

@@ -80,6 +80,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                 "organize" -> f.organized++
                 "spin" -> f.spins++
                 "pack" -> f.packs++
+                "daily_draw" -> f.draws++
             }
             if (kind in PLAY_KINDS) {
                 days += Instant.ofEpochSecond(at).atZone(zone).toLocalDate()

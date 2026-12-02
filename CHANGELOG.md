@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.1
+- Two new themes and a daily-card quest
+- 🎨 Two new colour themes to unlock: Midnight Gold (level 20) and Holo (level 25).
+- 🎴 New daily quest: flip your daily card.
+
 ## 2.3.0
 - Your Game Library Wrapped
 - 🎁 Your Game Library Wrapped: swipe through your total hours, top 5 games, favourite genre, games still waiting for you and your collection. It's on Today all December, and always in Progress.
