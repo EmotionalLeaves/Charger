@@ -1,3 +1,2 @@
-2.33.0
-✨ Got spare shards and nothing you want to craft? The binder now lets you trade 10 shards for a fresh card pack.
-⚡ Image placeholders are still (no animation per tile) and the background pauses under pop-ups, for a bit more smoothness.
+2.33.1
+⚡ Today loads its data faster: the database got indexes for the questions the app asks most, and Today only reads each game's latest note instead of every session ever.

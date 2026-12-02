@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.33.1
+- Snappier Today
+- ⚡ Today loads its data faster: the database got indexes for the questions the app asks most, and Today only reads each game's latest note instead of every session ever.
+
 ## 2.33.0
 - Shards for packs
 - ✨ Got spare shards and nothing you want to craft? The binder now lets you trade 10 shards for a fresh card pack.
