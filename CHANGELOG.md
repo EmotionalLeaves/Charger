@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.0
+- Achievement hunting
+- 🏅 Game pages show the easiest achievements you haven't got yet (the ones most players have), with descriptions and how many players have each one. Rare ones (under 5%) get a 💎.
+- 📜 Tap See all for every achievement: unlocked first, then the rest from easiest to hardest.
+
 ## 2.9.2
 - Wishlist sale alerts
 - 🔔 In Games you might like → Your wishlist, turn on Sale alerts and the app will quietly tell you (checking at most twice a day) when something on your wishlist goes on sale. It's off unless you turn it on.
