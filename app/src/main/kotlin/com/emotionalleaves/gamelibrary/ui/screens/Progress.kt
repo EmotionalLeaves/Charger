@@ -192,7 +192,10 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
             Text("XP only ever goes up. Nothing resets.", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
     }
-    SoftButton("Share my card", Modifier.fillMaxWidth()) { shareCard(state, layer) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SoftButton("🎁 Your Wrapped", Modifier.weight(1f)) { state.push(Screen.Wrapped) }
+        SoftButton("Share my card", Modifier.weight(1f)) { shareCard(state, layer) }
+    }
     }
 }
 

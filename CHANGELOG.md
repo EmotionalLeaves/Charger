@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.0
+- Your Game Library Wrapped
+- 🎁 Your Game Library Wrapped: swipe through your total hours, top 5 games, favourite genre, games still waiting for you and your collection. It's on Today all December, and always in Progress.
+
 ## 2.2.2
 - Each game page shows its card
 - 🃏 Every game page now shows that game's card: whether it's in your binder, how many copies you have towards foil, and its power.

@@ -189,6 +189,17 @@ fun TodayScreen(state: AppState) {
         }
         if (!simple && d != null) {
             add { DailyDrawCard(state) }
+            if (LocalDate.now().monthValue == 12) add {
+                Glass(glow = Color(0xFFF472B6), padding = 14.dp, onClick = { state.push(Screen.Wrapped) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("🎁", fontSize = 30.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Your Game Library Wrapped", style = MaterialTheme.typography.titleMedium, color = TextMain)
+                            Text("Your hours, top games and collection, in a few swipes.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
             if (d.packs > 0) add { PackTeaser(state, d.packs) }
             add { QuestsCard(state, d.quests, d.canSwap) }
             d.next?.let { nb -> add { NextTrophy(state, nb) } }

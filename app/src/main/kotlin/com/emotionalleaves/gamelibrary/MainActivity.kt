@@ -133,6 +133,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.Binder -> BinderScreen(state)
                     Screen.Setup -> SetupScreen(state, app)
                     Screen.World -> WorldScreen(state)
+                    Screen.Wrapped -> com.emotionalleaves.gamelibrary.ui.screens.WrappedScreen(state)
                     Screen.StoreLogin -> com.emotionalleaves.gamelibrary.ui.screens.StoreLoginScreen(state)
                 }
             }
