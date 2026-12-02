@@ -218,6 +218,8 @@ class ScreenTour {
             runCatching { tap("Journal"); shot("06c_journal"); back() }
             runCatching { tap("Achievements"); shot("06d_achievements"); back() }
             tap("Settings", last = true); shot("07_settings")
+            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Choose Today", substring = true)) }
+            runCatching { tap("Choose Today"); shot("07b_today_cards"); tap("Done") }
             tap("Library", last = true); tap("Shelf")
             tap("Stardew Valley"); shot("08_game")
             back()

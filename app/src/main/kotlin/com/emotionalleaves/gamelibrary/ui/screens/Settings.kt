@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -174,6 +175,9 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             SwitchRow("Low-energy mode", "Today shows just one thing to do.", db().bool("simple_mode")) { repo.db.set("simple_mode", it); repo.bump(); tick++ }
             SwitchRow("Calm visuals", "Fewer moving effects: smoother on older phones and easier on the battery. Turns on by itself in battery saver.",
                 state.calm) { repo.db.set("calm_visuals", it); state.calm = it; tick++ }
+            var cardsOpen by remember { mutableStateOf(false) }
+            SoftButton("🧩 Choose Today's cards", Modifier.fillMaxWidth()) { cardsOpen = true }
+            if (cardsOpen) TodayCardsDialog(state) { cardsOpen = false }
             SwitchRow("Companion", "A little creature on Today that grows as you level up. Tap it for a pat; long-press to rename it.", !db().bool("pet_hidden")) { repo.db.set("pet_hidden", !it); repo.bump(); tick++ }
             SwitchRow("Friends", "Who's playing now on Today, which friends own a game, and Popular with your friends in Discover. Needs your friends list to be visible on Steam. Turning it off forgets your friends' data.",
                 db().bool("show_friends", true)) { on -> repo.db.set("show_friends", on); if (!on) state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.clearFriends() }; repo.bump(); tick++ }
@@ -458,4 +462,39 @@ fun SetupScreen(state: AppState, app: GameLibraryApp) {
             if (busy) CircularProgressIndicator(Modifier.size(28.dp), color = p.accent2)
         }
     }
+}
+
+
+/** Which optional cards show on Today. Fewer cards = a calmer screen; nothing is lost by hiding one. */
+private val TODAY_CARDS = listOf(
+    "🎴 Daily draw" to listOf("draw"), "🃏 Pack reminder" to listOf("packs"), "📜 Quests" to listOf("quests"),
+    "🎯 Weekly Bingo" to listOf("bingo"), "🎄 Advent calendar" to listOf("advent"), "🏹 Achievement target" to listOf("target", "x:targetidea"),
+    "👥 Friends playing now" to listOf("friends"), "❄️ Journey" to listOf("journey"), "📸 On this day" to listOf("x:memory"),
+    "⚔️ Showdown prompt" to listOf("x:showdown"), "🛒 Games you might like" to listOf("x:rec"), "🌱 Mood insight" to listOf("x:insight"),
+    "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"),
+)
+
+@Composable
+private fun TodayCardsDialog(state: AppState, onDismiss: () -> Unit) {
+    val repo = state.repo
+    val p = LocalPalette.current
+    var hidden by remember { mutableStateOf(repo.db.strList("today_hidden").toSet()) }
+    androidx.compose.material3.AlertDialog(onDismiss, containerColor = p.surface,
+        title = { Text("Today's cards", color = TextMain) },
+        text = {
+            Column(Modifier.sizeIn(maxHeight = 460.dp).verticalScroll(rememberScrollState())) {
+                Text("Turn off anything you don't want to see. Your pick for today always stays.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                TODAY_CARDS.forEach { (label, keys) ->
+                    val on = keys.none { it in hidden }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).pressable {
+                        hidden = if (on) hidden + keys else hidden - keys.toSet()
+                        repo.db.setStrs("today_hidden", hidden.toList()); repo.bump()
+                    }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, color = TextMain, modifier = Modifier.weight(1f))
+                        Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = Color.White))
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onDismiss) { Text("Done", color = p.accent2) } })
 }

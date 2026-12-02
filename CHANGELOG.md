@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.47.0
+- Choose Today's cards
+- New in Settings: 🧩 Choose Today's cards. Turn off any card you don't want on Today (daily draw, quests, bingo, advent, friends, shopping suggestions…) for a calmer screen. Your pick for today always stays.
+
 ## 2.46.0
 - Game page glow-up
 - Game pages feel more cinematic: the art drifts and fades as you scroll, and Steam, Store, Collection and Up next are now one calm row of round buttons under the big Play button.

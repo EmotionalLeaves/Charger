@@ -184,7 +184,9 @@ fun TodayScreen(state: AppState) {
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     val items = buildList<Pair<String, @Composable () -> Unit>> {
         // Stable keys: cards appearing above the pick (a running session, a recap) mustn't rebuild the hero and its trailer.
-        fun item(key: String, c: @Composable () -> Unit) { add(key to c) }
+        // Cards you've chosen to hide in Settings → Today's cards simply don't appear.
+        val hiddenCards = repo.db.strList("today_hidden").toSet()
+        fun item(key: String, c: @Composable () -> Unit) { if (key !in hiddenCards) add(key to c) }
         val d = data
         item("level") { LevelHeader(repo.persona, repo.avatar, d?.level ?: Gamify.levelFor(0), d?.packs ?: 0, onClick = { state.tab = 3 }, onPacks = { state.push(Screen.Packs) }) }
         if (upd is UpdateState.Ready) item("update") { UpdateBanner(state, app, upd as UpdateState.Ready) }
@@ -240,7 +242,7 @@ fun TodayScreen(state: AppState) {
             item("draw") { DailyDrawCard(state) }
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
             val extras = mutableListOf<Pair<String, @Composable () -> Unit>>()   // named keys: a card coming or going doesn't reshuffle the rest
-            fun extra(key: String, c: @Composable () -> Unit) { extras.add(key to c) }
+            fun extra(key: String, c: @Composable () -> Unit) { if (key !in hiddenCards) extras.add(key to c) }
             targetIdea?.let { w -> extra("x:targetidea") {
                 Glass(padding = 14.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

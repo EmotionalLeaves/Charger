@@ -1,4 +1,2 @@
-2.46.0
-Game pages feel more cinematic: the art drifts and fades as you scroll, and Steam, Store, Collection and Up next are now one calm row of round buttons under the big Play button.
-New 🧭 Your story with it: a little timeline of when the game joined your library, when you first played it, your biggest stretch, and your session notes.
-An achievements ring now sits right in the stats at the top.
+2.47.0
+New in Settings: 🧩 Choose Today's cards. Turn off any card you don't want on Today (daily draw, quests, bingo, advent, friends, shopping suggestions…) for a calmer screen. Your pick for today always stays.
