@@ -99,7 +99,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Publish release
-        if: steps.sign.outputs.signed == 'true' && github.event_name == 'push'
+        if: steps.sign.outputs.signed == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.ver.outputs.version }}
