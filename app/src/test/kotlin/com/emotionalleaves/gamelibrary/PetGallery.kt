@@ -48,4 +48,16 @@ class PetGallery {
         File(dir).mkdirs()
         File(dir, "pet_gallery.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
+
+    @Test fun widgetRender() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        Pet.Mood.entries.forEach { m ->
+            val bmp = com.emotionalleaves.gamelibrary.widget.PetWidget.render(ctx,
+                com.emotionalleaves.gamelibrary.data.Repo.PetState("Pip", Pet.HUES[1], 9, 2, m, false, "hi"))
+            org.junit.Assert.assertTrue(bmp.width > 0)
+            // Something was actually drawn in the middle.
+            org.junit.Assert.assertTrue(android.graphics.Color.alpha(bmp.getPixel(bmp.width / 2, (bmp.height * 0.7f).toInt())) > 0)
+            System.getProperty("gl.screens")?.let { d -> File(d, "pet_widget_${m.name}.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        }
+    }
 }

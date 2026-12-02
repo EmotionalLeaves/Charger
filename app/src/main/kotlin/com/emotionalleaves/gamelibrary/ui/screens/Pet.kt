@@ -123,7 +123,7 @@ private val SPECKLES = floatArrayOf(0.3f, 0.3f, 0.62f, 0.42f, 0.42f, 0.62f, 0.7f
 private var scratchPath: Path? = null
 private fun scratch(): Path = scratchPath ?: Path().also { scratchPath = it }
 
-private class Heart(val born: Float, val dx: Float, val size: Float)
+internal class Heart(val born: Float, val dx: Float, val size: Float)
 
 /**
  * The creature itself, drawn by hand so it can breathe, blink, look at your finger, bounce when patted and
@@ -147,9 +147,6 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
     var awake by remember { mutableFloatStateOf(-10f) }      // a pat briefly wakes a sleepy pet
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val body = Color.hsv(hue, 0.42f, 0.96f)
-    val shade = Color.hsv(hue, 0.55f, 0.72f)
-    val light = Color.hsv(hue, 0.18f, 1f)
     val patNow by rememberUpdatedState(onPat)
     val longNow by rememberUpdatedState(onLongPress)
     val input = if (onPat == null && onLongPress == null) Modifier else Modifier.pointerInput(Unit) {
@@ -168,108 +165,116 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
     Canvas(modifier.then(input)) {
         val t = clock.floatValue
         for (i in hearts.indices.reversed()) if (t - hearts[i].born > 1.6f) hearts.removeAt(i)
-        val w = size.width; val h = size.height
-        val sleepy = mood == Pet.Mood.Sleepy && t - awake > 4f
-        val b = bounce.value
-        // Idle hop: the happy pet does a little hop every few seconds.
-        val hopPhase = (t % 3.2f) / 3.2f
-        val hop = if (mood == Pet.Mood.Happy && stage > 0 && hopPhase < 0.12f) sin(hopPhase / 0.12f * PI.toFloat()) else 0f
-        val lift = (hop * 0.08f + b * 0.12f) * h
-        val breath = sin(t * (if (sleepy) 1.2f else 2.2f)) * 0.025f
-        // Shadow
-        val shW = w * (0.55f - (lift / h) * 0.8f)
-        drawOval(Color.Black.copy(alpha = 0.25f), Offset(w / 2 - shW / 2, h * 0.86f), Size(shW, h * 0.07f))
+        drawPet(stage, hue, mood, level, t, look, bounce.value, awake, hearts)
+    }
+}
 
-        if (stage == 0) { drawEgg(t, level, body, shade, light, b); drawHearts(hearts, t); return@Canvas }
+/** Draws the creature at time [t] (seconds). Shared by the app and the home-screen widget. */
+internal fun DrawScope.drawPet(stage: Int, hue: Float, mood: Pet.Mood, level: Int, t: Float, look: Offset = Offset.Zero, b: Float = 0f,
+                               awake: Float = -10f, hearts: List<Heart> = emptyList()) {
+    val body = Color.hsv(hue, 0.42f, 0.96f)
+    val shade = Color.hsv(hue, 0.55f, 0.72f)
+    val light = Color.hsv(hue, 0.18f, 1f)
+    val w = size.width; val h = size.height
+    val sleepy = mood == Pet.Mood.Sleepy && t - awake > 4f
+    // Idle hop: the happy pet does a little hop every few seconds.
+    val hopPhase = (t % 3.2f) / 3.2f
+    val hop = if (mood == Pet.Mood.Happy && stage > 0 && hopPhase < 0.12f) sin(hopPhase / 0.12f * PI.toFloat()) else 0f
+    val lift = (hop * 0.08f + b * 0.12f) * h
+    val breath = sin(t * (if (sleepy) 1.2f else 2.2f)) * 0.025f
+    // Shadow
+    val shW = w * (0.55f - (lift / h) * 0.8f)
+    drawOval(Color.Black.copy(alpha = 0.25f), Offset(w / 2 - shW / 2, h * 0.86f), Size(shW, h * 0.07f))
 
-        val cx = w / 2; val baseY = h * 0.88f - lift
-        val bw = w * 0.62f; val bh = h * 0.56f
-        val sy = 1f + breath - b * 0.12f; val sx = 1f - breath + b * 0.1f
-        // Starling aura
-        if (stage >= 4) for (i in 0 until 5) {
-            val a = t * 0.9f + i * (2 * PI.toFloat() / 5)
-            val r = w * 0.42f
-            val sp = Offset(cx + cos(a) * r, baseY - bh * 0.55f + sin(a) * r * 0.45f)
-            drawStar(sp, w * 0.035f * (0.7f + 0.3f * sin(t * 4 + i)), Color(0xFFFFE08A).copy(alpha = 0.85f))
-        }
-        // Wings (behind the body), flapping.
-        if (stage >= 3) {
-            val flap = sin(t * (if (sleepy) 1.5f else 7f)) * 18f
-            for (side in SIDES) {
-                rotate(side * (20f + flap), Offset(cx + side * bw * 0.42f, baseY - bh * 0.6f)) {
-                    drawOval(light.copy(alpha = 0.9f), Offset(cx + side * bw * 0.42f - (if (side < 0) bw * 0.38f else 0f), baseY - bh * 0.78f), Size(bw * 0.38f, bh * 0.3f))
-                }
+    if (stage == 0) { drawEgg(t, level, body, shade, light, b); drawHearts(hearts, t); return }
+
+    val cx = w / 2; val baseY = h * 0.88f - lift
+    val bw = w * 0.62f; val bh = h * 0.56f
+    val sy = 1f + breath - b * 0.12f; val sx = 1f - breath + b * 0.1f
+    // Starling aura
+    if (stage >= 4) for (i in 0 until 5) {
+        val a = t * 0.9f + i * (2 * PI.toFloat() / 5)
+        val r = w * 0.42f
+        val sp = Offset(cx + cos(a) * r, baseY - bh * 0.55f + sin(a) * r * 0.45f)
+        drawStar(sp, w * 0.035f * (0.7f + 0.3f * sin(t * 4 + i)), Color(0xFFFFE08A).copy(alpha = 0.85f))
+    }
+    // Wings (behind the body), flapping.
+    if (stage >= 3) {
+        val flap = sin(t * (if (sleepy) 1.5f else 7f)) * 18f
+        for (side in SIDES) {
+            rotate(side * (20f + flap), Offset(cx + side * bw * 0.42f, baseY - bh * 0.6f)) {
+                drawOval(light.copy(alpha = 0.9f), Offset(cx + side * bw * 0.42f - (if (side < 0) bw * 0.38f else 0f), baseY - bh * 0.78f), Size(bw * 0.38f, bh * 0.3f))
             }
         }
-        scale(sx, sy, Offset(cx, baseY)) {
-            // Ears
-            if (stage >= 2) for (side in SIDES) {
-                val ear = scratch().apply { reset();
-                    val ex = cx + side * bw * 0.3f; val ey = baseY - bh * 0.9f
-                    val wig = sin(t * 3f + side) * bw * 0.02f
-                    moveTo(ex - bw * 0.13f, ey + bh * 0.1f); quadraticTo(ex + side * bw * 0.05f + wig, ey - bh * 0.55f, ex + bw * 0.13f, ey + bh * 0.1f); close()
-                }
-                drawPath(ear, body); drawPath(ear, shade.copy(alpha = 0.35f), style = Stroke(1.dp.toPx()))
+    }
+    scale(sx, sy, Offset(cx, baseY)) {
+        // Ears
+        if (stage >= 2) for (side in SIDES) {
+            val ear = scratch().apply { reset();
+                val ex = cx + side * bw * 0.3f; val ey = baseY - bh * 0.9f
+                val wig = sin(t * 3f + side) * bw * 0.02f
+                moveTo(ex - bw * 0.13f, ey + bh * 0.1f); quadraticTo(ex + side * bw * 0.05f + wig, ey - bh * 0.55f, ex + bw * 0.13f, ey + bh * 0.1f); close()
             }
-            // Body: a soft rounded blob, flatter at the bottom.
-            drawRoundRect(Brush.verticalGradient(listOf(light, body, shade), baseY - bh, baseY), Offset(cx - bw / 2, baseY - bh), Size(bw, bh),
-                CornerRadius(bw * 0.48f, bh * 0.55f))
-            // Belly
-            drawOval(light.copy(alpha = 0.55f), Offset(cx - bw * 0.25f, baseY - bh * 0.45f), Size(bw * 0.5f, bh * 0.38f))
-            // Little feet
-            for (side in SIDES) drawOval(shade, Offset(cx + side * bw * 0.22f - bw * 0.1f, baseY - bh * 0.06f), Size(bw * 0.2f, bh * 0.1f))
-            // Face
-            val eyeY = baseY - bh * 0.62f
-            val eyeDx = bw * 0.19f
-            val er = bw * 0.085f
-            val blinkPhase = (t % 3.7f)
-            val blink = if (blinkPhase > 3.56f) 0.1f else 1f
-            val pupil = Offset(look.x.coerceIn(-1f, 1f) * er * 0.35f, look.y.coerceIn(-1f, 1f) * er * 0.3f)
-            for (side in SIDES) {
-                val ec = Offset(cx + side * eyeDx, eyeY)
-                when {
-                    sleepy -> drawArc(Color(0xFF2A2238), 0f, 180f, false, Offset(ec.x - er, ec.y - er * 0.5f), Size(er * 2, er), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-                    mood == Pet.Mood.Happy && b < 0.3f && blinkPhase in 1.8f..2.6f ->
-                        drawArc(Color(0xFF2A2238), 180f, 180f, false, Offset(ec.x - er, ec.y - er * 0.3f), Size(er * 2, er * 1.4f), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
-                    else -> {
-                        drawOval(Color(0xFF2A2238), Offset(ec.x - er + pupil.x, ec.y - er * 1.2f * blink + pupil.y), Size(er * 2, er * 2.4f * blink))
-                        if (blink > 0.5f) {
-                            drawCircle(Color.White, er * 0.38f, Offset(ec.x - er * 0.3f + pupil.x, ec.y - er * 0.5f + pupil.y))
-                            drawCircle(Color.White.copy(alpha = 0.7f), er * 0.18f, Offset(ec.x + er * 0.35f + pupil.x, ec.y + er * 0.4f + pupil.y))
-                        }
+            drawPath(ear, body); drawPath(ear, shade.copy(alpha = 0.35f), style = Stroke(1.dp.toPx()))
+        }
+        // Body: a soft rounded blob, flatter at the bottom.
+        drawRoundRect(Brush.verticalGradient(listOf(light, body, shade), baseY - bh, baseY), Offset(cx - bw / 2, baseY - bh), Size(bw, bh),
+            CornerRadius(bw * 0.48f, bh * 0.55f))
+        // Belly
+        drawOval(light.copy(alpha = 0.55f), Offset(cx - bw * 0.25f, baseY - bh * 0.45f), Size(bw * 0.5f, bh * 0.38f))
+        // Little feet
+        for (side in SIDES) drawOval(shade, Offset(cx + side * bw * 0.22f - bw * 0.1f, baseY - bh * 0.06f), Size(bw * 0.2f, bh * 0.1f))
+        // Face
+        val eyeY = baseY - bh * 0.62f
+        val eyeDx = bw * 0.19f
+        val er = bw * 0.085f
+        val blinkPhase = (t % 3.7f)
+        val blink = if (blinkPhase > 3.56f) 0.1f else 1f
+        val pupil = Offset(look.x.coerceIn(-1f, 1f) * er * 0.35f, look.y.coerceIn(-1f, 1f) * er * 0.3f)
+        for (side in SIDES) {
+            val ec = Offset(cx + side * eyeDx, eyeY)
+            when {
+                sleepy -> drawArc(Color(0xFF2A2238), 0f, 180f, false, Offset(ec.x - er, ec.y - er * 0.5f), Size(er * 2, er), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                mood == Pet.Mood.Happy && b < 0.3f && blinkPhase in 1.8f..2.6f ->
+                    drawArc(Color(0xFF2A2238), 180f, 180f, false, Offset(ec.x - er, ec.y - er * 0.3f), Size(er * 2, er * 1.4f), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                else -> {
+                    drawOval(Color(0xFF2A2238), Offset(ec.x - er + pupil.x, ec.y - er * 1.2f * blink + pupil.y), Size(er * 2, er * 2.4f * blink))
+                    if (blink > 0.5f) {
+                        drawCircle(Color.White, er * 0.38f, Offset(ec.x - er * 0.3f + pupil.x, ec.y - er * 0.5f + pupil.y))
+                        drawCircle(Color.White.copy(alpha = 0.7f), er * 0.18f, Offset(ec.x + er * 0.35f + pupil.x, ec.y + er * 0.4f + pupil.y))
                     }
                 }
-                // Blush
-                if (!sleepy) drawOval(Color(0xFFFF7FA8).copy(alpha = if (mood == Pet.Mood.Happy || b > 0.1f) 0.45f else 0.22f),
-                    Offset(ec.x + side * er * 0.6f - er, ec.y + er * 1.4f), Size(er * 2f, er * 0.9f))
             }
-            // Mouth
-            val my = eyeY + er * 2.1f
-            when {
-                sleepy -> drawCircle(Color(0xFF2A2238), er * 0.35f, Offset(cx, my + er * 0.2f))
-                mood == Pet.Mood.Happy || b > 0.1f -> {
-                    val m = scratch().apply { reset(); moveTo(cx - er * 0.9f, my); quadraticTo(cx, my + er * 1.6f, cx + er * 0.9f, my); close() }
-                    drawPath(m, Color(0xFF2A2238)); drawOval(Color(0xFFFF7F9E), Offset(cx - er * 0.45f, my + er * 0.45f), Size(er * 0.9f, er * 0.45f))
-                }
-                else -> drawArc(Color(0xFF2A2238), 20f, 140f, false, Offset(cx - er * 0.7f, my - er * 0.6f), Size(er * 1.4f, er * 1.1f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-            }
-            // Crown
-            if (stage >= 4) {
-                val cy = baseY - bh * 1.0f
-                val crown = scratch().apply { reset();
-                    moveTo(cx - bw * 0.16f, cy + bh * 0.08f); lineTo(cx - bw * 0.18f, cy - bh * 0.08f); lineTo(cx - bw * 0.08f, cy)
-                    lineTo(cx, cy - bh * 0.13f); lineTo(cx + bw * 0.08f, cy); lineTo(cx + bw * 0.18f, cy - bh * 0.08f); lineTo(cx + bw * 0.16f, cy + bh * 0.08f); close()
-                }
-                drawPath(crown, Color(0xFFFFC94A)); drawCircle(Color(0xFFFF6B9A), bw * 0.025f, Offset(cx, cy + bh * 0.01f))
-            }
+            // Blush
+            if (!sleepy) drawOval(Color(0xFFFF7FA8).copy(alpha = if (mood == Pet.Mood.Happy || b > 0.1f) 0.45f else 0.22f),
+                Offset(ec.x + side * er * 0.6f - er, ec.y + er * 1.4f), Size(er * 2f, er * 0.9f))
         }
-        // Sleepy Zs drift up.
-        if (sleepy) for (i in 0 until 3) {
-            val ph = ((t * 0.35f + i / 3f) % 1f)
-            drawZ(Offset(cx + bw * 0.35f + ph * w * 0.12f, baseY - bh - ph * h * 0.3f), w * (0.04f + ph * 0.04f), Color.White.copy(alpha = (1f - ph) * 0.8f))
+        // Mouth
+        val my = eyeY + er * 2.1f
+        when {
+            sleepy -> drawCircle(Color(0xFF2A2238), er * 0.35f, Offset(cx, my + er * 0.2f))
+            mood == Pet.Mood.Happy || b > 0.1f -> {
+                val m = scratch().apply { reset(); moveTo(cx - er * 0.9f, my); quadraticTo(cx, my + er * 1.6f, cx + er * 0.9f, my); close() }
+                drawPath(m, Color(0xFF2A2238)); drawOval(Color(0xFFFF7F9E), Offset(cx - er * 0.45f, my + er * 0.45f), Size(er * 0.9f, er * 0.45f))
+            }
+            else -> drawArc(Color(0xFF2A2238), 20f, 140f, false, Offset(cx - er * 0.7f, my - er * 0.6f), Size(er * 1.4f, er * 1.1f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
-        drawHearts(hearts, t)
+        // Crown
+        if (stage >= 4) {
+            val cy = baseY - bh * 1.0f
+            val crown = scratch().apply { reset();
+                moveTo(cx - bw * 0.16f, cy + bh * 0.08f); lineTo(cx - bw * 0.18f, cy - bh * 0.08f); lineTo(cx - bw * 0.08f, cy)
+                lineTo(cx, cy - bh * 0.13f); lineTo(cx + bw * 0.08f, cy); lineTo(cx + bw * 0.18f, cy - bh * 0.08f); lineTo(cx + bw * 0.16f, cy + bh * 0.08f); close()
+            }
+            drawPath(crown, Color(0xFFFFC94A)); drawCircle(Color(0xFFFF6B9A), bw * 0.025f, Offset(cx, cy + bh * 0.01f))
+        }
     }
+    // Sleepy Zs drift up.
+    if (sleepy) for (i in 0 until 3) {
+        val ph = ((t * 0.35f + i / 3f) % 1f)
+        drawZ(Offset(cx + bw * 0.35f + ph * w * 0.12f, baseY - bh - ph * h * 0.3f), w * (0.04f + ph * 0.04f), Color.White.copy(alpha = (1f - ph) * 0.8f))
+    }
+    drawHearts(hearts, t)
 }
 
 private fun DrawScope.drawEgg(t: Float, level: Int, body: Color, shade: Color, light: Color, b: Float) {

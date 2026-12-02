@@ -150,7 +150,7 @@ fun App(state: AppState, app: GameLibraryApp) {
     LaunchedEffect(Unit) { startupWork(state, app) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeWork(state, app) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        state.scope.launch { com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.BingoWidget.refresh(app) }
+        state.scope.launch { com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.BingoWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.PetWidget.refresh(app) }
         com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
     }
     AppTheme(state.palette, state.calm) {
