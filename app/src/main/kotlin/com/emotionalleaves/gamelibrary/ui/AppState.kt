@@ -40,6 +40,7 @@ sealed interface Screen {
     data object Friends : Screen
     data object Dna : Screen
     data object Showdown : Screen
+    data object Sky : Screen
 }
 
 /** Something to celebrate, shown one after another. */

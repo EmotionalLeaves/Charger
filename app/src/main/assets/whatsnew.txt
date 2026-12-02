@@ -1,3 +1,4 @@
-2.41.0
-New home-screen widget: your companion. Tap it right on your home screen to give it a pat (the day's XP counts); tap the words to open the app. Long-press your home screen → Widgets → Game Library → Companion.
-Progress has a tidier grid of shortcuts (DNA, Wrapped, Achievements, Journal, Friends, Share) — no more cut-off labels.
+2.42.0
+New: ✨ Your sky (Progress → Your sky). Every game you've played becomes a star — bigger and brighter the longer you've played it — and each genre forms its own constellation.
+Golden stars are games you've played lately. Pinch to zoom (names appear up close), drag to look around, tap a star to see the game. Shooting stars included.
+The wheel now offers a Showdown if you'd rather choose yourself.

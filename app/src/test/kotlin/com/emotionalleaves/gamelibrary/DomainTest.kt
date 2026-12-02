@@ -371,4 +371,15 @@ class DomainTest {
         assertEquals(4, B.seed(games.take(5), emptyList(), emptySet())!!.size)
         assertEquals(null, B.seed(games.take(3), emptyList(), emptySet()))
     }
+
+    @Test fun skyConstellationsAreConnectedAndStable() {
+        val S = com.emotionalleaves.gamelibrary.domain.Sky
+        val games = (1..20).map { gv(it, playtime = it * 30, group = if (it % 3 == 0) "Puzzle" else "RPGs") } + gv(99, playtime = 0)
+        val sky = S.build(games)
+        assertEquals(2, sky.size); assertEquals(20, sky.sumOf { it.stars.size })
+        sky.forEach { c -> assertEquals(c.stars.size - 1, c.links.size) }
+        assertEquals(sky, S.build(games.shuffled()))   // same library, same sky
+        sky.flatMap { it.stars }.forEach { assertTrue(it.x in 0f..1f && it.y in 0f..S.HEIGHT) }
+        assertTrue(S.magnitude(200.0) > S.magnitude(1.0))
+    }
 }

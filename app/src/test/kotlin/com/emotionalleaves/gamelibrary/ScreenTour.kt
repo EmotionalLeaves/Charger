@@ -213,6 +213,7 @@ class ScreenTour {
             tap("Progress", last = true); shot("06_progress")
             tap("Wrapped"); shot("06b_wrapped"); back()
             runCatching { tap("Your DNA"); shot("06e_dna"); back() }
+            runCatching { tap("Your sky"); shot("06f_sky"); back() }
             runCatching { tap("Journal"); shot("06c_journal"); back() }
             runCatching { tap("Achievements"); shot("06d_achievements"); back() }
             tap("Settings", last = true); shot("07_settings")
