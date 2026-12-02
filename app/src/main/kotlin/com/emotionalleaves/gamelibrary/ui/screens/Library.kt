@@ -108,9 +108,18 @@ fun CoverTile(state: AppState, g: GameView, width: Dp = 112.dp, modifier: Modifi
         Box {
             Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)), radius = 14.dp)
             STATUS_DOT[g.status]?.let { c -> Box(Modifier.padding(6.dp).align(Alignment.TopEnd)) { Dot(c, 10.dp) } }
-            CloudBadges(state, g.appid, Modifier.align(Alignment.BottomStart).padding(5.dp))
+            val barLen = Logic.lengthHints[g.appid] ?: 0
+            val hasBar = barLen > 0 && g.playtime > 0 && g.status != "Finished"
+            CloudBadges(state, g.appid, Modifier.align(Alignment.BottomStart).padding(start = 5.dp, end = 5.dp, top = 5.dp, bottom = if (hasBar) 14.dp else 5.dp))
             if (g.playtime == 0) Text("NEW", color = Color(0xFF1A1033), fontSize = 9.sp, style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF34D399)).padding(horizontal = 5.dp, vertical = 1.dp))
+            // How far through a typical playthrough you are (when we know how long most players take).
+            if (hasBar) {
+                val f = (g.playtime.toFloat() / barLen).coerceIn(0.04f, 1f)
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x66000000))) {
+                    Box(Modifier.fillMaxWidth(f).height(4.dp).background(if (f >= 1f) Gold else LocalPalette.current.accent2))
+                }
+            }
         }
         Text(g.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(if (g.playtime > 0) Logic.fmtHours(g.playtime) else "Not started", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
