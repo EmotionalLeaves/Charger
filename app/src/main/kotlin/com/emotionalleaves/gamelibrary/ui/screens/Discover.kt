@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -98,6 +99,13 @@ fun DiscoverScreen(state: AppState) {
         if (withContext(Dispatchers.IO) { repo.recs() }.isEmpty()) { loading = true; runCatching { repo.refreshRecs(force = true) }; loading = false }
     }
     var sort by remember { mutableStateOf("match") }
+    var query by rememberSaveable { mutableStateOf("") }
+    // Searching waits until you pause typing, then asks the store.
+    val found by androidx.compose.runtime.produceState(null as List<Rec>?, query) {
+        if (query.isBlank()) { value = null; return@produceState }
+        kotlinx.coroutines.delay(500)
+        value = withContext(Dispatchers.IO) { runCatching { repo.searchStore(query) }.getOrDefault(emptyList()) }.map { Rec(it, 0.0, emptyList()) }
+    }
     val friendFavs by androidx.compose.runtime.produceState(emptyList<Pair<com.emotionalleaves.gamelibrary.data.StoreHit, Int>>(), version) {
         value = runCatching { repo.friendFavorites() }.getOrDefault(emptyList())
     }
@@ -115,6 +123,7 @@ fun DiscoverScreen(state: AppState) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SearchField(query, "Search the Steam store…") { query = it }
                     Text("Picked from the store by what you play most. Not ads, nothing sponsored.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     CloudModeChips(state)
                     if (friendFavs.isNotEmpty()) StoreRow(state, "👥 Popular with your friends", friendFavs.map { it.first }) { h ->
@@ -131,6 +140,11 @@ fun DiscoverScreen(state: AppState) {
                 }
             }
             when {
+                query.isNotBlank() -> when {
+                    found == null -> item { Text("Searching…", color = Muted) }
+                    found!!.isEmpty() -> item { Glass { Text("Nothing in the store matches \"$query\" (games you own are left out).", color = Muted) } }
+                    else -> items(found!!, key = { "s${it.hit.appid}" }) { r -> RecCard(state, r, Modifier.animateItem()) }
+                }
                 loading || recs == null -> item { Glass { Text("Looking through the Steam store for you…", color = Muted) } }
                 shown.isNullOrEmpty() -> item {
                     Glass {
@@ -174,7 +188,7 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier) {
                 Text(r.hit.name, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(r.hit.priceText.ifEmpty { "—" }, color = if (r.hit.discount > 0) Green else Gold, style = MaterialTheme.typography.titleMedium)
             }
-            Text("Because you love ${r.because.joinToString(" and ")}", color = p.accent2, style = MaterialTheme.typography.bodySmall)
+            if (r.because.isNotEmpty()) Text("Because you love ${r.because.joinToString(" and ")}", color = p.accent2, style = MaterialTheme.typography.bodySmall)
             val owners by rememberIO(r.hit.appid, emptyList<com.emotionalleaves.gamelibrary.data.Repo.FriendOwner>()) { state.repo.friendsWhoOwn(r.hit.appid) }
             val len by rememberIO(r.hit.appid, 0) { state.repo.lengthFor(r.hit.appid) }
             if (len > 0) Text("⏱️ About ${com.emotionalleaves.gamelibrary.domain.Logic.fmtHours(len)} for most players", color = Muted, style = MaterialTheme.typography.labelSmall)

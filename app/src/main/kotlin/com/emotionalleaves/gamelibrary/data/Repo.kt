@@ -386,6 +386,15 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     /** Steam review score (and price) for one game, from the public store API; remembered while the app is open. */
     fun storeHit(appid: Int): StoreHit? = reviewCache[appid] ?: runCatching { steam.storePrices(listOf(appid)).firstOrNull() }.getOrNull()?.also { reviewCache[appid] = it }
 
+    /** Search the Steam store by name (games only), leaving out what you own. */
+    fun searchStore(term: String): List<StoreHit> {
+        val q = java.net.URLEncoder.encode(term.trim(), "UTF-8")
+        if (q.isEmpty()) return emptyList()
+        val mine = _games.value.map { it.appid }.toSet() + ownedApps()
+        return RecsParse.searchJson(steam.publicText("https://store.steampowered.com/search/results/?term=$q&start=0&count=30&category1=998&infinite=1&cc=us&l=english"))
+            .filter { it.appid !in mine }.distinctBy { it.appid }
+    }
+
     /** How long one game usually takes (looked up on demand for store suggestions; remembered like the rest). 0 = unknown. */
     fun lengthFor(appid: Int): Int {
         db.one("SELECT median, fetched_at FROM game_length WHERE appid=?", appid) { it.getInt(0) to it.getLong(1) }?.let { (m, at) ->

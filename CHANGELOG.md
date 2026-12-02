@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.29.0
+- Search the store
+- 🔎 Discover now has a search box: look up any game on the Steam store by name. Results show price, sale, reviews, cloud badges, friends who own it and how long it usually takes, and games you already own are left out.
+
 ## 2.28.1
 - Richer Monday recap
 - ✨ The Monday 'Last week' card on Today now also shows your Steam playtime for the week (including play outside the app), Bingo lines, achievements earned and duels won.
