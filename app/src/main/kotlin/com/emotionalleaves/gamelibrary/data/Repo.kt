@@ -526,6 +526,23 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     @Synchronized
     fun restoreCollection(name: String, ids: List<Int>) { val c = collections(); c[name] = ids; saveCollections(c) }
 
+    // ------------------------------------------------------------------ snoozed picks
+    /** Games you've asked to rest for a while: never Today's pick until the date passes. */
+    fun snoozed(today: java.time.LocalDate = java.time.LocalDate.now()): Set<Int> =
+        (db.getJson("snoozed") as? JsonObject)?.mapNotNull { (k, v) -> k.toIntOrNull()?.takeIf { ((v as? JsonPrimitive)?.content?.toLongOrNull() ?: 0) > today.toEpochDay() } }?.toSet() ?: emptySet()
+
+    @Synchronized
+    fun snooze(appid: Int, days: Int = 7, today: java.time.LocalDate = java.time.LocalDate.now()) {
+        val keep = (db.getJson("snoozed") as? JsonObject).orEmpty().filter { (_, v) -> ((v as? JsonPrimitive)?.content?.toLongOrNull() ?: 0) > today.toEpochDay() }
+        db.setJson("snoozed", JsonObject(keep + ("$appid" to JsonPrimitive(today.toEpochDay() + days))))
+        bump()
+    }
+
+    @Synchronized
+    fun unsnooze(appid: Int) {
+        db.setJson("snoozed", JsonObject((db.getJson("snoozed") as? JsonObject).orEmpty() - "$appid")); bump()
+    }
+
     // ------------------------------------------------------------------ world treasure
     fun treasureFound(today: java.time.LocalDate = java.time.LocalDate.now()) = db.bool("treasure:$today")
 

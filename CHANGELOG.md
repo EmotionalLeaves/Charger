@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.34.0
+- Not this week
+- 💤 Not feeling today's pick? Tap 'Not this week' under it: that game rests for 7 days and won't be picked (Undo in the toast). Pinned Up next games still come first.
+
 ## 2.33.3
 - Polish after the speed-up
 - ✨ Light rays behind celebrations, packs and cards are no longer clipped into a turning square.

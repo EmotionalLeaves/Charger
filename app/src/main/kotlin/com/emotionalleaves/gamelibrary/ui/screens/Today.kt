@@ -153,7 +153,7 @@ fun TodayScreen(state: AppState) {
             repo.recs().filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }.let { l -> l.filter { it.hit.discount > 0 }.maxByOrNull { it.hit.discount } ?: l.firstOrNull() },
         )
     }
-    val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost) { todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood) }
+    val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost, version) { todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood) }
     // The home-screen widget shows the same pick.
     LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("today_pick", "${LocalDate.now()}:${it.appid}"); repo.db.set("pick:${LocalDate.now()}", it.appid)
         // Every game that was the pick today counts, so playing it (and the pick then moving on) never un-does the quest.
@@ -341,7 +341,7 @@ private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, re
     val pinned = state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } }.filter(Logic::eligible)
     if (pinned.isNotEmpty() && mood == null && reroll % (pinned.size + 1) < pinned.size) return pinned[reroll % (pinned.size + 1)]
     val effective = mood ?: if (recentMood != null && recentMood <= 2.3) "cozy" else null
-    return Logic.pick(games, effective, Random("${LocalDate.now()}|$mood|$reroll".hashCode()), state.lastPick)
+    return Logic.pick(games, effective, Random("${LocalDate.now()}|$mood|$reroll".hashCode()), state.lastPick + state.repo.snoozed())
 }
 
 @Composable
@@ -390,6 +390,12 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
                 Text("🎡", fontSize = 26.sp)
             }
         }
+        // Not feeling it? Snooze it for a week, no guilt: it just won't be picked.
+        Text("💤 Not this week", color = Muted, style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).pressable {
+                state.scope.launch(Dispatchers.IO) { state.repo.snooze(g.appid) }
+                state.toast("Okay, ${g.name} rests for a week.") { state.scope.launch(Dispatchers.IO) { state.repo.unsnooze(g.appid) } }
+            }.padding(horizontal = 12.dp, vertical = 6.dp))
     }
 }
 

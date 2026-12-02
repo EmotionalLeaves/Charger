@@ -271,6 +271,16 @@ class DataTest {
         assertFalse(r.tradeShardsForPack())
     }
 
+    @Test fun snoozeLastsAWeek() {
+        val r = repo()
+        val d = java.time.LocalDate.of(2026, 12, 2)
+        r.snooze(5, today = d)
+        assertEquals(setOf(5), r.snoozed(d.plusDays(6)))
+        assertTrue(r.snoozed(d.plusDays(7)).isEmpty())
+        r.unsnooze(5)
+        assertTrue(r.snoozed(d).isEmpty())
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))
