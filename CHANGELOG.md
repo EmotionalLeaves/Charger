@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.53.0
+- Cases
+- New Library view: 📦 Cases. Your games as real boxes standing on wooden or glass shelves.
+- Sort the shelves by genre, status or recently played — it remembers your choice.
+- Tap a box to take it off the shelf: it turns to face you and follows your phone's tilt, then Play or Open. Tap outside to put it back.
+
 ## 2.52.0
 - Today board widget
 - New home-screen widget: 📋 Today board. Today's pick with a Play button, this week's Play plan, your Journey tier and level — all at a glance. Long-press your home screen → Widgets → Game Library → Today board.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.53.0
+- Cases
+- New Library view: 📦 Cases. Your games as real boxes standing on wooden or glass shelves.
+- Sort the shelves by genre, status or recently played — it remembers your choice.
+- Tap a box to take it off the shelf: it turns to face you and follows your phone's tilt, then Play or Open. Tap outside to put it back.
+
 ## 2.52.0
 - Today board widget
 - New home-screen widget: 📋 Today board. Today's pick with a Play button, this week's Play plan, your Journey tier and level — all at a glance. Long-press your home screen → Widgets → Game Library → Today board.
@@ -59,8 +65,3 @@
 - Shortcuts and sky links
 - Long-press the app icon for a new Showdown shortcut (alongside Today's pick, Spin and Open packs).
 - In Your sky, tapping a star now also lets you open that whole genre in your library.
-
-## 2.45.1
-- Small polish
-- The low-energy toggle on Today now has a little "Calm" label so it's clear what it does.
-- Play-length hints no longer split the number from its unit ("30 h" stays together).
