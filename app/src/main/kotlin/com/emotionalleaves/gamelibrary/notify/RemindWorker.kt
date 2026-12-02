@@ -52,10 +52,19 @@ class RemindWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val repo = app.repo
         if (!repo.db.bool(Reminders.ON)) return Result.success()
         val now = Instant.now()
-        val canShow = NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()
-        val d = runCatching { Reminders.check(repo, now, ZoneId.systemDefault(), send = canShow) }.getOrNull()
-        d?.item?.let { Reminders.post(applicationContext, repo, it) }
-        Reminders.schedule(applicationContext, d?.next ?: now.plusSeconds(3600), fromWorker = true)
+        var next = now.plusSeconds(3600)
+        try {
+            // Both the app's notifications and this channel must be allowed, or a reminder that can't show would count as sent.
+            val nm = NotificationManagerCompat.from(applicationContext)
+            val channelOk = nm.getNotificationChannel(Reminders.CHANNEL)?.importance != android.app.NotificationManager.IMPORTANCE_NONE
+            val canShow = nm.areNotificationsEnabled() && channelOk
+            val d = runCatching { Reminders.check(repo, now, ZoneId.systemDefault(), send = canShow) }.getOrNull()
+            d?.next?.let { next = it }
+            d?.item?.let { runCatching { Reminders.post(applicationContext, repo, it) } }
+        } finally {
+            // Always queue the next look, so one hiccup never silences reminders until the app is next opened.
+            Reminders.schedule(applicationContext, next, fromWorker = true)
+        }
         return Result.success()
     }
 }
@@ -88,6 +97,12 @@ object Reminders {
 
     /** Today's reminder already went out (the daily invitation then stays quiet, so it's never two in a day). */
     fun sentToday(db: Db, today: LocalDate = LocalDate.now()) = db.str(DAY) == today.toString()
+
+    /** Another gentle nudge (the daily invitation) went out today, so no plan reminder follows it. */
+    fun markNudged(db: Db, today: LocalDate = LocalDate.now()) = db.set(DAY, today.toString())
+
+    /** You're in the app, or were very recently: no nudges needed. */
+    fun here(db: Db, now: Long = ProgressStore.now()) = inApp || now - db.lng(SEEN) < Remind.RECENT_OPEN_S
 
     /**
      * Decides for [now]. With [send], a chosen plan is recorded as reminded about (before it's shown, so a crash can

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.55.0
+- Trophy room
+- New: 🏛️ Trophy room. A museum hall of everything you've earned — medals on velvet, finished games as golden plaques, your rarest Steam achievements in glass cases, Journey season stars and Showdown champions.
+- Tap anything for a spotlight with the details and a share card. Open it from Progress (the new tile or the Trophies heading), or search "trophy".
+- Reminder fixes: never two nudges in one day (the daily invitation steps aside for a plan reminder), none while you're using the app, and if notifications are blocked the switch tells you instead of silently doing nothing.
+
 ## 2.54.0
 - Gentle plan reminders
 - New, off unless you turn it on: 🔔 Remind me gently (on the Play plan and in Settings). At most one quiet nudge a day for a game you planned, at its time of day — afternoon 4:30, evening 7:30, "any time" 6, weekend mornings 10 (change each by half an hour).

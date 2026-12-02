@@ -43,7 +43,10 @@ fun RemindToggle(state: AppState, startOpen: Boolean = false) {
     var on by remember { mutableStateOf(repo.db.bool(Reminders.ON)) }
     var times by remember { mutableStateOf(Reminders.times(repo.db)) }
     var open by remember { mutableStateOf(startOpen) }
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Without permission nothing could ever arrive, so don't pretend it's on.
+        if (!granted) { on = false; Reminders.setOn(ctx, repo.db, false); state.toast("Notifications are off for Game Library, so reminders can't show. You can allow them in Android settings.") }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -55,7 +58,8 @@ fun RemindToggle(state: AppState, startOpen: Boolean = false) {
                 on = v
                 if (v && android.os.Build.VERSION.SDK_INT >= 33) perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 Reminders.setOn(ctx, repo.db, v)
-                if (v) state.toast("Okay. At most one a day, and never after 10 pm. 🌙")
+                if (v && (android.os.Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED))
+                    state.toast("Okay. At most one a day, and never after 10 pm. 🌙")
             }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = Color.White))
         }
         if (on && !open) Text("⏰ " + listOf(times.morning, times.afternoon, times.evening).joinToString(" · ") { Remind.label(it) } +

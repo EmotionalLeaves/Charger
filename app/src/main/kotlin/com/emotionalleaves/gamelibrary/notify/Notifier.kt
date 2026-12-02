@@ -100,7 +100,10 @@ object Notifier {
                 val repo = (ctx.applicationContext as GameLibraryApp).repo
                 val (title, text) = runCatching { inviteText(repo) }.getOrDefault("Fancy a little game?" to "No pressure. Your pick of the day is waiting, with a pack to earn.")
                 // A plan reminder already came today: one gentle nudge a day is plenty.
-                if (!Reminders.sentToday(repo.db)) show(ctx, ID_INVITE, CHANNEL_INVITE, title, text)
+                // Skipped while you're in the app (or were just now); once shown, it counts as today's one nudge.
+                // And if a plan reminder is coming for today's plan, let that more personal one speak instead.
+                val planWillSpeak = repo.db.bool(Reminders.ON) && runCatching { repo.plans.openToday().isNotEmpty() }.getOrDefault(false)
+                if (!Reminders.sentToday(repo.db) && !Reminders.here(repo.db) && !planWillSpeak) { show(ctx, ID_INVITE, CHANNEL_INVITE, title, text); Reminders.markNudged(repo.db) }
                 if (repo.db.bool("invite_on")) scheduleInvite(ctx, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
             }
         }
