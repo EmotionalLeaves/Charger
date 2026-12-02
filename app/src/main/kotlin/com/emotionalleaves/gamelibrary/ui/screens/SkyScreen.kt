@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -45,7 +46,8 @@ import kotlin.random.Random
 @Composable
 fun SkyScreen(state: AppState) {
     val games by state.repo.games.collectAsState()
-    val sky = remember(games) { Sky.build(games) }
+    // Built off the main thread: a big library takes a moment to lay out.
+    val sky by produceState(emptyList<Sky.Constellation>(), games) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Sky.build(games) } }
     val stars = remember(sky) { sky.flatMap { it.stars } }
     val p = LocalPalette.current
     val calm = LocalCalm.current
@@ -68,23 +70,28 @@ fun SkyScreen(state: AppState) {
     val nameStyle = TextStyle(color = Color.White, fontSize = 12.sp)
     // Text is measured once per star/constellation, not every frame.
     val layouts = remember(sky) { HashMap<String, androidx.compose.ui.text.TextLayoutResult>() }
+    val glowWhite = remember { Brush.radialGradient(listOf(Color(0x8CDDE6FF), Color.Transparent), Offset.Zero, 1f) }
+    val glowGold = remember { Brush.radialGradient(listOf(Color(0x8CFFE08A), Color.Transparent), Offset.Zero, 1f) }
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, "✨ Your sky")
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF05040F), Color(0xFF0E0B2A), Color(0xFF1A1240))))
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, dPan, dZoom, _ ->
-                        val o = origin ?: skyOffset(size.width.toFloat(), size.height.toFloat())
+                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                        val o = origin ?: skyOffset(w, h)
                         val nz = (zoom * dZoom).coerceIn(1f, 5f)
-                        // Zoom around the fingers, then pan.
-                        origin = (o - centroid) * (nz / zoom) + centroid + dPan
+                        // Zoom around the fingers, then pan, keeping at least part of the sky on screen.
+                        val next = (o - centroid) * (nz / zoom) + centroid + dPan
+                        val unit = fitUnit(w, h) * nz
+                        origin = Offset(next.x.coerceIn(w * 0.5f - unit, w * 0.5f), next.y.coerceIn(h * 0.5f - unit * Sky.HEIGHT, h * 0.5f))
                         zoom = nz
                         if (zoom <= 1.001f) origin = null
                     }
                 }
                 .pointerInput(sky) {
                     detectTapGestures { tap ->
-                        val scale = size.width.toFloat() * zoom
+                        val scale = fitUnit(size.width.toFloat(), size.height.toFloat()) * zoom
                         val off = origin ?: skyOffset(size.width.toFloat(), size.height.toFloat())
                         picked = stars.minByOrNull { s -> (Offset(s.x * scale, s.y * scale) + off - tap).getDistanceSquared() }
                             ?.takeIf { s -> (Offset(s.x * scale, s.y * scale) + off - tap).getDistance() < 36.dp.toPx() }
@@ -92,7 +99,7 @@ fun SkyScreen(state: AppState) {
                 }) {
                 val t = clock.floatValue
                 val w = size.width
-                val unit = w * zoom
+                val unit = fitUnit(w, size.height) * zoom
                 val off = origin ?: skyOffset(w, size.height)
                 fun at(x: Float, y: Float) = Offset(x * unit + off.x, y * unit + off.y)
                 // A soft milky band across the sky.
@@ -124,10 +131,14 @@ fun SkyScreen(state: AppState) {
                     }
                     c.stars.forEach { s ->
                         val pos = at(s.x, s.y)
+                        if (pos.x < -40 * density || pos.y < -40 * density || pos.x > w + 40 * density || pos.y > size.height + 40 * density) return@forEach
                         val tw = 0.85f + 0.15f * sin(t * 2.2f + s.appid % 97)
                         val r = (2.2f + 6.5f * s.mag) * density * (0.6f + 0.4f * zoom.coerceAtMost(2f)) * cr
                         val col = if (s.recent) Color(0xFFFFE08A) else Color(0xFFDDE6FF)
-                        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f * tw), Color.Transparent), pos, r * 3.2f), r * 3.2f, pos)
+                        // Soft glow: one shared unit-size gradient per colour, moved and scaled into place.
+                        translate(pos.x, pos.y) { scale(r * 3.2f, Offset.Zero) {
+                            drawCircle(if (s.recent) glowGold else glowWhite, 1f, Offset.Zero, alpha = tw)
+                        } }
                         drawCircle(col.copy(alpha = tw), r * 0.55f, pos)
                         drawCircle(Color.White, r * 0.28f, pos)
                         if (s == picked) drawCircle(p.accent2, r * 1.6f, pos, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f * density))
@@ -169,4 +180,7 @@ fun SkyScreen(state: AppState) {
 }
 
 /** Centres the sky vertically on screen at zoom 1. */
-private fun skyOffset(w: Float, h: Float) = Offset(0f, ((h - Sky.HEIGHT * w) / 2f).coerceAtLeast(0f))
+private fun skyOffset(w: Float, h: Float) = fitUnit(w, h).let { u -> Offset((w - u) / 2f, (h - Sky.HEIGHT * u) / 2f) }
+
+/** Pixels per sky unit at zoom 1: the whole sky fits, in portrait or landscape. */
+private fun fitUnit(w: Float, h: Float) = minOf(w, h / Sky.HEIGHT)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.44.2
+- Showdown fix + polish
+- Fixed: Showdown crowned a champion after your very first pick. Now it really plays out all seven picks (and an undo mid-animation can't scramble it).
+- The companion widget updates right after you pat it. Star Catch never loses its reward if you tap Play again quickly. Your sky handles huge libraries smoothly and fits on any screen shape.
+- Polish: missed Advent doors glow gold so you can tell they're still waiting; duel cards never clip their stat names; a tidier Discover header.
+
 ## 2.44.0
 - Star Catch
 - New mini-game with your companion: 🌟 Star Catch. Tap the falling stars for 30 seconds — each one you catch flies to your companion, who hops for joy. Missing stars costs nothing.

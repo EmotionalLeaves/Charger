@@ -20,7 +20,8 @@ data class Bracket(val rounds: List<List<Int>>) {
             return r[0] to r[1]
         }
 
-    val champion: Int? get() = rounds.last().singleOrNull()?.takeIf { rounds.size > 1 || size == 1 }
+    /** Only once every match is decided (a round of one that's still being filled is not a champion). */
+    val champion: Int? get() = if (match == null) rounds.last().singleOrNull() else null
 
     /** 0-based round number of the current match (0 = quarter-finals for 8 entrants). */
     val round: Int get() {

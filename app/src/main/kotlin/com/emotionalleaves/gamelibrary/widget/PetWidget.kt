@@ -47,14 +47,24 @@ import com.emotionalleaves.gamelibrary.domain.Pet
 import com.emotionalleaves.gamelibrary.ui.screens.drawPet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 
 /** Your companion on the home screen. Tap it for a pat (the day's XP counts); tap the words to open the app. */
 class PetWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as GameLibraryApp
-        val pet = withContext(Dispatchers.IO) { runCatching { app.repo.pet() }.getOrNull() }
-        val bmp = pet?.let { withContext(Dispatchers.Default) { runCatching { render(context, it) }.getOrNull() } }
-        provideContent { Content(context, pet, bmp) }
+        suspend fun load(): Pair<Repo.PetState?, Bitmap?> = withContext(Dispatchers.IO) {
+            val pet = runCatching { app.repo.pet() }.getOrNull()
+            pet to pet?.let { runCatching { render(context, it) }.getOrNull() }
+        }
+        val first = load()
+        provideContent {
+            // Reload whenever the app's data changes (e.g. right after a pat), while this widget session is alive.
+            val v by app.repo.version.collectAsState()
+            val data by androidx.compose.runtime.produceState(first, v) { value = load() }
+            Content(context, data.first, data.second)
+        }
     }
 
     @androidx.compose.runtime.Composable

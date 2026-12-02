@@ -23,6 +23,7 @@ import com.emotionalleaves.gamelibrary.domain.Pet
 import com.emotionalleaves.gamelibrary.ui.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -49,7 +50,7 @@ fun StarCatchScreen(state: AppState) {
     var caught by remember { mutableIntStateOf(0) }
     var finished by remember { mutableStateOf(false) }
     var hop by remember { mutableIntStateOf(0) }
-    val best = remember(finished) { repo.db.int("starcatch_best", 0) }
+    val best by rememberIO(finished, 0) { repo.db.int("starcatch_best", 0) }
     val clock = remember { mutableFloatStateOf(0f) }
     val stars = remember { ArrayList<Falling>() }
     val sparks = remember { ArrayList<Spark>() }
@@ -74,10 +75,11 @@ fun StarCatchScreen(state: AppState) {
             stars.removeAll { (it.caughtAt < 0 && (t - it.born) * it.speed > 1.1f) || (it.caughtAt >= 0 && t - it.caughtAt > 0.5f) }
             sparks.removeAll { t - it.born > 0.6f }
         }
-        finished = true
         state.sfx.play("chime", 0.5f)
-        val r = withContext(Dispatchers.IO) { repo.starCatchDone(caught) }
-        state.reward(r)
+        // Saved and celebrated in the app's scope, so tapping Play again or Done straight away can't lose it.
+        val score = caught
+        state.scope.launch { val r = withContext(Dispatchers.IO) { repo.starCatchDone(score) }; state.reward(r) }
+        finished = true
     }
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, "🌟 Star Catch")

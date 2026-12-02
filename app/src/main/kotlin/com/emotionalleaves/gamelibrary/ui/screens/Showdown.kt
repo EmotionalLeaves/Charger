@@ -86,7 +86,8 @@ fun ShowdownScreen(state: AppState) {
                     Text(Bracket.roundName(bracket.round, bracket.size).uppercase(), color = p.accent2, style = MaterialTheme.typography.labelLarge, letterSpacing = 2.sp)
                     Text("Which would you rather play?", style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
                     val a = byId[m.first]; val b = byId[m.second]
-                    if (a != null && b != null) VersusRow(a, b) { winner -> history = history + bracket.pick(winner.appid) }
+                    // Ignore a pick that lands after an undo or a new draw changed the bracket underneath it.
+                    if (a != null && b != null) VersusRow(a, b) { winner -> if (history.lastOrNull() == bracket) history = history + bracket.pick(winner.appid) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Pick ${bracket.picksMade + 1} of ${bracket.picksTotal}", color = Muted, style = MaterialTheme.typography.bodySmall)
                         if (history.size > 1) TextButton({ history = history.dropLast(1) }) { Text("↶ Undo", color = p.accent2) }

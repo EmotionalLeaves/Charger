@@ -359,10 +359,10 @@ class DomainTest {
         val B = com.emotionalleaves.gamelibrary.domain.Bracket
         var b = com.emotionalleaves.gamelibrary.domain.Bracket(listOf(listOf(1, 2, 3, 4, 5, 6, 7, 8)))
         assertEquals(1 to 2, b.match); assertEquals(0, b.round); assertEquals("Quarter-finals", B.roundName(b.round, b.size))
-        b = b.pick(2); assertEquals(3 to 4, b.match)
+        b = b.pick(2); assertEquals(3 to 4, b.match); assertEquals(null, b.champion)   // one pick is not a win
         b = b.pick(3); b = b.pick(6); assertEquals(7 to 8, b.match); b = b.pick(8)
         assertEquals(listOf(2, 3, 6, 8), b.rounds[1]); assertEquals(2 to 3, b.match); assertEquals("Semi-finals", B.roundName(b.round, b.size))
-        b = b.pick(3); assertEquals(6 to 8, b.match); b = b.pick(6)
+        b = b.pick(3); assertEquals(6 to 8, b.match); assertEquals(null, b.champion); b = b.pick(6)
         assertEquals("Final", B.roundName(b.round, b.size)); assertEquals(3 to 6, b.match); assertEquals(null, b.champion)
         b = b.pick(6); assertEquals(null, b.match); assertEquals(6, b.champion); assertEquals(7, b.picksMade); assertEquals(7, b.picksTotal)
         assertEquals(b, B.decode(b.encode()))

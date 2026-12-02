@@ -53,16 +53,23 @@ object Sky {
     /** Join the stars like a real constellation: a minimum spanning tree, so it's one connected shape with no loops. */
     fun links(stars: List<Star>): List<Pair<Int, Int>> {
         if (stars.size < 2) return emptyList()
-        val inTree = BooleanArray(stars.size).also { it[0] = true }
+        // Prim's algorithm with a distance array: O(n²), fine even for a few hundred stars in one genre.
+        val n = stars.size
+        val inTree = BooleanArray(n)
+        val dist = FloatArray(n) { Float.MAX_VALUE }
+        val from = IntArray(n) { -1 }
+        dist[0] = 0f
         val out = ArrayList<Pair<Int, Int>>()
-        repeat(stars.size - 1) {
-            var best = Float.MAX_VALUE; var bi = -1; var bj = -1
-            for (i in stars.indices) if (inTree[i]) for (j in stars.indices) if (!inTree[j]) {
-                val dx = stars[i].x - stars[j].x; val dy = stars[i].y - stars[j].y
+        repeat(n) {
+            var u = -1
+            for (i in 0 until n) if (!inTree[i] && (u < 0 || dist[i] < dist[u])) u = i
+            inTree[u] = true
+            if (from[u] >= 0) out += from[u] to u
+            for (v in 0 until n) if (!inTree[v]) {
+                val dx = stars[u].x - stars[v].x; val dy = stars[u].y - stars[v].y
                 val d = dx * dx + dy * dy
-                if (d < best) { best = d; bi = i; bj = j }
+                if (d < dist[v]) { dist[v] = d; from[v] = u }
             }
-            inTree[bj] = true; out += bi to bj
         }
         return out
     }
