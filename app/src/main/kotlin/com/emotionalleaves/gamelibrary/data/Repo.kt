@@ -614,7 +614,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     // ------------------------------------------------------------------ companion
     data class PetState(val name: String, val hue: Float, val level: Int, val stage: Int, val mood: com.emotionalleaves.gamelibrary.domain.Pet.Mood,
-                        val pettedToday: Boolean, val line: String)
+                        val pettedToday: Boolean, val line: String, val hat: String = "none")
 
     fun pet(today: java.time.LocalDate = java.time.LocalDate.now()): PetState {
         val P = com.emotionalleaves.gamelibrary.domain.Pet
@@ -631,7 +631,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val stage = P.stage(lvl)
         val mood = P.mood(today, last, petted)
         return PetState(db.str("pet_name"), P.HUES[db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], lvl, stage, mood, petted,
-            P.line(mood, stage, (today.toEpochDay() * 31 + mood.ordinal).toInt()))
+            P.line(mood, stage, (today.toEpochDay() * 31 + mood.ordinal).toInt()), P.wearing(db.str("pet_hat"), lvl, today))
     }
 
     /** One pat a day earns a little XP; any pat after that is just for fun (null). */
@@ -646,7 +646,8 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return progress.evaluate(gameMap(), before).also { it.xp += xp; it.note = "${db.str("pet_name")} loved that" }
     }
 
-    fun renamePet(name: String, hue: Int) {
+    fun renamePet(name: String, hue: Int, hat: String) {
+        db.set("pet_hat", hat)
         name.trim().take(16).takeIf { it.isNotEmpty() }?.let { db.set("pet_name", it) }   // blank keeps the old name
         db.set("pet_hue", hue)
         bump()

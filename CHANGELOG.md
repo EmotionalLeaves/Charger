@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.43.0
+- Dress up your companion
+- Your companion can wear things now: a flower, a party hat, headphones, a beanie, a wizard hat — each unlocks as you level up — plus a Santa hat all December 🎅. Long-press it to choose.
+- It also cheers when you finish a play session, and gives a little sparkle when you pat it.
+- The game page is tidier: Collection and Up next sit side by side.
+
 ## 2.42.0
 - Your sky
 - New: ✨ Your sky (Progress → Your sky). Every game you've played becomes a star — bigger and brighter the longer you've played it — and each genre forms its own constellation.

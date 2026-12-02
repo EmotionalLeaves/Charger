@@ -349,6 +349,9 @@ class DomainTest {
         assertEquals(com.emotionalleaves.gamelibrary.domain.Pet.Mood.Sleepy, P.mood(d, d.minusDays(9), false))
         assertEquals(com.emotionalleaves.gamelibrary.domain.Pet.Mood.Sleepy, P.mood(d, null, false))
         assertEquals(com.emotionalleaves.gamelibrary.domain.Pet.Mood.Content, P.mood(d, null, true))   // a pat always perks it up
+        assertEquals("none", P.wearing("wizard", 5, d)); assertEquals("wizard", P.wearing("wizard", 20, d))
+        assertEquals("santa", P.wearing("santa", 1, d)); assertEquals("none", P.wearing("santa", 50, d.withMonth(7)))
+        assertEquals("none", P.wearing("bogus", 50, d))
         com.emotionalleaves.gamelibrary.domain.Pet.Mood.entries.forEach { m -> (0..4).forEach { st -> (-3..40).forEach { assertTrue(P.line(m, st, it).isNotBlank()) } } }
     }
 

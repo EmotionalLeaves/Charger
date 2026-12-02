@@ -87,7 +87,7 @@ class PetWidget : GlanceAppWidget() {
             val img = ImageBitmap(px, px)
             CanvasDrawScope().draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
                 // A moment when the eyes are open and nothing is mid-hop.
-                drawPet(pet.stage, pet.hue, pet.mood, pet.level, t = 1.0f)
+                drawPet(pet.stage, pet.hue, pet.mood, pet.level, t = 1.0f, hat = pet.hat)
             }
             return img.asAndroidBitmap()
         }

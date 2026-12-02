@@ -1,4 +1,4 @@
-2.42.0
-New: ✨ Your sky (Progress → Your sky). Every game you've played becomes a star — bigger and brighter the longer you've played it — and each genre forms its own constellation.
-Golden stars are games you've played lately. Pinch to zoom (names appear up close), drag to look around, tap a star to see the game. Shooting stars included.
-The wheel now offers a Showdown if you'd rather choose yourself.
+2.43.0
+Your companion can wear things now: a flower, a party hat, headphones, a beanie, a wizard hat — each unlocks as you level up — plus a Santa hat all December 🎅. Long-press it to choose.
+It also cheers when you finish a play session, and gives a little sparkle when you pat it.
+The game page is tidier: Collection and Up next sit side by side.
