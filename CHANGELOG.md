@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.9.1
+- Living Today pick
+- 📺 On Wi-Fi, today's pick plays its trailer quietly behind it, like a console dashboard (tap 🔊 to hear it; off in Calm visuals).
+- ▶ In Games you might like, tap a game's picture to watch its trailer right there.
+
 ## 2.9.0
 - Trailers and screenshots on game pages
 - 🎬 On Wi-Fi, a game's trailer fades in behind its page, muted and looping (tap 🔊 to hear it). On mobile data, tap ▶ Watch trailer instead. It's off in Calm visuals.

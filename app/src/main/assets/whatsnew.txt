@@ -1,3 +1,3 @@
-2.9.0
-🎬 On Wi-Fi, a game's trailer fades in behind its page, muted and looping (tap 🔊 to hear it). On mobile data, tap ▶ Watch trailer instead. It's off in Calm visuals.
-🖼️ Every game page has a strip of screenshots. Tap one to see it full screen, swipe between them and pinch to zoom.
+2.9.1
+📺 On Wi-Fi, today's pick plays its trailer quietly behind it, like a console dashboard (tap 🔊 to hear it; off in Calm visuals).
+▶ In Games you might like, tap a game's picture to watch its trailer right there.
