@@ -392,7 +392,9 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     fun gameStory(appid: Int, firstSeen: Long): List<Moment> {
         val out = ArrayList<Moment>()
-        if (firstSeen > 0) out += Moment(firstSeen, "📦", "Joined your library")
+        // Games you owned before the app's first sync all share that date, which isn't really when they joined.
+        val firstSync = db.long("SELECT COALESCE(MIN(first_seen),0) FROM games")
+        if (firstSeen > 0 && firstSeen > firstSync + 86400) out += Moment(firstSeen, "📦", "Joined your library")
         var prev: Int? = null
         var firstPlay: Long? = null
         var bestGain = 0; var bestAt = 0L

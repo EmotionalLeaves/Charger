@@ -209,7 +209,7 @@ private enum class PackStage { SEALED, TEARING, REVEAL }
 fun PacksScreen(state: AppState) {
     val repo = state.repo
     val version by repo.version.collectAsState()
-    val packs = remember(version) { repo.progress.packsAvailable() }
+    val packs by rememberIO(version, 0) { repo.progress.packsAvailable() }
     var stage by remember { mutableStateOf(PackStage.SEALED) }
     var pulls by remember { mutableStateOf<List<Cards.Pull>>(emptyList()) }
     var fresh by remember { mutableStateOf<Set<Int>>(emptySet()) }
@@ -414,7 +414,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
     val games by repo.games.collectAsState()
     val version by repo.version.collectAsState()
     val owned by rememberIO(version, emptyMap<Int, Repo.OwnedCard>()) { repo.cards() }
-    val packs = remember(version) { repo.progress.packsAvailable() }
+    val packs by rememberIO(version, 0) { repo.progress.packsAvailable() }
     val dlc by rememberIO(version, emptyList<Pair<Int, Repo.Dlc>>()) { repo.ownedDlc() }
     val shards by rememberIO(version, 0) { repo.shards() }
     var missing by remember { mutableStateOf<GameView?>(null) }

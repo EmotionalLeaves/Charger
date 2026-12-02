@@ -90,7 +90,8 @@ private fun Journey.Season.b() = Color(colorB)
 fun JourneyCard(state: AppState) {
     val version by state.repo.version.collectAsState()
     val st by rememberIO(version, null as JourneyStore.State?) { state.repo.journey.state() }
-    val s = st ?: return
+    // Hold the card's space while loading, so Today doesn't jump when it scrolls back into view.
+    val s = st ?: run { Spacer(Modifier.fillMaxWidth().height(80.dp)); return }
     val c = s.season.b()
     val ready = s.claimable.size
     Glass(glow = if (ready > 0) c else null, padding = 14.dp, onClick = { state.push(Screen.Journey) }) {
@@ -136,7 +137,7 @@ suspend fun journeyCatchUp(state: AppState) {
     val (month, r) = withContext(Dispatchers.IO) { state.repo.journey.settlePast() } ?: return
     val s = Journey.season(month)
     state.celebrations += Celebration.Message("${s.emoji} ${s.name} wrapped up",
-        "The rewards you reached in ${month.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} were still waiting, so they're yours now. " +
+        "The rewards you reached in your past season were still waiting, so they're yours now. " +
             "A new season has begun: every bit of XP moves you along.")
     state.reward(r)
 }
@@ -167,6 +168,7 @@ fun JourneyScreen(state: AppState) {
             val before = st?.claimable.orEmpty()
             val r = withContext(Dispatchers.IO) { if (tier == null) repo.journey.claimAll() else repo.journey.claim(tier) }
             busy = false
+            repo.bump()   // always refresh, so a stale screen (e.g. just past midnight on the 1st) never keeps dead buttons
             if (r == null || r.isEmpty) return@launch
             val got = if (tier == null) before else listOf(tier)
             shown = Claimed(got, season)
@@ -231,9 +233,11 @@ private fun Track(state: AppState, s: JourneyStore.State, pet: Repo.PetState?, m
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val calm = LocalCalm.current
-    val inf = rememberInfiniteTransition(label = "journey")
-    val pulse = inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "pulse")
-    val glowAnim = inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
+    // Calm visuals: steady values, so nothing keeps the screen redrawing.
+    val still = remember { androidx.compose.runtime.mutableFloatStateOf(0.5f) }
+    val inf = if (calm) null else rememberInfiniteTransition(label = "journey")
+    val pulse: androidx.compose.runtime.State<Float> = inf?.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "pulse") ?: still
+    val glowAnim: androidx.compose.runtime.State<Float> = inf?.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow") ?: still
     val pathLen = (TOP + STEP * (Journey.TIERS - 1) + 200.dp)
     // Bring where you are into view (just above the middle), once the screen is laid out.
     LaunchedEffect(s.tier, scroll.viewportSize) {
@@ -504,8 +508,6 @@ private fun SeasonParticles(s: Journey.Season, modifier: Modifier) {
     }
 }
 
-private val scratchHeart = ThreadLocal<Path>()
-private fun scratch(): Path = scratchHeart.get() ?: Path().also { scratchHeart.set(it) }
 
 private fun DrawScope.heart(c: Offset, r: Float, col: Color) {
     val p = scratch().apply {
@@ -588,9 +590,11 @@ internal fun DrawScope.drawJourneyHat(hat: String, cx: Float, top: Float, bw: Fl
         }
         "j_moon" -> {
             val c = Offset(cx + bw * 0.22f, top - bh * 0.02f); val r = bw * 0.12f
-            val moon = Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }
-            val bite = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(c.x + r * 0.45f, c.y - r * 0.25f), r * 0.85f)) }
-            drawPath(Path().apply { op(moon, bite, androidx.compose.ui.graphics.PathOperation.Difference) }, Color(0xFFFDE68A))
+            // A crescent built from two arcs into the shared scratch path (no new paths or boolean ops each frame).
+            val p = scratch().apply { reset()
+                arcTo(androidx.compose.ui.geometry.Rect(c, r), 60f, 240f, true)
+                arcTo(androidx.compose.ui.geometry.Rect(Offset(c.x + r * 0.45f, c.y - r * 0.25f), r * 0.85f), 230f, -200f, false); close() }
+            drawPath(p, Color(0xFFFDE68A))
             drawCircle(Color.White.copy(alpha = 0.4f + 0.4f * sin(t * 2.5f).coerceAtLeast(0f)), bw * 0.02f, Offset(c.x + r * 1.2f, c.y + r * 0.6f))
         }
         "j_witch" -> {
@@ -610,7 +614,7 @@ internal fun DrawScope.drawJourneyHat(hat: String, cx: Float, top: Float, bw: Fl
         "j_earmuffs" -> {
             drawArc(Color(0xFFE2E8F0), 195f, 150f, false, Offset(cx - bw * 0.48f, top - bh * 0.14f), Size(bw * 0.96f, bh * 0.7f),
                 style = Stroke(bw * 0.05f, cap = StrokeCap.Round))
-            for (side in floatArrayOf(-1f, 1f)) {
+            for (side in SIDES) {
                 val c = Offset(cx + side * bw * 0.47f, top + bh * 0.22f)
                 drawCircle(Color(0xFF38BDF8), bw * 0.13f, c)
                 for (k in 0 until 6) { val a = k * 1.047f + t * 0.3f; drawCircle(Color.White, bw * 0.05f, Offset(c.x + cos(a) * bw * 0.1f, c.y + sin(a) * bw * 0.1f)) }
@@ -618,7 +622,7 @@ internal fun DrawScope.drawJourneyHat(hat: String, cx: Float, top: Float, bw: Fl
             }
         }
         "j_laurel" -> {
-            for (side in floatArrayOf(-1f, 1f)) for (k in 0 until 5) {
+            for (side in SIDES) for (k in 0 until 5) {
                 val a = PI.toFloat() * (1.5f + side * (0.12f + k * 0.11f))
                 val c = Offset(cx + cos(a) * bw * 0.34f, top + bh * 0.1f + sin(a) * bh * 0.22f)
                 rotate((a * 180f / PI.toFloat()) + 90f, c) { drawOval(if (k % 2 == 0) Gold else Color(0xFFF59E0B), Offset(c.x - bw * 0.07f, c.y - bw * 0.03f), Size(bw * 0.14f, bw * 0.06f)) }

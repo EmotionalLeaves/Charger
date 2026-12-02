@@ -136,14 +136,14 @@ private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (
         dismissButton = { TextButton(onDismiss) { Text("Cancel", color = Muted) } })
 }
 
-private val SIDES = floatArrayOf(-1f, 1f)
+internal val SIDES = floatArrayOf(-1f, 1f)
 private val SPECKLES = floatArrayOf(0.3f, 0.3f, 0.62f, 0.42f, 0.42f, 0.62f, 0.7f, 0.7f, 0.25f, 0.75f)
 /**
  * One path reused for every shape, so a creature redrawing 60 times a second doesn't churn out garbage. Safe because
  * drawing happens on the main thread and each shape is drawn (and recorded) before the path is reset for the next.
  */
 private val scratchPath = ThreadLocal<Path>()   // one per thread: the widget renders off the main thread
-private fun scratch(): Path = scratchPath.get() ?: Path().also { scratchPath.set(it) }
+internal fun scratch(): Path = scratchPath.get() ?: Path().also { scratchPath.set(it) }
 
 internal class Heart(val born: Float, val dx: Float, val size: Float)
 

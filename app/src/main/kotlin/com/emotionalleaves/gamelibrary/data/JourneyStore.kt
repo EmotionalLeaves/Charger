@@ -50,7 +50,10 @@ class JourneyStore(private val db: Db, private val progress: ProgressStore, priv
         val m = YearMonth.from(today)
         if (tier !in 1..Journey.tierFor(points(m))) return null
         val r = newRewards()
-        return if (grant(m, tier, r)) r else null
+        // One transaction: the tier is never marked claimed without its reward (e.g. if the app is killed halfway).
+        var ok = false
+        db.tx { ok = grant(m, tier, r) }
+        return if (ok) r else null
     }
 
     /** Claims every reached tier this month. Empty rewards if there was nothing to claim. */
@@ -58,7 +61,7 @@ class JourneyStore(private val db: Db, private val progress: ProgressStore, priv
     fun claimAll(today: LocalDate = LocalDate.now(zone)): Rewards {
         val m = YearMonth.from(today)
         val r = newRewards()
-        for (t in 1..Journey.tierFor(points(m))) grant(m, t, r)
+        db.tx { for (t in 1..Journey.tierFor(points(m))) grant(m, t, r) }
         return r
     }
 
@@ -79,9 +82,12 @@ class JourneyStore(private val db: Db, private val progress: ProgressStore, priv
         var given = 0
         while (m < now) {
             val before = claimed(m).size
-            for (t in 1..Journey.tierFor(points(m))) grant(m, t, r)
+            val mm = m
+            db.tx {
+                for (t in 1..Journey.tierFor(points(mm))) grant(mm, t, r)
+                db.set("journey_settled", mm.toString())
+            }
             if (claimed(m).size > before) { last = m; given += claimed(m).size - before }
-            db.set("journey_settled", m.toString())
             m = m.plusMonths(1)
         }
         if (given == 0 || last == null) return null

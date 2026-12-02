@@ -102,7 +102,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
     val version by repo.version.collectAsState()
     val upd by app.updater.state.collectAsState()
     val p = LocalPalette.current
-    val level = remember(version) { repo.progress.level().level }
+    val level by rememberIO(version, 1) { repo.progress.level().level }
     var tick by remember { mutableStateOf(0) }
     fun db() = repo.db.also { tick }
     val ctx = state.context

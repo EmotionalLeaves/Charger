@@ -129,9 +129,11 @@ fun WeekScreen(state: AppState) {
     val both = weeks ?: run { Box(Modifier.fillMaxSize().background(Brush.linearGradient(slideColors(WeekSlide.Hours, false)))); return }
     // Last week by default; if it was empty but this week isn't, start with this one.
     var showCurrent by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // Decide the default once, so a sync arriving mid-story can't switch weeks under you.
+    LaunchedEffect(Unit) { if (showCurrent == null) showCurrent = both.first.quiet && !both.second.quiet }
     val current = showCurrent ?: (both.first.quiet && !both.second.quiet)
     val w = if (current) both.second else both.first
-    val pet = remember(version) { if (repo.db.bool("pet_hidden")) null else runCatching { repo.pet() }.getOrNull() }
+    val pet by rememberIO(version, null as com.emotionalleaves.gamelibrary.data.Repo.PetState?) { if (repo.db.bool("pet_hidden")) null else runCatching { repo.pet() }.getOrNull() }
     val slides = remember(w, pet) { slidesFor(w).filter { it != WeekSlide.Pet || pet != null } }
 
     var index by rememberSaveable(current) { mutableIntStateOf(0) }

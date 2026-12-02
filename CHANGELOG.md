@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.48.1
+- Journey & Week fixes
+- Journey rewards are saved all-or-nothing, so closing the app mid-claim can never lose one; the screen refreshes properly around the 1st of the month, and finished seasons are wrapped up even if the app was left open.
+- Your week no longer switches weeks by itself if a sync lands while you're watching.
+- Smoother: the nav bar, Cards and Settings no longer do database work while drawing, Journey stays still with Calm visuals, and the Moon hat is lighter to draw.
+
 ## 2.48.0
 - Journey + Your week
 - New: ❄️ Journey, a free monthly reward track. All the XP you earn moves you along 30 tiers of card packs, shards and seasonal keepsakes: each month has its own look, an exclusive companion hat and card back that are yours forever, and a Season Star at tier 30. Reached rewards wait all month, and anything unclaimed is given to you when the season ends. Find it on Today and in Progress.
