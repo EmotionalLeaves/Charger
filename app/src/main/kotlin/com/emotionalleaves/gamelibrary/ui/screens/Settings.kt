@@ -131,7 +131,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge, color = TextMain)
 
         Glass {
-            SectionTitle("Steam account")
+            SectionTitle("🎮 Steam account")
             Text("${repo.persona.ifEmpty { "Connected" }} · ${repo.games.value.size} games", color = Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SoftButton("Sync now", Modifier.weight(1f)) { state.scope.launch { syncNow(state, force = true); state.toast("Synced with Steam.") } }
@@ -142,7 +142,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         StoreCard(state)
 
         Glass {
-            SectionTitle("Theme")
+            SectionTitle("🎨 Theme")
             Text("New colours unlock as you level up. You're level $level.", color = Muted, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val month = java.time.LocalDate.now().monthValue
@@ -164,7 +164,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         }
 
         Glass {
-            SectionTitle("Play")
+            SectionTitle("⏱️ Play")
             Text("Default session length", color = TextMain, style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DURATIONS.forEach { m -> Chip("$m min", db().int("session_minutes", DURATION_DEFAULT) == m) { repo.db.set("session_minutes", m); tick++ } }
@@ -209,7 +209,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         }
 
         Glass {
-            SectionTitle("Updates")
+            SectionTitle("⬇️ Updates")
             Text("Game Library ${BuildConfig.VERSION_NAME}", color = Muted)
             SwitchRow("Automatic updates", "New versions download quietly and install when you leave the app.", db().bool("auto_update", true)) { repo.db.set("auto_update", it); tick++ }
             SwitchRow("Only on Wi-Fi", "", db().bool("update_wifi_only", true)) { repo.db.set("update_wifi_only", it); tick++ }
@@ -236,7 +236,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         }
 
         Glass {
-            SectionTitle("Backup")
+            SectionTitle("💾 Backup")
             Text("Save your statuses, notes, feelings, moods, XP, trophies and cards to a file (no Steam key inside).", color = Muted, style = MaterialTheme.typography.bodySmall)
             SwitchRow("Weekly backup to Downloads", "A copy in Downloads/Game Library, kept up to date once a week. It survives uninstalling.", db().bool("auto_backup", true)) {
                 repo.db.set("auto_backup", it); tick++
@@ -250,7 +250,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         }
 
         Glass {
-            SectionTitle("Something not working?")
+            SectionTitle("🛟 Something not working?")
             Text("Copies a short report (no Steam key inside) that you can paste to whoever helps you.", color = Muted, style = MaterialTheme.typography.bodySmall)
             SoftButton("Copy report", Modifier.fillMaxWidth()) {
                 val report = buildString {
@@ -265,7 +265,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         }
 
         Glass {
-            SectionTitle("Privacy")
+            SectionTitle("🔒 Privacy")
             Text("Everything stays on this phone. Your Steam key only goes to Steam, and the store sign-in only to the Steam store. Mood check-ins never leave the app.",
                 color = Muted, style = MaterialTheme.typography.bodySmall)
             SwitchRow("Game lengths", "Asks SteamSpy (a public stats site) how long your games and suggested games usually take, by game id only. Off: no lengths, Short & sweet or Near the finish.",
@@ -283,7 +283,7 @@ private fun StoreCard(state: AppState) {
     val connected = remember(version) { repo.storeConnected }
     val dlc by rememberIO(version, 0) { repo.ownedDlcCount() }
     Glass(glow = if (connected) Green else null) {
-        SectionTitle("DLC you own") { if (connected) Text("✓ Connected", color = Green, style = MaterialTheme.typography.labelLarge) }
+        SectionTitle("🧩 DLC you own") { if (connected) Text("✓ Connected", color = Green, style = MaterialTheme.typography.labelLarge) }
         if (connected) {
             Text("$dlc owned DLC found across your games. They show on each game page and in your binder.", color = Muted, style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
