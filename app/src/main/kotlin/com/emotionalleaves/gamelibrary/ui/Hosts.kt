@@ -114,7 +114,16 @@ fun CelebrationHost(state: AppState) {
                     Text(c.level.title, style = MaterialTheme.typography.headlineSmall, color = TextMain)
                     Text("You earned this just by playing. Enjoy it.", color = Muted, textAlign = TextAlign.Center)
                     if (c.packs > 0) Text("🃏 +${c.packs} card pack${if (c.packs > 1) "s" else ""}", color = TextMain, style = MaterialTheme.typography.titleMedium)
-                    if (c.unlockedThemes.isNotEmpty()) Text("🎨 New theme: ${c.unlockedThemes.joinToString()} (Settings)", color = p.accent2, textAlign = TextAlign.Center)
+                    // New colour themes, with a one-tap try-on.
+                    THEMES.filter { it.name in c.unlockedThemes }.forEach { t ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x22FFFFFF)).pressable {
+                            state.themeName = t.name; state.repo.db.set("theme", t.name); state.sfx.play("sparkle", 0.5f)
+                        }.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.size(34.dp).clip(CircleShape).background(Brush.linearGradient(listOf(t.accent, t.accent2))))
+                            Text("🎨 New theme: ${t.name}", color = TextMain, modifier = Modifier.weight(1f))
+                            Text(if (state.themeName == t.name) "On ✓" else "Try it", color = p.accent2, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                 }
                 is Celebration.Badge -> {
                     Text("NEW TROPHY", style = MaterialTheme.typography.labelLarge, color = Color(c.badge.color))
