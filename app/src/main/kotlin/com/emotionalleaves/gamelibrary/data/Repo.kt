@@ -437,6 +437,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             else -> { progress.award("treasure", "treasure:$today", 25, label = "World treasure"); "+25 XP" }
         }
         progress.log("treasure")
+        bump()
         val gained = progress.totalXp() - before
         return label to progress.evaluate(gameMap(), before).also { it.xp += gained }
     }

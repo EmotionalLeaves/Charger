@@ -161,6 +161,7 @@ fun TodayScreen(state: AppState) {
     val upd by app.updater.state.collectAsState()
 
     val friendsPlaying = rememberFriendsPlaying(state)
+    val treasureWaiting by rememberIO(repo.version.collectAsState().value, false) { repo.games.value.isNotEmpty() && !repo.treasureFound() && repo.db.long("SELECT COUNT(*) FROM world") > 0 }
     val target by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.AchTarget?) { repo.target() }
     val adventWaiting by rememberIO(repo.version.collectAsState().value, 0) {
         val t = LocalDate.now()
@@ -221,6 +222,17 @@ fun TodayScreen(state: AppState) {
             item("draw") { DailyDrawCard(state) }
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
             val extras = mutableListOf<@Composable () -> Unit>()
+            if (treasureWaiting) extras.add {
+                Glass(padding = 14.dp, onClick = { state.push(Screen.World) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("🎁", fontSize = 28.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text("A treasure is on your map", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                            Text("It's on a different land each day. Tap to go and find it.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
             if (LocalDate.now().monthValue == 12) extras.add {
                 Glass(glow = Color(0xFFF472B6), padding = 14.dp, onClick = { state.push(Screen.Wrapped) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
