@@ -415,4 +415,86 @@ class DataTest {
         assertTrue(r.patPet(d) != null); assertEquals(null, r.patPet(d))
         r.renamePet("  ", 2, "none"); assertEquals(pet.name, r.pet(d).name)   // blank keeps the old name
     }
+
+    // ------------------------------------------------------------------ "Your week" story
+    @Test fun weekStoryAddsUpTheWeek() {
+        val r = repo().withLibrary()
+        val z = java.time.ZoneId.systemDefault()
+        val mon = java.time.LocalDate.of(2025, 3, 10)
+        fun at(d: java.time.LocalDate, h: Int = 20) = d.atTime(h, 0).atZone(z).toEpochSecond()
+        // Stardew: baseline last week, +60 last week, +120 Tuesday, +30 Thursday, and +90 next week (not counted).
+        r.db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(413150,?,1000),(413150,?,1060),(413150,?,1180),(413150,?,1210),(413150,?,1300)",
+            at(mon.minusDays(8)), at(mon.minusDays(5)), at(mon.plusDays(1)), at(mon.plusDays(3)), at(mon.plusDays(8)))
+        r.db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(1145360,?,0),(1145360,?,45)", at(mon.minusDays(9)), at(mon.plusDays(2)))
+        r.db.exec("INSERT INTO sessions(appid,started_at,planned_min,mood_before,mood_after) VALUES(413150,?,15,2,4),(1145360,?,15,3,3),(413150,?,15,1,5)",
+            at(mon.plusDays(1)), at(mon.plusDays(2)), at(mon.minusDays(1)))
+        r.db.exec("INSERT INTO pack_log(opened_at,cards) VALUES(?,'1,2,3,4,5'),(?,'1,2,3,4,5')", at(mon.plusDays(4)), at(mon.minusDays(2)))
+        r.db.exec("INSERT INTO cards(appid,copies,foil,first_at,last_at) VALUES(1,1,0,?,?),(2,1,0,?,?),(3,1,0,?,?)",
+            at(mon.plusDays(4)), at(mon.plusDays(4)), at(mon.plusDays(4)), at(mon.plusDays(4)), at(mon.minusDays(3)), at(mon.minusDays(3)))
+        r.progress.log("daily_draw", at = at(mon.plusDays(5)))
+        r.progress.log("ach_unlock", 413150, mapOf("n" to 3), at = at(mon.plusDays(3)))
+        r.progress.log("ach_unlock", 1145360, mapOf("n" to 1), at = at(mon.plusDays(6)))
+        r.progress.log("ach_unlock", 1145360, mapOf("n" to 9), at = at(mon.minusDays(1)))
+        r.progress.award("quest", "w:1", amount = 100, at = at(mon.minusDays(3)))
+        r.progress.award("quest", "w:2", amount = 250, at = at(mon.plusDays(2)))
+
+        val w = com.emotionalleaves.gamelibrary.data.WeekStory.of(r, mon.plusDays(3), now = at(mon.plusDays(10)))
+        assertEquals(mon, w.start)
+        assertFalse(w.current)
+        assertEquals(195, w.minutes)
+        assertEquals(60, w.prevMinutes)
+        assertEquals(listOf(0, 120, 45, 30, 0, 0, 0), w.days)
+        assertEquals(3, w.playDays)
+        assertEquals(413150, w.top!!.first.appid)
+        assertEquals(150, w.top!!.second)
+        assertEquals(2, w.sessions)
+        assertEquals(2, w.sessionGames)
+        assertEquals(4, w.moodChecks)
+        assertEquals(1.0, w.moodLift!!, 0.001)
+        assertEquals(1, w.packs)
+        assertEquals(5, w.cardsPulled)
+        assertEquals(2, w.newCards)
+        assertEquals(1, w.draws)
+        assertEquals(250, w.xp)
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Gamify.levelFor(100), w.levelBefore)
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Gamify.levelFor(350), w.levelAfter)
+        assertEquals(4, w.achievements)
+        assertEquals(413150, w.achTop?.appid)
+        assertEquals("keeps going with the game of the week", 413150, w.next?.appid)
+        assertFalse(w.quiet)
+        assertTrue(w.hoursLine(), w.hoursLine().contains("more than"))
+    }
+
+    @Test fun weekStoryIsKindAboutQuietWeeksAndComparesSoFarFairly() {
+        val r = repo().withLibrary()
+        val z = java.time.ZoneId.systemDefault()
+        val mon = java.time.LocalDate.of(2025, 3, 10)
+        fun at(d: java.time.LocalDate, h: Int = 20) = d.atTime(h, 0).atZone(z).toEpochSecond()
+        val quiet = com.emotionalleaves.gamelibrary.data.WeekStory.of(r, mon, now = at(mon.plusDays(10)))
+        assertTrue(quiet.quiet)
+        assertEquals(0, quiet.minutes)
+        assertEquals("A restful week 🌙", quiet.hoursLine())
+        assertNotNull("always a suggestion for next week", quiet.next)
+
+        // Last week: +30 on Tuesday, +60 on Friday. This week so far (Wednesday noon): +40 on Monday.
+        r.db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(730,?,100),(730,?,130),(730,?,190),(730,?,230)",
+            at(mon.minusDays(10)), at(mon.minusDays(6)), at(mon.minusDays(3)), at(mon))
+        val soFar = com.emotionalleaves.gamelibrary.data.WeekStory.of(r, mon, now = at(mon.plusDays(2), 12))
+        assertTrue(soFar.current)
+        assertEquals(40, soFar.minutes)
+        assertEquals("only last week up to the same point", 30, soFar.prevMinutes)
+
+        // Every comparison is framed kindly.
+        assertTrue(soFar.copy(minutes = 50, prevMinutes = 200).hoursLine().contains("gentler"))
+        assertTrue(soFar.copy(minutes = 100, prevMinutes = 100).hoursLine().contains("Steady"))
+        assertTrue(soFar.copy(minutes = 100, prevMinutes = 0).hoursLine().contains("came back"))
+        listOf(0 to 600, 10 to 600, 600 to 10).forEach { (m, p) ->
+            val line = soFar.copy(minutes = m, prevMinutes = p).hoursLine().lowercase()
+            listOf("only", "less", "fewer", "down", "missed").forEach { bad -> assertFalse(line, line.contains(bad)) }
+        }
+
+        assertEquals(java.time.LocalDate.of(2025, 3, 3), com.emotionalleaves.gamelibrary.data.WeekStory.lastCompleted(java.time.LocalDate.of(2025, 3, 12)))
+        assertEquals(java.time.LocalDate.of(2025, 3, 3), com.emotionalleaves.gamelibrary.data.WeekStory.lastCompleted(mon))
+        assertEquals(mon, com.emotionalleaves.gamelibrary.data.WeekStory.monday(java.time.LocalDate.of(2025, 3, 16)))
+    }
 }

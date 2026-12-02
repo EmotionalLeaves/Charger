@@ -638,7 +638,7 @@ private fun FollowupCard(state: AppState, r: RunningSession) {
 
 @Composable
 private fun RecapCard(state: AppState, rc: Triple<Int, Int, Int>) {
-    Glass(glow = Gold) {
+    Glass(glow = Gold, onClick = { state.push(Screen.Week) }) {
         SectionTitle("Last week ✨") { TextButton({ state.repo.db.set("recap_seen", LocalDate.now().toString()); state.repo.bump() }) { Text("Close", color = Muted) } }
         Row {
             listOf("XP earned" to rc.first, "sessions" to rc.second, "games" to rc.third).forEach { (k, v) ->
@@ -668,6 +668,7 @@ private fun RecapCard(state: AppState, rc: Triple<Int, Int, Int>) {
             Text(m.joinToString("  ·  ") { "${it.first} ${it.second}" }, color = TextMain, style = MaterialTheme.typography.bodySmall)
         }
         Text("Every bit of that counted. Here's to this week.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        Text("▶ Watch your week", color = Gold, style = MaterialTheme.typography.labelLarge)
     }
 }
 
