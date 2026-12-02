@@ -1,8 +1,11 @@
-__pycache__/
-*.pyc
+.gradle/
+.kotlin/
 build/
-.venv/
+local.properties
 *.jks
 *.keystore
-src/gamelib/_build_config.py
-.pytest_cache/
+captures/
+.idea/
+*.iml
+screens/
+__pycache__/

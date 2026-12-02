@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0
+- Rebuilt from scratch: faster, smoother, and now a card game
+- Game Library is now a fully native app: it opens instantly, scrolls smoothly and animates properly. Everything you had (XP, trophies, notes, moods, statuses) comes along by itself.
+- 🃏 Collectible cards: every game you own is a card. Rarity grows as you play (Common → Legendary), and some pulls are shiny foils. Earn packs for sessions, new games, level-ups and trophies, rip them open and flip the cards. You start with 3 packs.
+- 📒 A Cards tab with your binder: filter by rarity, tap a card to see it big and tilt it with your finger to make the foil shimmer.
+- 🗺️ Your world: every genre is an island. Fog covers what you haven't played and lifts game by game; new lands give you a pack.
+- 🎡 A real spinning wheel with ticks, lights and a chime when it lands.
+- 🧩 DLC you own: connect the Steam store once in Settings and each game page shows which DLC you have.
+- Library: Shelf, Map (pinch to zoom, tap a genre to open it) and Grid, plus instant search.
+- Updates now download in the background and install by themselves when you leave the app.
+
 ## 1.7.1
 - Smoother and more alive
 - Today's cards fade and rise in when you open the app, and cover art slowly drifts and zooms in the background.

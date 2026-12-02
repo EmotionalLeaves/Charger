@@ -1,0 +1,284 @@
+package com.emotionalleaves.gamelibrary.data
+
+import com.emotionalleaves.gamelibrary.domain.Gamify
+import com.emotionalleaves.gamelibrary.domain.GameView
+import com.emotionalleaves.gamelibrary.domain.Genres
+import com.emotionalleaves.gamelibrary.domain.Logic
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** What just happened, for the UI to celebrate. */
+data class Rewards(
+    var xp: Int = 0,
+    val quests: MutableList<Gamify.QuestDef> = mutableListOf(),
+    val badges: MutableList<Gamify.Badge> = mutableListOf(),
+    var levelBefore: Int = 1,
+    var levelAfter: Int = 1,
+    var packs: Int = 0,
+    var note: String = "",
+    var questReady: Boolean = false,
+) {
+    val leveledUp get() = levelAfter > levelBefore
+    val isEmpty get() = xp == 0 && badges.isEmpty() && packs == 0 && !questReady
+}
+
+data class QuestState(val quest: Gamify.QuestDef, val done: Boolean, val have: Int, val goal: Int, val weekly: Boolean,
+                      val claimed: Boolean, val ref: String)
+
+/** Database side of the reward system: XP ledger, activity log, quests, trophies, packs. */
+class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.systemDefault()) {
+
+    fun totalXp(): Int = db.long("SELECT COALESCE(SUM(amount),0) FROM xp_events").toInt()
+    fun level(): Gamify.Level = Gamify.levelFor(totalXp())
+
+    /** Add XP once per ref. Returns the XP actually added. */
+    fun award(kind: String, ref: String, amount: Int? = null, appid: Int? = null, label: String = "", at: Long = now()): Int {
+        var amt = amount ?: Gamify.XP[kind] ?: 0
+        if (amt <= 0) return 0
+        if (kind == "organize") {
+            val day0 = Logic.dayStart(Instant.ofEpochSecond(at).atZone(zone).toLocalDate(), zone)
+            val today = db.long("SELECT COALESCE(SUM(amount),0) FROM xp_events WHERE kind='organize' AND at>=?", day0).toInt()
+            amt = minOf(amt, Gamify.ORGANIZE_DAILY_CAP - today)
+            if (amt <= 0) return 0
+        }
+        if (db.long("SELECT COUNT(*) FROM xp_events WHERE ref=?", ref) > 0) return 0
+        db.insert("INSERT INTO xp_events(kind, ref, amount, appid, label, at) VALUES(?,?,?,?,?,?)", kind, ref, amt, appid, label, at)
+        return amt
+    }
+
+    fun log(kind: String, appid: Int? = null, meta: Map<String, Int> = emptyMap(), at: Long = now()) {
+        val m = JsonObject(meta.mapValues { JsonPrimitive(it.value) }).toString()
+        db.insert("INSERT INTO activity(kind, appid, at, meta) VALUES(?,?,?,?)", kind, appid, at, m)
+    }
+
+    private fun dayBounds(d: LocalDate) = Logic.dayStart(d, zone).let { it to it + 86400 }
+
+    fun facts(games: Map<Int, GameView>, start: Long, end: Long): Gamify.Facts {
+        val f = Gamify.Facts()
+        val pick = if (end - start <= 86400) db.int("pick:${Instant.ofEpochSecond(start).atZone(zone).toLocalDate()}", -1) else -1
+        val days = HashSet<LocalDate>()
+        val groups = HashSet<String>()
+        db.query("SELECT kind, appid, at, meta FROM activity WHERE at>=? AND at<?", start, end) {
+            Quad(it.getString(0), if (it.isNull(1)) null else it.getInt(1), it.getLong(2), it.getStringOrNull(3))
+        }.forEach { (kind, appid, at, meta) ->
+            val g = appid?.let { games[it] }
+            when (kind) {
+                "session_start" -> {
+                    f.sessions++
+                    if (minutesOf(meta) == 5) f.shortSessions++
+                    if (g != null && Logic.isCozy(g)) f.cozySessions++
+                    if (g != null && g.playtime >= 120) f.knownSessions++
+                    if (pick >= 0 && appid == pick) f.pickSessions++
+                }
+                "mood" -> f.moodChecks++
+                "discovery" -> f.newGames++
+                "organize" -> f.organized++
+                "spin" -> f.spins++
+                "pack" -> f.packs++
+            }
+            if (kind in PLAY_KINDS) {
+                days += Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
+                g?.let { groups += it.group }
+            }
+        }
+        f.playDays = days.size
+        f.genresPlayed = groups.size
+        return f
+    }
+
+    fun totals(games: Map<Int, GameView>): Gamify.Totals {
+        val t = Gamify.Totals()
+        db.query("SELECT kind, COUNT(*) FROM activity GROUP BY kind") { it.getString(0) to it.getInt(1) }.forEach { (k, n) ->
+            when (k) {
+                "session_done" -> t.sessionsDone = n
+                "discovery" -> t.discoveries = n
+                "finished" -> t.finished = n
+                "mood" -> t.moodChecks = n
+                "comeback" -> t.comebacks = n
+                "organize" -> t.organized = n
+                "spin" -> t.spins = n
+                "pack" -> t.packs = n
+            }
+        }
+        val groups = HashSet<String>()
+        db.query("SELECT kind, appid, meta FROM activity WHERE kind IN ('session_start','played','discovery','comeback')") {
+            Triple(it.getString(0), if (it.isNull(1)) null else it.getInt(1), it.getStringOrNull(2))
+        }.forEach { (kind, appid, meta) ->
+            val g = appid?.let { games[it] }
+            g?.let { groups += it.group }
+            if (kind == "session_start") {
+                if (g != null && Logic.isCozy(g)) t.cozySessions++
+                if (minutesOf(meta) == 5) t.shortSessions++
+            }
+        }
+        t.genresPlayed = groups.size
+        t.quests = db.long("SELECT COUNT(*) FROM xp_events WHERE kind='quest'").toInt()
+        t.level = level().level
+        t.uniqueCards = db.long("SELECT COUNT(*) FROM cards").toInt()
+        t.legendaries = db.long("SELECT COUNT(*) FROM activity WHERE kind='legendary'").toInt()
+        return t
+    }
+
+    fun questStates(games: Map<Int, GameView>, today: LocalDate = LocalDate.now(zone)): List<QuestState> {
+        val (s, e) = dayBounds(today)
+        val fd = facts(games, s, e)
+        val claimed = db.query("SELECT ref FROM xp_events WHERE kind='quest'") { it.getString(0) }.toHashSet()
+        val out = ArrayList<QuestState>()
+        for (q in Gamify.dailyQuests(today, skip = db.strList("quest_skip:$today"))) {
+            val (have, goal) = Gamify.questProgress(q, fd)
+            val ref = "quest:$today:${q.id}"
+            out += QuestState(q, Gamify.questDone(q, fd), have, goal, false, ref in claimed, ref)
+        }
+        val ws = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        val wf = facts(games, Logic.dayStart(ws, zone), Logic.dayStart(ws.plusDays(7), zone))
+        val wq = Gamify.weeklyQuest(today)
+        val (have, goal) = Gamify.questProgress(wq, wf)
+        val ref = "quest:$ws:${wq.id}"
+        out += QuestState(wq, Gamify.questDone(wq, wf), have, goal, true, ref in claimed, ref)
+        return out
+    }
+
+    fun readyQuestRefs(games: Map<Int, GameView>) = questStates(games).filter { it.done && !it.claimed }.map { it.ref }.toSet()
+
+    fun canSwap(today: LocalDate = LocalDate.now(zone)) = db.strList("quest_skip:$today").isEmpty()
+
+    fun swapQuest(id: String, today: LocalDate = LocalDate.now(zone)): Boolean {
+        if (!canSwap(today) || id == "any_session") return false
+        db.setStrs("quest_skip:$today", listOf(id))
+        return true
+    }
+
+    /** Award quests? No: you tap to claim them (that's the fun part). Badges are automatic. */
+    fun evaluate(games: Map<Int, GameView>, xpBefore: Int? = null): Rewards {
+        val r = Rewards(levelBefore = Gamify.levelFor(xpBefore ?: totalXp()).level)
+        repeat(3) {
+            val t = totals(games)
+            val have = earnedBadges().keys
+            val new = Gamify.BADGES.filter { it.id !in have && Gamify.badgeEarned(it, t) }
+            if (new.isEmpty()) return@repeat
+            for (b in new) {
+                db.exec("INSERT OR IGNORE INTO badges(id, earned_at) VALUES(?,?)", b.id, now())
+                r.xp += award("badge", "badge:${b.id}", b.xp, label = b.name)
+                r.badges += b
+                grantPacks(1, "badge:${b.id}")
+                r.packs += 1
+            }
+        }
+        r.levelAfter = level().level
+        if (r.leveledUp) {
+            for (l in (r.levelBefore + 1)..r.levelAfter) if (grantPacks(1, "level:$l")) r.packs += 1
+        }
+        return r
+    }
+
+    fun claim(games: Map<Int, GameView>, st: QuestState): Rewards {
+        val before = totalXp()
+        if (!st.done) return Rewards(levelBefore = Gamify.levelFor(before).level, levelAfter = Gamify.levelFor(before).level)
+        val got = award("quest", st.ref, st.quest.xp, label = "Quest: ${st.quest.title}")
+        val r = evaluate(games, before + got)
+        if (got > 0) r.quests += st.quest
+        r.xp += got
+        r.levelBefore = Gamify.levelFor(before).level
+        r.levelAfter = level().level
+        return r
+    }
+
+    /** Log an activity, give its XP, then check badges. */
+    fun record(games: Map<Int, GameView>, kind: String, appid: Int? = null, ref: String? = null, meta: Map<String, Int> = emptyMap(),
+               label: String = "", xpKind: String? = null): Rewards {
+        val before = totalXp()
+        log(kind, appid, meta)
+        val got = if (xpKind != null || kind in Gamify.XP) award(xpKind ?: kind, ref ?: "$kind:$appid:${System.nanoTime()}", appid = appid, label = label) else 0
+        // Card packs: every finished session and every new discovery earns one.
+        val packs = when (kind) {
+            "session_done" -> if (grantPacks(1, "pack:${ref ?: System.nanoTime()}")) 1 else 0
+            "discovery" -> if (grantPacks(1, "pack:disc:$appid")) 1 else 0
+            else -> 0
+        }
+        val r = evaluate(games, before)
+        r.xp += got
+        r.packs += packs
+        r.levelBefore = Gamify.levelFor(before).level
+        r.levelAfter = level().level
+        return r
+    }
+
+    fun earnedBadges(): Map<String, Long> = db.query("SELECT id, earned_at FROM badges") { it.getString(0) to it.getLong(1) }.toMap()
+
+    fun nextBadge(games: Map<Int, GameView>): Triple<Gamify.Badge, Int, Int>? {
+        val t = totals(games)
+        val have = earnedBadges().keys
+        return Gamify.BADGES.filter { it.id !in have }.map { b -> Gamify.badgeProgress(b, t).let { Triple(b, it.first, it.second) } }
+            .maxByOrNull { it.second.toDouble() / it.third }
+    }
+
+    // ------------------------------------------------------------------ card packs
+    fun packsAvailable(): Int = db.int("packs_available", 0)
+
+    /** Each grant has a unique ref, so the same reward can't give two packs. */
+    fun grantPacks(n: Int, ref: String): Boolean {
+        val key = "packref:$ref"
+        if (db.bool(key)) return false
+        db.set(key, true)
+        db.set("packs_available", packsAvailable() + n)
+        return true
+    }
+
+    fun usePack(): Boolean {
+        val n = packsAvailable()
+        if (n <= 0) return false
+        db.set("packs_available", n - 1)
+        return true
+    }
+
+    fun recentXp(limit: Int = 6): List<Pair<String, Int>> = db.query(
+        "SELECT label, kind, amount FROM xp_events ORDER BY at DESC, id DESC LIMIT ?", limit,
+    ) { (it.getStringOrNull(0)?.takeIf { s -> s.isNotBlank() } ?: KIND_LABEL[it.getString(1)] ?: it.getString(1)) to it.getInt(2) }
+
+    fun weekRecap(today: LocalDate = LocalDate.now(zone)): Triple<Int, Int, Int>? {
+        val ws = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        val start = Logic.dayStart(ws.minusDays(7), zone)
+        val end = Logic.dayStart(ws, zone)
+        val xp = db.long("SELECT COALESCE(SUM(amount),0) FROM xp_events WHERE at>=? AND at<?", start, end).toInt()
+        if (xp == 0) return null
+        val sessions = db.long("SELECT COUNT(*) FROM activity WHERE kind='session_start' AND at>=? AND at<?", start, end).toInt()
+        val games = db.long("SELECT COUNT(DISTINCT appid) FROM activity WHERE kind IN ('session_start','played','discovery') AND at>=? AND at<?", start, end).toInt()
+        return Triple(xp, sessions, games)
+    }
+
+    fun recentMood(n: Int = 3): Double? {
+        val v = db.query("SELECT COALESCE(mood_after, mood_before) FROM sessions WHERE COALESCE(mood_after, mood_before) IS NOT NULL ORDER BY started_at DESC LIMIT ?", n) { it.getInt(0) }
+        return if (v.size >= 2) v.average() else null
+    }
+
+    companion object {
+        val PLAY_KINDS = setOf("session_start", "played", "discovery", "comeback")
+        val KIND_LABEL = mapOf(
+            "session_start" to "Started a session", "session_done" to "Finished a session", "mood" to "Mood check-in",
+            "played" to "Played a game", "discovery" to "New discovery", "finished" to "Finished a game",
+            "organize" to "Sorted your library", "milestone" to "Achievement milestone", "comeback" to "Comeback",
+            "quest" to "Quest complete", "badge" to "New trophy", "welcome" to "Welcome bonus", "lucky" to "Lucky bonus",
+        )
+        fun now() = System.currentTimeMillis() / 1000
+        private fun minutesOf(meta: String?): Int? = meta?.let {
+            runCatching { (Json.parseToJsonElement(it) as JsonObject)["minutes"]?.let { m -> (m as JsonPrimitive).intOrNull } }.getOrNull()
+        }
+
+        fun genreDiscovery(games: List<GameView>): List<Triple<String, Int, Int>> = games
+            .filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS && it.group != Genres.UNSORTED }
+            .groupBy { it.group }.map { (k, v) -> Triple(k, v.count { it.playtime > 0 }, v.size) }
+            .sortedWith(compareBy({ -it.third }, { it.first }))
+
+        fun libraryExplored(games: List<GameView>): Pair<Int, Int> {
+            val pool = games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS }
+            return pool.count { it.playtime > 0 } to pool.size
+        }
+    }
+}
+
+data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)

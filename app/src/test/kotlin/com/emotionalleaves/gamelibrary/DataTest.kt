@@ -1,0 +1,107 @@
+package com.emotionalleaves.gamelibrary
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.emotionalleaves.gamelibrary.data.Backup
+import com.emotionalleaves.gamelibrary.data.Db
+import com.emotionalleaves.gamelibrary.data.Repo
+import com.emotionalleaves.gamelibrary.data.SteamParse
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.random.Random
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class DataTest {
+    private fun repo(): Repo {
+        val db = Db(ApplicationProvider.getApplicationContext(), null)
+        return Repo(db)
+    }
+
+    private fun Repo.withLibrary(): Repo {
+        storeOwned(SteamParse.parse(fixture("owned_games.json")))
+        runBlocking { reload() }
+        return this
+    }
+
+    @Test fun storeOwnedLoadsGamesAndSnapshots() {
+        val r = repo().withLibrary()
+        assertEquals(4, r.games.value.size)
+        assertEquals(4L, r.db.long("SELECT COUNT(*) FROM snapshots"))
+        // Same data again: no duplicate snapshot rows.
+        r.storeOwned(SteamParse.parse(fixture("owned_games.json")))
+        assertEquals(4L, r.db.long("SELECT COUNT(*) FROM snapshots"))
+    }
+
+    @Test fun xpAwardedOncePerRefAndOrganizeCapped() {
+        val p = repo().progress
+        assertTrue(p.award("session_done", "s:1") > 0)
+        assertEquals(0, p.award("session_done", "s:1"))
+        var organize = 0
+        repeat(20) { organize += p.award("organize", "o:$it") }
+        assertTrue(organize <= com.emotionalleaves.gamelibrary.domain.Gamify.ORGANIZE_DAILY_CAP)
+    }
+
+    @Test fun userGameUpdateReturnsPreviousForUndo() {
+        val db = repo().db
+        db.updateUserGame(1, status = "Playing")
+        val before = db.updateUserGame(1, status = "Finished")
+        assertEquals("Playing", before.status)
+        assertEquals("Finished", db.userGame(1).status)
+        db.updateUserGame(1, notes = "left off at boss")
+        assertEquals("Finished", db.userGame(1).status)
+    }
+
+    @Test fun packsOpenIntoBinderAndThreeCopiesMakeFoil() {
+        val r = repo().withLibrary()
+        assertNull("no packs yet", r.openPack())
+        assertEquals(3, r.starterPacks())
+        assertEquals(0, r.starterPacks())
+        repeat(3) { assertNotNull(r.openPack(Random(it))) }
+        assertNull(r.openPack())
+        val cards = r.cards()
+        assertTrue(cards.isNotEmpty())
+        cards.values.forEach { if (it.copies >= 3) assertTrue(it.foil) }
+    }
+
+    @Test fun backupNeverContainsSecretsAndRestores() {
+        val a = repo().withLibrary()
+        a.db.set("steam_key", "SECRETKEY123")
+        a.db.setInts("store_owned", listOf(1, 2, 3))
+        a.db.updateUserGame(413150, status = "Playing", notes = "farm")
+        a.progress.award("session_done", "s:9")
+        val text = Backup.export(a.db)
+        assertFalse("SECRETKEY123" in text)
+        assertFalse("store_owned" in text)
+
+        val b = repo()
+        val n = Backup.import(b.db, text)
+        assertNotNull(n)
+        assertEquals("farm", b.db.userGame(413150).notes)
+        assertEquals(a.progress.totalXp(), b.progress.totalXp())
+        assertEquals("", b.db.str("steam_key"))
+        assertNull(Backup.import(b.db, "{\"hello\":1}"))
+        assertNull(Backup.import(b.db, "not json"))
+    }
+
+    @Test fun ownedDlcComesFromTheStoreList() {
+        val r = repo().withLibrary()
+        r.saveDetails(SteamParse.appDetails(413150, SteamParse.parse(fixture("appdetails_stardew.json"))))
+        assertTrue(r.dlcFor(413150).all { it.owned == null })
+        r.db.setInts("store_owned", listOf(413150, 456)); r.db.set("store_connected", true)
+        val dlc = r.dlcFor(413150)
+        assertEquals(listOf(456, 123), dlc.map { it.appid })
+        assertEquals(listOf(true, false), dlc.map { it.owned })
+        assertEquals(1, r.ownedDlcCount())
+        r.disconnectStore()
+        assertFalse(r.storeConnected); assertTrue(r.ownedApps().isEmpty())
+    }
+}

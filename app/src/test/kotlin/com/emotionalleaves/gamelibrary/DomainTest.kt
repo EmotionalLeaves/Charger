@@ -1,0 +1,226 @@
+package com.emotionalleaves.gamelibrary
+
+import com.emotionalleaves.gamelibrary.data.SteamParse
+import com.emotionalleaves.gamelibrary.data.StoreParse
+import com.emotionalleaves.gamelibrary.domain.Cards
+import com.emotionalleaves.gamelibrary.domain.Gamify
+import com.emotionalleaves.gamelibrary.domain.GameView
+import com.emotionalleaves.gamelibrary.domain.Genres
+import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.domain.MapLayout
+import com.emotionalleaves.gamelibrary.domain.World
+import com.emotionalleaves.gamelibrary.update.UpdateCheck
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import kotlin.math.hypot
+import kotlin.random.Random
+
+fun fixture(name: String): String = DomainTest::class.java.classLoader!!.getResource(name)!!.readText()
+
+fun gv(appid: Int, name: String = "Game $appid", playtime: Int = 0, group: String = "RPGs", root: String = Genres.ROOT_GAMES,
+       status: String? = null, tags: List<String> = emptyList(), lastPlayed: Long = 0) =
+    GameView(appid, name, playtime, lastPlayed, root, group, status, tags = tags)
+
+class DomainTest {
+    // ------------------------------------------------------------ genres
+    @Test fun realLibrarySampleClassifies() {
+        val wrong = Json.parseToJsonElement(fixture("real_library_sample.json")).jsonArray.mapNotNull { e ->
+            val o = e as JsonObject
+            val name = o["name"]!!.jsonPrimitive.content
+            val (_, group) = Genres.classify(name, o["type"]!!.jsonPrimitive.content, o["is_free"]!!.jsonPrimitive.content == "true",
+                o["genres"]!!.jsonArray.map { it.jsonPrimitive.content }, tags = o["tags"]!!.jsonArray.map { it.jsonPrimitive.content })
+            val want = o["expected"]!!.jsonPrimitive.content
+            if (group != want) "$name: $group != $want" else null
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test fun everyGroupHasAColor() = Genres.GROUP_NAMES.forEach { assertTrue(it, it in Genres.COLORS) }
+
+    @Test fun overrideWins() {
+        assertEquals(Genres.ROOT_GAMES to "Shooters", Genres.classify("Stardew Valley", genres = listOf("Simulation"), override = "Shooters"))
+    }
+
+    // ------------------------------------------------------------ steam parsing
+    @Test fun ownedGamesSkipBrokenRows() {
+        val games = SteamParse.owned(SteamParse.parse(fixture("owned_games.json")))
+        assertEquals(listOf(413150, 1145360, 730, 1091500), games.map { it.appid })
+        assertEquals(2410, games[0].playtimeForever)
+        assertTrue(SteamParse.ownedHidden(SteamParse.parse(fixture("owned_private.json"))))
+        assertFalse(SteamParse.ownedHidden(SteamParse.parse(fixture("owned_games.json"))))
+    }
+
+    @Test fun appDetailsParse() {
+        val d = SteamParse.appDetails(413150, SteamParse.parse(fixture("appdetails_stardew.json")))
+        assertTrue(d.ok); assertEquals(listOf(123, 456), d.dlc)
+        assertFalse("<b>" in d.shortDescription)
+        assertFalse(SteamParse.appDetails(999, SteamParse.parse(fixture("appdetails_fail.json"))).ok)
+    }
+
+    @Test fun achievementsFallBackToApiName() {
+        val a = SteamParse.achievements(SteamParse.parse(fixture("achievements_player.json")), SteamParse.parse(fixture("achievements_schema.json")))
+        assertEquals(2, a.count { it.achieved }); assertEquals(4, a.size)
+        assertEquals("Greenhorn", a[0].name); assertEquals("Achievement_3", a[3].name)
+    }
+
+    @Test fun profileInput() {
+        assertEquals(SteamParse.Profile.Vanity("gabelogannewell"), SteamParse.parseProfileInput("https://steamcommunity.com/id/gabelogannewell/"))
+        assertEquals(SteamParse.Profile.Id("76561197960287930"), SteamParse.parseProfileInput("steamcommunity.com/profiles/76561197960287930"))
+        assertNull(SteamParse.parseProfileInput("hello world!!"))
+    }
+
+    @Test fun storeItemsAndTags() {
+        val names = SteamParse.tagList(SteamParse.parse(fixture("real_taglist.json")))
+        assertTrue(names.size > 300); assertEquals("Action", names[19])
+        val items = SteamParse.storeItems(SteamParse.parse(fixture("real_store_items.json")), names)
+        assertEquals("software", items.getValue(431960).type)
+    }
+
+    // ------------------------------------------------------------ owned DLC from the store
+    @Test fun storeUserdata() {
+        assertEquals(listOf(10, 20, 30), StoreParse.ownedApps("""{"rgWishlist":[],"rgOwnedPackages":[1],"rgOwnedApps":[10,20,30]}"""))
+        assertEquals(emptyList<Int>(), StoreParse.ownedApps("""{"rgOwnedApps":[]}"""))
+        assertNull(StoreParse.ownedApps("<html>login</html>"))
+        assertTrue(StoreParse.cookieOk("sessionid=a; steamLoginSecure=7656%7C%7Cabc"))
+        assertFalse(StoreParse.cookieOk("sessionid=a"))
+        assertFalse(StoreParse.cookieOk(null))
+    }
+
+    // ------------------------------------------------------------ logic
+    @Test fun pickFallsBackWhenMoodEmpty() {
+        val games = listOf(gv(1, playtime = 500, tags = listOf("Horror")), gv(2, playtime = 900, tags = listOf("Horror")))
+        assertTrue(Logic.moodFilter(games, "cozy").isEmpty())
+        assertNotNull(Logic.pick(games, "cozy"))
+    }
+
+    @Test fun pickAvoidsLastPick() {
+        val games = listOf(gv(1), gv(2))
+        repeat(30) { assertEquals(2, Logic.pick(games, null, Random(it), avoid = setOf(1))!!.appid) }
+    }
+
+    @Test fun finishedAndToolsNeverPicked() {
+        val games = listOf(gv(1, status = "Finished"), gv(2, root = Genres.ROOT_TOOLS), gv(3, status = "Not for me"))
+        assertNull(Logic.pick(games, null))
+    }
+
+    @Test fun rediscoveryCapsAtThree() {
+        val now = 2_000_000_000L
+        val games = (1..20).map { gv(it, playtime = it * 100, lastPlayed = now - it * 86400L * 30) }
+        val r = Logic.rediscovery(games, now)
+        assertTrue(r.size <= 3); assertEquals(r.size, r.map { it.second.appid }.toSet().size)
+    }
+
+    @Test fun searchFindsByName() {
+        val games = listOf(gv(1, "Stardew Valley"), gv(2, "Hades"), gv(3, "Hades II"))
+        assertEquals(listOf(2, 3), Logic.search(games, "hades").map { it.appid }.sorted())
+    }
+
+    // ------------------------------------------------------------ gamify
+    @Test fun levelsMonotonic() {
+        var last = 0
+        for (lvl in 2..40) { val t = Gamify.threshold(lvl); assertTrue(t > last); last = t }
+        assertEquals(1, Gamify.levelFor(0).level)
+        assertEquals(2, Gamify.levelFor(Gamify.threshold(2)).level)
+        assertTrue("first level comes quickly", Gamify.threshold(2) <= 120)
+    }
+
+    @Test fun dailyQuestsStablePerDay() {
+        val d = LocalDate.of(2026, 12, 1)
+        assertEquals(Gamify.dailyQuests(d), Gamify.dailyQuests(d))
+        assertEquals(3, Gamify.dailyQuests(d).size)
+        assertEquals(3, Gamify.dailyQuests(d).map { it.id }.toSet().size)
+    }
+
+    @Test fun badgeTiers() {
+        assertTrue(Gamify.BADGES.all { it.tier in setOf("Bronze", "Silver", "Gold") })
+        assertEquals(Gamify.BADGES.size, Gamify.BADGE_BY_ID.size)
+    }
+
+    // ------------------------------------------------------------ cards
+    @Test fun rarityGrowsWithPlay() {
+        assertEquals(Cards.Rarity.COMMON, Cards.rarity(gv(1, playtime = 0)))
+        assertEquals(Cards.Rarity.RARE, Cards.rarity(gv(1, playtime = 12 * 60)))
+        assertEquals(Cards.Rarity.EPIC, Cards.rarity(gv(1, playtime = 60, status = "Finished")))
+        assertEquals(Cards.Rarity.LEGENDARY, Cards.rarity(gv(1, playtime = 200 * 60)))
+    }
+
+    @Test fun everyPackHasARareOrBetter() {
+        val games = (1..60).map { gv(it, playtime = if (it % 10 == 0) 20 * 60 else 30) }
+        repeat(200) { seed ->
+            val pack = Cards.openPack(games, Random(seed))
+            assertEquals(Cards.PACK_SIZE, pack.size)
+            assertTrue(pack.any { it.rarity >= Cards.Rarity.RARE })
+            assertEquals("best card last", pack.maxOf { it.rarity }, pack.last().rarity)
+        }
+        assertTrue(Cards.openPack(emptyList()).isEmpty())
+    }
+
+    // ------------------------------------------------------------ map + world geometry
+    @Test fun mapLayoutNoOverlapAndEdgesResolve() {
+        val games = (1..80).map { gv(it, group = Genres.GROUP_NAMES[it % 7], playtime = it) }
+        val expanded = setOf(MapLayout.groupId(Genres.ROOT_GAMES, Genres.GROUP_NAMES[1]))
+        val l = MapLayout.layout(games, expanded)
+        l.edges.forEach { assertNotNull(l.byId[it.a]); assertNotNull(l.byId[it.b]) }
+        val boxes = l.nodes.filter { it.kind == "group" || it.kind == "game" }
+        for (i in boxes.indices) for (j in i + 1 until boxes.size) {
+            val a = boxes[i]; val b = boxes[j]
+            val overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+            assertFalse("${a.label} overlaps ${b.label}", overlap)
+        }
+        assertTrue(l.nodes.all { it.x + it.w <= l.width + 1 && it.y + it.h <= l.height + 1 })
+        assertEquals(1f, MapLayout.fitScale(0f, 400f))
+    }
+
+    @Test fun groupSortAndFilter() {
+        val games = listOf(gv(1, "b", 10, status = "Playing"), gv(2, "a", 0), gv(3, "c", 99, status = "Finished"))
+        assertEquals(listOf(2, 1, 3), MapLayout.sortGames(games, "name").map { it.appid })
+        assertEquals(listOf(3, 1, 2), MapLayout.sortGames(games, "playtime").map { it.appid })
+        assertEquals(listOf(2), MapLayout.filterGames(games, "unplayed").map { it.appid })
+        assertEquals(listOf(2), MapLayout.filterGames(games, "Backlog").map { it.appid })
+    }
+
+    @Test fun worldIslandsDontOverlapAndFogLifts() {
+        val games = (1..300).map { gv(it, group = Genres.GROUP_NAMES[(it * 7) % Genres.GROUP_NAMES.size], playtime = if (it % 3 == 0) 60 else 0) }
+        val w = World.build(games)
+        assertTrue(w.islands.size >= 10)
+        for (i in w.islands.indices) for (j in i + 1 until w.islands.size) {
+            val a = w.islands[i]; val b = w.islands[j]
+            assertTrue("${a.group} touches ${b.group}", hypot(a.x - b.x, a.y - b.y) >= a.r + b.r)
+        }
+        w.islands.forEach { assertTrue(it.x - it.r >= 0 && it.y - it.r >= 0 && it.x + it.r <= w.width && it.y + it.r <= w.height) }
+        val isl = w.islands.first()
+        val full = isl.copy(tried = isl.total)
+        assertTrue(World.fog(full).isEmpty())
+        assertTrue(World.fog(isl.copy(tried = 0)).size > World.fog(isl.copy(tried = isl.total / 2)).size)
+        assertEquals(World.coast(isl), World.coast(isl))
+        assertEquals(isl.group, World.hit(w, isl.x, isl.y)?.group)
+        assertEquals(w.islands.filter { it.discovered }.map { it.group }.toSet(), World.newlyDiscovered(w, emptySet()).map { it.group }.toSet())
+        assertTrue(World.build(emptyList()).islands.isEmpty())
+    }
+
+    // ------------------------------------------------------------ updates
+    @Test fun versionCompare() {
+        assertTrue(UpdateCheck.isNewer("v2.0.1", "2.0.0"))
+        assertTrue(UpdateCheck.isNewer("v2.0.0", "1.7.1"))
+        assertFalse(UpdateCheck.isNewer("v2.0.0", "2.0.0"))
+        assertFalse(UpdateCheck.isNewer("v1.9", "2.0.0"))
+    }
+
+    @Test fun releaseParse() {
+        val json = """{"tag_name":"v2.1.0","draft":false,"prerelease":false,"body":"## What's new\n- Cards!\nSHA-256: x",
+            "assets":[{"name":"GameLibrary-2.1.0.apk","browser_download_url":"https://github.com/x/y/releases/download/v2.1.0/a.apk","size":123,"digest":"sha256:abc"}]}"""
+        val r = UpdateCheck.parse(json, "2.0.0")!!
+        assertEquals("2.1.0", r.version); assertEquals("abc", r.sha256); assertEquals("What's new", r.note)
+        assertNull(UpdateCheck.parse(json, "2.1.0"))
+        assertNull(UpdateCheck.parse(json.replace("\"prerelease\":false", "\"prerelease\":true"), "1.0.0"))
+    }
+}

@@ -1,0 +1,58 @@
+package com.emotionalleaves.gamelibrary.domain
+
+import kotlin.random.Random
+
+/**
+ * Every game you own is a collectible card. Rarity comes from how much it means to you (hours played,
+ * finishing it), so your favourites are your rarest cards. Packs are earned by playing.
+ */
+object Cards {
+    enum class Rarity(val label: String, val color: Long, val weight: Double, val stars: Int) {
+        COMMON("Common", 0xFF94A3B8, 60.0, 1),
+        UNCOMMON("Uncommon", 0xFF34D399, 25.0, 2),
+        RARE("Rare", 0xFF38BDF8, 10.0, 3),
+        EPIC("Epic", 0xFFC084FC, 4.0, 4),
+        LEGENDARY("Legendary", 0xFFFBBF24, 1.0, 5),
+    }
+
+    fun rarity(g: GameView): Rarity = when {
+        g.playtime >= 150 * 60 || (g.status == "Finished" && g.playtime >= 40 * 60) -> Rarity.LEGENDARY
+        g.playtime >= 50 * 60 || g.status == "Finished" -> Rarity.EPIC
+        g.playtime >= 10 * 60 -> Rarity.RARE
+        g.playtime >= 2 * 60 -> Rarity.UNCOMMON
+        else -> Rarity.COMMON
+    }
+
+    /** Card "power" for fun: grows with hours, never shrinks. */
+    fun power(g: GameView): Int = (10 + Math.sqrt(g.playtime.toDouble()) * 6).toInt().coerceAtMost(999)
+
+    const val PACK_SIZE = 5
+    /** Chance any single pull is a shiny foil version. */
+    const val FOIL_CHANCE = 0.06
+    /** Three copies of a card make it foil for good. */
+    const val COPIES_FOR_FOIL = 3
+
+    data class Pull(val game: GameView, val rarity: Rarity, val foil: Boolean)
+
+    /**
+     * Five cards from your library. Rarer cards are rarer pulls, and every pack has at least one Rare or better
+     * (if you own any), so every pack has a moment.
+     */
+    fun openPack(games: List<GameView>, rng: Random = Random.Default): List<Pull> {
+        val pool = games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS }.ifEmpty { games }
+        if (pool.isEmpty()) return emptyList()
+        val byRarity = pool.groupBy(::rarity)
+        fun draw(minRarity: Rarity = Rarity.COMMON): Pull {
+            val tiers = Rarity.entries.filter { it >= minRarity && !byRarity[it].isNullOrEmpty() }
+                .ifEmpty { Rarity.entries.filter { !byRarity[it].isNullOrEmpty() } }
+            var r = rng.nextDouble() * tiers.sumOf { it.weight }
+            var tier = tiers.last()
+            for (t in tiers) { r -= t.weight; if (r <= 0) { tier = t; break } }
+            val g = byRarity.getValue(tier).random(rng)
+            return Pull(g, tier, rng.nextDouble() < FOIL_CHANCE)
+        }
+        val pulls = MutableList(PACK_SIZE - 1) { draw() }
+        pulls += draw(Rarity.RARE)
+        return pulls.sortedBy { it.rarity.ordinal }   // best card last, for the big reveal
+    }
+}

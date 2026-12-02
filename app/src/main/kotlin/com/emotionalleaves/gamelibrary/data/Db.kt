@@ -1,0 +1,209 @@
+package com.emotionalleaves.gamelibrary.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import java.io.File
+
+/**
+ * SQLite storage. The schema is the same one the first (Python) version of the app used, so its database
+ * file is imported as-is on first launch: XP, trophies, notes, moods and settings all carry over.
+ * Migrations are forward-only; never edit an old one.
+ */
+class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, name, null, MIGRATIONS.size) {
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        db.enableWriteAheadLogging()
+    }
+
+    override fun onCreate(db: SQLiteDatabase) = runMigrations(db, 0)
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = runMigrations(db, oldVersion)
+
+    private fun runMigrations(db: SQLiteDatabase, from: Int) {
+        for (i in from until MIGRATIONS.size) {
+            MIGRATIONS[i].split(';').map { it.trim() }.filter { it.isNotEmpty() }.forEach { db.execSQL(it) }
+        }
+    }
+
+    val w: SQLiteDatabase get() = writableDatabase
+
+    // ------------------------------------------------------------------ query helpers
+    fun <T> query(sql: String, vararg args: Any?, row: (Cursor) -> T): List<T> =
+        w.rawQuery(sql, args.map { it?.toString() }.toTypedArray()).use { c ->
+            val out = ArrayList<T>(c.count)
+            while (c.moveToNext()) out += row(c)
+            out
+        }
+
+    fun <T> one(sql: String, vararg args: Any?, row: (Cursor) -> T): T? = query(sql, *args, row = row).firstOrNull()
+
+    fun long(sql: String, vararg args: Any?): Long = one(sql, *args) { if (it.isNull(0)) 0L else it.getLong(0) } ?: 0L
+
+    fun exec(sql: String, vararg args: Any?) = w.execSQL(sql, args.map { it }.toTypedArray())
+
+    fun insert(sql: String, vararg args: Any?): Long {
+        val st = w.compileStatement(sql)
+        args.forEachIndexed { i, a ->
+            when (a) {
+                null -> st.bindNull(i + 1)
+                is Int -> st.bindLong(i + 1, a.toLong())
+                is Long -> st.bindLong(i + 1, a)
+                is Boolean -> st.bindLong(i + 1, if (a) 1 else 0)
+                is Double -> st.bindDouble(i + 1, a)
+                else -> st.bindString(i + 1, a.toString())
+            }
+        }
+        return st.executeInsert()
+    }
+
+    inline fun tx(block: () -> Unit) {
+        w.beginTransaction()
+        try { block(); w.setTransactionSuccessful() } finally { w.endTransaction() }
+    }
+
+    // ------------------------------------------------------------------ settings (JSON values, like the old app)
+    fun getJson(key: String): JsonElement? {
+        val raw = one("SELECT value FROM settings WHERE key=?", key) { it.getStringOrNull(0) } ?: return null
+        return runCatching { Json.parseToJsonElement(raw) }.getOrElse { JsonPrimitive(raw) }.takeIf { it !is JsonNull }
+    }
+
+    fun setJson(key: String, value: JsonElement) {
+        val cv = ContentValues().apply { put("key", key); put("value", value.toString()) }
+        w.insertWithOnConflict("settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun str(key: String, default: String = ""): String = getJson(key)?.let { (it as? JsonPrimitive)?.content } ?: default
+    fun int(key: String, default: Int = 0): Int = getJson(key)?.let { (it as? JsonPrimitive)?.intOrNull ?: (it as? JsonPrimitive)?.doubleOrNull?.toInt() } ?: default
+    fun lng(key: String, default: Long = 0L): Long = getJson(key)?.let { (it as? JsonPrimitive)?.longOrNull ?: (it as? JsonPrimitive)?.doubleOrNull?.toLong() } ?: default
+    fun bool(key: String, default: Boolean = false): Boolean = getJson(key)?.let { (it as? JsonPrimitive)?.booleanOrNull } ?: default
+    fun intList(key: String): List<Int> = getJson(key)?.let { el ->
+        runCatching { (el as kotlinx.serialization.json.JsonArray).mapNotNull { it.jsonPrimitive.intOrNull } }.getOrNull()
+    } ?: emptyList()
+    fun strList(key: String): List<String> = getJson(key)?.let { el ->
+        runCatching { (el as kotlinx.serialization.json.JsonArray).map { it.jsonPrimitive.content } }.getOrNull()
+    } ?: emptyList()
+
+    fun set(key: String, value: String?) = setJson(key, if (value == null) JsonNull else JsonPrimitive(value))
+    fun set(key: String, value: Int) = setJson(key, JsonPrimitive(value))
+    fun set(key: String, value: Long) = setJson(key, JsonPrimitive(value))
+    fun set(key: String, value: Boolean) = setJson(key, JsonPrimitive(value))
+    fun setInts(key: String, value: List<Int>) = setJson(key, kotlinx.serialization.json.JsonArray(value.map { JsonPrimitive(it) }))
+    fun setStrs(key: String, value: List<String>) = setJson(key, kotlinx.serialization.json.JsonArray(value.map { JsonPrimitive(it) }))
+    fun remove(key: String) = exec("DELETE FROM settings WHERE key=?", key)
+
+    // ------------------------------------------------------------------ per-game user state
+    data class UserGame(val appid: Int, val status: String?, val notes: String, val feel: Int?, val groupOverride: String?)
+
+    fun userGame(appid: Int): UserGame = one("SELECT status, notes, feel, group_override FROM user_game WHERE appid=?", appid) {
+        UserGame(appid, it.getStringOrNull(0), it.getStringOrNull(1) ?: "", if (it.isNull(2)) null else it.getInt(2), it.getStringOrNull(3))
+    } ?: UserGame(appid, null, "", null, null)
+
+    /** Returns the previous state, for undo. */
+    fun updateUserGame(appid: Int, status: String? = KEEP, notes: String? = KEEP, feel: Int? = null, feelSet: Boolean = false,
+                       groupOverride: String? = KEEP): UserGame {
+        val before = userGame(appid)
+        val s = if (status === KEEP) before.status else status
+        val n = if (notes === KEEP) before.notes else notes
+        val f = if (feelSet) feel else before.feel
+        val g = if (groupOverride === KEEP) before.groupOverride else groupOverride
+        val changed = if (status !== KEEP) System.currentTimeMillis() / 1000 else null
+        exec(
+            "INSERT INTO user_game(appid,status,notes,feel,group_override,status_changed) VALUES(?,?,?,?,?,?) " +
+                "ON CONFLICT(appid) DO UPDATE SET status=excluded.status, notes=excluded.notes, feel=excluded.feel, " +
+                "group_override=excluded.group_override, status_changed=COALESCE(excluded.status_changed, status_changed)",
+            appid, s, n, f, g, changed,
+        )
+        return before
+    }
+
+    companion object {
+        const val DB_NAME = "gamelibrary.db"
+        @Suppress("StringShouldBeRawString") val KEEP: String = String(charArrayOf('\u0000'))
+
+        val MIGRATIONS = listOf(
+            // 1: first schema (identical to the Python app's)
+            """
+            CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE IF NOT EXISTS games (appid INTEGER PRIMARY KEY, name TEXT NOT NULL, playtime_forever INTEGER NOT NULL DEFAULT 0,
+                playtime_2weeks INTEGER NOT NULL DEFAULT 0, rtime_last_played INTEGER NOT NULL DEFAULT 0, img_icon_url TEXT,
+                has_stats INTEGER NOT NULL DEFAULT 0, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS appdetails (appid INTEGER PRIMARY KEY, fetched_at INTEGER NOT NULL, ok INTEGER NOT NULL DEFAULT 0,
+                type TEXT, is_free INTEGER NOT NULL DEFAULT 0, short_description TEXT, header_image TEXT, genres TEXT, categories TEXT,
+                tags TEXT, dlc TEXT);
+            CREATE TABLE IF NOT EXISTS user_game (appid INTEGER PRIMARY KEY, status TEXT, notes TEXT, feel INTEGER, group_override TEXT,
+                status_changed INTEGER);
+            CREATE TABLE IF NOT EXISTS snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, appid INTEGER NOT NULL, taken_at INTEGER NOT NULL,
+                playtime_forever INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS idx_snap_app ON snapshots(appid, taken_at);
+            CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, appid INTEGER NOT NULL, started_at INTEGER NOT NULL,
+                planned_min INTEGER NOT NULL DEFAULT 15, mood_before INTEGER, mood_after INTEGER, ended_at INTEGER);
+            CREATE TABLE IF NOT EXISTS achievements (appid INTEGER PRIMARY KEY, fetched_at INTEGER NOT NULL, achieved INTEGER NOT NULL,
+                total INTEGER NOT NULL, best_seen_pct INTEGER NOT NULL DEFAULT 0, detail TEXT);
+            CREATE TABLE IF NOT EXISTS dlc_names (appid INTEGER PRIMARY KEY, parent INTEGER NOT NULL, name TEXT NOT NULL)
+            """,
+            // 2: official Steam store tags
+            """
+            CREATE TABLE IF NOT EXISTS store_tags (appid INTEGER PRIMARY KEY, fetched_at INTEGER NOT NULL, type TEXT,
+                is_free INTEGER NOT NULL DEFAULT 0, tags TEXT)
+            """,
+            // 3: rewards
+            """
+            CREATE TABLE IF NOT EXISTS xp_events (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ref TEXT NOT NULL UNIQUE,
+                amount INTEGER NOT NULL, appid INTEGER, label TEXT, at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, appid INTEGER, at INTEGER NOT NULL,
+                meta TEXT);
+            CREATE INDEX IF NOT EXISTS idx_activity ON activity(kind, at);
+            CREATE TABLE IF NOT EXISTS badges (id TEXT PRIMARY KEY, earned_at INTEGER NOT NULL)
+            """,
+            // 4: "where I left off" note per session
+            "ALTER TABLE sessions ADD COLUMN note TEXT",
+            // 5: card collection (native app)
+            """
+            CREATE TABLE IF NOT EXISTS cards (appid INTEGER PRIMARY KEY, copies INTEGER NOT NULL DEFAULT 1, foil INTEGER NOT NULL DEFAULT 0,
+                first_at INTEGER NOT NULL, last_at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS pack_log (id INTEGER PRIMARY KEY AUTOINCREMENT, opened_at INTEGER NOT NULL, cards TEXT NOT NULL)
+            """,
+            // 6: world map fog of war (regions explored)
+            "CREATE TABLE IF NOT EXISTS world (region TEXT PRIMARY KEY, revealed_at INTEGER NOT NULL)",
+        )
+
+        /**
+         * First launch of the native app: if the old Python app left its database behind, adopt it.
+         * Flet kept it in a folder under the app's files dir; we search there and copy it into place.
+         */
+        fun importLegacy(context: Context): Boolean {
+            val target = context.getDatabasePath(DB_NAME)
+            if (target.exists()) return false
+            val old = findLegacy(context.filesDir) ?: findLegacy(context.dataDir) ?: return false
+            return runCatching {
+                // Opening and closing folds any write-ahead log back into the main file.
+                SQLiteDatabase.openDatabase(old.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.rawQuery("PRAGMA wal_checkpoint(FULL)", null).close() }
+                target.parentFile?.mkdirs()
+                old.copyTo(target, overwrite = false)
+                true
+            }.getOrDefault(false)
+        }
+
+        private fun findLegacy(dir: File?, depth: Int = 0): File? {
+            if (dir == null || depth > 6 || !dir.isDirectory) return null
+            val files = dir.listFiles() ?: return null
+            files.firstOrNull { it.isFile && it.name == DB_NAME && !it.path.contains("/databases/") }?.let { return it }
+            for (f in files) if (f.isDirectory && f.name != "databases") findLegacy(f, depth + 1)?.let { return it }
+            return null
+        }
+    }
+}
+
+fun Cursor.getStringOrNull(i: Int): String? = if (isNull(i)) null else getString(i)

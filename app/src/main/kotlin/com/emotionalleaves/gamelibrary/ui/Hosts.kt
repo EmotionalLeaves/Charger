@@ -1,0 +1,142 @@
+package com.emotionalleaves.gamelibrary.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.delay
+
+val TIER_COLORS = mapOf("Bronze" to Color(0xFFD97706), "Silver" to Color(0xFFCBD5E1), "Gold" to Color(0xFFFBBF24))
+
+@Composable
+fun ToastHost(state: AppState) {
+    val p = LocalPalette.current
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 84.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+        val t = state.toast
+        AnimatedVisibility(t != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+            if (t != null) {
+                LaunchedEffect(t) { delay(if (t.second != null) 5000 else 3200); if (state.toast === t) state.toast = null }
+                Row(
+                    Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(p.cardHi)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(t.first, color = TextMain, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    t.second?.let { undo -> TextButton(onClick = { undo(); state.toast = null }) { Text("Undo", color = p.accent2) } }
+                }
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 8.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.TopCenter) {
+        val g = state.goldToast
+        AnimatedVisibility(g != null, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
+            if (g != null) {
+                LaunchedEffect(g) { delay(3000); if (state.goldToast === g) state.goldToast = null }
+                Row(
+                    Modifier.shadow(16.dp, RoundedCornerShape(20.dp), ambientColor = Gold, spotColor = Gold).clip(RoundedCornerShape(20.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFFDE68A), Gold))).padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("✨", fontSize = 18.sp)
+                    Text(g, color = Color(0xFF1A1033), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CelebrationHost(state: AppState) {
+    val c = state.celebrations.firstOrNull() ?: return
+    val p = LocalPalette.current
+    Dialog(onDismissRequest = { state.celebrations.removeAt(0) }) {
+        val pop = remember(c) { Animatable(0.6f) }
+        LaunchedEffect(c) { pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 300f)) }
+        Column(
+            Modifier.scale(pop.value).shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = p.accent, spotColor = p.accent)
+                .clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
+                .border(1.5.dp, p.accent.copy(alpha = 0.6f), RoundedCornerShape(28.dp)).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (c) {
+                is Celebration.LevelUp -> {
+                    Text("LEVEL UP!", style = MaterialTheme.typography.headlineLarge, color = Gold)
+                    Box(
+                        Modifier.size(120.dp).shadow(28.dp, CircleShape, ambientColor = Gold, spotColor = Gold).clip(CircleShape)
+                            .background(Brush.radialGradient(listOf(Color(0xFFFDE68A), Gold, Color(0xFFD97706)))),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("${c.level.level}", style = MaterialTheme.typography.displayLarge, color = Color(0xFF1A1033)) }
+                    Text(c.level.title, style = MaterialTheme.typography.headlineSmall, color = TextMain)
+                    Text("You earned this just by playing. Enjoy it.", color = Muted, textAlign = TextAlign.Center)
+                    if (c.packs > 0) Text("🃏 +${c.packs} card pack${if (c.packs > 1) "s" else ""}", color = TextMain, style = MaterialTheme.typography.titleMedium)
+                    if (c.unlockedThemes.isNotEmpty()) Text("🎨 New theme: ${c.unlockedThemes.joinToString()} (Settings)", color = p.accent2, textAlign = TextAlign.Center)
+                }
+                is Celebration.Badge -> {
+                    Text("NEW TROPHY", style = MaterialTheme.typography.labelLarge, color = Color(c.badge.color))
+                    Medal(c.badge, true, 110)
+                    Text(c.badge.name, style = MaterialTheme.typography.headlineSmall, color = TextMain)
+                    Text(c.badge.desc, color = Muted, textAlign = TextAlign.Center)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(c.badge.tier.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color(0xFF1A1033),
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(TIER_COLORS.getValue(c.badge.tier)).padding(horizontal = 8.dp, vertical = 2.dp))
+                        if (c.badge.xp > 0) XpPill(c.badge.xp)
+                        Text("+🃏", color = TextMain, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                is Celebration.Message -> {
+                    Text(c.title, style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
+                    Text(c.text, color = Muted, textAlign = TextAlign.Center)
+                }
+            }
+            PrimaryButton(if (c is Celebration.LevelUp) "Yay!" else "Nice!", Modifier.fillMaxWidth()) { state.celebrations.removeAt(0) }
+        }
+    }
+}
+
+@Composable
+fun Medal(b: com.emotionalleaves.gamelibrary.domain.Gamify.Badge, earned: Boolean, size: Int = 58) {
+    val c = Color(b.color)
+    Box(
+        Modifier.size(size.dp).then(if (earned) Modifier.shadow(14.dp, CircleShape, ambientColor = c, spotColor = c) else Modifier).clip(CircleShape)
+            .background(if (earned) Brush.radialGradient(listOf(c, c.copy(alpha = 0.35f))) else Brush.radialGradient(listOf(Color.White.copy(0.08f), Color.White.copy(0.04f))))
+            .border(3.dp, if (earned) TIER_COLORS.getValue(b.tier) else Soft.copy(alpha = 0.3f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { Text(b.emoji, fontSize = (size * 0.48f).sp, modifier = Modifier.graphicsLayer { alpha = if (earned) 1f else 0.35f }) }
+}

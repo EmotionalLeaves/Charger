@@ -1,0 +1,119 @@
+package com.emotionalleaves.gamelibrary.ui
+
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.emotionalleaves.gamelibrary.R
+import com.emotionalleaves.gamelibrary.data.Repo
+import com.emotionalleaves.gamelibrary.data.Rewards
+import com.emotionalleaves.gamelibrary.data.SteamUrls
+import com.emotionalleaves.gamelibrary.domain.Gamify
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Screens you can push on top of the tabs. */
+sealed interface Screen {
+    data class Game(val appid: Int) : Screen
+    data class Group(val root: String?, val group: String?) : Screen
+    data class Play(val mood: String?, val appid: Int?) : Screen
+    data object Packs : Screen
+    data object Binder : Screen
+    data object Setup : Screen
+    data object World : Screen
+    data object StoreLogin : Screen
+}
+
+/** Something to celebrate, shown one after another. */
+sealed interface Celebration {
+    data class LevelUp(val level: Gamify.Level, val unlockedThemes: List<String>, val packs: Int) : Celebration
+    data class Badge(val badge: Gamify.Badge) : Celebration
+    data class Message(val title: String, val text: String) : Celebration
+}
+
+class Sfx(context: Context) {
+    private val pool = SoundPool.Builder().setMaxStreams(4)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+    private val ids = mapOf(
+        "tick" to pool.load(context, R.raw.sfx_tick, 1), "chime" to pool.load(context, R.raw.sfx_chime, 1),
+        "claim" to pool.load(context, R.raw.sfx_claim, 1), "levelup" to pool.load(context, R.raw.sfx_levelup, 1),
+    )
+    var enabled = true
+    fun play(name: String, volume: Float = 0.6f) { if (enabled) ids[name]?.let { pool.play(it, volume, volume, 1, 0, 1f) } }
+}
+
+class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) {
+    var tab by mutableStateOf(0)
+    val stack = mutableStateListOf<Screen>()
+    val celebrations = mutableStateListOf<Celebration>()
+    var toast by mutableStateOf<Pair<String, (() -> Unit)?>?>(null)
+    var goldToast by mutableStateOf<String?>(null)
+    val confetti = ConfettiState()
+    val sfx = Sfx(context).also { it.enabled = repo.db.bool("sound", true) }
+    var ignoredInvites by mutableStateOf(0)
+    var lastPick: Set<Int> = emptySet()
+    var themeName by mutableStateOf(repo.db.str("theme", "Nebula").ifEmpty { "Nebula" })
+
+    val palette get() = THEMES.firstOrNull { it.name == themeName } ?: THEMES[0]
+
+    fun push(s: Screen) { if (stack.lastOrNull() != s) stack += s }
+    fun pop(): Boolean = if (stack.isNotEmpty()) { stack.removeAt(stack.lastIndex); true } else false
+    fun go(tab: Int) { stack.clear(); this.tab = tab }
+
+    fun toast(msg: String, undo: (() -> Unit)? = null) { toast = msg to undo }
+
+    /** Celebrate in order of size: level-up, then trophies, then a small XP pop. */
+    fun reward(r: Rewards?) {
+        if (r == null || r.isEmpty) return
+        if (r.leveledUp) {
+            val unlocked = THEMES.filter { r.levelBefore < it.level && it.level <= r.levelAfter }.map { it.name }
+            celebrations += Celebration.LevelUp(repo.progress.level(), unlocked, r.packs)
+            sfx.play("levelup"); confetti.burst(90)
+        }
+        r.badges.forEach { celebrations += Celebration.Badge(it) }
+        if (!r.leveledUp && r.badges.isNotEmpty()) { sfx.play("chime"); confetti.burst(50) }
+        val bits = buildList {
+            if (r.note.isNotEmpty()) add(r.note)
+            if (r.xp > 0) add("+${r.xp} XP")
+            if (r.packs > 0) add("+${r.packs} 🃏 pack${if (r.packs > 1) "s" else ""}")
+            if (r.quests.isNotEmpty()) add("Quest: ${r.quests.first().title}")
+            if (r.questReady) add("🎁 Quest ready to claim on Today")
+        }
+        if (bits.isNotEmpty()) { goldToast = bits.joinToString("  ·  "); if (!r.leveledUp && r.badges.isEmpty()) sfx.play(if (r.quests.isNotEmpty()) "claim" else "chime", 0.45f) }
+        repo.bump()
+    }
+
+    /** Run a reward-producing action off the main thread, then celebrate. */
+    fun record(kind: String, appid: Int? = null, ref: String? = null, meta: Map<String, Int> = emptyMap(), label: String = "", bonus: Pair<String, Int>? = null) {
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                val gm = repo.gameMap()
+                val ready = repo.progress.readyQuestRefs(gm)
+                val res = repo.progress.record(gm, kind, appid, ref, meta, label)
+                res.questReady = (repo.progress.readyQuestRefs(gm) - ready).isNotEmpty()
+                if (bonus != null) { res.xp += bonus.second; res.note = bonus.first }
+                res
+            }
+            reward(r)
+        }
+    }
+
+    fun openUrl(url: String): Boolean = runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+    }.getOrDefault(false)
+
+    /** Opens the game in Steam if the Steam app handles it, else the store page. */
+    fun launchGame(appid: Int) {
+        if (!openUrl(SteamUrls.run(appid))) {
+            openUrl(SteamUrls.store(appid))
+            toast("Opened the store page (the Steam app couldn't start it here).")
+        }
+    }
+}

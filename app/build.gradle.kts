@@ -1,0 +1,121 @@
+import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+val versionProps = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
+val appVersionName: String = versionProps.getProperty("VERSION_NAME") ?: error("VERSION_NAME missing")
+
+// Must stay above every build of the old Python app (its codes were the CI run number, well under 1000),
+// so this native app installs over it and keeps your data.
+val appVersionCode: Int = 1000 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
+
+fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
+
+android {
+    namespace = "com.emotionalleaves.gamelibrary"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.emotionalleaves.gamelibrary"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = appVersionCode
+        versionName = appVersionName
+        buildConfigField("String", "UPDATE_REPO", "\"EmotionalLeaves/Charger\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            // The same key the app has always been signed with (repo secrets), so updates install over it.
+            env("SIGNING_KEYSTORE_PATH")?.let { storeFile = file(it) }
+            storePassword = env("SIGNING_STORE_PASSWORD")
+            keyAlias = env("SIGNING_KEY_ALIAS")
+            keyPassword = env("SIGNING_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (env("SIGNING_KEYSTORE_PATH") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.systemProperty("user.timezone", "America/Chicago") }
+        }
+    }
+
+    packaging {
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/previous-compilation-data.bin")
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+val robolectricRuntime: Configuration by configurations.creating { isTransitive = false }
+
+tasks.withType<Test>().configureEach {
+    val jars = robolectricRuntime
+    inputs.files(jars).withPropertyName("robolectricJars").withNormalizer(ClasspathNormalizer::class.java)
+    doFirst {
+        systemProperty("robolectric.offline", "true")
+        systemProperty("robolectric.dependency.dir", jars.singleFile.parentFile.absolutePath)
+    }
+    providers.gradleProperty("gl.screens").orNull?.let { systemProperty("gl.screens", it) }
+    maxHeapSize = "2g"
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons)
+    implementation(libs.okhttp)
+    implementation(libs.serialization.json)
+    implementation(libs.coroutines.android)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network)
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    robolectricRuntime(libs.robolectric.android.all)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.coroutines.test)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+}

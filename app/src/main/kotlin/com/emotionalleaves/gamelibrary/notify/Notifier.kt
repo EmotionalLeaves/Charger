@@ -1,0 +1,89 @@
+package com.emotionalleaves.gamelibrary.notify
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.emotionalleaves.gamelibrary.GameLibraryApp
+import com.emotionalleaves.gamelibrary.MainActivity
+import com.emotionalleaves.gamelibrary.R
+import java.util.Calendar
+
+/** Session-timer and (optional) daily invitation notifications. Wording is an invitation, never a nag. */
+object Notifier {
+    private const val CHANNEL_TIMER = "timer"
+    private const val CHANNEL_INVITE = "invite"
+    private const val ID_TIMER = 1501
+    private const val ID_INVITE = 2001
+    const val EXTRA_KIND = "kind"
+
+    fun channels(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_TIMER, "Session timer", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_INVITE, "Daily invitation", NotificationManager.IMPORTANCE_DEFAULT))
+    }
+
+    private fun pending(ctx: Context, kind: String, req: Int): PendingIntent =
+        PendingIntent.getBroadcast(ctx, req, Intent(ctx, AlarmReceiver::class.java).putExtra(EXTRA_KIND, kind),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    fun scheduleTimer(ctx: Context, atMillis: Long) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending(ctx, "timer", ID_TIMER))
+    }
+
+    fun cancelTimer(ctx: Context) {
+        ctx.getSystemService(AlarmManager::class.java).cancel(pending(ctx, "timer", ID_TIMER))
+        NotificationManagerCompat.from(ctx).cancel(ID_TIMER)
+    }
+
+    fun scheduleInvite(ctx: Context, hour: Int, minute: Int) {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        ctx.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pending(ctx, "invite", ID_INVITE))
+    }
+
+    fun cancelInvite(ctx: Context) = ctx.getSystemService(AlarmManager::class.java).cancel(pending(ctx, "invite", ID_INVITE))
+
+    fun show(ctx: Context, id: Int, channel: String, title: String, text: String) {
+        val open = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(ctx, channel).setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(text)
+            .setAutoCancel(true).setContentIntent(open).build()
+        runCatching { NotificationManagerCompat.from(ctx).notify(id, n) }
+    }
+
+    internal fun fire(ctx: Context, kind: String) {
+        when (kind) {
+            "timer" -> show(ctx, ID_TIMER, CHANNEL_TIMER, "Time's up ✨", "Nice! Open Game Library to collect your XP and a card pack.")
+            "invite" -> {
+                show(ctx, ID_INVITE, CHANNEL_INVITE, "Fancy a little game?", "No pressure. Your pick of the day is waiting, with a pack to earn.")
+                val repo = (ctx.applicationContext as GameLibraryApp).repo
+                if (repo.db.bool("invite_on")) scheduleInvite(ctx, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
+            }
+        }
+    }
+}
+
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        Notifier.fire(context, intent.getStringExtra(Notifier.EXTRA_KIND) ?: return)
+    }
+}
+
+/** Alarms don't survive a reboot or an app update; put the daily invitation back. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val repo = (context.applicationContext as GameLibraryApp).repo
+        if (repo.db.bool("invite_on")) Notifier.scheduleInvite(context, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
+    }
+}

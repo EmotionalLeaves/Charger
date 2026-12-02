@@ -1,0 +1,316 @@
+package com.emotionalleaves.gamelibrary.data
+
+import com.emotionalleaves.gamelibrary.domain.Cards
+import com.emotionalleaves.gamelibrary.domain.Gamify
+import com.emotionalleaves.gamelibrary.domain.GameView
+import com.emotionalleaves.gamelibrary.domain.Genres
+import com.emotionalleaves.gamelibrary.domain.Logic
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
+import java.time.LocalDate
+import kotlin.random.Random
+
+/** Everything the screens need, in one place. All database and network work happens off the main thread. */
+class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))) {
+    val progress = ProgressStore(db)
+
+    private val _games = MutableStateFlow<List<GameView>>(emptyList())
+    val games: StateFlow<List<GameView>> = _games.asStateFlow()
+    private val _version = MutableStateFlow(0)
+    /** Bumps whenever anything changes, so screens can recompute cheaply. */
+    val version: StateFlow<Int> = _version.asStateFlow()
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
+
+    val persona get() = db.str("persona")
+    val avatar get() = db.str("avatar")
+    val steamid get() = db.str("steamid")
+    val hasAccount get() = db.str("steam_key").isNotEmpty() && steamid.isNotEmpty()
+
+    fun bump() { _version.value++ }
+    fun gameMap() = _games.value.associateBy { it.appid }
+    fun game(appid: Int) = _games.value.firstOrNull { it.appid == appid }
+
+    // ------------------------------------------------------------------ load
+    suspend fun reload() = withContext(Dispatchers.IO) { _games.value = loadGames(); bump() }
+
+    private fun jlist(s: String?): List<String> = s?.let {
+        runCatching { (Json.parseToJsonElement(it) as JsonArray).map { e -> e.jsonPrimitive.content } }.getOrNull()
+    } ?: emptyList()
+
+    fun loadGames(): List<GameView> = db.query(
+        "SELECT g.appid, g.name, g.playtime_forever, g.rtime_last_played, g.first_seen, g.playtime_2weeks, " +
+            "d.ok, d.type, d.is_free, d.genres, d.categories, d.tags, u.status, u.group_override, t.tags, t.type, t.is_free " +
+            "FROM games g LEFT JOIN appdetails d ON d.appid=g.appid LEFT JOIN user_game u ON u.appid=g.appid " +
+            "LEFT JOIN store_tags t ON t.appid=g.appid",
+    ) { c ->
+        val name = c.getString(1)
+        val ok = if (c.isNull(6)) null else c.getInt(6) == 1
+        val stags = jlist(c.getStringOrNull(14))
+        val tags = stags.ifEmpty { jlist(c.getStringOrNull(11)) }
+        val appType = (if (ok == true) c.getStringOrNull(7) else null)?.takeIf { it.isNotEmpty() } ?: c.getStringOrNull(15) ?: ""
+        val isFree = if (ok == true) c.getInt(8) == 1 else (!c.isNull(16) && c.getInt(16) == 1)
+        val override = c.getStringOrNull(13)
+        val (root, group) = if (ok == null && stags.isEmpty() && override.isNullOrEmpty()) {
+            val r = Genres.rootFor(name)
+            r to when (r) { Genres.ROOT_TOOLS -> Genres.toolSubgroup(name); Genres.ROOT_DEMOS -> "Demos & Prologues"; else -> Genres.UNSORTED }
+        } else Genres.classify(name, appType, isFree, jlist(c.getStringOrNull(9)), jlist(c.getStringOrNull(10)), tags, override)
+        GameView(c.getInt(0), name, c.getInt(2), c.getLong(3), root, group, c.getStringOrNull(12), c.getLong(4), c.getInt(5), tags)
+    }.sortedBy { it.name.lowercase() }
+
+    // ------------------------------------------------------------------ sync
+    data class SyncResult(val ran: Boolean, val count: Int = 0, val hidden: Boolean = false, val error: SteamError? = null,
+                          val gains: Map<Int, Int> = emptyMap(), val discoveries: List<Int> = emptyList(), val comebacks: List<Int> = emptyList())
+
+    fun storeOwned(raw: kotlinx.serialization.json.JsonElement, now: Long = ProgressStore.now()): SyncResult {
+        if (SteamParse.ownedHidden(raw)) return SyncResult(true, hidden = true)
+        val games = SteamParse.owned(raw)
+        val prev = db.query("SELECT appid, playtime_forever, rtime_last_played FROM games") { it.getInt(0) to (it.getInt(1) to it.getLong(2)) }.toMap()
+        val last = db.query("SELECT appid, playtime_forever FROM snapshots s WHERE taken_at = (SELECT MAX(taken_at) FROM snapshots WHERE appid = s.appid)") {
+            it.getInt(0) to it.getInt(1)
+        }.toMap()
+        val changed = Logic.snapshotRows(games.associate { it.appid to it.playtimeForever }, last)
+        db.tx {
+            for (g in games) {
+                db.exec(
+                    "INSERT INTO games(appid,name,playtime_forever,playtime_2weeks,rtime_last_played,img_icon_url,has_stats,first_seen,last_seen) " +
+                        "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(appid) DO UPDATE SET name=excluded.name, playtime_forever=excluded.playtime_forever, " +
+                        "playtime_2weeks=excluded.playtime_2weeks, rtime_last_played=excluded.rtime_last_played, has_stats=excluded.has_stats, last_seen=excluded.last_seen",
+                    g.appid, g.name, g.playtimeForever, g.playtime2Weeks, g.lastPlayed, "", if (g.hasStats) 1 else 0, now, now,
+                )
+            }
+            for ((a, p) in changed) db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(?,?,?)", a, now, p)
+        }
+        db.set("last_sync", now)
+        val gains = changed.filter { (a, p) -> a in last && p > last.getValue(a) }.associate { (a, p) -> a to p - last.getValue(a) }
+        val disc = games.filter { it.appid in prev && prev.getValue(it.appid).first == 0 && it.playtimeForever > 0 }.map { it.appid }
+        val back = games.filter {
+            val p = prev[it.appid]
+            p != null && p.first > 0 && it.playtimeForever > p.first && p.second > 0 && it.lastPlayed - p.second > COMEBACK_GAP
+        }.map { it.appid }
+        return SyncResult(true, games.size, gains = gains, discoveries = disc, comebacks = back)
+    }
+
+    suspend fun sync(force: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+        if (!hasAccount) return@withContext SyncResult(false)
+        if (!force && ProgressStore.now() - db.lng("last_sync") < SYNC_GAP) return@withContext SyncResult(false, _games.value.size)
+        _syncing.value = true
+        try {
+            steam.apiKey = db.str("steam_key")
+            val raw = try { steam.ownedRaw(steamid) } catch (e: SteamError) {
+                db.set("key_problem", e.kind == "auth")
+                return@withContext SyncResult(false, _games.value.size, error = e)
+            }
+            db.set("key_problem", false)
+            val res = storeOwned(raw)
+            db.set("library_hidden", res.hidden)
+            runCatching { steam.summary(steamid) }.getOrNull()?.let { (n, a) -> if (n.isNotEmpty()) { db.set("persona", n); db.set("avatar", a) } }
+            _games.value = loadGames()
+            res
+        } finally { _syncing.value = false; bump() }
+    }
+
+    /** Play that happened outside the app still earns XP, packs and counts for quests. */
+    fun syncRewards(res: SyncResult): Rewards {
+        val day = LocalDate.now()
+        val gm = gameMap()
+        val total = Rewards(levelBefore = progress.level().level)
+        fun merge(r: Rewards) { total.xp += r.xp; total.badges += r.badges; total.quests += r.quests; total.packs += r.packs; total.levelAfter = maxOf(total.levelAfter, r.levelAfter) }
+        res.discoveries.forEach { merge(progress.record(gm, "discovery", it, "discovery:$it", label = "Discovered ${gm[it]?.name ?: "a game"}")) }
+        res.comebacks.forEach { merge(progress.record(gm, "comeback", it, "comeback:$it:$day", label = "Back to ${gm[it]?.name ?: "a game"}")) }
+        res.gains.keys.forEach { merge(progress.record(gm, "played", it, "played:$it:$day", label = "Played ${gm[it]?.name ?: "a game"}")) }
+        total.levelAfter = maxOf(total.levelAfter, progress.level().level)
+        return total
+    }
+
+    suspend fun tagsPass(): Int = withContext(Dispatchers.IO) {
+        val now = ProgressStore.now()
+        val todo = db.query("SELECT g.appid FROM games g LEFT JOIN store_tags t ON t.appid=g.appid WHERE t.appid IS NULL OR t.fetched_at < ? ORDER BY g.playtime_forever DESC", now - 30 * 86400) { it.getInt(0) }
+        if (todo.isEmpty()) return@withContext 0
+        val names = runCatching { steam.tagNames() }.getOrDefault(emptyMap())
+        if (names.isEmpty()) return@withContext 0
+        var done = 0
+        for (chunk in todo.chunked(50)) {
+            val items = runCatching { steam.storeItems(chunk, names) }.getOrNull() ?: break
+            db.tx {
+                for (a in chunk) {
+                    val it = items[a] ?: StoreItem(emptyList(), "", false)
+                    db.exec("INSERT INTO store_tags(appid,fetched_at,type,is_free,tags) VALUES(?,?,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
+                        "fetched_at=excluded.fetched_at,type=excluded.type,is_free=excluded.is_free,tags=excluded.tags",
+                        a, now, it.type, if (it.isFree) 1 else 0, JsonArray(it.tags.map { t -> JsonPrimitive(t) }).toString())
+                }
+            }
+            done += chunk.size
+        }
+        _games.value = loadGames(); bump()
+        done
+    }
+
+    /** Store details (descriptions, DLC), one game at a time, quietly. */
+    suspend fun detailsPass() = withContext(Dispatchers.IO) {
+        val todo = db.query("SELECT g.appid FROM games g LEFT JOIN appdetails d ON d.appid=g.appid WHERE d.appid IS NULL OR d.fetched_at < ? ORDER BY g.playtime_forever DESC",
+            ProgressStore.now() - 30 * 86400) { it.getInt(0) }
+        for (a in todo) {
+            val d = try { steam.appDetails(a) } catch (e: SteamError) { if (e.kind == "offline") break; if ("slow" in (e.message ?: "")) Thread.sleep(60_000); continue }
+            saveDetails(d)
+        }
+        if (todo.isNotEmpty()) { _games.value = loadGames(); bump() }
+    }
+
+    fun saveDetails(d: AppDetails) {
+        fun arr(l: List<Any>) = JsonArray(l.map { JsonPrimitive(it.toString()) }).toString()
+        db.exec("INSERT INTO appdetails(appid,fetched_at,ok,type,is_free,short_description,header_image,genres,categories,tags,dlc) VALUES(?,?,?,?,?,?,?,?,?,?,?) " +
+            "ON CONFLICT(appid) DO UPDATE SET fetched_at=excluded.fetched_at,ok=excluded.ok,type=excluded.type,is_free=excluded.is_free," +
+            "short_description=excluded.short_description,header_image=excluded.header_image,genres=excluded.genres,categories=excluded.categories,dlc=excluded.dlc",
+            d.appid, ProgressStore.now(), if (d.ok) 1 else 0, d.type, if (d.isFree) 1 else 0, d.shortDescription, d.headerImage,
+            arr(d.genres), arr(d.categories), "[]", JsonArray(d.dlc.map { JsonPrimitive(it) }).toString())
+    }
+
+    data class Details(val description: String, val dlc: List<Int>)
+
+    fun details(appid: Int): Details? = db.one("SELECT short_description, dlc FROM appdetails WHERE appid=? AND ok=1", appid) {
+        Details(it.getStringOrNull(0) ?: "", jlist(it.getStringOrNull(1)).mapNotNull { s -> s.toIntOrNull() })
+    }
+
+    fun dlcTotal(): Int = db.query("SELECT dlc FROM appdetails WHERE ok=1") { jlist(it.getStringOrNull(0)).size }.sum()
+
+    // ------------------------------------------------------------------ achievements
+    data class AchState(val achieved: Int, val total: Int, val items: List<Achievement>, val milestone: Int?)
+
+    suspend fun achievements(appid: Int): AchState? = withContext(Dispatchers.IO) {
+        val cached = db.one("SELECT fetched_at, achieved, total, best_seen_pct, detail FROM achievements WHERE appid=?", appid) {
+            listOf(it.getLong(0), it.getLong(1), it.getLong(2), it.getLong(3)) to (it.getStringOrNull(4) ?: "[]")
+        }
+        fun parseItems(s: String) = runCatching {
+            (Json.parseToJsonElement(s) as JsonArray).map { e ->
+                val o = e as kotlinx.serialization.json.JsonObject
+                Achievement(o["name"]?.jsonPrimitive?.content ?: "", o["achieved"]?.jsonPrimitive?.content == "true",
+                    o["icon"]?.jsonPrimitive?.content ?: "", o["at"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0)
+            }
+        }.getOrDefault(emptyList())
+        if (cached != null && ProgressStore.now() - cached.first[0] < 6 * 3600) {
+            return@withContext AchState(cached.first[1].toInt(), cached.first[2].toInt(), parseItems(cached.second), null)
+        }
+        val items = try { steam.achievements(steamid, appid) } catch (e: SteamError) {
+            return@withContext cached?.let { AchState(it.first[1].toInt(), it.first[2].toInt(), parseItems(it.second), null) }
+        }
+        val got = items.count { it.achieved }
+        val pct = if (items.isEmpty()) 0 else got * 100 / items.size
+        val best = cached?.first?.get(3)?.toInt()
+        val milestone = if (best == null) null else listOf(100, 75, 50, 25).firstOrNull { best < it && it <= pct }
+        val detail = JsonArray(items.take(300).map {
+            kotlinx.serialization.json.JsonObject(mapOf("name" to JsonPrimitive(it.name), "achieved" to JsonPrimitive(it.achieved),
+                "icon" to JsonPrimitive(it.icon), "at" to JsonPrimitive(it.at)))
+        }).toString()
+        db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(?,?,?,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
+            "fetched_at=excluded.fetched_at, achieved=excluded.achieved, total=excluded.total, best_seen_pct=MAX(best_seen_pct, excluded.best_seen_pct), detail=excluded.detail",
+            appid, ProgressStore.now(), got, items.size, pct, detail)
+        AchState(got, items.size, items, milestone)
+    }
+
+    // ------------------------------------------------------------------ DLC you own (needs the store sign-in)
+    val storeConnected get() = db.bool("store_connected")
+    fun ownedApps(): Set<Int> = db.intList("store_owned").toSet()
+
+    /** Refresh owned apps with the store cookie. Returns how many owned DLC the library has. */
+    fun refreshStoreOwned(cookie: String): Int {
+        val apps = steam.storeOwned(cookie)
+        db.setInts("store_owned", apps)
+        db.set("store_owned_at", ProgressStore.now())
+        db.set("store_connected", true)
+        return ownedDlcCount()
+    }
+
+    fun disconnectStore() {
+        db.remove("store_owned"); db.remove("store_owned_at"); db.set("store_connected", false)
+    }
+
+    fun ownedDlcCount(): Int {
+        val owned = ownedApps()
+        if (owned.isEmpty()) return 0
+        return db.query("SELECT dlc FROM appdetails WHERE ok=1") { jlist(it.getStringOrNull(0)) }.flatten().count { it.toIntOrNull() in owned }
+    }
+
+    data class Dlc(val appid: Int, val name: String?, val owned: Boolean?)
+
+    /** DLC for a game: names come from the cache (filled lazily), owned is null when the store isn't connected. */
+    fun dlcFor(appid: Int): List<Dlc> {
+        val ids = details(appid)?.dlc ?: return emptyList()
+        val owned = if (storeConnected) ownedApps() else null
+        val names = if (ids.isEmpty()) emptyMap() else db.query("SELECT appid, name FROM dlc_names WHERE appid IN (${ids.joinToString(",")})") { it.getInt(0) to it.getString(1) }.toMap()
+        return ids.map { Dlc(it, names[it], owned?.contains(it)) }.sortedWith(compareBy({ it.owned != true }, { it.name == null }))
+    }
+
+    /** Looks up up to [max] missing DLC names (store-rate-limited). Owned DLC first. */
+    suspend fun fillDlcNames(appid: Int, max: Int = 12): Boolean = withContext(Dispatchers.IO) {
+        val missing = dlcFor(appid).filter { it.name == null }.take(max)
+        var any = false
+        for (d in missing) {
+            val n = try { steam.dlcName(d.appid) } catch (e: SteamError) { break } ?: continue
+            db.exec("INSERT OR REPLACE INTO dlc_names(appid,parent,name) VALUES(?,?,?)", d.appid, appid, n)
+            any = true
+        }
+        any
+    }
+
+    // ------------------------------------------------------------------ cards
+    data class OwnedCard(val appid: Int, val copies: Int, val foil: Boolean, val firstAt: Long)
+
+    fun cards(): Map<Int, OwnedCard> = db.query("SELECT appid, copies, foil, first_at FROM cards") {
+        OwnedCard(it.getInt(0), it.getInt(1), it.getInt(2) == 1, it.getLong(3))
+    }.associateBy { it.appid }
+
+    /** Opens a pack if you have one. Returns the pulls plus which of them are new to your binder. */
+    fun openPack(rng: Random = Random.Default): Pair<List<Cards.Pull>, Set<Int>>? {
+        if (!progress.usePack()) return null
+        val pulls = Cards.openPack(_games.value, rng)
+        val owned = cards()
+        val now = ProgressStore.now()
+        val fresh = HashSet<Int>()
+        db.tx {
+            for (p in pulls) {
+                val have = owned[p.game.appid]
+                if (have == null && p.game.appid !in fresh) fresh += p.game.appid
+                db.exec("INSERT INTO cards(appid, copies, foil, first_at, last_at) VALUES(?,1,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
+                    "copies = copies + 1, foil = MAX(foil, excluded.foil, CASE WHEN copies + 1 >= ${Cards.COPIES_FOR_FOIL} THEN 1 ELSE 0 END), last_at = excluded.last_at",
+                    p.game.appid, if (p.foil) 1 else 0, now, now)
+            }
+            db.insert("INSERT INTO pack_log(opened_at, cards) VALUES(?,?)", now, pulls.joinToString(",") { "${it.game.appid}" })
+        }
+        progress.log("pack")
+        pulls.filter { it.rarity == Cards.Rarity.LEGENDARY }.forEach { _ -> progress.log("legendary") }
+        bump()
+        return pulls to fresh
+    }
+
+    // ------------------------------------------------------------------ welcome
+    /** One-time XP for games already played before installing, so day one feels like progress. */
+    fun welcomeBonus(): Rewards? {
+        val played = _games.value.count { it.playtime > 0 }
+        if (played == 0 || db.long("SELECT COUNT(*) FROM xp_events WHERE ref='welcome:v1'") > 0) return null
+        val before = progress.level().level
+        val amount = minOf(WELCOME_MAX_XP, played * WELCOME_XP_PER_GAME)
+        progress.award("welcome", "welcome:v1", amount, label = "Welcome bonus: $played games already played")
+        val r = progress.evaluate(gameMap())
+        r.xp += amount
+        r.levelBefore = before
+        return r
+    }
+
+    /** New in the native app: three starter packs for everyone, once. */
+    fun starterPacks(): Int = if (progress.grantPacks(3, "starter:v2")) 3 else 0
+
+    companion object {
+        const val SYNC_GAP = 30 * 60L
+        const val COMEBACK_GAP = 60 * 86400L
+        const val WELCOME_XP_PER_GAME = 10
+        const val WELCOME_MAX_XP = 1500
+    }
+}
