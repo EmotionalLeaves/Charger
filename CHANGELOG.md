@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.1
+- Calm visuals and smoother scrolling
+- 🧘 New Settings → Calm visuals: fewer moving effects, smoother on older phones and easier on the battery. It turns on by itself in battery saver.
+- ⚡ Scrolling the Library and binder is lighter (simpler image loading), the sky updates 20 times a second instead of 60, button shines rest between sweeps, and the world's waves no longer rebuild every frame.
+
 ## 2.7.0
 - Cloud gaming mode, games you might like, and a speed boost
 - ☁️ Cloud mode: in Library, pick GeForce NOW, Boosteroid or Any cloud and the app shows only games that stream there, including Today's pick and the wheel. Covers get GFN or BOOST badges, and game pages get a button to play them on that service. GeForce NOW uses NVIDIA's official list. Boosteroid has no public list, so it uses a community-kept Steam curator list that may miss a few games. Both refresh weekly.
