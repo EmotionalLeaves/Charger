@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.2
+- More drama in every pack
+- 🃏 Before you flip a card, Rare backs glow, and Epic and Legendary backs tremble, so you know something good is coming. Big cards flip slowly, and once you've flipped them all your best card steps forward.
+- 🏆 Trophies you haven't earned yet show a ring of how close you are.
+- 🌳 On the Library map, sparks of light flow along the branches.
+- 🏁 Finishing a game gets the full fanfare.
+- 🎁 Sparks drift up behind your Wrapped slides.
+
 ## 2.6.1
 - Livelier Today screen
 - ✅ Quest ticks draw themselves, and claiming a quest bursts with golden sparks and a sparkle sound.

@@ -1,4 +1,6 @@
-2.6.1
-✅ Quest ticks draw themselves, and claiming a quest bursts with golden sparks and a sparkle sound.
-🌀 A soft halo turns around your level ring, and your XP counts up when it changes.
-🪄 Today's cards spring into place when you open the app.
+2.6.2
+🃏 Before you flip a card, Rare backs glow, and Epic and Legendary backs tremble, so you know something good is coming. Big cards flip slowly, and once you've flipped them all your best card steps forward.
+🏆 Trophies you haven't earned yet show a ring of how close you are.
+🌳 On the Library map, sparks of light flow along the branches.
+🏁 Finishing a game gets the full fanfare.
+🎁 Sparks drift up behind your Wrapped slides.
