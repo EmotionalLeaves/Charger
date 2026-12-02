@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.3
+- Pull down to sync
+- 🔄 Pull down on Today to sync with Steam right away.
+
 ## 2.1.2
 - A short 'what's new' after each update
 - ✨ After an update, the app shows one short card about what's new, so new features don't go unnoticed.

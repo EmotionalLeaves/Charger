@@ -121,6 +121,7 @@ private fun followupSession(state: AppState): RunningSession? = state.repo.db.on
     ProgressStore.now() - 12 * 3600, ProgressStore.now(),
 ) { RunningSession(it.getLong(0), it.getInt(1), it.getLong(2), it.getInt(3)) }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(state: AppState) {
     val repo = state.repo
@@ -199,8 +200,15 @@ fun TodayScreen(state: AppState) {
         }
         if (simple) add { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButton({ repo.db.set("simple_mode", false); repo.bump() }) { Text("Show everything", color = p.accent2) } } }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        items(items.size) { i -> StaggerIn(i) { items[i]() } }
+    var pulled by remember { mutableStateOf(false) }
+    // Pull down to sync with Steam right now.
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = pulled, onRefresh = {
+        pulled = true
+        state.scope.launch { syncNow(state, force = true); pulled = false }
+    }, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(items.size) { i -> StaggerIn(i) { items[i]() } }
+        }
     }
 }
 

@@ -1,2 +1,2 @@
-2.1.2
-✨ After an update, the app shows one short card about what's new, so new features don't go unnoticed.
+2.1.3
+🔄 Pull down on Today to sync with Steam right away.
