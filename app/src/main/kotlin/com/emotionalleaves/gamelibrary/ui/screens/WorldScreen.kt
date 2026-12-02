@@ -82,6 +82,21 @@ import kotlin.math.sin
 private val SEA_TOP = Color(0xFF081329)
 private val SEA_BOTTOM = Color(0xFF0B0A24)
 
+/**
+ * The sea follows your real clock: bright teal by day, warm at sunrise and sunset, deep blue at night (when the
+ * stars come out and the towns glow brighter). Returns (top, bottom, night 0..1, warm 0..1).
+ */
+internal fun skyFor(hour: Float): Triple<Pair<Color, Color>, Float, Float> {
+    val night = when { hour < 5f -> 1f; hour < 7f -> 1f - (hour - 5f) / 2f; hour < 18f -> 0f; hour < 20.5f -> (hour - 18f) / 2.5f; else -> 1f }
+    val warm = (1f - kotlin.math.abs(hour - 6.5f) / 1.5f).coerceAtLeast(0f) + (1f - kotlin.math.abs(hour - 19f) / 1.7f).coerceAtLeast(0f)
+    val dayTop = Color(0xFF0E4A6B); val dayBottom = Color(0xFF0B2C55)
+    val warmTop = Color(0xFF5B2A5E); val warmBottom = Color(0xFF2A1840)
+    fun mix(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t.coerceIn(0f, 1f))
+    val top = mix(mix(dayTop, warmTop, warm), SEA_TOP, night)
+    val bottom = mix(mix(dayBottom, warmBottom, warm), SEA_BOTTOM, night)
+    return Triple(top to bottom, night, warm.coerceIn(0f, 1f))
+}
+
 @Composable
 fun WorldScreen(state: AppState) {
     val repo = state.repo
@@ -169,7 +184,28 @@ fun WorldScreen(state: AppState) {
     }
     var treasureTick by remember { mutableStateOf(0) }
     val explored = map.islands.count { it.discovered }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(SEA_TOP, SEA_BOTTOM)))) {
+    // Re-read the clock each minute (cheap), so the sky shifts while you look.
+    val hour by androidx.compose.runtime.produceState(java.time.LocalTime.now().let { it.hour + it.minute / 60f }) {
+        // Frame-clock based (tests and the system see a normal animation), but it only changes once a minute.
+        var last = 0L
+        while (true) androidx.compose.animation.core.withInfiniteAnimationFrameNanos { now ->
+            if (now - last > 60_000_000_000L) { last = now; value = java.time.LocalTime.now().let { it.hour + it.minute / 60f } }
+        }
+    }
+    val (seaCols, night, warm) = remember(hour) { skyFor(hour) }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(seaCols.first, seaCols.second)))) {
+        // Night sky: faint stars over the water, and a moon (or a low sun at dawn and dusk).
+        if (night > 0.05f || warm > 0.05f) Canvas(Modifier.fillMaxSize()) {
+            val px = 1.dp.toPx()
+            if (night > 0.05f) for (k in 0 until 70) {
+                val x = ((k * 7919) % 1000) / 1000f * size.width; val y = ((k * 3571) % 1000) / 1000f * size.height * 0.7f
+                drawCircle(Color.White.copy(alpha = night * (0.15f + 0.35f * ((k * 13) % 10) / 10f)), (0.8f + (k % 3) * 0.5f) * px, Offset(x, y))
+            }
+            val orb = Offset(size.width * 0.82f, size.height * 0.12f)
+            val glow = if (night > 0.5f) Color(0xFFE0E7FF) else Color(0xFFFDBA74)
+            drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.35f * maxOf(night, warm)), Color.Transparent), orb, 120f * px), 120f * px, orb)
+            drawCircle(glow.copy(alpha = 0.9f * maxOf(night, warm)), 16f * px, orb)
+        }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Start zoomed so the archipelago fills the screen height-wise; pan sideways to see the rest.
             val fit = minOf(maxWidth.value / map.width * 1.7f, (maxHeight.value - 130f) / map.height).coerceIn(0.2f, 1.2f)
@@ -227,6 +263,7 @@ fun WorldScreen(state: AppState) {
                     val puffA = remember { Brush.radialGradient(listOf(Color(0xCCD6D3EE), Color(0x00C7C3E6)), Offset.Zero, 1f) }
                     val puffB = remember { Brush.radialGradient(listOf(Color(0x99FFFFFF), Color(0x00C7C3E6)), Offset.Zero, 1f) }
                     val townGlow = remember { Brush.radialGradient(listOf(Gold, Color.Transparent), Offset.Zero, 1f) }
+                    val cloudShadow = remember { Brush.radialGradient(listOf(Color(0x40000000), Color.Transparent), Offset.Zero, 1f) }
                     val hull = remember { Path() }; val sail = remember { Path() }; val flag = remember { Path() }
                     Canvas(Modifier.fillMaxSize()) {
                         val d = density.density
@@ -243,6 +280,13 @@ fun WorldScreen(state: AppState) {
                             val y0 = row * 46f * d + 10f * d * sin(clock * 0.6f + row)
                             val shift = -((clock * 78f * d + row * 0.7f * 60f * d) % period)
                             translate(shift, y0) { drawPath(wavePath, Color.White.copy(alpha = 0.035f + 0.02f * sin(clock + row)), style = Stroke(1.2f * d)) }
+                        }
+                        // Soft cloud shadows drifting across the sea by day.
+                        if (night < 0.9f) for (k in 0 until 5) {
+                            val cx = ((k * 0.23f + clock * 0.004f * (1 + k % 2)) % 1.3f - 0.15f) * size.width
+                            val cy = (0.15f + 0.17f * k) * size.height
+                            val r = (140f + 60f * (k % 3)) * d
+                            translate(cx, cy) { scale(r * 1.6f, r, Offset.Zero) { drawCircle(cloudShadow, 1f, Offset.Zero, alpha = 0.55f * (1f - night)) } }
                         }
                         // Sea sparkle
                         for (k in 0 until 110) {
@@ -285,7 +329,7 @@ fun WorldScreen(state: AppState) {
                             }
                             // glowing settlements for every game you've played there
                             townsCache[idx].forEachIndexed { k, (_, x, y) ->
-                                val glowA = 0.35f + 0.25f * sin(clock * 2f + k)
+                                val glowA = (0.35f + 0.25f * sin(clock * 2f + k)) * (1f + night * 0.8f)
                                 translate(x * d, y * d) { scale(9f * d, Offset.Zero) { drawCircle(townGlow, 1f, Offset.Zero, alpha = glowA) } }
                                 drawCircle(Color(0x66000000), 3.8f * d, Offset(x * d, y * d + 1.5f * d))
                                 drawCircle(Color(0xFFFFF3C4), 2.8f * d, Offset(x * d, y * d))
@@ -349,7 +393,7 @@ fun WorldScreen(state: AppState) {
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(SEA_TOP, Color.Transparent))).padding(bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(seaCols.first, Color.Transparent))).padding(bottom = 20.dp)) {
             ScreenBar(state, "Your world")
             Text("$explored of ${map.islands.size} lands discovered · play a game to lift its fog", color = Muted, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp))

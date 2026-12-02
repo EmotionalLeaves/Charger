@@ -319,4 +319,12 @@ class DomainTest {
         assertTrue(G.dailyQuests(java.time.LocalDate.of(2026, 12, 2)).none { it.id == "duel" || it.id == "ach" })
         assertEquals(B.cell("g:Farming").text, "Play something Farming")
     }
+
+    @Test fun worldSkyFollowsTheClock() {
+        val noon = com.emotionalleaves.gamelibrary.ui.screens.skyFor(12f)
+        val midnight = com.emotionalleaves.gamelibrary.ui.screens.skyFor(0f)
+        val dusk = com.emotionalleaves.gamelibrary.ui.screens.skyFor(19f)
+        assertEquals(0f, noon.second); assertEquals(1f, midnight.second)
+        assertTrue(dusk.third > 0.5f && dusk.second in 0.1f..0.9f)
+    }
 }
