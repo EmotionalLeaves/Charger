@@ -200,7 +200,9 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     LaunchedEffect(wMood, games.isEmpty()) {
         if (collIds != null && games.isNotEmpty() && games.count { it.appid in collIds } < 2) state.toast("That collection needs at least 2 games to spin, so the wheel uses your whole library.")
     }
-    val slices = remember(wMood, games.isEmpty()) { collIds?.let { ids -> games.filter { it.appid in ids }.takeIf { it.size >= 2 }?.shuffled()?.take(8) } ?: (Logic.moodFilter(games, wMood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games.filter(Logic::eligible) }.shuffled().take(8) }
+    val slices = remember(wMood, games.isEmpty()) { collIds?.let { ids -> games.filter { it.appid in ids }.takeIf { it.size >= 2 }?.shuffled()?.take(8) } ?: (Logic.moodFilter(games, wMood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games.filter(Logic::eligible) }
+            // Weighted shuffle: games you feel good after are a bit likelier to make the wheel.
+            .sortedByDescending { Math.pow(kotlin.random.Random.nextDouble(), 1.0 / (1.0 + (Logic.feelHints[it.appid] ?: 0f).coerceIn(0f, 1f))) }.take(8) }
     val rot = remember { Animatable(0f) }
     var spinning by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
