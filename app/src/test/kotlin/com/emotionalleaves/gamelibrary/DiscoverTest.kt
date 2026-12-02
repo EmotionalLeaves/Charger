@@ -72,4 +72,10 @@ class DiscoverTest {
         assertEquals(3, m.trailers.size)
         assertTrue(m.trailers[0].third.endsWith(".m3u8") || m.trailers[0].third.contains("hls"))
     }
+
+    @Test fun achievementRarity() {
+        val p = com.emotionalleaves.gamelibrary.data.SteamParse.globalPercents(com.emotionalleaves.gamelibrary.data.SteamParse.parse(fixture("global_ach_hades.json")))
+        assertTrue(p.size > 30)
+        assertTrue(p.getValue("AchClearTartarus") in 50f..100f)
+    }
 }

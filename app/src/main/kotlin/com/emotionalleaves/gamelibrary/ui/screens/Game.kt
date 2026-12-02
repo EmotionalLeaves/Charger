@@ -298,6 +298,23 @@ private fun Achievements(ach: Repo.AchState?, modifier: Modifier) {
                         AsyncImage(a.icon, a.name, Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).alpha(if (a.achieved) 1f else 0.35f), contentScale = ContentScale.Crop)
                     }
                 }
+                // The easiest ones you haven't got yet: most players have them, so they're a good next step.
+                val easiest = ach.items.filter { !it.achieved && it.pct >= 0f }.sortedByDescending { it.pct }.take(3)
+                if (easiest.isNotEmpty()) {
+                    Text("Easiest next", color = TextMain, style = MaterialTheme.typography.titleSmall)
+                    easiest.forEach { a -> AchRow(a) }
+                }
+                var all by remember { mutableStateOf(false) }
+                Text("See all ${ach.total} ›", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge, modifier = Modifier.pressable { all = true })
+                if (all) Dialog({ all = false }) {
+                    Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).padding(16.dp).heightIn(max = 600.dp)) {
+                        Text("Achievements · ${ach.achieved}/${ach.total}", style = MaterialTheme.typography.titleLarge, color = TextMain)
+                        Spacer(Modifier.height(8.dp))
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(ach.items.sortedWith(compareBy({ !it.achieved }, { -it.at }, { -it.pct }))) { a -> AchRow(a) }
+                        }
+                    }
+                }
             }
         }
     }
@@ -367,5 +384,17 @@ private fun PickRow(label: String, color: Color?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (color != null) Dot(color) else Spacer(Modifier.width(10.dp))
         Text(label, color = TextMain)
+    }
+}
+
+@Composable
+private fun AchRow(a: com.emotionalleaves.gamelibrary.data.Achievement) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        AsyncImage(a.icon, a.name, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).alpha(if (a.achieved) 1f else 0.5f), contentScale = ContentScale.Crop)
+        Column(Modifier.weight(1f)) {
+            Text(a.name, color = if (a.achieved) TextMain else Muted, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (a.desc.isNotEmpty()) Text(a.desc, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (a.pct >= 0f) Text(if (a.pct < 5f) "💎 ${"%.1f".format(a.pct)}%" else "${a.pct.toInt()}%", color = if (a.pct < 5f) Gold else Muted, style = MaterialTheme.typography.labelMedium)
     }
 }

@@ -193,7 +193,8 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             (Json.parseToJsonElement(s) as JsonArray).map { e ->
                 val o = e as kotlinx.serialization.json.JsonObject
                 Achievement(o["name"]?.jsonPrimitive?.content ?: "", o["achieved"]?.jsonPrimitive?.content == "true",
-                    o["icon"]?.jsonPrimitive?.content ?: "", o["at"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0)
+                    o["icon"]?.jsonPrimitive?.content ?: "", o["at"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
+                    o["desc"]?.jsonPrimitive?.content ?: "", o["pct"]?.jsonPrimitive?.content?.toFloatOrNull() ?: -1f)
             }
         }.getOrDefault(emptyList())
         if (cached != null && ProgressStore.now() - cached.first[0] < 6 * 3600) {
@@ -208,7 +209,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val milestone = if (best == null) null else listOf(100, 75, 50, 25).firstOrNull { best < it && it <= pct }
         val detail = JsonArray(items.take(300).map {
             kotlinx.serialization.json.JsonObject(mapOf("name" to JsonPrimitive(it.name), "achieved" to JsonPrimitive(it.achieved),
-                "icon" to JsonPrimitive(it.icon), "at" to JsonPrimitive(it.at)))
+                "icon" to JsonPrimitive(it.icon), "at" to JsonPrimitive(it.at), "desc" to JsonPrimitive(it.desc), "pct" to JsonPrimitive(it.pct)))
         }).toString()
         db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(?,?,?,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
             "fetched_at=excluded.fetched_at, achieved=excluded.achieved, total=excluded.total, best_seen_pct=MAX(best_seen_pct, excluded.best_seen_pct), detail=excluded.detail",

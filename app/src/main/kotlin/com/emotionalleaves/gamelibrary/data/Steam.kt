@@ -35,7 +35,7 @@ data class Media(val shots: List<Pair<String, String>>, val trailers: List<Tripl
 
 data class StoreItem(val tags: List<String>, val type: String, val isFree: Boolean)
 
-data class Achievement(val name: String, val achieved: Boolean, val icon: String, val at: Long)
+data class Achievement(val name: String, val achieved: Boolean, val icon: String, val at: Long, val desc: String = "", val pct: Float = -1f, val api: String = "")
 
 /** Parsing is pure so it can be unit-tested with saved responses. */
 object SteamParse {
@@ -113,6 +113,14 @@ object SteamParse {
         return Media(shots, movies)
     }
 
+    /** API name -> % of all players who have it. */
+    fun globalPercents(j: JsonElement): Map<String, Float> = j.obj()?.get("achievementpercentages").obj()?.get("achievements").arr()?.mapNotNull { a ->
+        val o = a.obj() ?: return@mapNotNull null
+        val n = o["name"].str() ?: return@mapNotNull null
+        val p = (o["percent"] as? JsonPrimitive)?.content?.toFloatOrNull() ?: return@mapNotNull null
+        n to p
+    }?.toMap() ?: emptyMap()
+
     fun tagList(j: JsonElement): Map<Int, String> = j.obj()?.get("response").obj()?.get("tags").arr()?.mapNotNull { t ->
         val o = t.obj() ?: return@mapNotNull null
         val id = o["tagid"].int() ?: return@mapNotNull null
@@ -134,17 +142,19 @@ object SteamParse {
 
     fun achievements(player: JsonElement, schema: JsonElement?): List<Achievement> {
         val names = HashMap<String, Pair<String, Pair<String, String>>>()
+        val descs = HashMap<String, String>()
         schema?.obj()?.get("game").obj()?.get("availableGameStats").obj()?.get("achievements").arr()?.forEach { a ->
             val o = a.obj() ?: return@forEach
             val api = o["name"].str() ?: return@forEach
             names[api] = (o["displayName"].str() ?: api) to ((o["icon"].str() ?: "") to (o["icongray"].str() ?: ""))
+            o["description"].str()?.let { descs[api] = it }
         }
         return player.obj()?.get("playerstats").obj()?.get("achievements").arr()?.mapNotNull { a ->
             val o = a.obj() ?: return@mapNotNull null
             val api = o["apiname"].str() ?: return@mapNotNull null
             val got = (o["achieved"].int() ?: 0) == 1
             val meta = names[api]
-            Achievement(meta?.first ?: api, got, (if (got) meta?.second?.first else meta?.second?.second) ?: "", o["unlocktime"].lng() ?: 0)
+            Achievement(meta?.first ?: api, got, (if (got) meta?.second?.first else meta?.second?.second) ?: "", o["unlocktime"].lng() ?: 0, descs[api] ?: "", -1f, api)
         } ?: emptyList()
     }
 
@@ -233,7 +243,10 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
         val player = runCatching { api("ISteamUserStats/GetPlayerAchievements/v1/", "steamid" to steamid, "appid" to "$appid", "l" to "english") }
             .getOrElse { e -> if (e is SteamError && e.kind == "offline") throw e else return emptyList() }
         val schema = runCatching { api("ISteamUserStats/GetSchemaForGame/v2/", "appid" to "$appid", "l" to "english") }.getOrNull()
-        return SteamParse.achievements(player, schema)
+        val list = SteamParse.achievements(player, schema)
+        // How rare each one is (public stats, no key needed).
+        val pct = runCatching { SteamParse.globalPercents(get("https://$API_HOST/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/", mapOf("gameid" to "$appid"), false)) }.getOrDefault(emptyMap())
+        return if (pct.isEmpty()) list else list.map { it.copy(pct = pct[it.api] ?: -1f) }
     }
 
     fun appDetails(appid: Int): AppDetails {
