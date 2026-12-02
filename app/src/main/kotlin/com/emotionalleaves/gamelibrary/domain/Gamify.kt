@@ -59,8 +59,9 @@ object Gamify {
         QuestDef("pack", "Open a card pack", "Packs come from playing", 20, "🃏"),
         QuestDef("draw", "Flip your daily card", "The free card on Today", 10, "🎴"),
         QuestDef("duel", "Win a card duel", "Cards tab → ⚔️ Duel", 35, "⚔️"),
+        QuestDef("ach", "Earn a Steam achievement", "Any game; it's noticed when you come back", 40, "🏅"),
     )
-    private val QUEST_SINCE = mapOf("duel" to LocalDate.of(2026, 12, 3))
+    private val QUEST_SINCE = mapOf("duel" to LocalDate.of(2026, 12, 3), "ach" to LocalDate.of(2026, 12, 3))
 
     val WEEKLY_POOL = listOf(
         QuestDef("w_three_days", "Play on 3 different days", "This week, at your own pace", 120, "🌟"),
@@ -89,7 +90,7 @@ object Gamify {
         var knownSessions: Int = 0, var newGames: Int = 0, var organized: Int = 0, var spins: Int = 0,
         var playDays: Int = 0, var genresPlayed: Int = 0, var pickSessions: Int = 0, var packs: Int = 0, var draws: Int = 0,
         val groups: MutableSet<String> = mutableSetOf(),
-        var duelWins: Int = 0,
+        var duelWins: Int = 0, var achUnlocks: Int = 0,
     )
 
     fun questDone(q: QuestDef, f: Facts): Boolean = when (q.id) {
@@ -105,6 +106,7 @@ object Gamify {
         "pack" -> f.packs >= 1
         "draw" -> f.draws >= 1
         "duel" -> f.duelWins >= 1
+        "ach" -> f.achUnlocks >= 1
         "w_three_days" -> f.playDays >= 3
         "w_two_genres" -> f.genresPlayed >= 2
         else -> false
@@ -152,6 +154,8 @@ object Gamify {
         Badge("blackout", "Blackout", "Fill a whole weekly Bingo card", "🏆", 300, 0xFFFACC15),
         Badge("duelist", "Duelist", "Win 5 card duels", "⚔️", 120, 0xFFF87171),
         Badge("champion", "Champion", "Win 25 card duels", "👑", 300, 0xFFFDE047),
+        Badge("achiever", "Achiever", "Earn 10 Steam achievements while using the app", "🏅", 150, 0xFF60A5FA),
+        Badge("trophy_case", "Trophy Case", "Earn 50 Steam achievements while using the app", "🗄️", 300, 0xFF818CF8),
     )
     val BADGE_BY_ID = BADGES.associateBy { it.id }
 
@@ -161,7 +165,7 @@ object Gamify {
         var quests: Int = 0, var organized: Int = 0, var spins: Int = 0, var level: Int = 1,
         var packs: Int = 0, var legendaries: Int = 0, var uniqueCards: Int = 0,
         var crafted: Int = 0, var setsDone: Int = 0, var dailyDraws: Int = 0, var foils: Int = 0,
-        var bingoLines: Int = 0, var bingoFull: Int = 0, var duelWins: Int = 0,
+        var bingoLines: Int = 0, var bingoFull: Int = 0, var duelWins: Int = 0, var achUnlocks: Int = 0,
     )
 
     fun badgeProgress(b: Badge, t: Totals): Pair<Int, Int> {
@@ -196,6 +200,8 @@ object Gamify {
             "blackout" -> t.bingoFull to 1
             "duelist" -> t.duelWins to 5
             "champion" -> t.duelWins to 25
+            "achiever" -> t.achUnlocks to 10
+            "trophy_case" -> t.achUnlocks to 50
             else -> 0 to 1
         }
         return minOf(have, goal) to goal

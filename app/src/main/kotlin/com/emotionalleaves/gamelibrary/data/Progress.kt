@@ -87,6 +87,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                 "pack" -> f.packs++
                 "daily_draw" -> f.draws++
                 "duel_win" -> f.duelWins++
+                "ach_unlock" -> f.achUnlocks += metaInt(meta, "n") ?: 1
             }
             if (kind in PLAY_KINDS) {
                 days += Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
@@ -131,6 +132,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
             }
         }
         t.genresPlayed = groups.size
+        t.achUnlocks = db.query("SELECT meta FROM activity WHERE kind='ach_unlock'") { metaInt(it.getStringOrNull(0), "n") ?: 1 }.sum()
         t.quests = db.long("SELECT COUNT(*) FROM xp_events WHERE kind='quest'").toInt()
         t.level = level().level
         t.uniqueCards = db.long("SELECT COUNT(*) FROM cards").toInt()
@@ -195,6 +197,12 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         r.levelBefore = Gamify.levelFor(before).level
         r.levelAfter = level().level
         return r
+    }
+
+    /** New achievements earned in a game: 10 XP each (up to 10 at a time), logged for quests, Bingo and trophies. */
+    fun achievementsUnlocked(appid: Int, n: Int, nowAchieved: Int, name: String): Int {
+        log("ach_unlock", appid, mapOf("n" to n))
+        return award("ach_unlock", "ach:$appid:$nowAchieved", 10 * minOf(n, 10), appid, label = "$n new achievement${if (n > 1) "s" else ""} in $name")
     }
 
     fun readyQuestRefs(games: Map<Int, GameView>) = questStates(games).filter { it.done && !it.claimed }.map { it.ref }.toSet()
@@ -321,6 +329,10 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
             "quest" to "Quest complete", "badge" to "New trophy", "welcome" to "Welcome bonus", "lucky" to "Lucky bonus",
         )
         fun now() = System.currentTimeMillis() / 1000
+        private fun metaInt(meta: String?, key: String): Int? = meta?.let {
+            runCatching { (Json.parseToJsonElement(it) as JsonObject)[key]?.let { m -> (m as JsonPrimitive).intOrNull } }.getOrNull()
+        }
+
         private fun minutesOf(meta: String?): Int? = meta?.let {
             runCatching { (Json.parseToJsonElement(it) as JsonObject)["minutes"]?.let { m -> (m as JsonPrimitive).intOrNull } }.getOrNull()
         }

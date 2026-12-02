@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.17.0
+- Your real achievements count
+- 🏅 When you earn Steam achievements in your games, the app notices next time you open it: +10 XP each, with a toast showing how many and where.
+- Games you've just played are rechecked within the hour (instead of weekly), so it feels quick.
+- New trophies: Achiever (10 achievements) and Trophy Case (50). From tomorrow there's an 'Earn a Steam achievement' quest, and from Monday a Bingo square.
+- ⚔️ Duel cards are easier to read on the rival's side.
+
 ## 2.16.0
 - Card Duel
 - ⚔️ New: Card Duel (Cards tab → ⚔️ Duel). Five quick rounds with your binder against a rival deck from your own library, matched to your hand. On your turns you pick the stat: ⚡ Power (hours played), ★ Rarity, 🏅 Mastery (achievements) or 🍀 Luck (changes weekly). The higher number takes the round.

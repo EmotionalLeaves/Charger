@@ -186,7 +186,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     fun dlcTotal(): Int = db.query("SELECT dlc FROM appdetails WHERE ok=1") { jlist(it.getStringOrNull(0)).size }.sum()
 
     // ------------------------------------------------------------------ achievements
-    data class AchState(val achieved: Int, val total: Int, val items: List<Achievement>, val milestone: Int?)
+    data class AchState(val achieved: Int, val total: Int, val items: List<Achievement>, val milestone: Int?, val unlocked: Int = 0, val xp: Int = 0)
 
     suspend fun achievements(appid: Int): AchState? = withContext(Dispatchers.IO) {
         val cached = db.one("SELECT fetched_at, achieved, total, best_seen_pct, detail FROM achievements WHERE appid=?", appid) {
@@ -217,7 +217,11 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(?,?,?,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
             "fetched_at=excluded.fetched_at, achieved=excluded.achieved, total=excluded.total, best_seen_pct=MAX(best_seen_pct, excluded.best_seen_pct), detail=excluded.detail",
             appid, ProgressStore.now(), got, items.size, pct, detail)
-        AchState(got, items.size, items, milestone)
+        // Achievements you earned in the game since we last looked: they count here too.
+        val before = cached?.first?.get(1)?.toInt()
+        val fresh = if (before != null && got > before) got - before else 0
+        val xp = if (fresh > 0) progress.achievementsUnlocked(appid, fresh, got, gameMap()[appid]?.name ?: "a game") else 0
+        AchState(got, items.size, items, milestone, fresh, xp)
     }
 
     // ------------------------------------------------------------------ DLC you own (needs the store sign-in)
@@ -285,12 +289,22 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     }
 
     /** Quietly checks achievements for games you've played, a few per launch, so "almost 100%" games can surface. */
-    suspend fun achievementsPass(max: Int = 25) = withContext(Dispatchers.IO) {
-        if (!hasAccount) return@withContext
+    /** Returns achievements newly earned in your games since the last check: (game, how many, XP given). */
+    suspend fun achievementsPass(max: Int = 25): List<Triple<GameView, Int, Int>> = withContext(Dispatchers.IO) {
+        if (!hasAccount) return@withContext emptyList()
+        // Weekly for everything, but games you've played since the last check are looked at again within the hour.
+        val now = ProgressStore.now()
         val todo = db.query("SELECT g.appid FROM games g LEFT JOIN achievements a ON a.appid=g.appid WHERE g.has_stats=1 AND g.playtime_forever>=60 " +
-            "AND (a.appid IS NULL OR a.fetched_at < ?) ORDER BY g.rtime_last_played DESC LIMIT ?", ProgressStore.now() - 7 * 86400, max) { it.getInt(0) }
-        for (a in todo) if (achievements(a) == null) break
+            "AND (a.appid IS NULL OR a.fetched_at < ? OR (g.rtime_last_played > a.fetched_at AND a.fetched_at < ?)) ORDER BY g.rtime_last_played DESC LIMIT ?",
+            now - 7 * 86400, now - 3600, max) { it.getInt(0) }
+        val out = ArrayList<Triple<GameView, Int, Int>>()
+        val gm = gameMap()
+        for (a in todo) {
+            val st = achievements(a) ?: break
+            if (st.unlocked > 0) gm[a]?.let { out += Triple(it, st.unlocked, st.xp) }
+        }
         if (todo.isNotEmpty()) bump()
+        out
     }
 
     // ------------------------------------------------------------------ card duel

@@ -121,6 +121,15 @@ class DataTest {
         assertEquals(1, s.got); assertEquals(3, s.total); assertEquals(1, s.games); assertEquals(0, s.perfect)
     }
 
+    @Test fun newSteamAchievementsCountOnce() {
+        val r = repo().withLibrary()
+        val gm = r.gameMap()
+        assertEquals(30, r.progress.achievementsUnlocked(413150, 3, 12, "Stardew"))
+        assertEquals("same level again pays nothing", 0, r.progress.achievementsUnlocked(413150, 3, 12, "Stardew"))
+        assertEquals(100, r.progress.achievementsUnlocked(413150, 40, 52, "Stardew"))
+        assertEquals(46, r.progress.totals(gm).achUnlocks)
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))
