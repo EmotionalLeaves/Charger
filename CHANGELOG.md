@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.46.0
+- Game page glow-up
+- Game pages feel more cinematic: the art drifts and fades as you scroll, and Steam, Store, Collection and Up next are now one calm row of round buttons under the big Play button.
+- New 🧭 Your story with it: a little timeline of when the game joined your library, when you first played it, your biggest stretch, and your session notes.
+- An achievements ring now sits right in the stats at the top.
+
 ## 2.45.2
 - Shortcuts and sky links
 - Long-press the app icon for a new Showdown shortcut (alongside Today's pick, Spin and Open packs).

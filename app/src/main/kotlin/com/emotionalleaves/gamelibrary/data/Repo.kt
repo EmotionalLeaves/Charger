@@ -386,6 +386,29 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     }
 
     /** Minutes played in this game per month over the last [months] months (from Steam's playtime at each sync). */
+    /** Moments in your history with a game, oldest first: when it arrived, first and biggest play, your session notes. */
+    data class Moment(val at: Long, val emoji: String, val text: String)
+
+    fun gameStory(appid: Int, firstSeen: Long): List<Moment> {
+        val out = ArrayList<Moment>()
+        if (firstSeen > 0) out += Moment(firstSeen, "📦", "Joined your library")
+        var prev: Int? = null
+        var firstPlay: Long? = null
+        var bestGain = 0; var bestAt = 0L
+        db.query("SELECT taken_at, playtime_forever FROM snapshots WHERE appid=? ORDER BY taken_at", appid) { it.getLong(0) to it.getInt(1) }.forEach { (at, p) ->
+            val before = prev; prev = p
+            if (before != null && p > before) {
+                if (firstPlay == null && before == 0) firstPlay = at
+                if (p - before > bestGain) { bestGain = p - before; bestAt = at }
+            }
+        }
+        firstPlay?.let { out += Moment(it, "🎮", "First time you played it") }
+        if (bestGain >= 60) out += Moment(bestAt, "🔥", "Your biggest stretch: ${com.emotionalleaves.gamelibrary.domain.Logic.fmtHours(bestGain)} between check-ins")
+        db.query("SELECT started_at, note FROM sessions WHERE appid=? AND note IS NOT NULL ORDER BY started_at DESC LIMIT 4", appid) { it.getLong(0) to it.getString(1) }
+            .forEach { (at, n) -> out += Moment(at, "📝", n) }
+        return out.sortedBy { it.at }
+    }
+
     fun gameMonthly(appid: Int, months: Int = 6, today: java.time.LocalDate = java.time.LocalDate.now()): List<Pair<java.time.YearMonth, Int>> {
         val zone = java.time.ZoneId.systemDefault()
         val out = HashMap<java.time.YearMonth, Int>()

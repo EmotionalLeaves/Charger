@@ -415,4 +415,14 @@ class DataTest {
         assertTrue(r.patPet(d) != null); assertEquals(null, r.patPet(d))
         r.renamePet("  ", 2, "none"); assertEquals(pet.name, r.pet(d).name)   // blank keeps the old name
     }
+
+    @Test fun gameStoryTellsTheTimeline() {
+        val r = repo()
+        r.db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(7,100,0),(7,200,30),(7,300,200),(7,400,210)")
+        r.db.exec("INSERT INTO sessions(appid, started_at, planned_min, note) VALUES(7,350,15,'Beat the first boss')")
+        val m = r.gameStory(7, 50)
+        assertEquals(listOf("📦", "🎮", "🔥", "📝"), m.map { it.emoji })
+        assertEquals(200L, m[1].at); assertEquals(300L, m[2].at)
+        assertEquals("Beat the first boss", m.last().text)
+    }
 }

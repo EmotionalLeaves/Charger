@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -140,10 +141,18 @@ fun GameScreen(state: AppState, appid: Int) {
 
     fun setStatus(s: String) = setGameStatus(state, g, s)
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).clipToBounds()) {
+            // Cinematic scroll: the header drifts at half speed and dims as the page moves over it (read only in the layer).
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).graphicsLayer {
+                if (list.firstVisibleItemIndex == 0) {
+                    val off = list.firstVisibleItemScrollOffset.toFloat()
+                    translationY = off * 0.5f
+                    alpha = (1f - off / (size.height.coerceAtLeast(1f))).coerceIn(0f, 1f)
+                }
+            }.clipToBounds()) {
                 // The art floats behind the page and drifts as you tilt the phone.
                 KenBurns(Modifier.fillMaxSize().graphicsLayer {
                     translationX = -tilt.value.x * 26.dp.toPx(); translationY = -tilt.value.y * 16.dp.toPx(); scaleX = 1.12f; scaleY = 1.12f
@@ -176,7 +185,9 @@ fun GameScreen(state: AppState, appid: Int) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("Played", if (g.playtime > 0) Logic.fmtHours(g.playtime) else "Not yet", Modifier.weight(1f))
                     Stat("Last played", if (g.lastPlayed > 0) DateTimeFormatter.ofPattern(if (Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault()).year == java.time.LocalDate.now().year) "d MMM" else "MMM yyyy").format(Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault())) else "—", Modifier.weight(1f))
-                    if (g.recent > 0) Stat("2 weeks", Logic.fmtHours(g.recent), Modifier.weight(1f)) else Stat("Sessions", "${ex?.sessions ?: 0}", Modifier.weight(1f))
+                    val a = ach
+                    if (a != null && a.total > 0) AchRingStat(a.achieved, a.total, Modifier.weight(1f))
+                    else if (g.recent > 0) Stat("2 weeks", Logic.fmtHours(g.recent), Modifier.weight(1f)) else Stat("Sessions", "${ex?.sessions ?: 0}", Modifier.weight(1f))
                 }
                 reviews?.takeIf { it.reviews > 0 }?.let { h ->
                     Text("👍 ${h.reviewPct}% positive across ${"%,d".format(h.reviews)} Steam reviews", color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -192,15 +203,14 @@ fun GameScreen(state: AppState, appid: Int) {
                     if (onGfn) SoftButton("☁️ GeForce NOW", Modifier.weight(1f)) { state.openUrl(com.emotionalleaves.gamelibrary.data.CloudParse.gfnPlayUrl(state.gfn[appid] ?: 0)) }
                     if (onBoost) SoftButton("☁️ Boosteroid", Modifier.weight(1f)) { state.openUrl(com.emotionalleaves.gamelibrary.data.CloudParse.BOOSTEROID_URL) }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SoftButton("Open in Steam", Modifier.weight(1f), Icons.Rounded.SportsEsports) { state.launchGame(appid) }
-                    SoftButton("Store page", Modifier.weight(1f), Icons.Rounded.Storefront) { state.openUrl(SteamUrls.store(appid)) }
-                }
                 var colls by remember { mutableStateOf(false) }
                 if (colls) CollectionsDialog(state, appid) { colls = false }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SoftButton("📁 Collection", Modifier.weight(1f)) { colls = true }
-                    SoftButton(if (pinned) "Pinned ✓" else "Up next", Modifier.weight(1f), if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin) {
+                // Everything else in one calm row of round buttons, so Play stays the one big thing.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    ActionIcon(Icons.Rounded.SportsEsports, "Steam") { state.launchGame(appid) }
+                    ActionIcon(Icons.Rounded.Storefront, "Store") { state.openUrl(SteamUrls.store(appid)) }
+                    ActionIcon(null, "Collection", emoji = "📁") { colls = true }
+                    ActionIcon(if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin, if (pinned) "Pinned" else "Up next", on = pinned) {
                         val lst = repo.db.intList("up_next").toMutableList()
                         if (appid in lst) { lst.remove(appid); state.toast("Unpinned from Up next.") } else { lst.add(0, appid); state.toast("Pinned to Up next. It'll be your pick on Today.") }
                         repo.db.setInts("up_next", lst.take(UP_NEXT_MAX)); repo.bump()
@@ -257,6 +267,7 @@ fun GameScreen(state: AppState, appid: Int) {
         } }
         item { Achievements(ach, Modifier.padding(horizontal = 16.dp), state, appid) }
         item { MonthlyPlay(state, appid) }
+        item { StorySoFar(state, g) }
         item { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }
         ex?.details?.description?.takeIf { it.isNotBlank() }?.let { d -> item { Text(d, color = Muted, modifier = Modifier.padding(horizontal = 16.dp)) } }
         val similar = games.filter { it.group == g.group && it.appid != appid && it.root == g.root }.sortedWith(compareBy({ it.playtime == 0 }, { -it.playtime })).take(10)
@@ -549,6 +560,69 @@ fun setGameStatus(state: AppState, g: GameView, s: String) {
         } else {
             state.toast(STATUS_NOTES[s] ?: "Marked as $s.") { state.scope.launch { withContext(Dispatchers.IO) { repo.db.updateUserGame(g.appid, status = before.status) }; repo.reload() } }
             state.record("organize", g.appid, "organize:${g.appid}:$s", label = "Sorted your library")
+        }
+    }
+}
+
+
+@Composable
+private fun ActionIcon(icon: androidx.compose.ui.graphics.vector.ImageVector?, label: String, on: Boolean = false, emoji: String? = null, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Column(Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).pressable(onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(52.dp).clip(CircleShape).background(if (on) p.accent.copy(alpha = 0.45f) else p.cardHi), contentAlignment = Alignment.Center) {
+            if (icon != null) Icon(icon, label, tint = if (on) TextMain else p.accent2, modifier = Modifier.size(24.dp)) else Text(emoji ?: "", fontSize = 22.sp)
+        }
+        Text(label, color = if (on) TextMain else Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
+}
+
+/** The third stat tile when a game has achievements: a small ring that fills to your percentage. */
+@Composable
+private fun AchRingStat(got: Int, total: Int, modifier: Modifier) {
+    val p = LocalPalette.current
+    val frac = got.toFloat() / total
+    val grow = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(frac) { grow.animateTo(frac, androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(p.card).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(34.dp)) {
+            val sw = 4.dp.toPx()
+            drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+            drawArc(if (frac >= 1f) Gold else p.accent2, -90f, 360f * grow.value, false, topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        Column {
+            Text("Achievements", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (frac >= 1f) "100% 🏆" else "${(frac * 100).toInt()}%", color = TextMain, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
+    }
+}
+
+/** A little timeline of you and this game: when it arrived, when you first played, your biggest stretch, your notes. */
+@Composable
+private fun StorySoFar(state: AppState, g: GameView) {
+    val moments by rememberIO(g.appid to g.playtime, emptyList<Repo.Moment>()) { state.repo.gameStory(g.appid, g.firstSeen) }
+    if (moments.size < 2) return
+    val p = LocalPalette.current
+    val fmt = remember { DateTimeFormatter.ofPattern("d MMM yyyy") }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("🧭 Your story with it")
+        Glass(padding = 14.dp) {
+            moments.forEachIndexed { i, m ->
+                Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // The thread down the left, with a bead per moment.
+                    Box(Modifier.width(28.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                        if (i < moments.lastIndex) Box(Modifier.padding(top = 26.dp).width(2.dp).fillMaxHeight().background(p.accent2.copy(alpha = 0.3f)))
+                        Box(Modifier.size(28.dp).clip(CircleShape).background(p.cardHi), contentAlignment = Alignment.Center) { Text(m.emoji, fontSize = 14.sp) }
+                    }
+                    Column(Modifier.weight(1f).padding(bottom = if (i < moments.lastIndex) 12.dp else 0.dp)) {
+                        Text(fmt.format(Instant.ofEpochSecond(m.at).atZone(ZoneId.systemDefault())), color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Text(m.text, color = TextMain, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
     }
 }
