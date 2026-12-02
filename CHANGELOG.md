@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.0
+- The spectacle update
+- 🎡 The wheel is now a 3D showpiece: a metallic rim with chasing lights, motion blur at speed, a pointer that flicks on every peg, and light rays and a pulse when it lands. The winning game's card then spins in under a spotlight.
+- ⏳ The session timer has a glowing comet travelling round the ring, and your reward card arrives with light rays.
+- 🗺️ Your world comes alive: rolling waves, sunlit islands with shadows, surf, trees, glowing towns, flags on fully explored lands, two layers of drifting fog and a little sailing boat. Tap a land and the camera glides to it.
+- ✨ Buttons and XP bars catch a sweeping shine, cards and panels catch the light as you tilt your phone, and switching colour themes morphs the whole app smoothly.
+
 ## 2.5.3
 - New sounds and haptics for packs
 - 🔊 New sounds: a whoosh-and-boom when a pack bursts, a swish for each card flip, a sparkle for Rares and a bell fanfare for Legendaries.
