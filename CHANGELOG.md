@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.9.0
+- Trailers and screenshots on game pages
+- 🎬 On Wi-Fi, a game's trailer fades in behind its page, muted and looping (tap 🔊 to hear it). On mobile data, tap ▶ Watch trailer instead. It's off in Calm visuals.
+- 🖼️ Every game page has a strip of screenshots. Tap one to see it full screen, swipe between them and pinch to zoom.
+
 ## 2.8.0
 - Your wishlist, with sales
 - 💜 With the Steam store connected (Settings), Games you might like starts with your wishlist: current prices, sales first, and cloud badges.
