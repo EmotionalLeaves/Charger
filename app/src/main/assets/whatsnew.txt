@@ -1,4 +1,2 @@
-2.35.3
-🎁 Free-to-keep alerts never name games you already own (even when the app was asleep), and a network hiccup can't make the same freebie alert twice. You can turn on free-game alerts even without a wishlist.
-💤 'Not this week' works on pinned Up next games too (and on the widget). Today's pick no longer changes when unrelated things update in the background.
-🃏 Packs from shard trades can't collide with other pack updates. Duel rivals keep the classic card back.
+2.36.0
+🖼️ Today's pick and every game page now show the game's official logo over its art, like Steam's big-screen library (it rises in once loaded; games without a logo keep their name in text).

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.36.0
+- Real game logos
+- 🖼️ Today's pick and every game page now show the game's official logo over its art, like Steam's big-screen library (it rises in once loaded; games without a logo keep their name in text).
+
 ## 2.35.3
 - Review fixes
 - 🎁 Free-to-keep alerts never name games you already own (even when the app was asleep), and a network hiccup can't make the same freebie alert twice. You can turn on free-game alerts even without a wishlist.

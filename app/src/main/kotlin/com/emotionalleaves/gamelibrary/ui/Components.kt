@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.node.invalidateDraw
 import kotlinx.coroutines.launch
@@ -410,3 +411,28 @@ fun Stars(n: Int, modifier: Modifier = Modifier) {
 }
 
 fun polar(cx: Float, cy: Float, r: Float, angleDeg: Float) = Offset(cx + r * cos(angleDeg * PI.toFloat() / 180f), cy + r * sin(angleDeg * PI.toFloat() / 180f))
+
+
+/**
+ * The game's official logo (transparent PNG) when Steam has one, with a soft shadow so it reads over any art;
+ * falls back to the name as text. It fades and rises in once loaded.
+ */
+@Composable
+fun GameLogo(appid: Int, name: String, modifier: Modifier = Modifier, maxHeight: Dp = 72.dp, textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineMedium) {
+    var failed by remember(appid) { mutableStateOf(false) }
+    var loaded by remember(appid) { mutableStateOf(false) }
+    val rise by animateFloatAsState(if (loaded) 1f else 0f, tween(600), label = "logo")
+    if (failed) { Text(name, style = textStyle, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier); return }
+    Box(modifier) {
+        if (!loaded) Text(name, style = textStyle, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        coil3.compose.AsyncImage(SteamUrls.logo(appid), name, contentScale = androidx.compose.ui.layout.ContentScale.Fit, alignment = Alignment.BottomStart,
+            onSuccess = { loaded = true }, onError = { failed = true },
+            modifier = Modifier.fillMaxWidth(0.78f).heightIn(max = maxHeight).graphicsLayer {
+                alpha = rise; translationY = (1f - rise) * 14.dp.toPx()
+                shadowElevation = 0f
+            }.drawBehind {
+                // A dark glow behind the logo so light logos stay readable on bright art.
+                drawRect(Brush.radialGradient(listOf(Color(0x99000000), Color.Transparent), center, size.maxDimension * 0.6f), alpha = rise)
+            })
+    }
+}

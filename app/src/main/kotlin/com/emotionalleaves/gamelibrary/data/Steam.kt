@@ -219,6 +219,8 @@ object SteamUrls {
     fun header(appid: Int) = "$CDN/$appid/header.jpg"
     fun capsule(appid: Int) = "$CDN/$appid/capsule_184x69.jpg"
     fun hero(appid: Int) = "$CDN/$appid/library_hero.jpg"
+    /** The game's transparent title logo (what Steam's library shows over the hero art). Not every game has one. */
+    fun logo(appid: Int) = "https://shared.steamstatic.com/store_item_assets/steam/apps/$appid/logo.png"
     fun run(appid: Int) = "steam://rungameid/$appid"
     fun store(appid: Int) = "https://store.steampowered.com/app/$appid/"
 }

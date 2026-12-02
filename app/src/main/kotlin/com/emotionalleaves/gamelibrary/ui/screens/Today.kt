@@ -381,7 +381,7 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
                 Dot(color, 8.dp); Text(g.group, color = TextMain, style = MaterialTheme.typography.labelSmall)
             }
             Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-                Text(g.name, style = MaterialTheme.typography.headlineMedium, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth())
                 Text((if (pinned) "📌 Up next · " else "") + reason, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

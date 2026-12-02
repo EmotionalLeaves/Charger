@@ -160,7 +160,7 @@ fun GameScreen(state: AppState, appid: Int) {
                     }
                 }
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp, vertical = 6.dp)) {
-                    Text(g.name, style = MaterialTheme.typography.headlineLarge, color = TextMain, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth(), maxHeight = 96.dp, textStyle = MaterialTheme.typography.headlineLarge)
                     val r = Cards.rarity(g)
                     Text("${"★".repeat(r.stars)} ${r.label} card${if (ex?.card != null) " · in your binder" else ""}", color = Color(r.color), style = MaterialTheme.typography.labelLarge)
                 }
