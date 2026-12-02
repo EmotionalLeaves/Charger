@@ -275,3 +275,29 @@ def fmt_hours(minutes: int) -> str:
         return f"{minutes} min"
     h = minutes / 60
     return f"{h:.1f} h" if h < 10 else f"{round(h)} h"
+
+
+def stars(g: GameView) -> int:
+    """Collection stars on a cover: tried ★, an hour in ★★, finished ★★★."""
+    if g.status == "Finished":
+        return 3
+    if g.playtime >= 60:
+        return 2
+    return 1 if g.playtime > 0 else 0
+
+
+def pick_reason(g: GameView, mood: str | None, last_note: str | None = None) -> str:
+    """One short, honest line about why this game came up."""
+    if last_note:
+        return f"Last time: {last_note}"
+    if g.recent > 0:
+        return "You've been playing this lately"
+    if g.playtime == 0:
+        return "Never played · +40 XP discovery bonus"
+    if mood == "cozy":
+        return "Cozy and low-key"
+    if mood == "short":
+        return "Good for a short session"
+    if g.playtime >= 600:
+        return f"An old favourite · {fmt_hours(g.playtime)} played"
+    return f"{fmt_hours(g.playtime)} played · worth another look"

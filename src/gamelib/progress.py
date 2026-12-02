@@ -94,6 +94,8 @@ class QuestState:
     have: int
     goal: int
     weekly: bool = False
+    claimed: bool = False
+    ref: str = ""
 
 
 @dataclass
@@ -121,16 +123,35 @@ def quest_states(db: DB, games_by_id: dict, today: date | None = None) -> list[Q
     today = today or date.today()
     s, e = _day_bounds(today)
     fd = facts(db, games_by_id, s, e)
+    claimed = {r[0] for r in db.q("SELECT ref FROM xp_events WHERE kind='quest'")}
     out = []
     for q in gamify.daily_quests(today):
         have, goal = gamify.quest_progress(q, fd)
-        out.append(QuestState(q, gamify.quest_done(q, fd), have, goal))
+        ref = f"quest:{today.isoformat()}:{q.id}"
+        out.append(QuestState(q, gamify.quest_done(q, fd), have, goal, claimed=ref in claimed, ref=ref))
     ws = today - timedelta(days=today.weekday())
     wf = facts(db, games_by_id, _day_bounds(ws)[0], _day_bounds(ws + timedelta(days=7))[0])
     wq = gamify.weekly_quest(today)
     have, goal = gamify.quest_progress(wq, wf)
-    out.append(QuestState(wq, gamify.quest_done(wq, wf), have, goal, weekly=True))
+    ref = f"quest:{ws.isoformat()}:{wq.id}"
+    out.append(QuestState(wq, gamify.quest_done(wq, wf), have, goal, weekly=True, claimed=ref in claimed, ref=ref))
     return out
+
+
+def claim(db: DB, games_by_id: dict, st: QuestState) -> Rewards:
+    """Collect a finished quest's XP. Tapping to collect is the fun part, so it isn't automatic."""
+    xp_before = gamify.total_xp(db)
+    r = Rewards(level_before=gamify.level_for(xp_before).level)
+    if not st.done:
+        return r
+    got = gamify.award(db, "quest", st.ref, st.quest.xp, label=f"Quest: {st.quest.title}")
+    if got:
+        r.quests.append(st.quest)
+    r.merge(evaluate(db, games_by_id, xp_before=xp_before + got))
+    r.xp += got
+    r.level_before = gamify.level_for(xp_before).level
+    r.level_after = gamify.level_for(gamify.total_xp(db)).level
+    return r
 
 
 def evaluate(db: DB, games_by_id: dict, today: date | None = None, xp_before: int | None = None) -> Rewards:
@@ -138,14 +159,6 @@ def evaluate(db: DB, games_by_id: dict, today: date | None = None, xp_before: in
     today = today or date.today()
     before = gamify.level_for(gamify.total_xp(db) if xp_before is None else xp_before).level
     r = Rewards(level_before=before)
-    ws = today - timedelta(days=today.weekday())
-    for st in quest_states(db, games_by_id, today):
-        if st.done:
-            period = ws.isoformat() if st.weekly else today.isoformat()
-            got = gamify.award(db, "quest", f"quest:{period}:{st.quest.id}", st.quest.xp, label=st.quest.title)
-            if got:
-                r.xp += got
-                r.quests.append(st.quest)
     # badges can unlock each other (levels), so loop until stable
     for _ in range(3):
         t = totals(db, games_by_id)

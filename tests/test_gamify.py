@@ -47,7 +47,13 @@ def test_session_completes_quest_and_first_badge(tmp_path):
     db = DB(tmp_path / "b.db")
     games = {1: gv(1, "Farming & Life Sims", tags=("Cozy", "Relaxing"))}
     r1 = progress.record(db, games, "session_start", appid=1, meta={"minutes": 15})
-    assert r1.xp >= 20 and any(q.id == "any_session" for q in r1.quests)
+    assert r1.xp == 20 and not r1.quests  # quests wait for a tap to claim
+    st = next(s for s in progress.quest_states(db, games) if s.quest.id == "any_session")
+    assert st.done and not st.claimed
+    rc = progress.claim(db, games, st)
+    assert rc.xp == st.quest.xp and rc.quests
+    assert progress.claim(db, games, st).xp == 0
+    assert next(s for s in progress.quest_states(db, games) if s.quest.id == "any_session").claimed
     r2 = progress.record(db, games, "session_done", appid=1)
     assert any(b.id == "first_steps" for b in r2.badges)
     # nothing is counted twice

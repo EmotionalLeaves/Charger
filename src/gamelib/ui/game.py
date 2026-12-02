@@ -88,17 +88,37 @@ def build_game_view(app, appid: int) -> ft.View:
                                     bgcolor=ft.Colors.with_opacity(0.35, T.ACCENT) if ug.get("feel") == i + 1 else None,
                                     on_click=lambda e, v=i + 1: set_feel(v))
                        for i, f in enumerate(logic.MOOD_FACES)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+        color = genres.COLORS.get(group, T.ACCENT)
+        hero = ft.Container(ft.Stack([
+            T.header_img(appid, name, 1000, 210, 0),
+            ft.Container(left=0, right=0, top=0, bottom=0,
+                         gradient=ft.LinearGradient(begin=ft.Alignment.TOP_CENTER, end=ft.Alignment.BOTTOM_CENTER,
+                                                    colors=["#00000000", "#ee0d0a22"])),
+            ft.Container(ft.Row([T.dot(color, 8), ft.Text(group, size=12, color=T.TEXT)], spacing=6, tight=True),
+                         left=12, top=12, bgcolor=ft.Colors.with_opacity(0.55, "#000000"), border_radius=12,
+                         padding=ft.Padding.symmetric(horizontal=10, vertical=4), on_click=lambda e: pick_group(),
+                         tooltip="Tap to move it to another genre"),
+            ft.Container(ft.Text(name, size=24, weight=ft.FontWeight.W_900, color=T.TEXT, max_lines=2),
+                         left=14, right=14, bottom=12),
+        ], height=210), border_radius=20, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            border=ft.Border.all(1.5, ft.Colors.with_opacity(0.7, color)), shadow=T.glow(color, 0.35))
+
+        def stat(k, v):
+            return ft.Container(ft.Column([T.muted(k, 11), ft.Text(v, color=T.TEXT, size=16, weight=ft.FontWeight.BOLD)],
+                                          spacing=2), expand=True, padding=12, border_radius=16, bgcolor=T.CARD)
+        last_note = app.db.one("SELECT note, started_at FROM sessions WHERE appid=? AND note IS NOT NULL "
+                               "ORDER BY started_at DESC LIMIT 1", (appid,))
         col.controls = [
-            T.header_img(appid, name, 400, 187, 18),
-            ft.Row([T.dot(genres.COLORS.get(group, T.SOFT)), ft.Text(group, color=T.MUTED, expand=True),
-                    ft.TextButton("Change", on_click=lambda e: pick_group())]),
+            hero,
+            *([T.card(ft.Row([ft.Text("📌", size=18), T.muted(f"Last time: {last_note[0]}", 14, expand=True)],
+                             spacing=10), padding=12)] if last_note else []),
+            ft.Row([stat(k, v) for k, v in facts], spacing=10),
             T.primary_button(f"Play for {int(app.db.get('session_minutes', 15) or 15)} minutes", play,
                              ft.Icons.PLAY_ARROW_ROUNDED),
             ft.Row([T.soft_button("Open in Steam", open_steam, ft.Icons.SPORTS_ESPORTS, expand=True),
                     T.soft_button("Store page", store, ft.Icons.STOREFRONT, expand=True)], spacing=10),
-            T.card(ft.Row([ft.Column([T.muted(k, 12), ft.Text(v, color=T.TEXT, size=16, weight=ft.FontWeight.W_600)],
-                                     spacing=2, expand=True) for k, v in facts])),
-            T.h2("Where is it for you?"), status_chips,
+            ft.Row([T.h2("Where is it for you?"), ft.Container(expand=True), T.muted("Finished = +100 XP", 12)]),
+            status_chips,
             T.h2("How did it feel?"), feel,
             T.h2("Achievements"), ach_box,
             T.h2("Notes"), notes,

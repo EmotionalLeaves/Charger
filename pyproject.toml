@@ -1,6 +1,6 @@
 [project]
 name = "gamelibrary"
-version = "1.3.0"
+version = "1.4.0"
 description = "Your Steam library, and a gentle nudge to play"
 requires-python = ">=3.10"
 dependencies = [
@@ -20,7 +20,7 @@ copyright = "EmotionalLeaves"
 path = "src"
 
 [tool.flet.android]
-adaptive_icon_background = "#14102a"
+adaptive_icon_background = "#1d1650"
 # pyjnius lets the app hand a downloaded update to Android's installer.
 dependencies = ["pyjnius"]
 

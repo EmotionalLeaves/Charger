@@ -5,10 +5,12 @@ import flet as ft
 
 from .. import genres
 from ..logic import fmt_hours
+from . import fx
 from . import theme as T
 
 SORTS = {"name": "Name", "playtime": "Playtime", "last": "Last played", "added": "Recently added"}
-FILTERS = {"all": "All", "played": "Played", "unplayed": "Not started"}
+FILTERS = {"all": "All", "played": "Played", "unplayed": "Not started", "Playing": "Playing",
+           "Finished": "Finished", "Dropped": "Dropped", "Not for me": "Not for me"}
 
 
 def sort_games(games, key: str):
@@ -29,6 +31,8 @@ def filter_games(games, played: str, group: str | None):
         out = [g for g in out if g.playtime > 0]
     elif played == "unplayed":
         out = [g for g in out if g.playtime == 0]
+    elif played in ("Playing", "Finished", "Dropped", "Not for me"):
+        out = [g for g in out if g.status == played]
     return out
 
 
@@ -63,10 +67,7 @@ def build_group_view(app, root, group) -> ft.View:
             body.content = ft.Container(T.muted("Nothing matches. Try a different filter.", 15), padding=20)
         elif state["grid"]:
             body.content = ft.GridView(
-                [ft.Container(ft.Column([T.cover(g.appid, g.name, 110, 165),
-                                         ft.Text(g.name, size=12, color=T.MUTED, max_lines=1,
-                                                 overflow=ft.TextOverflow.ELLIPSIS)], spacing=4),
-                              on_click=lambda e, a=g.appid: app.open_game(a)) for g in gs],
+                [fx.cover_card(g, 110, 165, lambda e, a=g.appid: app.open_game(a)) for g in gs],
                 max_extent=124, child_aspect_ratio=0.56, spacing=10, run_spacing=10, expand=True,
                 padding=ft.Padding.only(left=16, right=16, bottom=24))
         else:

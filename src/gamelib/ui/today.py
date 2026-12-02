@@ -61,7 +61,7 @@ class TodayScreen:
         if followup:
             c.append(followup)
         c.append(self._hero())
-        c.append(fx.quests_card(progress.quest_states(app.db, app.games_by_id())))
+        c.append(fx.quests_card(progress.quest_states(app.db, app.games_by_id()), on_claim=self._claim))
         sugg = [s for s in logic.rediscovery(app.games, int(time.time())) if s[1].appid != self.pick_id][:2]
         if sugg:
             c.append(T.h2("Maybe these?"))
@@ -78,6 +78,12 @@ class TodayScreen:
                 self.col.update()
             except Exception:
                 app.page.update()
+
+    def _claim(self, st):
+        r = progress.claim(self.app.db, self.app.games_by_id(), st)
+        self.app.reward(r)
+        if not r.xp:
+            self.refresh()
 
     def _hero(self) -> ft.Control:
         g = self._todays_pick()
@@ -96,7 +102,9 @@ class TodayScreen:
                       alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
         if not g:
             return ft.Column([head, T.card(T.muted("Once your library syncs, I'll pick something here."))])
-        sub = f"{fmt_hours(g.playtime)} played" if g.playtime else "Never played · discovery bonus +40 XP"
+        last = self.app.db.one("SELECT note FROM sessions WHERE appid=? AND note IS NOT NULL ORDER BY started_at DESC "
+                               "LIMIT 1", (g.appid,))
+        sub = logic.pick_reason(g, self.mood, last[0] if last else None)
         card = fx.hero_card(g.appid, g.name, g.group, sub,
                             on_play=lambda e: self.app.start_pick(self.mood, appid=g.appid),
                             on_spin=lambda e: self.app.start_pick(self.mood),

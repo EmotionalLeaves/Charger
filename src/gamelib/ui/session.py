@@ -225,7 +225,9 @@ class Session:
 
     def _complete(self, mood: int | None):
         g = self.game
-        self.app.db.x("UPDATE sessions SET mood_after=?, ended_at=? WHERE id=?", (mood, int(time.time()), self.sid))
+        note = (self.note_field.value or "").strip()[:200] if getattr(self, "note_field", None) else ""
+        self.app.db.x("UPDATE sessions SET mood_after=?, ended_at=?, note=? WHERE id=?",
+                      (mood, int(time.time()), note or None, self.sid))
         if mood:
             progress.log(self.app.db, "mood", g.appid)
             gamify.award(self.app.db, "mood", f"mood:{self.sid}:after", appid=g.appid, label="Mood check-in")
@@ -248,6 +250,8 @@ class Session:
             await self.app.launch_game(g.appid)
             self.app.pop()
 
+        self.note_field = ft.TextField(hint_text="Where did you leave off? (optional, shows up next time)",
+                                       filled=True, fill_color=T.CARD, border_radius=14, text_size=14, dense=True)
         faces = ft.Row([ft.Container(ft.Text(f, size=32), padding=8, border_radius=14, ink=True,
                                      on_click=lambda e, v=i + 1: answer(v))
                         for i, f in enumerate(logic.MOOD_FACES)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
@@ -258,6 +262,7 @@ class Session:
             T.muted(logic.celebration(), 15),
             T.card(ft.Column([T.muted("How do you feel now? Tap to collect (+5 XP)", 13), faces], spacing=8),
                    padding=12),
+            self.note_field,
             ft.Row([T.soft_button("Keep playing", keep, expand=True),
                     T.soft_button("Collect XP", collect, expand=True)], spacing=10),
         ]

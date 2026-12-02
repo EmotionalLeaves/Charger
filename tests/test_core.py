@@ -467,3 +467,19 @@ def test_backup_roundtrip_never_contains_key_and_merges(tmp_path):
     assert b.get("weekly_goal") == 3
     with pytest.raises(ValueError):
         backup.restore(b, {"format": "nope"})
+
+
+def test_safety_wraps_handlers_and_scrubs(tmp_path, monkeypatch):
+    import asyncio
+    import flet as ft
+    from gamelib import safety
+    monkeypatch.setenv("FLET_APP_STORAGE_DATA", str(tmp_path))
+    seen = []
+    safety.install(lambda ex: seen.append(ex))
+
+    def boom(e):
+        raise RuntimeError("bad key=ABCDEF0123456789ABCDEF0123456789")
+    b = ft.Button("x", on_click=boom)
+    asyncio.run(b._trigger_event("click", None))
+    assert seen and "ABCDEF0123456789ABCDEF0123456789" not in safety.read_log()
+    assert "RuntimeError" in safety.read_log()

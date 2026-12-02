@@ -8,6 +8,7 @@ import flet.canvas as cv
 
 from .. import genres, steam
 from ..logic import fmt_hours
+from . import fx
 from . import layout as L
 from .theme import (ACCENT, BG, CARD, CARD_HI, LINE, MUTED, SOFT, TEXT, card, cover, dot, glow, h1, h2,
                     header_img, muted)
@@ -392,10 +393,7 @@ class LibraryScreen:
                                ft.TextButton(f"See all {len(games)}",
                                              on_click=lambda e, r=root, g=group: self.app.open_group(r, g))],
                               spacing=8)
-                tiles = [ft.Container(ft.Column([cover(g.appid, g.name, 104, 156),
-                                                 ft.Text(g.name, size=12, color=MUTED, width=104, max_lines=1,
-                                                         overflow=ft.TextOverflow.ELLIPSIS)], spacing=4),
-                                      on_click=lambda e, a=g.appid: self.app.open_game(a))
+                tiles = [fx.cover_card(g, 104, 156, lambda e, a=g.appid: self.app.open_game(a))
                          for g in sorted(games, key=lambda g: (-g.playtime, g.name.lower()))]
                 shelves.append(ft.Container(ft.Column([head, ft.ListView(tiles, horizontal=True, height=184, spacing=10)],
                                                       spacing=6),

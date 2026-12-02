@@ -116,6 +116,10 @@ MIGRATIONS: list[str] = [
         earned_at INTEGER NOT NULL
     );
     """,
+    # 4: "where I left off" note per session
+    """
+    ALTER TABLE sessions ADD COLUMN note TEXT;
+    """,
 ]
 
 

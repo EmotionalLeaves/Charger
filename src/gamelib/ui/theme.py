@@ -95,15 +95,29 @@ def fallback_tile(name: str, w: float, h: float, color: str = CARD_HI) -> ft.Con
                                         max_lines=4, overflow=ft.TextOverflow.ELLIPSIS))
 
 
+# Decode images at roughly the size they're shown (x2 for sharp screens) instead of full resolution:
+# a 460x215 header decoded for a 44 px thumbnail wastes memory and makes scrolling stutter.
+DPR = 2
+
+
+def _cache(w: float) -> int | None:
+    return int(min(w, 600) * DPR) if w and w < 900 else 900
+
+
 def cover(appid: int, name: str, w: float = 100, h: float = 150, radius: int = 12) -> ft.Image:
     """Portrait cover, falling back to the wide header, then to the name."""
     return ft.Image(
         src=steam.cover_url(appid), width=w, height=h, fit=ft.BoxFit.COVER, border_radius=radius,
+        cache_width=_cache(w), gapless_playback=True,
         error_content=ft.Image(src=steam.header_url(appid), width=w, height=h, fit=ft.BoxFit.COVER,
-                               border_radius=radius, error_content=fallback_tile(name, w, h)),
+                               border_radius=radius, cache_width=_cache(w * 2),
+                               error_content=fallback_tile(name, w, h)),
     )
 
 
 def header_img(appid: int, name: str, w: float, h: float, radius: int = 10) -> ft.Image:
-    return ft.Image(src=steam.header_url(appid), width=w, height=h, fit=ft.BoxFit.COVER, border_radius=radius,
+    """Wide art. Small sizes use Steam's small capsule image to save bandwidth and memory."""
+    src = steam.capsule_url(appid) if w <= 120 else steam.header_url(appid)
+    return ft.Image(src=src, width=w, height=h, fit=ft.BoxFit.COVER, border_radius=radius,
+                    cache_width=_cache(w), gapless_playback=True,
                     error_content=fallback_tile(name, w, h))

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+- Claim your quests, stars on covers, and no more crash screens
+- Finished quests now wait for you to tap Claim, so you can collect the XP yourself. You'll get a little heads-up when one is ready.
+- Covers show collection stars: ★ tried, ★★ an hour in, ★★★ finished.
+- After a session you can jot down where you left off. Next time the game shows up, it tells you.
+- If anything goes wrong, you get a calm message instead of a crash screen, and Settings → Copy diagnostics helps me fix it.
+- New app icon, a quick 3-card intro, a redesigned game page, sharper and lighter images, a status filter in game lists, and double taps no longer open screens twice.
+
 ## 1.3.0
 - XP, levels, quests, trophies and a spin wheel. Faster too.
 - Big update: you now earn XP and level up just by playing. Levels only ever go up, nothing can be lost.

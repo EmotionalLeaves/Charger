@@ -111,6 +111,15 @@ def build_settings(app) -> ft.Control:
         app.reload_games()
         app.toast(f"Restored notes for {games} games and {sessions} sessions.")
 
+    async def copy_diag(e):
+        from .. import safety
+        text = f"{APP_NAME} {APP_VERSION}\n" + (safety.read_log() or "No errors logged. Nice.")
+        try:
+            await app.clipboard.set(text)
+            app.toast("Copied. Paste it anywhere.")
+        except Exception:
+            app.toast("Couldn't copy on this phone.")
+
     last = app.db.get("last_sync", 0) or 0
     synced = datetime.fromtimestamp(last).strftime("%-d %b, %H:%M") if last else "not yet"
 
@@ -155,6 +164,11 @@ def build_settings(app) -> ft.Control:
                     "Restoring only adds, it never deletes.", 14),
             ft.Row([T.soft_button("Save a backup", export_backup, ft.Icons.IOS_SHARE),
                     ft.TextButton("Restore", on_click=restore_backup)], wrap=True),
+        ], spacing=10)),
+        T.card(ft.Column([
+            T.h2("Something not working?"),
+            T.muted("Copies a short error log (no Steam key inside) that you can paste to whoever helps you.", 13),
+            T.soft_button("Copy diagnostics", copy_diag, ft.Icons.BUG_REPORT_OUTLINED),
         ], spacing=10)),
         T.card(ft.Column([
             T.h2("Privacy"),

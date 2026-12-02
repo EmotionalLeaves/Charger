@@ -11,7 +11,7 @@ import flet as ft
 
 from version import APP_NAME, APP_VERSION
 
-from . import android_install, gamify, progress, steam, sync, updater
+from . import android_install, gamify, progress, safety, steam, sync, updater
 from .db import DB
 from .logic import GameView, ignored_reminders, played_message
 from .steam import SteamClient, SteamError
@@ -39,6 +39,7 @@ class App:
         self.picker = ft.FilePicker()
         self.connectivity = ft.Connectivity()
         self.haptics = ft.HapticFeedback()
+        self.clipboard = ft.Clipboard()
         self.notifications = None
         try:
             import flet_notifications as ftn
@@ -47,6 +48,7 @@ class App:
             self.notifications = None
         self.tab = 0
         self.nav = None
+        self._last_push = 0.0
         self.screens = {}
         self.library = None
         self.today = None
@@ -75,7 +77,10 @@ class App:
             self.show_setup()
         else:
             self.show_shell()
-            self.welcome_bonus()
+            if self.db.get("onboarded"):
+                self.welcome_bonus()
+            else:
+                self.show_onboarding(after=self.welcome_bonus)
             p.run_task(self.background_sync)
         p.run_task(self.check_updates, False)
 
@@ -150,6 +155,11 @@ class App:
             self.today.refresh()
 
     def push(self, view: ft.View):
+        now = time.monotonic()
+        # A quick double tap would otherwise open the same screen twice.
+        if now - self._last_push < 0.6 and self.page.views and self.page.views[-1].route == view.route:
+            return
+        self._last_push = now
         view.bgcolor = T.BG
         view.padding = 0
         self.page.views.append(view)
@@ -186,6 +196,50 @@ class App:
         return next((g for g in self.games if g.appid == appid), None)
 
     # ------------------------------------------------------------------ rewards
+    ONBOARDING = [
+        ("🎮", "Play a little, earn XP", "Start a short session, spin the wheel, or just play like you always do. "
+                                         "It all earns XP and levels."),
+        ("📜", "Quests and trophies", "Three small quests a day and trophies to unlock. All optional. "
+                                      "Tap a finished quest to claim it."),
+        ("💜", "Nothing can be lost", "No streaks, no penalties, nothing goes down. Skip a day or a month, "
+                                      "your progress waits for you."),
+    ]
+
+    def show_onboarding(self, after=None):
+        """Three quick cards, once. Explains the rewards and that nothing can be lost."""
+        step = {"i": 0}
+        icon = ft.Text("", size=56, text_align=ft.TextAlign.CENTER)
+        title = ft.Text("", size=22, weight=ft.FontWeight.W_900, color=T.TEXT, text_align=ft.TextAlign.CENTER)
+        body = ft.Text("", size=15, color=T.MUTED, text_align=ft.TextAlign.CENTER)
+        dots = ft.Row(alignment=ft.MainAxisAlignment.CENTER, spacing=6)
+        btn = ft.TextButton("Next")
+
+        def render():
+            e_, t_, b_ = self.ONBOARDING[step["i"]]
+            icon.value, title.value, body.value = e_, t_, b_
+            dots.controls = [ft.Container(width=18 if j == step["i"] else 8, height=8, border_radius=4,
+                                          bgcolor=T.ACCENT if j == step["i"] else T.SOFT)
+                             for j in range(len(self.ONBOARDING))]
+            btn.content = "Let's go" if step["i"] == len(self.ONBOARDING) - 1 else "Next"
+
+        def nxt(e):
+            if step["i"] < len(self.ONBOARDING) - 1:
+                step["i"] += 1
+                render()
+                dlg.update()
+            else:
+                self.db.set("onboarded", True)
+                self.page.pop_dialog()
+                if after:
+                    after()
+        btn.on_click = nxt
+        render()
+        dlg = ft.AlertDialog(bgcolor="#1b1442", modal=True,
+                             content=ft.Column([icon, title, body, dots], tight=True, spacing=12,
+                                               horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                             actions=[btn], actions_alignment=ft.MainAxisAlignment.CENTER)
+        self.page.show_dialog(dlg)
+
     def welcome_bonus(self):
         """One-time XP for the games you'd already played before installing, so you don't start from zero."""
         played = sum(1 for g in self.games if g.playtime > 0)
@@ -202,17 +256,35 @@ class App:
     def games_by_id(self) -> dict:
         return {g.appid: g for g in self.games}
 
+    def _ready_quests(self) -> set:
+        try:
+            return {st.ref for st in progress.quest_states(self.db, self.games_by_id()) if st.done and not st.claimed}
+        except Exception:
+            return set()
+
     def record(self, kind: str, **kw) -> "progress.Rewards":
+        ready_before = self._ready_quests()
         try:
             r = progress.record(self.db, self.games_by_id(), kind, **kw)
-        except Exception:
-            traceback.print_exc()
+        except Exception as ex:
+            safety.record(ex, f"record {kind}")
             return progress.Rewards()
-        self.reward(r)
+        newly = self._ready_quests() - ready_before
+        self.reward(r, quest_ready=bool(newly))
         return r
 
-    def reward(self, r: "progress.Rewards"):
+    def reward(self, r: "progress.Rewards", quest_ready: bool = False):
         """Celebrate in order of size: level-up, then badges, then a small XP pop."""
+        if quest_ready and r and not r.badges and not r.leveled_up:
+            self.page.show_dialog(ft.SnackBar(
+                ft.Row([ft.Text("🎁", size=18), ft.Text(f"Quest complete! Claim it on Today" +
+                                                        (f"  ·  +{r.xp} XP" if r.xp else ""),
+                                                        color="#1a1033", weight=ft.FontWeight.BOLD, expand=True)]),
+                bgcolor=fx.GOLD, behavior=ft.SnackBarBehavior.FLOATING, duration=ft.Duration(seconds=3)))
+            self._haptic("light")
+            if self.today and self.tab == 0 and len(self.page.views) == 1:
+                self.today.refresh()
+            return
         if not r or (not r.xp and not r.badges):
             return
         dialogs = []
@@ -322,14 +394,15 @@ class App:
                 self.toast(msg)
             if res.ran:
                 self._sync_rewards(res)
-            self.welcome_bonus()
+            if self.db.get("onboarded"):
+                self.welcome_bonus()
             if res.error and res.error.kind == "auth":
                 self.toast("Steam didn't accept the API key. You can update it in Settings.")
             if not self._enriching:
                 self.page.run_task(self.enrich_loop)
             return res
-        except Exception:
-            traceback.print_exc()
+        except Exception as ex:
+            safety.record(ex, "background_sync")
             return None
 
     def _sync_rewards(self, res):
@@ -568,6 +641,7 @@ class App:
 def main(page: ft.Page):
     app = App(page)
     page.data = app
+    safety.install(lambda ex: app.toast("Oops, that didn't work. It's been noted; try again."))
     try:
         app.ignored = app.note_open()
         app.start()

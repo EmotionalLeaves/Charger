@@ -73,6 +73,7 @@ jobs:
         run: |
           flet build apk . --yes --no-rich-output \
             --project gamelibrary --product "Game Library" --org com.emotionalleaves \
+            --splash-color "#0d0a22" --splash-dark-color "#0d0a22" \
             --build-number ${{ github.run_number }} \
             --build-version ${{ steps.ver.outputs.version }} \
             --arch arm64-v8a

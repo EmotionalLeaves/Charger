@@ -65,35 +65,45 @@ def xp_pill(xp: int, done: bool = False) -> ft.Control:
                         border_radius=10, padding=ft.Padding.symmetric(horizontal=8, vertical=3))
 
 
-def quest_row(st) -> ft.Control:
+def quest_row(st, on_claim=None) -> ft.Control:
     q = st.quest
+    ready = st.done and not st.claimed
+    if ready and on_claim:
+        claim_btn = ft.Container(ft.Text(f"Claim +{q.xp}", size=13, weight=ft.FontWeight.W_900, color="#1a1033"),
+                                 bgcolor=GOLD, border_radius=14, padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+                                 shadow=T.glow(GOLD, 0.8), on_click=lambda e: on_claim(st), ink=True,
+                                 animate_scale=ft.Animation(300, ft.AnimationCurve.ELASTIC_OUT))
+    else:
+        claim_btn = xp_pill(q.xp, st.claimed)
+    st_done_visual = st.claimed
     check = ft.Container(
         ft.Icon(ft.Icons.CHECK_ROUNDED, color="#06281c", size=18) if st.done else ft.Text(q.emoji, size=18),
         width=36, height=36, border_radius=18, alignment=ft.Alignment.CENTER,
         bgcolor=GREEN if st.done else ft.Colors.with_opacity(0.12, T.TEXT),
         shadow=T.glow(GREEN, 0.5) if st.done else None)
-    title = ft.Text(q.title, size=15, color=T.MUTED if st.done else T.TEXT, weight=ft.FontWeight.W_600,
-                    style=ft.TextStyle(decoration=ft.TextDecoration.LINE_THROUGH) if st.done else None)
+    title = ft.Text(q.title, size=15, color=T.MUTED if st_done_visual else T.TEXT, weight=ft.FontWeight.W_600,
+                    style=ft.TextStyle(decoration=ft.TextDecoration.LINE_THROUGH) if st_done_visual else None)
     sub: list[ft.Control] = [title]
     if st.goal > 1 and not st.done:
         sub.append(ft.Row([ft.Container(xp_bar(st.have / st.goal, 6), expand=True),
                            ft.Text(f"{st.have}/{st.goal}", size=11, color=T.MUTED)], spacing=8))
     else:
-        sub.append(ft.Text("Done. Nice!" if st.done else q.hint, size=12, color=T.MUTED))
-    return ft.Row([check, ft.Column(sub, spacing=2, expand=True), xp_pill(q.xp, st.done)], spacing=12,
+        sub.append(ft.Text("Collected!" if st.claimed else ("Done! Tap to claim" if ready else q.hint),
+                           size=12, color=GOLD if ready else T.MUTED))
+    return ft.Row([check, ft.Column(sub, spacing=2, expand=True), claim_btn], spacing=12,
                   vertical_alignment=ft.CrossAxisAlignment.CENTER)
 
 
-def quests_card(states) -> ft.Control:
+def quests_card(states, on_claim=None) -> ft.Control:
     daily = [s for s in states if not s.weekly]
     weekly = [s for s in states if s.weekly]
-    done = sum(1 for s in daily if s.done)
+    done = sum(1 for s in daily if s.claimed)
     rows: list[ft.Control] = [ft.Row([T.h2("Today's quests"), ft.Text(f"{done}/{len(daily)}", color=T.MUTED)],
                                      alignment=ft.MainAxisAlignment.SPACE_BETWEEN)]
-    rows += [quest_row(s) for s in daily]
+    rows += [quest_row(s, on_claim) for s in daily]
     if weekly:
         rows += [ft.Divider(height=8, color=ft.Colors.with_opacity(0.2, T.LINE)),
-                 T.muted("This week", 12), quest_row(weekly[0])]
+                 T.muted("This week", 12), quest_row(weekly[0], on_claim)]
     rows.append(T.muted("Optional, always. New ones every day.", 11))
     return T.card(ft.Column(rows, spacing=12), padding=16)
 
@@ -251,3 +261,18 @@ def hero_card(appid: int, name: str, group: str, sub: str, on_play, on_spin, on_
         border_radius=22, bgcolor=T.CARD, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         border=ft.Border.all(1.5, ft.Colors.with_opacity(0.7, color)), shadow=T.glow(color, 0.35),
     )
+
+
+def star_row(n: int) -> ft.Control:
+    return ft.Container(ft.Text("★" * n + "☆" * (3 - n), size=11, color=GOLD), bgcolor="#cc0d0a22",
+                        border_radius=8, padding=ft.Padding.symmetric(horizontal=5, vertical=1), left=6, bottom=6)
+
+
+def cover_card(g, w: float, h: float, on_click) -> ft.Control:
+    """Portrait cover with collection stars and the name underneath."""
+    from .. import logic
+    n = logic.stars(g)
+    art = ft.Stack([T.cover(g.appid, g.name, w, h)] + ([star_row(n)] if n else []), width=w, height=h)
+    return ft.Container(ft.Column([art, ft.Text(g.name, size=12, color=T.MUTED, width=w, max_lines=1,
+                                                overflow=ft.TextOverflow.ELLIPSIS)], spacing=4),
+                        on_click=on_click)

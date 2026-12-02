@@ -68,10 +68,11 @@ def test_library_modes(app):
 def test_detail_views(app):
     app.open_game(413150)
     app.open_group(None, None)
-    app.open_group("Games", "Farming & Life Sims")
+    app.open_group("Games", "Farming & Life Sims")   # double tap on the same kind of screen: ignored
     app.start_pick(None)
+    app._last_push = 0
     app.start_pick("cozy")
-    assert len(app.page.views) == 6
+    assert len(app.page.views) == 5
 
 
 def test_session_flow_screens(app):
