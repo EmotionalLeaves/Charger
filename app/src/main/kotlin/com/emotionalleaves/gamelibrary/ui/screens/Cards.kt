@@ -354,6 +354,20 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (asTab) Text("Cards", style = MaterialTheme.typography.headlineLarge, color = TextMain)
+                    // Showcase: your three best cards, fanned out like a hand.
+                    val showcase = remember(owned, games) { pool.filter { it.appid in owned }.sortedWith(compareBy({ -Cards.rarity(it).ordinal }, { -it.playtime })).take(3) }
+                    if (showcase.size == 3) Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
+                        LightRays(Color(Cards.rarity(showcase[0]).color), Modifier.fillMaxSize(), intensity = 0.55f)
+                        val fan = remember { Animatable(0f) }
+                        LaunchedEffect(Unit) { fan.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 140f)) }
+                        listOf(1 to -1f, 2 to 1f, 0 to 0f).forEach { (i, side) ->
+                            val g = showcase[i]
+                            GameCard(g, Modifier.graphicsLayer {
+                                rotationZ = side * 13f * fan.value; translationX = side * 78.dp.toPx() * fan.value
+                                translationY = if (side == 0f) -6.dp.toPx() else 10.dp.toPx() * fan.value
+                            }.pressable { detail = g }, foil = owned[g.appid]?.foil == true, width = if (side == 0f) 128.dp else 112.dp)
+                        }
+                    }
                     Glass {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
