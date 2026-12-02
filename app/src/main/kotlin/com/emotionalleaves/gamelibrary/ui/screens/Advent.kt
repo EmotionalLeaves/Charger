@@ -60,14 +60,7 @@ import kotlin.math.sin
 
 /** Today teaser: only in December, and only while there's a door waiting. */
 @Composable
-fun AdventTeaser(state: AppState) {
-    val today = LocalDate.now()
-    if (!Advent.season(today)) return
-    val version by state.repo.version.collectAsState()
-    val opened by rememberIO(version, null as Set<Int>?) { state.repo.progress.adventOpened(today.year) }
-    val o = opened ?: return
-    val waiting = (1..minOf(today.dayOfMonth, Advent.DOORS)).count { it !in o }
-    if (waiting == 0) return
+fun AdventTeaser(state: AppState, waiting: Int) {
     Glass(glow = Color(0xFFF87171), padding = 14.dp, onClick = { state.push(Screen.Advent) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("🎄", fontSize = 34.sp)

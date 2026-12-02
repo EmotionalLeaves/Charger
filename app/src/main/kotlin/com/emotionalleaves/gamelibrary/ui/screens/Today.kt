@@ -161,6 +161,11 @@ fun TodayScreen(state: AppState) {
     val upd by app.updater.state.collectAsState()
 
     val friendsPlaying = rememberFriendsPlaying(state)
+    val adventWaiting by rememberIO(repo.version.collectAsState().value, 0) {
+        val t = LocalDate.now()
+        if (!com.emotionalleaves.gamelibrary.domain.Advent.season(t)) 0
+        else repo.progress.adventOpened(t.year).let { o -> (1..minOf(t.dayOfMonth, com.emotionalleaves.gamelibrary.domain.Advent.DOORS)).count { it !in o } }
+    }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     val items = buildList<Pair<String, @Composable () -> Unit>> {
         // Stable keys: cards appearing above the pick (a running session, a recap) mustn't rebuild the hero and its trailer.
@@ -210,7 +215,7 @@ fun TodayScreen(state: AppState) {
         }
         if (!simple && d != null) {
             if (friendsPlaying.isNotEmpty()) item("friends") { FriendsNowCard(state, friendsPlaying) }
-            if (LocalDate.now().monthValue == 12) item("advent") { AdventTeaser(state) }
+            if (adventWaiting > 0) item("advent") { AdventTeaser(state, adventWaiting) }
             item("draw") { DailyDrawCard(state) }
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
             val extras = mutableListOf<@Composable () -> Unit>()
