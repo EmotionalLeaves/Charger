@@ -161,6 +161,7 @@ fun TodayScreen(state: AppState) {
     val upd by app.updater.state.collectAsState()
 
     val friendsPlaying = rememberFriendsPlaying(state)
+    val target by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.AchTarget?) { repo.target() }
     val adventWaiting by rememberIO(repo.version.collectAsState().value, 0) {
         val t = LocalDate.now()
         if (!com.emotionalleaves.gamelibrary.domain.Advent.season(t)) 0
@@ -215,6 +216,7 @@ fun TodayScreen(state: AppState) {
         }
         if (!simple && d != null) {
             if (friendsPlaying.isNotEmpty()) item("friends") { FriendsNowCard(state, friendsPlaying) }
+            target?.let { t -> item("target") { TargetCard(state, t) } }
             if (adventWaiting > 0) item("advent") { AdventTeaser(state, adventWaiting) }
             item("draw") { DailyDrawCard(state) }
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
@@ -558,5 +560,25 @@ private fun UpdateBanner(state: AppState, app: GameLibraryApp, ready: UpdateStat
             SoftButton("Later") { app.updater.dismiss() }
         }
         Text("Or just leave the app: it installs by itself and your data stays.", color = Soft, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+
+/** The achievement you chose to aim for, with a way straight into the game. */
+@Composable
+private fun TargetCard(state: AppState, t: com.emotionalleaves.gamelibrary.data.Repo.AchTarget) {
+    val g = remember(t.appid) { state.repo.game(t.appid) }
+    Glass(glow = Gold, padding = 14.dp, onClick = { state.push(Screen.Game(t.appid)) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            coil3.compose.AsyncImage(t.icon, t.name, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Column(Modifier.weight(1f)) {
+                Text("🎯 Your target", color = Gold, style = MaterialTheme.typography.labelLarge)
+                Text(t.name, color = TextMain, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (t.desc.isNotEmpty()) Text(t.desc, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("${g?.name ?: "Your game"}" + (if (t.pct >= 0f) " · ${t.pct.toInt()}% of players have it" else "") + " · +${com.emotionalleaves.gamelibrary.data.TARGET_XP} XP and a pack",
+                    color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        PrimaryButton("Go for it", Modifier.fillMaxWidth()) { state.push(Screen.Play(null, t.appid)) }
     }
 }

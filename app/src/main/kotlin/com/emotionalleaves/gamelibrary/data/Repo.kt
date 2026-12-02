@@ -23,6 +23,9 @@ import kotlin.random.Random
 /** Friends whose libraries are checked each day; one quick API call each. */
 const val MAX_FRIEND_LIBRARIES = 80
 
+/** Bonus XP for earning the achievement you set as your target. */
+const val TARGET_XP = 75
+
 class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))) {
     val progress = ProgressStore(db)
 
@@ -235,7 +238,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val newOnes = if (!comparable) emptyList() else items.filter { it.achieved && it.api.isNotEmpty() && it.api !in hadBefore }
         val xpBefore = progress.totalXp()
         var xp = 0
-        if (newOnes.isNotEmpty()) xp += progress.achievementsUnlocked(appid, newOnes.size, got, name)
+        if (newOnes.isNotEmpty()) { xp += progress.achievementsUnlocked(appid, newOnes.size, got, name); xp += checkTarget(appid, newOnes) }
         if (milestone != null) {
             val m = progress.award("milestone", "milestone:$appid:$milestone", appid = appid, label = "$milestone% achievements in $name")
             if (m > 0) progress.log("milestone", appid)
@@ -417,6 +420,38 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     /** Beating today's boss gives a card pack, once a day. */
     fun beatBoss(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean = progress.grantPacks(1, "boss:$today")
+
+    // ------------------------------------------------------------------ achievement target
+    data class AchTarget(val appid: Int, val api: String, val name: String, val icon: String, val desc: String, val pct: Float)
+
+    fun target(): AchTarget? = (db.getJson("ach_target") as? JsonObject)?.let { o ->
+        fun s(k: String) = (o[k] as? JsonPrimitive)?.content ?: ""
+        AchTarget(s("appid").toIntOrNull() ?: return null, s("api").ifEmpty { return null }, s("name"), s("icon"), s("desc"), s("pct").toFloatOrNull() ?: -1f)
+    }
+
+    /** One achievement at a time to aim for. Setting the one that's already set clears it. Returns true if it's now the target. */
+    fun toggleTarget(appid: Int, a: Achievement): Boolean {
+        if (target()?.let { it.appid == appid && it.api == a.api } == true) { db.remove("ach_target"); bump(); return false }
+        db.setJson("ach_target", JsonObject(mapOf("appid" to JsonPrimitive(appid), "api" to JsonPrimitive(a.api), "name" to JsonPrimitive(a.name),
+            "icon" to JsonPrimitive(a.icon), "desc" to JsonPrimitive(a.desc), "pct" to JsonPrimitive(a.pct))))
+        bump(); return true
+    }
+
+    /** Hitting your target: a bonus and a pack, once. The message is picked up by whichever screen is showing. */
+    private fun checkTarget(appid: Int, newOnes: List<Achievement>): Int {
+        val t = target() ?: return 0
+        if (t.appid != appid || newOnes.none { it.api == t.api }) return 0
+        db.remove("ach_target")
+        val xp = progress.award("ach_target", "target:$appid:${t.api}", TARGET_XP, appid, label = "Target hit: ${t.name}")
+        progress.grantPacks(1, "target:$appid:${t.api}")
+        db.set("target_done_msg", "${t.name}|${gameMap()[appid]?.name ?: "your game"}")
+        return xp
+    }
+
+    /** The "you hit your target" news, once. */
+    fun takeTargetNews(): Pair<String, String>? = db.str("target_done_msg").takeIf { it.isNotEmpty() }?.let {
+        db.remove("target_done_msg"); it.substringBefore('|') to it.substringAfter('|')
+    }
 
     data class EasyWin(val game: GameView, val ach: Achievement)
     data class AchSummary(val got: Int, val total: Int, val games: Int, val perfect: Int)

@@ -186,6 +186,16 @@ class DataTest {
         assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, dec).first.contains("Door 4"))
     }
 
+    @Test fun achievementTargetToggles() {
+        val r = repo()
+        val a = com.emotionalleaves.gamelibrary.data.Achievement("Bridge", false, "i", 0, "Fix it", 55f, "BRIDGE")
+        assertTrue(r.toggleTarget(10, a))
+        assertEquals("BRIDGE", r.target()?.api); assertEquals(55f, r.target()?.pct)
+        assertFalse("tapping it again clears it", r.toggleTarget(10, a))
+        assertNull(r.target())
+        assertNull(r.takeTargetNews())
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

@@ -84,6 +84,7 @@ import com.emotionalleaves.gamelibrary.ui.pressable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.emotionalleaves.gamelibrary.data.TARGET_XP
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
@@ -251,7 +252,7 @@ fun GameScreen(state: AppState, appid: Int) {
                 ScreenshotStrip(shots, Modifier.padding(horizontal = 16.dp))
             }
         } }
-        item { Achievements(ach, Modifier.padding(horizontal = 16.dp)) }
+        item { Achievements(ach, Modifier.padding(horizontal = 16.dp), state, appid) }
         item { MonthlyPlay(state, appid) }
         item { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }
         ex?.details?.description?.takeIf { it.isNotBlank() }?.let { d -> item { Text(d, color = Muted, modifier = Modifier.padding(horizontal = 16.dp)) } }
@@ -290,7 +291,10 @@ private fun Stat(k: String, v: String, modifier: Modifier) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Achievements(ach: Repo.AchState?, modifier: Modifier) {
+private fun Achievements(ach: Repo.AchState?, modifier: Modifier, state: AppState, appid: Int) {
+    var tick by remember { mutableStateOf(0) }
+    val target by rememberIO(tick to appid, null as Repo.AchTarget?) { state.repo.target() }
+    fun isT(a: com.emotionalleaves.gamelibrary.data.Achievement) = target?.let { it.appid == appid && it.api == a.api } == true
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Achievements")
         when {
@@ -314,7 +318,8 @@ private fun Achievements(ach: Repo.AchState?, modifier: Modifier) {
                 val easiest = ach.items.filter { !it.achieved && it.pct >= 0f }.sortedByDescending { it.pct }.take(3)
                 if (easiest.isNotEmpty()) {
                     Text("Easiest next", color = TextMain, style = MaterialTheme.typography.titleSmall)
-                    easiest.forEach { a -> AchRow(a) }
+                    easiest.forEach { a -> AchRow(a, state, appid, isT(a)) { tick++ } }
+                    Text("Tap one to make it your 🎯 target.", color = Muted, style = MaterialTheme.typography.labelSmall)
                 }
                 var all by remember { mutableStateOf(false) }
                 Text("See all ${ach.total} ›", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge, modifier = Modifier.pressable { all = true })
@@ -323,7 +328,7 @@ private fun Achievements(ach: Repo.AchState?, modifier: Modifier) {
                         Text("Achievements · ${ach.achieved}/${ach.total}", style = MaterialTheme.typography.titleLarge, color = TextMain)
                         Spacer(Modifier.height(8.dp))
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(ach.items.sortedWith(compareBy({ !it.achieved }, { -it.at }, { -it.pct }))) { a -> AchRow(a) }
+                            items(ach.items.sortedWith(compareBy({ !it.achieved }, { -it.at }, { -it.pct }))) { a -> AchRow(a, state, appid, isT(a)) { tick++ } }
                         }
                     }
                 }
@@ -400,13 +405,19 @@ private fun PickRow(label: String, color: Color?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AchRow(a: com.emotionalleaves.gamelibrary.data.Achievement) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun AchRow(a: com.emotionalleaves.gamelibrary.data.Achievement, state: AppState? = null, appid: Int = 0, isTarget: Boolean = false, onTarget: () -> Unit = {}) {
+    // Tap one you haven't got to make it your target (shown on Today, with a bonus when you earn it).
+    Row(Modifier.then(if (state != null && !a.achieved && a.api.isNotEmpty()) Modifier.pressable {
+        val on = state.repo.toggleTarget(appid, a); onTarget()
+        state.toast(if (on) "🎯 Target set: ${a.name}. It's on Today, with +$TARGET_XP XP and a pack when you get it." else "Target cleared.")
+    } else Modifier).then(if (isTarget) Modifier.clip(RoundedCornerShape(10.dp)).background(Gold.copy(alpha = 0.14f)) else Modifier),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         AsyncImage(a.icon, a.name, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).alpha(if (a.achieved) 1f else 0.5f), contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f)) {
             Text(a.name, color = if (a.achieved) TextMain else Muted, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (a.desc.isNotEmpty()) Text(a.desc, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        if (isTarget) Text("🎯", fontSize = 18.sp)
         if (a.pct >= 0f) Text(if (a.pct < 5f) "💎 ${"%.1f".format(a.pct)}%" else "${a.pct.toInt()}%", color = if (a.pct < 5f) Gold else Muted, style = MaterialTheme.typography.labelMedium)
     }
 }

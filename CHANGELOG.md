@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.23.0
+- Achievement targets
+- 🎯 Pick an achievement to aim for: on a game page, tap one you haven't got (under Easiest next, or in See all). It becomes your target, shown on Today with a Go for it button.
+- Earn it and you get +75 XP, a card pack and a little party. One target at a time; tap it again to clear it.
+
 ## 2.22.2
 - Fixes from a review
 - 🏅 New achievements are now matched by Steam's own id, so a Steam hiccup or a game with hundreds of achievements can't report fake 'new' ones. If you leave a session or game page early, the news still arrives as a toast.
