@@ -260,6 +260,17 @@ class DataTest {
         com.emotionalleaves.gamelibrary.domain.Logic.feelHints = emptyMap()
     }
 
+    @Test fun shardsTradeForPacks() {
+        val r = repo()
+        assertFalse(r.tradeShardsForPack())
+        r.db.set("shards_spent", -12)   // 12 spare shards
+        val packs = r.progress.packsAvailable()
+        assertTrue(r.tradeShardsForPack())
+        assertEquals(packs + 1, r.progress.packsAvailable())
+        assertEquals(2, r.shards())
+        assertFalse(r.tradeShardsForPack())
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

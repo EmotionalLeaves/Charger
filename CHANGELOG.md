@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.33.0
+- Shards for packs
+- ✨ Got spare shards and nothing you want to craft? The binder now lets you trade 10 shards for a fresh card pack.
+- ⚡ Image placeholders are still (no animation per tile) and the background pauses under pop-ups, for a bit more smoothness.
+
 ## 2.32.2
 - Lighter taps
 - ⚡ Every tappable thing (game tiles, cards, buttons) now uses a much lighter press effect that costs nothing until you actually touch it, which makes fast scrolling through big grids and shelves smoother.

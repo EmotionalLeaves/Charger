@@ -30,6 +30,9 @@ const val TARGET_XP = 75
 /** How long bumps are gathered before screens refresh. */
 const val BUMP_COALESCE_MS = 150L
 
+/** Shards that trade for one card pack. */
+const val SHARDS_PER_PACK = 10
+
 class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))) {
     val progress = ProgressStore(db)
 
@@ -933,6 +936,15 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     /** Every copy beyond the first is a shard, minus what you've spent crafting. */
     fun shards(): Int = (db.long("SELECT COALESCE(SUM(copies - 1), 0) FROM cards").toInt() - db.int("shards_spent")).coerceAtLeast(0)
+
+    /** Spare shards can buy a fresh pack when there's nothing you want to craft. */
+    @Synchronized
+    fun tradeShardsForPack(): Boolean {
+        if (shards() < SHARDS_PER_PACK) return false
+        db.set("shards_spent", db.int("shards_spent") + SHARDS_PER_PACK)
+        progress.grantPacks(1, "trade:${System.nanoTime()}")
+        bump(); return true
+    }
 
     /** Crafts a card you don't have yet. Returns false if you can't afford it or already own it. */
     @Synchronized

@@ -421,6 +421,11 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                             Text("📒", fontSize = 34.sp)
                         }
                         XpBar(if (pool.isEmpty()) 0f else owned.size.toFloat() / pool.size)
+                        if (shards >= com.emotionalleaves.gamelibrary.data.SHARDS_PER_PACK) SoftButton("✨ Trade ${com.emotionalleaves.gamelibrary.data.SHARDS_PER_PACK} shards for a pack", Modifier.fillMaxWidth()) {
+                            state.scope.launch {
+                                if (withContext(Dispatchers.IO) { repo.tradeShardsForPack() }) { state.sfx.play("claim", 0.6f); state.toast("Traded! A fresh pack is waiting 🃏") }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             PrimaryButton(if (packs > 0) "Open packs ($packs)" else "Get packs", Modifier.weight(1f)) { state.push(Screen.Packs) }
                             SoftButton("⚔️ Duel", Modifier.weight(0.7f)) { state.push(Screen.Duel) }
