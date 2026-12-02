@@ -128,7 +128,7 @@ fun DiscoverScreen(state: AppState) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SearchField(query, "Search the Steam store…") { query = it }
-                    Text("Picked from the store by what you play most. Not ads, nothing sponsored.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Picked by what you play most. No ads, nothing sponsored.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     CloudModeChips(state)
                     if (freebies.isNotEmpty()) StoreRow(state, "🎁 Free to keep right now", freebies) { "100% off" }
                     if (friendFavs.isNotEmpty()) StoreRow(state, "👥 Popular with your friends", friendFavs.map { it.first }) { h ->
@@ -146,9 +146,9 @@ fun DiscoverScreen(state: AppState) {
                             state.toast(if (v) "I'll tell you (at most twice a day) when a game is free to keep." else "Free game alerts off.")
                             if (v && android.os.Build.VERSION.SDK_INT >= 33) perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
-                        if (!repo.storeConnected) Glass(padding = 12.dp, onClick = { state.go(4) }) {
-                            Text("💜 Connect the Steam store in Settings to see your wishlist here, with sales first.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        }
+                        if (!repo.storeConnected) Text("💜 Connect the Steam store in Settings to see your wishlist here ›", color = LocalPalette.current.accent2,
+                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.pressable { state.go(4) }.padding(vertical = 4.dp))
                     }
                     Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf("match" to "✨ Best match", "sale" to "🏷️ On sale", "cheap" to "💸 Under $10") +

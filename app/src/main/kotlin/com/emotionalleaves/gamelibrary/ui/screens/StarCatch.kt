@@ -53,6 +53,7 @@ fun StarCatchScreen(state: AppState) {
     val clock = remember { mutableFloatStateOf(0f) }
     val stars = remember { ArrayList<Falling>() }
     val sparks = remember { ArrayList<Spark>() }
+    val dust = remember { val r = Random(11); FloatArray(70 * 3) { r.nextFloat() } }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(round) {
         if (round == 0) return@LaunchedEffect
@@ -103,6 +104,8 @@ fun StarCatchScreen(state: AppState) {
                 val t = clock.floatValue
                 val w = size.width; val h = size.height
                 val petAt = Offset(w / 2, h - 90.dp.toPx())
+                for (i in 0 until dust.size / 3) drawCircle(Color.White.copy(alpha = 0.12f + 0.3f * dust[i * 3 + 2]), (0.8f + dust[i * 3 + 2] * 1.2f) * density,
+                    Offset(dust[i * 3] * w, dust[i * 3 + 1] * h))
                 val path = Path()
                 stars.forEach { s ->
                     val pos = if (s.caughtAt < 0) Offset(s.x * w, (t - s.born) * s.speed * h)

@@ -137,12 +137,13 @@ private fun Door(day: Int, open: Boolean, unlocked: Boolean, isToday: Boolean, o
             alpha = if (swing < -95f) 0f else 1f
         }.clip(shape).background(Brush.linearGradient(
             if (day % 3 == 0) listOf(Color(0xFFB91C1C), Color(0xFF7F1D1D)) else if (day % 3 == 1) listOf(Color(0xFF15803D), Color(0xFF14532D)) else listOf(Color(0xFF1D4ED8), Color(0xFF1E3A8A))))
-            .border(if (isToday && !open) 2.dp else 1.dp, if (isToday && !open) Gold else Color(0x55FFFFFF), shape)
+            // Today's door and any missed ones still waiting get a gold edge, so it's clear they can be opened.
+            .border(if (unlocked && !open) 2.dp else 1.dp, if (isToday && !open) Gold else if (unlocked && !open) Gold.copy(alpha = 0.6f) else Color(0x55FFFFFF), shape)
             .pressable { if (unlocked && !open) onOpen() },
             contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("$day", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(if (unlocked) (if (isToday) "today" else "tap") else "🔒", color = Color.White.copy(alpha = 0.75f), fontSize = 10.sp)
+                Text(if (unlocked) (if (isToday) "today" else "open me") else "🔒", color = Color.White.copy(alpha = 0.75f), fontSize = 10.sp)
             }
         }
     }

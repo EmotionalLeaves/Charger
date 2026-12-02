@@ -273,9 +273,9 @@ private fun DuelCard(f: Duel.Fighter, width: Dp, highlight: Duel.Stat?, win: Boo
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val compact = width < 200.dp
-                    Text("${s.emoji} ${s.label}", color = if (on) Gold else Muted, style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f))
-                    Box(Modifier.width(width * if (compact) 0.2f else 0.28f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x22FFFFFF))) {
+                    Text("${s.emoji} ${s.label}", color = if (on) Gold else Muted, style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Box(Modifier.width(width * if (compact) 0.14f else 0.28f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x22FFFFFF))) {
                         Box(Modifier.fillMaxWidth(f[s] / 100f).height(5.dp).background(if (on) Gold else rc))
                     }
                     Text("${f[s]}", color = if (on) Gold else TextMain, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End,
