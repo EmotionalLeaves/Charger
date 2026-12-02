@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.11.0
+- Set sail, and more like this
+- 🧭 Your world now suggests an expedition: one tap starts a game from a land you haven't set foot on yet.
+- 🛒 Each game page ends with More like this on Steam: well-reviewed games with the same feel that you don't own, with prices, sales and cloud badges.
+
 ## 2.10.1
 - A calmer Today
 - 🧘 Today shows just the essentials up front (your pick, daily card, packs and quests). Everything else waits behind More for today, so it never feels like a wall of stuff.
