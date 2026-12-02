@@ -415,4 +415,73 @@ class DataTest {
         assertTrue(r.patPet(d) != null); assertEquals(null, r.patPet(d))
         r.renamePet("  ", 2, "none"); assertEquals(pet.name, r.pet(d).name)   // blank keeps the old name
     }
+
+    // ------------------------------------------------------------------ Journey
+    private val dec = java.time.LocalDate.of(2026, 12, 10)
+    private fun Repo.xpOn(date: java.time.LocalDate, amount: Int, ref: String) =
+        progress.award("quest", ref, amount, at = com.emotionalleaves.gamelibrary.domain.Logic.dayStart(date) + 3600)
+
+    @Test fun journeyPointsAreThisMonthsXp() {
+        val r = repo().withLibrary()
+        r.xpOn(dec.withDayOfMonth(1), 450, "j:a")
+        r.xpOn(dec.withDayOfMonth(9), 300, "j:b")
+        r.xpOn(java.time.LocalDate.of(2026, 11, 30), 999, "j:nov")   // last month doesn't count
+        r.xpOn(java.time.LocalDate.of(2027, 1, 1), 999, "j:jan")     // nor next month
+        val s = r.journey.state(dec)
+        assertEquals(750, s.points); assertEquals(7, s.tier); assertEquals(50, s.into); assertEquals(22, s.daysLeft)
+        assertEquals("Winter Journey", s.season.name)
+        assertEquals((1..7).toList(), s.claimable)
+    }
+
+    @Test fun journeyClaimsOnceEach() {
+        val r = repo().withLibrary()
+        r.xpOn(dec, 850, "j:a")   // tier 8 (the card back)
+        val packs0 = r.progress.packsAvailable()
+        val shards0 = r.db.int("shards_spent")
+        assertNull("not reached yet", r.journey.claim(9, dec))
+        val one = r.journey.claim(1, dec)!!
+        assertEquals(1, one.packs)
+        assertNull("claimed once only", r.journey.claim(1, dec))
+        assertEquals(packs0 + 1, r.progress.packsAvailable())
+        val all = r.journey.claimAll(dec)
+        // Tiers 2–8: packs on 2,4,6,7 (1 each) and 5 (2) = 6; shards on 3; the Winter card back on 8.
+        assertEquals(6, all.packs)
+        assertEquals(shards0 - 5, r.db.int("shards_spent"))
+        assertTrue("journey_12" in r.journey.ownedBacks())
+        assertTrue(all.note.contains("card back"))
+        assertTrue(r.journey.claimAll(dec).isEmpty)               // nothing twice
+        assertEquals(packs0 + 7, r.progress.packsAvailable())
+        assertEquals((1..8).toSet(), r.journey.state(dec).claimed)
+        assertEquals("no XP from the Journey itself", 850, r.journey.points(java.time.YearMonth.from(dec)))
+    }
+
+    @Test fun journeyHatStaysForeverAndTier30IsSpecial() {
+        val r = repo().withLibrary()
+        r.xpOn(dec, 3100, "j:a")
+        val res = r.journey.claimAll(dec)
+        assertTrue(res.note.contains("Golden laurel"))
+        assertEquals(setOf("j_earmuffs", "j_laurel"), r.journey.ownedHats())
+        assertEquals(listOf("2026-12"), r.journey.stamps())
+        r.renamePet("Pip", 0, "j_earmuffs")
+        assertEquals("j_earmuffs", r.pet(java.time.LocalDate.of(2027, 6, 1)).hat)   // still yours next summer
+        assertTrue(r.journey.claimAll(dec).isEmpty)
+    }
+
+    @Test fun journeyGivesUnclaimedRewardsAfterTheMonthEnds() {
+        val r = repo().withLibrary()
+        val nov = java.time.LocalDate.of(2026, 11, 20)
+        r.journey.state(nov)                                     // the Journey first appeared in November
+        r.xpOn(nov, 520, "j:nov")                                // tier 5
+        assertNotNull(r.journey.claim(2, nov))                   // one claimed during the month
+        assertNull("nothing to settle mid-season", r.journey.settlePast(nov))
+        val packs0 = r.progress.packsAvailable()
+        val (m, got) = r.journey.settlePast(java.time.LocalDate.of(2026, 12, 2))!!
+        assertEquals(java.time.YearMonth.of(2026, 11), m)
+        // Tiers 1, 4 (1 pack each) and 5 (2 packs) plus shards on 3.
+        assertEquals(4, got.packs)
+        assertEquals(packs0 + 4, r.progress.packsAvailable())
+        assertEquals((1..5).toSet(), r.journey.claimed(java.time.YearMonth.of(2026, 11)))
+        assertNull("only once", r.journey.settlePast(java.time.LocalDate.of(2026, 12, 3)))
+        assertNull("can't claim a past month again", r.journey.claim(1, nov))
+    }
 }

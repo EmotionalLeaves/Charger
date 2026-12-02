@@ -118,8 +118,8 @@ private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (
                 if (pet.stage > 0) {
                     Text("Something to wear", color = Muted, style = MaterialTheme.typography.labelMedium)
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pet.HATS.forEach { h ->
-                            val open = Pet.hatUnlocked(h, pet.level, today)
+                        Pet.HATS.filter { !it.journey || it.id in pet.ownedHats }.forEach { h ->
+                            val open = Pet.hatUnlocked(h, pet.level, today, pet.ownedHats)
                             Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if (h.id == hat) p.accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f))
                                 .then(if (open) Modifier.pressable { hat = h.id } else Modifier).padding(horizontal = 8.dp, vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -409,5 +409,6 @@ private fun DrawScope.drawHat(hat: String, cx: Float, top: Float, bw: Float, bh:
             }
             drawCircle(Color(0xFFFFD84D), bw * 0.04f, c)
         }
+        else -> drawJourneyHat(hat, cx, top, bw, bh, t)
     }
 }

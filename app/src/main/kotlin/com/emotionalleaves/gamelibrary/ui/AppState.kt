@@ -42,6 +42,7 @@ sealed interface Screen {
     data object Showdown : Screen
     data object Sky : Screen
     data object StarCatch : Screen
+    data object Journey : Screen
 }
 
 /** Something to celebrate, shown one after another. */

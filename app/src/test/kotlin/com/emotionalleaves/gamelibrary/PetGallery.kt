@@ -31,7 +31,9 @@ class PetGallery {
     @Test fun gallery() {
         rule.setContent {
             Column(Modifier.background(Color(0xFF15121F))) {
-                Row { Pet.HATS.drop(1).forEachIndexed { i, h -> PetCreature(2 + i % 3, Pet.HUES[i % Pet.HUES.size], Pet.Mood.Content, 20, Modifier.size(68.dp), hat = h.id) } }
+                Pet.HATS.drop(1).chunked(6).forEachIndexed { r, row ->
+                    Row { row.forEachIndexed { j, h -> val i = r * 6 + j; PetCreature(2 + i % 3, Pet.HUES[i % Pet.HUES.size], Pet.Mood.Content, 20, Modifier.size(68.dp), hat = h.id) } }
+                }
                 Pet.Mood.entries.forEachIndexed { mi, mood ->
                     Row {
                         Pet.STAGE_LEVELS.forEachIndexed { i, lvl ->
@@ -44,7 +46,7 @@ class PetGallery {
         rule.mainClock.advanceTimeBy(500)
         val dir = System.getProperty("gl.screens") ?: return
         val v = rule.activity.window.decorView
-        val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height * 2 / 5, android.graphics.Bitmap.Config.ARGB_8888)
+        val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height * 3 / 5, android.graphics.Bitmap.Config.ARGB_8888)
         rule.runOnUiThread { v.draw(android.graphics.Canvas(bmp)) }
         File(dir).mkdirs()
         File(dir, "pet_gallery.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }

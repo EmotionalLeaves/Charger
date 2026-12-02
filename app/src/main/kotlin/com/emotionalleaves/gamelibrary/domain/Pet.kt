@@ -41,7 +41,7 @@ object Pet {
     const val PET_XP = 3
 
     /** Something to wear. Most unlock with your level; the festive ones are around in their month. */
-    data class Hat(val id: String, val name: String, val emoji: String, val level: Int = 1, val month: Int = 0)
+    data class Hat(val id: String, val name: String, val emoji: String, val level: Int = 1, val month: Int = 0, val journey: Boolean = false)
 
     val HATS = listOf(
         Hat("none", "Nothing", "🚫"),
@@ -51,14 +51,15 @@ object Pet {
         Hat("beanie", "Beanie", "🧶", level = 10),
         Hat("wizard", "Wizard hat", "🧙", level = 14),
         Hat("santa", "Santa hat", "🎅", month = 12),
-    )
+    ) + Journey.HATS
 
-    fun hatUnlocked(h: Hat, level: Int, today: LocalDate): Boolean =
-        if (h.month != 0) today.monthValue == h.month else level >= h.level
+    /** [owned]: hats earned on the Journey, which stay unlocked forever (Journey hats unlock no other way). */
+    fun hatUnlocked(h: Hat, level: Int, today: LocalDate, owned: Set<String> = emptySet()): Boolean =
+        h.id in owned || (!h.journey && if (h.month != 0) today.monthValue == h.month else level >= h.level)
 
     /** The hat it's wearing, or "none" if the saved one isn't available (yet or any more). */
-    fun wearing(saved: String, level: Int, today: LocalDate): String =
-        HATS.firstOrNull { it.id == saved }?.takeIf { hatUnlocked(it, level, today) }?.id ?: "none"
+    fun wearing(saved: String, level: Int, today: LocalDate, owned: Set<String> = emptySet()): String =
+        HATS.firstOrNull { it.id == saved }?.takeIf { hatUnlocked(it, level, today, owned) }?.id ?: "none"
 
     /** A line for the speech bubble. [seed] keeps it steady through a day. */
     fun line(mood: Mood, stage: Int, seed: Int): String {

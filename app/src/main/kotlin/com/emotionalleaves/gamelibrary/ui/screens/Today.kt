@@ -234,6 +234,7 @@ fun TodayScreen(state: AppState) {
         }
         if (!simple && d != null) {
             pet?.let { pt -> item("pet") { PetCard(state, pt) } }
+            item("journey") { JourneyCard(state) }
             if (friendsPlaying.isNotEmpty()) item("friends") { FriendsNowCard(state, friendsPlaying) }
             target?.let { t -> item("target") { TargetCard(state, t) } }
             if (adventWaiting > 0) item("advent") { AdventTeaser(state, adventWaiting) }
