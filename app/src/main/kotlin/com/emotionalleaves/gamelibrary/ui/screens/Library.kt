@@ -2,6 +2,7 @@ package com.emotionalleaves.gamelibrary.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -229,6 +230,26 @@ private fun MapView(state: AppState, games: List<GameView>) {
     var expanded by remember { mutableStateOf(state.repo.db.strList("map_expanded").toSet()) }
     val layout = remember(games, expanded) { MapLayout.layout(games, expanded) }
     val density = LocalDensity.current
+    val flowT = androidx.compose.animation.core.rememberInfiniteTransition(label = "flow")
+    val flow by flowT.animateFloat(0f, 100_000f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(100_000_000, easing = androidx.compose.animation.core.LinearEasing)), label = "f")
+    val measure = remember { androidx.compose.ui.graphics.PathMeasure() }
+    val edgePaths = remember(layout, density) {
+        val d = density.density
+        layout.edges.mapNotNull { e ->
+            val a = layout.byId[e.a] ?: return@mapNotNull null
+            val b = layout.byId[e.b] ?: return@mapNotNull null
+            val path = Path()
+            (if (e.drop) MapLayout.drop(a, b) else MapLayout.elbow(a, b)).forEach { op ->
+                when (op) {
+                    is MapLayout.Op.M -> path.moveTo(op.x * d, op.y * d)
+                    is MapLayout.Op.L -> path.lineTo(op.x * d, op.y * d)
+                    is MapLayout.Op.Q -> path.quadraticTo(op.cx * d, op.cy * d, op.x * d, op.y * d)
+                    is MapLayout.Op.C -> path.cubicTo(op.x1 * d, op.y1 * d, op.x2 * d, op.y2 * d, op.x * d, op.y * d)
+                }
+            }
+            Triple(e, path, androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }.length)
+        }
+    }
     val scale = remember { Animatable(1f) }
     val pan = remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
@@ -261,22 +282,21 @@ private fun MapView(state: AppState, games: List<GameView>) {
                     },
             ) {
                 Canvas(Modifier.fillMaxSize()) {
-                    for (e in layout.edges) {
+                    for ((e, path, len) in edgePaths) {
                         val a = layout.byId[e.a] ?: continue
                         val b = layout.byId[e.b] ?: continue
-                        val ops = if (e.drop) MapLayout.drop(a, b) else MapLayout.elbow(a, b)
-                        val path = Path()
                         val d = density.density
-                        ops.forEach { op ->
-                            when (op) {
-                                is MapLayout.Op.M -> path.moveTo(op.x * d, op.y * d)
-                                is MapLayout.Op.L -> path.lineTo(op.x * d, op.y * d)
-                                is MapLayout.Op.Q -> path.quadraticTo(op.cx * d, op.cy * d, op.x * d, op.y * d)
-                                is MapLayout.Op.C -> path.cubicTo(op.x1 * d, op.y1 * d, op.x2 * d, op.y2 * d, op.x * d, op.y * d)
-                            }
-                        }
                         drawPath(path, Brush.horizontalGradient(listOf(Color(e.colorA).copy(alpha = 0.75f), Color(e.colorB).copy(alpha = 0.75f)),
                             startX = a.x * d, endX = (b.x + 1) * d), style = Stroke(2.5f * d))
+                        // Little sparks of light flow along each branch, out towards your games.
+                        if (len > 0f) {
+                            val pm = measure.also { it.setPath(path, false) }
+                            for (k in 0 until 2) {
+                                val dist = ((flow * 90f * d + k * len / 2f) % len)
+                                val pos = pm.getPosition(dist)
+                                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), Color(e.colorB).copy(alpha = 0.5f), Color.Transparent), pos, 6f * d), 6f * d, pos)
+                            }
+                        }
                     }
                 }
                 layout.nodes.forEach { n -> MapNode(state, n, n.id in expanded) { toggle(n.id) } }
