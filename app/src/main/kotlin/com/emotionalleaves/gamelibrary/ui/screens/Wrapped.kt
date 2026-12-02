@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -105,7 +106,10 @@ fun WrappedScreen(state: AppState) {
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(pager, Modifier.fillMaxSize().drawWithContent { drawContent(); runCatching { layer.record { this@drawWithContent.drawContent() } } }) { i ->
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(SLIDE_COLORS[i % SLIDE_COLORS.size])).statusBarsPadding().navigationBarsPadding().padding(28.dp),
-                contentAlignment = Alignment.Center) { if (pager.currentPage == i) slides[i]() }
+                contentAlignment = Alignment.Center) {
+                RisingSparks(Modifier.fillMaxSize())
+                if (pager.currentPage == i) slides[i]()
+            }
         }
         Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(slides.size) { k ->
@@ -151,6 +155,23 @@ private fun TopGames(top: List<GameView>) {
                     Text("${Logic.fmtHours(g.playtime)} · ${Cards.rarity(g).label} card", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
                 }
             }
+        }
+    }
+}
+
+/** Soft sparks drifting upward behind each Wrapped slide. */
+@Composable
+private fun RisingSparks(modifier: Modifier) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "sparks")
+    val k by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "k")
+    androidx.compose.foundation.Canvas(modifier) {
+        for (i in 0 until 40) {
+            val sx = ((i * 97) % 101) / 101f
+            val speed = 0.6f + ((i * 37) % 11) / 11f
+            val y = 1f - ((k * speed + i / 40f) % 1f)
+            val r = (1.5f + (i % 4)) * density
+            drawCircle(Color.White.copy(alpha = 0.12f + 0.25f * kotlin.math.sin(y * 3.14f)), r,
+                androidx.compose.ui.geometry.Offset(size.width * sx + kotlin.math.sin(y * 6f + i) * 12f * density, size.height * y))
         }
     }
 }
