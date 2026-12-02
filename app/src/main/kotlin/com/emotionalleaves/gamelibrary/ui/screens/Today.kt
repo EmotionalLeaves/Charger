@@ -159,6 +159,7 @@ fun TodayScreen(state: AppState) {
     val app = state.context.applicationContext as GameLibraryApp
     val upd by app.updater.state.collectAsState()
 
+    var moreOpen by rememberSaveable { mutableStateOf(false) }
     val items = buildList<@Composable () -> Unit> {
         val d = data
         add { LevelHeader(repo.persona, repo.avatar, d?.level ?: Gamify.levelFor(0), d?.packs ?: 0, onClick = { state.tab = 3 }, onPacks = { state.push(Screen.Packs) }) }
@@ -205,7 +206,9 @@ fun TodayScreen(state: AppState) {
         }
         if (!simple && d != null) {
             add { DailyDrawCard(state) }
-            if (LocalDate.now().monthValue == 12) add {
+            // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
+            val extras = mutableListOf<@Composable () -> Unit>()
+            if (LocalDate.now().monthValue == 12) extras.add {
                 Glass(glow = Color(0xFFF472B6), padding = 14.dp, onClick = { state.push(Screen.Wrapped) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("🎁", fontSize = 30.sp)
@@ -218,8 +221,8 @@ fun TodayScreen(state: AppState) {
             }
             if (d.packs > 0) add { PackTeaser(state, d.packs) }
             add { QuestsCard(state, d.quests, d.canSwap) }
-            d.next?.let { nb -> add { NextTrophy(state, nb) } }
-            d.rec?.let { r -> add {
+            d.next?.let { nb -> extras.add { NextTrophy(state, nb) } }
+            d.rec?.let { r -> extras.add {
                 Glass(padding = 0.dp, onClick = { state.push(Screen.Discover) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Cover(r.hit.appid, r.hit.name, Modifier.size(120.dp, 56.dp), wide = true, radius = 0.dp)
@@ -230,7 +233,7 @@ fun TodayScreen(state: AppState) {
                     }
                 }
             } }
-            d.nearly?.let { (g, got, total) -> add {
+            d.nearly?.let { (g, got, total) -> extras.add {
                 Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("🏅", fontSize = 26.sp)
@@ -243,10 +246,20 @@ fun TodayScreen(state: AppState) {
             } }
             val sugg = Logic.rediscovery(games, ProgressStore.now()).filter { it.second.appid != pick?.appid }.take(2)
             if (sugg.isNotEmpty()) {
-                add { SectionTitle("Maybe these?") }
-                add { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { sugg.forEach { (k, g) -> Suggestion(state, k, g, Modifier.weight(1f)) } } }
+                extras.add { SectionTitle("Maybe these?") }
+                extras.add { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { sugg.forEach { (k, g) -> Suggestion(state, k, g, Modifier.weight(1f)) } } }
             }
-            d.insight?.let { ins -> add { Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(ins, color = Muted) } } } }
+            d.insight?.let { ins -> extras.add { Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(ins, color = Muted) } } } }
+            if (extras.isNotEmpty()) {
+                if (moreOpen) addAll(extras)
+                add {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        TextButton({ moreOpen = !moreOpen }) {
+                            Text(if (moreOpen) "Show less ⌃" else "More for today (${extras.count()}) ⌄", color = p.accent2)
+                        }
+                    }
+                }
+            }
         }
         if (simple) add { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButton({ repo.db.set("simple_mode", false); repo.bump() }) { Text("Show everything", color = p.accent2) } } }
     }
