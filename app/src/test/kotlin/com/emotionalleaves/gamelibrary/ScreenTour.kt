@@ -220,6 +220,14 @@ class ScreenTour {
             runCatching { tap("⚔️"); shot("02s_showdown"); back() }
             tap("Map"); shot("03_library_map")
             tap("Grid"); shot("04_library_grid")
+            // Cases: the games as boxes on shelves; take one out, then go back to the usual shelf view.
+            runCatching {
+                tap("Cases"); shot("04b_library_cases")
+                runCatching { tap("Status"); tap("Wood"); shot("04d_cases_glass_status"); tap("Glass"); tap("Genre") }
+                rule.onAllNodes(hasContentDescription(" case", substring = true) and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                settle(); shot("04c_case_open")
+            }
+            tap("Shelf")
             tap("Cards", last = true); shot("05_binder")
             tap("Sets"); shot("05b_sets"); tap("All")
             runCatching { tap("⚔️ Duel"); settle(); shot("05c_duel_lobby"); tap("⚔️ Quick duel"); settle(); shot("05c_duel"); runCatching { tap("⚡ Power") }; settle(); shot("05d_duel_reveal"); back(); back() }

@@ -180,7 +180,7 @@ fun LibraryScreen(state: AppState) {
                 feats.forEach { f -> Chip("${f.emoji} ${f.name} ›", true) { query = ""; f.open(state) } }
             }
             if (query.isBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("shelf" to "Shelf", "map" to "Map", "all" to "Grid").forEach { (k, v) ->
+                listOf("shelf" to "Shelf", "cases" to "Cases", "map" to "Map", "all" to "Grid").forEach { (k, v) ->
                     Chip(v, view == k) { view = k; state.repo.db.set("library_view", k) }
                 }
             }
@@ -192,6 +192,7 @@ fun LibraryScreen(state: AppState) {
                 games.isEmpty() && state.cloudMode.isNotEmpty() -> Text("None of your games are on that service's list yet (lists refresh weekly).", color = Muted, modifier = Modifier.padding(20.dp))
                 games.isEmpty() -> Text("Your games will show up here after the first sync.", color = Muted, modifier = Modifier.padding(20.dp))
                 view == "map" -> MapView(state, games)
+                view == "cases" -> CasesView(state, games)
                 view == "all" -> GameGrid(state, games.sortedBy { it.name.lowercase() }, "")
                 else -> Shelf(state, games)
             }
