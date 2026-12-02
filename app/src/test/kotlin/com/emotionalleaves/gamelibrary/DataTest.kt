@@ -122,4 +122,13 @@ class DataTest {
         r.db.setInts("store_owned", listOf(123)); r.db.set("store_connected", true)
         assertEquals(listOf(413150 to 123), r.ownedDlc().map { it.first to it.second.appid })
     }
+
+    @Test fun completedSetPaysOnce() {
+        val r = repo().withLibrary()
+        val before = r.progress.packsAvailable()
+        r.games.value.forEach { g -> r.db.exec("INSERT INTO cards(appid,copies,foil,first_at,last_at) VALUES(?,1,0,0,0)", g.appid) }
+        val first = r.claimSets()
+        assertEquals(before + first.size * com.emotionalleaves.gamelibrary.domain.Cards.SET_PACKS, r.progress.packsAvailable())
+        assertTrue(r.claimSets().isEmpty())
+    }
 }

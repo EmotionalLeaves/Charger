@@ -308,6 +308,12 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return pulls to fresh
     }
 
+    /** Pays out (once) for every genre set you've completed. Returns the newly completed sets. */
+    fun claimSets(): List<String> {
+        val done = Cards.sets(_games.value, cards().keys).filter { it.complete }.map { it.group }
+        return done.filter { progress.grantPacks(Cards.SET_PACKS, "set:$it") }.also { if (it.isNotEmpty()) bump() }
+    }
+
     fun dailyDrawReady(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean =
         db.str("daily_draw") != today.toString() && _games.value.isNotEmpty()
 

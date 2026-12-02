@@ -224,4 +224,13 @@ class DomainTest {
         assertNull(UpdateCheck.parse(json, "2.1.0"))
         assertNull(UpdateCheck.parse(json.replace("\"prerelease\":false", "\"prerelease\":true"), "1.0.0"))
     }
+
+    @Test fun setsNeedTwoCardsAndCompleteOnce() {
+        val games = listOf(gv(1, group = "RPGs"), gv(2, group = "RPGs"), gv(3, group = "Shooters"), gv(4, group = "Puzzle & Platformers"), gv(5, group = "Puzzle & Platformers"))
+        val sets = Cards.sets(games, setOf(1, 2, 3, 4))
+        assertEquals(listOf("Puzzle & Platformers", "RPGs"), sets.map { it.group })
+        assertTrue(sets.first { it.group == "RPGs" }.complete)
+        assertFalse(sets.first { it.group == "Puzzle & Platformers" }.complete)
+        assertEquals(4, sets.first { it.group == "Puzzle & Platformers" }.games.first().appid)
+    }
 }

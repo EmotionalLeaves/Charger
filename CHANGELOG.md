@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.3
+- Card sets: complete a genre, win packs
+- 📚 Sets in the Cards tab: each genre is a set. See which cards you're missing (tap a ? to open that game), and complete a set to get 2 packs.
+
 ## 2.0.2
 - Daily draw and DLC expansion cards
 - 🎴 Daily draw: one free card every day on Today. Tap it to flip. No streaks, nothing lost if you skip a day.

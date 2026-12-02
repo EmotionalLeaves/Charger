@@ -271,6 +271,17 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
     val packs = remember(version) { repo.progress.packsAvailable() }
     val dlc by rememberIO(version, emptyList<Pair<Int, Repo.Dlc>>()) { repo.ownedDlc() }
     var filter by remember { mutableStateOf<Cards.Rarity?>(null) }
+    var setsView by remember { mutableStateOf(false) }
+    val sets = remember(games, owned) { Cards.sets(games, owned.keys) }
+    LaunchedEffect(owned) {
+        if (owned.isEmpty()) return@LaunchedEffect
+        val fresh = withContext(Dispatchers.IO) { repo.claimSets() }
+        if (fresh.isNotEmpty()) {
+            state.celebrations += com.emotionalleaves.gamelibrary.ui.Celebration.Message("Set complete! 📒",
+                "You collected every card in ${fresh.joinToString(", ")}. +${fresh.size * Cards.SET_PACKS} 🃏 packs")
+            state.confetti.burst(100); state.sfx.play("levelup", 0.5f)
+        }
+    }
     var detail by remember { mutableStateOf<GameView?>(null) }
     val pool = remember(games) { games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS } }
     val collected = pool.filter { it.appid in owned }.sortedWith(compareBy({ -Cards.rarity(it).ordinal }, { -it.playtime }))
@@ -295,10 +306,11 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                         PrimaryButton(if (packs > 0) "Open packs ($packs)" else "How to get packs", Modifier.fillMaxWidth()) { state.push(Screen.Packs) }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip("All", filter == null) { filter = null }
-                        Cards.Rarity.entries.reversed().forEach { r -> Chip(r.label, filter == r, Color(r.color)) { filter = if (filter == r) null else r } }
+                        Chip("📚 Sets ${sets.count { it.complete }}/${sets.size}", setsView, Gold) { setsView = !setsView; filter = null }
+                        Chip("All", filter == null && !setsView) { filter = null; setsView = false }
+                        Cards.Rarity.entries.reversed().forEach { r -> Chip(r.label, filter == r, Color(r.color)) { filter = if (filter == r) null else r; setsView = false } }
                     }
-                    if (dlc.isNotEmpty() && filter == null) Glass(padding = 12.dp) {
+                    if (dlc.isNotEmpty() && filter == null && !setsView) Glass(padding = 12.dp) {
                         Text("🧩 ${dlc.size} expansion card${if (dlc.size == 1) "" else "s"} · DLC you own", color = TextMain, style = MaterialTheme.typography.titleSmall)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             dlc.forEach { (parent, d) ->
@@ -313,10 +325,12 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                             }
                         }
                     }
-                    if (collected.isEmpty()) Text(if (owned.isEmpty()) "Open your first pack to start your collection!" else "No cards of this rarity yet.", color = Muted)
+                    if (setsView) Text("Collect every card of a genre to complete its set: +${Cards.SET_PACKS} packs each.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    else if (collected.isEmpty()) Text(if (owned.isEmpty()) "Open your first pack to start your collection!" else "No cards of this rarity yet.", color = Muted)
                 }
             }
-            items(collected, key = { it.appid }) { g ->
+            if (setsView) items(sets, key = { "set:" + it.group }, span = { GridItemSpan(maxLineSpan) }) { s -> SetRow(state, s, owned) { detail = it } }
+            else items(collected, key = { it.appid }) { g ->
                 val c = owned.getValue(g.appid)
                 GameCard(g, Modifier.pressable { detail = g }, foil = c.foil, copies = c.copies, width = 108.dp)
             }
@@ -382,6 +396,28 @@ fun DailyDrawCard(state: AppState) {
                 Text(if (got == null) "One free card, every day. Tap it to flip." else if (got.second) "${got.first.game.name} joins your binder." else "Another copy of ${got.first.game.name}. Three make it foil.",
                     color = Muted, style = MaterialTheme.typography.bodySmall)
                 if (got != null) Text("Next one tomorrow ✨", color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetRow(state: AppState, s: Cards.SetProgress, owned: Map<Int, Repo.OwnedCard>, onCard: (GameView) -> Unit) {
+    val c = Color(Genres.color(s.group))
+    Glass(glow = if (s.complete) Gold else null, padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(s.group, color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (s.complete) "✓ Complete" else "${s.have}/${s.total}", color = if (s.complete) Gold else Muted, style = MaterialTheme.typography.labelLarge)
+        }
+        XpBar(s.have.toFloat() / s.total, height = 6.dp)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            s.games.take(24).forEach { g ->
+                val have = g.appid in owned
+                Box(Modifier.width(52.dp).aspectRatio(0.69f).clip(RoundedCornerShape(6.dp)).background(if (have) c.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.05f))
+                    .border(1.5.dp, if (have) c else Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                    .pressable { if (have) onCard(g) else state.push(Screen.Game(g.appid)) }, contentAlignment = Alignment.Center) {
+                    if (have) Cover(g.appid, g.name, Modifier.fillMaxSize(), radius = 6.dp) else Text("?", color = Muted, fontSize = 20.sp)
+                }
             }
         }
     }

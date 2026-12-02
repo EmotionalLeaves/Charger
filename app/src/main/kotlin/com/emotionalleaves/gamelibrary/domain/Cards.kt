@@ -38,6 +38,22 @@ object Cards {
      * Five cards from your library. Rarer cards are rarer pulls, and every pack has at least one Rare or better
      * (if you own any), so every pack has a moment.
      */
+    /** A set is one genre's games. Completing it (every card collected) pays out once. */
+    data class SetProgress(val group: String, val have: Int, val total: Int, val games: List<GameView>) {
+        val complete get() = total >= SET_MIN && have >= total
+    }
+    /** Single-game genres would complete instantly, so a set needs at least two cards. */
+    const val SET_MIN = 2
+    const val SET_PACKS = 2
+
+    fun sets(games: List<GameView>, owned: Set<Int>): List<SetProgress> = games
+        .filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS && it.group != Genres.UNSORTED }
+        .groupBy { it.group }
+        .map { (g, items) -> SetProgress(g, items.count { it.appid in owned }, items.size, items.sortedWith(compareBy({ it.appid !in owned }, { -it.playtime }))) }
+        .filter { it.total >= SET_MIN }
+        // Closest to done first: that's the motivating one.
+        .sortedWith(compareBy({ it.complete }, { -(it.have.toFloat() / it.total) }, { it.total - it.have }))
+
     /** One free card a day: a normal weighted pull. No streak, nothing lost if you skip a day. */
     fun dailyDraw(games: List<GameView>, rng: Random = Random.Default): Pull? {
         val pool = games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS }.ifEmpty { games }
