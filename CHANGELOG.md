@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.18.0
+- Play calendar
+- 📅 New on Progress: a Play calendar. 16 weeks of your Steam play as a heatmap, from the playtime Steam reports, so it counts play outside the app too. Tap a day to see how long you played. Gaps are fine; there's no streak to keep.
+- ⚔️ Duel cards now deal in from off the table each round.
+
 ## 2.17.1
 - Achievements right after you play
 - 🏅 When a session ends, the app checks Steam straight away. If you earned achievements while playing, they appear on the session screen with their icons and how rare they are (💎 for ones under 10% of players), plus a little fanfare.

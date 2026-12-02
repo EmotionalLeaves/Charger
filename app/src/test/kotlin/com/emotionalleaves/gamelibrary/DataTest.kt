@@ -130,6 +130,19 @@ class DataTest {
         assertEquals(46, r.progress.totals(gm).achUnlocks)
     }
 
+    @Test fun playCalendarFromSteamSnapshots() {
+        val r = repo()
+        val z = java.time.ZoneId.systemDefault()
+        val today = java.time.LocalDate.of(2026, 12, 2)
+        fun at(d: java.time.LocalDate) = d.atTime(20, 0).atZone(z).toEpochSecond()
+        r.db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(1,?,100),(1,?,160),(1,?,190),(2,?,0),(2,?,45)",
+            at(today.minusDays(3)), at(today.minusDays(2)), at(today), at(today.minusDays(9)), at(today))
+        val cal = r.playCalendar(today = today)
+        assertEquals(60, cal[today.minusDays(2)])
+        assertEquals(30 + 45, cal[today])
+        assertNull("the first snapshot is a baseline", cal[today.minusDays(3)])
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

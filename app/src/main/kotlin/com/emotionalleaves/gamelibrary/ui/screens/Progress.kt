@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -134,6 +136,7 @@ fun ProgressScreen(state: AppState) {
         }
         full { Explored(state, games) }
         full { DaysChart(data.days) }
+        full { PlayCalendar(state) }
         full { GenreDiscovery(games) }
         if (data.moods.size >= 2) full {
             Glass {
@@ -237,6 +240,50 @@ private fun Explored(state: AppState, games: List<com.emotionalleaves.gamelibrar
                 Text("$tried of $total games played at least once. ${total - tried} still to discover.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Text("Open the world map ›", color = p.accent2, style = MaterialTheme.typography.labelLarge)
             }
+        }
+    }
+}
+
+/** 16 weeks of play as a heatmap, like a contributions graph, but nothing to keep up: gaps are fine. */
+@Composable
+private fun PlayCalendar(state: AppState) {
+    val version by state.repo.version.collectAsState()
+    val cal by rememberIO(version, null as Map<LocalDate, Int>?) { state.repo.playCalendar() }
+    val m = cal ?: return
+    val p = LocalPalette.current
+    val today = LocalDate.now()
+    val weeks = 16
+    // Columns are weeks (Monday first), the last column is this week.
+    val firstMonday = today.minusDays((today.dayOfWeek.value - 1).toLong()).minusWeeks((weeks - 1).toLong())
+    val total = m.values.sum()
+    val best = m.maxByOrNull { it.value }
+    val activeDays = m.count { it.value > 0 }
+    fun level(min: Int) = when { min <= 0 -> 0; min < 30 -> 1; min < 60 -> 2; min < 120 -> 3; else -> 4 }
+    val shades = listOf(Color(0x14FFFFFF), p.accent.copy(alpha = 0.35f), p.accent.copy(alpha = 0.6f), p.accent2.copy(alpha = 0.8f), Gold)
+    Glass {
+        SectionTitle("Play calendar") { Text(Logic.fmtHours(total), color = Gold, style = MaterialTheme.typography.labelLarge) }
+        if (total == 0) { Text("Fills in from Steam as you play (in or out of the app).", color = Muted); return@Glass }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (w in 0 until weeks) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (d in 0 until 7) {
+                        val day = firstMonday.plusWeeks(w.toLong()).plusDays(d.toLong())
+                        val min = m[day] ?: 0
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(3.dp))
+                            .background(if (day.isAfter(today)) Color.Transparent else shades[level(min)])
+                            .then(if (day == today) Modifier.border(1.dp, TextMain, RoundedCornerShape(3.dp)) else Modifier)
+                            .pressable {
+                                if (!day.isAfter(today)) state.toast("${day.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))}: " +
+                                    if (min > 0) Logic.fmtHours(min) else "no play, and that's fine")
+                            })
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("$activeDays days with play" + (best?.let { " · best: ${it.key.format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))}, ${Logic.fmtHours(it.value)}" } ?: ""),
+                color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+            shades.forEach { Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(it)) }
         }
     }
 }

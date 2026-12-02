@@ -103,6 +103,9 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
     var paid by remember { mutableStateOf<Boolean?>(null) }
     val results = remember { mutableListOf<Int>() }
     val shake = remember { Animatable(0f) }
+    // Each round the two new cards are dealt in from off-table.
+    val deal = remember { Animatable(0f) }
+    LaunchedEffect(round) { deal.snapTo(0f); state.sfx.play("flip", 0.4f); deal.animateTo(1f, spring(0.7f, Spring.StiffnessMediumLow)) }
     val mine = hand[round.coerceAtMost(Duel.HAND - 1)]
     val theirs = rival[round.coerceAtMost(Duel.HAND - 1)]
 
@@ -160,7 +163,8 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
             return@Column
         }
         // Rival card: face down until the stat is called.
-        Box(Modifier.graphicsLayer { translationX = shake.value * 18f }, contentAlignment = Alignment.Center) {
+        Box(Modifier.graphicsLayer { translationX = shake.value * 18f; translationY = (1f - deal.value) * -500f; rotationZ = (1f - deal.value) * 12f },
+            contentAlignment = Alignment.Center) {
             val flip by animateFloatAsState(if (phase == DuelPhase.REVEAL) 180f else 0f, tween(520, easing = FastOutSlowInEasing), label = "rf")
             Box(Modifier.graphicsLayer { rotationY = flip; cameraDistance = 14f * density }) {
                 if (flip <= 90f) Box(contentAlignment = Alignment.Center) {
@@ -178,7 +182,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
             else -> "${stat?.emoji} ${stat?.label}: " + when { outcome > 0 -> "you take it! 🎉"; outcome < 0 -> "rival takes it"; else -> "a tie" }
         }, color = if (phase == DuelPhase.REVEAL && outcome > 0) Gold else Muted, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
         // Your card, with the stats as buttons on your turn.
-        Box(contentAlignment = Alignment.Center) {
+        Box(Modifier.graphicsLayer { translationY = (1f - deal.value) * 700f; rotationZ = (1f - deal.value) * -10f }, contentAlignment = Alignment.Center) {
             if (phase == DuelPhase.REVEAL && outcome > 0) LightRays(Gold, Modifier.size(300.dp), intensity = 0.6f)
             DuelCard(mine, 220.dp, highlight = stat, win = outcome > 0 && phase == DuelPhase.REVEAL, lose = outcome < 0 && phase == DuelPhase.REVEAL,
                 onStat = if (phase == DuelPhase.CHOOSE) { s -> reveal(s) } else null)

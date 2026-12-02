@@ -307,6 +307,25 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         out
     }
 
+    /** Minutes played per day, from the playtime Steam reports at each sync (so it includes play outside the app).
+     *  A day is the day the sync noticed it, which is close enough when the app opens most days. */
+    fun playCalendar(days: Int = 112, today: java.time.LocalDate = java.time.LocalDate.now()): Map<java.time.LocalDate, Int> {
+        val zone = java.time.ZoneId.systemDefault()
+        val start = Logic.dayStart(today.minusDays(days.toLong() - 1))
+        val out = HashMap<java.time.LocalDate, Int>()
+        var app = -1; var prev = 0
+        db.query("SELECT appid, taken_at, playtime_forever FROM snapshots ORDER BY appid, taken_at") { Triple(it.getInt(0), it.getLong(1), it.getInt(2)) }
+            .forEach { (a, at, p) ->
+                if (a != app) { app = a; prev = p; return@forEach }   // the first snapshot is a baseline, not play
+                val d = p - prev; prev = p
+                if (d > 0 && at >= start) {
+                    val day = java.time.Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
+                    out[day] = ((out[day] ?: 0) + d).coerceAtMost(24 * 60)
+                }
+            }
+        return out
+    }
+
     // ------------------------------------------------------------------ card duel
     /** Your binder as duel fighters, and your whole library (for the rival's deck). */
     fun duelFighters(today: java.time.LocalDate = java.time.LocalDate.now()): Pair<List<com.emotionalleaves.gamelibrary.domain.Duel.Fighter>, List<com.emotionalleaves.gamelibrary.domain.Duel.Fighter>> {
