@@ -404,7 +404,7 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("%02d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.displayLarge, color = TextMain, fontSize = 58.sp)
-            Text(g.name, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.width(180.dp), maxHeight = 52.dp, textStyle = MaterialTheme.typography.bodyMedium)
         }
     }
     Text("Enjoy it. When the timer ends, come back for your XP and a card pack.", color = Muted, textAlign = TextAlign.Center)
