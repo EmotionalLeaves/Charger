@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.0
+- Almost-100% achievement hunts
+- 🏅 The app now quietly checks achievements for games you've played. Games where you're a few achievements from 100% show on Today and in a new Library shelf.
+
 ## 2.1.7
 - Sturdier Progress screen
 - 🛠️ The Progress screen draws its player card in a safer way, so it can't fail on phones that draw without graphics acceleration. Includes everything from 2.1.6.

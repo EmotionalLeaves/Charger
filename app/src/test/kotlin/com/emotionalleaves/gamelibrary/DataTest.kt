@@ -163,4 +163,12 @@ class DataTest {
         assertEquals(false, r.sessionCard(413150, 2))
         assertEquals(2, r.cards().getValue(413150).copies)
     }
+
+    @Test fun nearlyThereFindsGamesCloseTo100() {
+        val r = repo().withLibrary()
+        r.db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(413150,0,38,40,95,'[]')")
+        r.db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(730,0,5,40,12,'[]')")
+        r.db.exec("INSERT INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(1145360,0,49,49,100,'[]')")
+        assertEquals(listOf(413150), r.nearlyThere().map { it.first.appid })
+    }
 }

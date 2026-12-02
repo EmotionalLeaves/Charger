@@ -173,9 +173,12 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     val playing = remember(games) { games.filter { it.status == "Playing" || (it.recent > 0 && it.status == null) }.sortedByDescending { it.lastPlayed }.take(12) }
     val fresh = remember(games) { games.filter { it.playtime == 0 && Logic.eligible(it) }.shuffled().take(12) }
     val tree = remember(games) { MapLayout.tree(games) }
+    val version by state.repo.version.collectAsState()
+    val nearly by rememberIO(version, emptyList<Triple<GameView, Int, Int>>()) { state.repo.nearlyThere() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         if (playing.isNotEmpty()) item { ShelfRow(state, "▶ Continue", null, playing) }
         if (pinned.isNotEmpty()) item { ShelfRow(state, "📌 Up next", null, pinned) }
+        if (nearly.isNotEmpty()) item { ShelfRow(state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
         if (fresh.isNotEmpty()) item { ShelfRow(state, "✨ Never tried · +40 XP each", null, fresh) }
         tree.forEach { (root, groups) ->
             item(key = "root:$root") {

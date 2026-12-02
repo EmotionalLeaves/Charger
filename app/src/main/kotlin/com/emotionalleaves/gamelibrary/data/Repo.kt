@@ -279,6 +279,26 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         any
     }
 
+    /** Quietly checks achievements for games you've played, a few per launch, so "almost 100%" games can surface. */
+    suspend fun achievementsPass(max: Int = 25) = withContext(Dispatchers.IO) {
+        if (!hasAccount) return@withContext
+        val todo = db.query("SELECT g.appid FROM games g LEFT JOIN achievements a ON a.appid=g.appid WHERE g.has_stats=1 AND g.playtime_forever>=60 " +
+            "AND (a.appid IS NULL OR a.fetched_at < ?) ORDER BY g.rtime_last_played DESC LIMIT ?", ProgressStore.now() - 7 * 86400, max) { it.getInt(0) }
+        for (a in todo) if (achievements(a) == null) break
+        if (todo.isNotEmpty()) bump()
+    }
+
+    /** Games where you're close to every achievement: worth a short session. */
+    fun nearlyThere(limit: Int = 10): List<Triple<GameView, Int, Int>> {
+        val gm = gameMap()
+        return db.query("SELECT appid, achieved, total FROM achievements WHERE total >= 5 AND achieved < total") { Triple(it.getInt(0), it.getInt(1), it.getInt(2)) }
+            .mapNotNull { (a, got, total) -> gm[a]?.let { Triple(it, got, total) } }
+            .filter { (g, got, total) -> Logic.eligible(g) || g.status == "Finished" }
+            .filter { (_, got, total) -> got * 100 / total >= 60 && total - got <= maxOf(3, total / 5) }
+            .sortedBy { (_, got, total) -> total - got }
+            .take(limit)
+    }
+
     // ------------------------------------------------------------------ cards
     data class OwnedCard(val appid: Int, val copies: Int, val foil: Boolean, val firstAt: Long)
 

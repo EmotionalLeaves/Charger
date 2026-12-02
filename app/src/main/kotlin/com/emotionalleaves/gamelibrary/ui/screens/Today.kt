@@ -106,7 +106,7 @@ fun <T> rememberIO(key: Any?, initial: T, block: () -> T): State<T> = produceSta
 private data class TodayData(
     val level: Gamify.Level, val quests: List<QuestState>, val canSwap: Boolean, val next: Triple<Gamify.Badge, Int, Int>?,
     val packs: Int, val running: RunningSession?, val followup: RunningSession?, val insight: String?, val recap: Triple<Int, Int, Int>?,
-    val lastNotes: Map<Int, String>, val recentMood: Double?,
+    val lastNotes: Map<Int, String>, val recentMood: Double?, val nearly: Triple<GameView, Int, Int>? = null,
 )
 
 data class RunningSession(val id: Long, val appid: Int, val startedAt: Long, val minutes: Int)
@@ -140,6 +140,7 @@ fun TodayScreen(state: AppState) {
             if (LocalDate.now().dayOfWeek.value == 1 && repo.db.str("recap_seen") != LocalDate.now().toString()) repo.progress.weekRecap() else null,
             repo.db.query("SELECT appid, note FROM sessions WHERE note IS NOT NULL ORDER BY started_at") { it.getInt(0) to it.getString(1) }.toMap(),
             repo.progress.recentMood(),
+            repo.nearlyThere(1).firstOrNull(),
         )
     }
     val pick = remember(games, mood, reroll, data?.recentMood) { todaysPick(state, games, mood, reroll, data?.recentMood) }
@@ -191,6 +192,17 @@ fun TodayScreen(state: AppState) {
             if (d.packs > 0) add { PackTeaser(state, d.packs) }
             add { QuestsCard(state, d.quests, d.canSwap) }
             d.next?.let { nb -> add { NextTrophy(state, nb) } }
+            d.nearly?.let { (g, got, total) -> add {
+                Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("🏅", fontSize = 26.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text("${total - got} achievement${if (total - got == 1) "" else "s"} from 100%", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                            Text("${g.name} · $got of $total", color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            } }
             val sugg = Logic.rediscovery(games, ProgressStore.now()).filter { it.second.appid != pick?.appid }.take(2)
             if (sugg.isNotEmpty()) {
                 add { SectionTitle("Maybe these?") }
