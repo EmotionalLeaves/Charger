@@ -693,4 +693,49 @@ class DataTest {
         // A fresh store over the same database sees the same room.
         assertEquals(store.view(march).layout, com.emotionalleaves.gamelibrary.data.RoomStore(r).view(march).layout)
     }
+
+    @Test fun planReminderDecisionPath() {
+        val R = com.emotionalleaves.gamelibrary.notify.Reminders
+        val zone = java.time.ZoneId.systemDefault()
+        val d = planDay
+        fun at(h: Int, m: Int = 0) = d.atTime(h, m).atZone(zone).toInstant()
+        val item = Plan.Item(d, 1145360, 30, "evening")
+        fun fresh() = repo().withLibrary().also { it.plans.add(item) }
+        R.inApp = false
+
+        val r = fresh()
+        assertNull("not its time yet", R.check(r, at(19), zone).item)
+        assertNull("notifications blocked: nothing sent or remembered", R.check(r, at(19, 40), zone, send = false).item)
+        assertFalse(R.sentToday(r.db, d))
+        val got = R.check(r, at(19, 40), zone)
+        assertEquals(1145360, got.item?.appid)
+        assertTrue(R.sentToday(r.db, d))
+        assertNull("only once", R.check(r, at(20), zone).item)
+        // The notification itself: warm words, Play and Not today.
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        r.db.set("pet_name", "Bean")
+        R.post(ctx, r, got.item!!)
+        val n = ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications.single { it.id == R.ID }.notification
+        assertEquals("🌙 Hades tonight?", n.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertEquals(listOf("▶ Play", "Not today"), n.actions.map { it.title.toString() })
+
+        val played = fresh()
+        played.progress.log("session_start", 1145360, at = at(18).epochSecond)
+        assertNull("already played today", R.check(played, at(19, 40), zone).item)
+
+        val snoozed = fresh(); snoozed.snooze(1145360, 7, d)
+        assertNull("snoozed", R.check(snoozed, at(19, 40), zone).item)
+
+        val letGo = fresh(); letGo.plans.letGo(item)
+        assertNull("let go", letGo.let { R.check(it, at(19, 40), zone).item })
+
+        val here = fresh(); R.seen(here.db, at(19).epochSecond)
+        val wait = R.check(here, at(19, 40), zone)
+        assertNull("you're in the app", wait.item)
+        assertEquals(at(21), wait.next)
+        assertNotNull(R.check(here, at(21, 5), zone).item)
+
+        val removed = fresh(); removed.plans.remove(item)
+        assertNull("removed", R.check(removed, at(19, 40), zone).item)
+    }
 }

@@ -219,6 +219,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                     }
                 }
             }
+            RemindToggle(state, startOpen = true)
         }
 
         Glass {

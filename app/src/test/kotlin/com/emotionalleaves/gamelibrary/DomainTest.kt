@@ -9,6 +9,7 @@ import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
 import com.emotionalleaves.gamelibrary.domain.Plan
+import com.emotionalleaves.gamelibrary.domain.Remind
 import com.emotionalleaves.gamelibrary.domain.TodayBoard
 import com.emotionalleaves.gamelibrary.domain.MapLayout
 import com.emotionalleaves.gamelibrary.domain.World
@@ -639,5 +640,133 @@ class DomainTest {
         val lines = listOf(T.cheer(null, null, 8), T.cheer(null, null, 14), T.cheer(null, null, 21), T.cheer(null, some, 21), T.cheer(null, all, 21))
         assertEquals(5, lines.distinct().size)
         for (l in lines) for (bad in listOf("streak", "missed", "behind", "failed", "lost")) assertFalse(l, l.lowercase().contains(bad))
+    }
+
+    // ------------------------------------------------------------------ plan reminders
+    private val rz = java.time.ZoneId.of("America/Chicago")
+    private fun rAt(d: LocalDate, h: Int, m: Int = 0) = d.atTime(h, m).atZone(rz).toInstant()
+    private val rWed = LocalDate.of(2026, 12, 2)
+    private val rSat = LocalDate.of(2026, 12, 5)
+    private fun decide(now: java.time.Instant, items: List<Plan.Item>, st: Remind.State = Remind.State(),
+                       played: com.emotionalleaves.gamelibrary.domain.Played = emptyMap(), times: Remind.Times = Remind.Times()) =
+        Remind.decide(now, rz, items, played, st, times)
+
+    @Test fun remindWaitsForItsTimeThenOnce() {
+        val i = Plan.Item(rWed, 367520, 30, "evening")
+        val early = decide(rAt(rWed, 19), listOf(i))
+        assertNull(early.item)
+        assertEquals("wakes at the evening time", rAt(rWed, 19, 30), early.next)
+        val due = decide(rAt(rWed, 19, 35), listOf(i))
+        assertEquals(i, due.item)
+        assertEquals("nothing more tonight: next look is after quiet hours", rAt(rWed.plusDays(1), 8), due.next)
+        // Afterwards (sent today, same plan remembered) nothing comes again, today or any other day.
+        val st = Remind.State(sent = setOf(i.key), lastDay = rWed)
+        assertNull(decide(rAt(rWed, 20), listOf(i), st).item)
+        assertNull("never the same plan twice", decide(rAt(rWed, 20), listOf(i), st.copy(lastDay = rWed.minusDays(1))).item)
+    }
+
+    @Test fun remindAtMostOnePerDay() {
+        val a = Plan.Item(rSat, 1, 30, "afternoon"); val e = Plan.Item(rSat, 2, 60, "evening")
+        val first = decide(rAt(rSat, 16, 40), listOf(a, e))
+        assertEquals(a, first.item)
+        assertTrue("the evening plan isn't a wake-up today", first.next.atZone(rz).toLocalDate().isAfter(rSat))
+        val st = Remind.State(sent = setOf(a.key), lastDay = rSat)
+        assertNull("second plan that day stays quiet", decide(rAt(rSat, 19, 40), listOf(a, e), st).item)
+        // Next day it's a fresh day.
+        val sun = Plan.Item(rSat.plusDays(1), 3, 30, "afternoon")
+        assertEquals(sun, decide(rAt(rSat.plusDays(1), 16, 31), listOf(a, e, sun), st).item)
+        // Two due at once: the first in time-of-day order.
+        assertEquals(a, decide(rAt(rSat, 18, 10), listOf(Plan.Item(rSat, 4, 30, null), a)).item)
+    }
+
+    @Test fun remindSkipsPlayedSnoozedAndLetGo() {
+        val i = Plan.Item(rWed, 7, 30, "evening", madeAt = 100)
+        val played = mapOf(rWed to mapOf(7 to rAt(rWed, 18).epochSecond))
+        assertNull("already played today", decide(rAt(rWed, 19, 40), listOf(i), played = played).item)
+        // Played before the plan was made doesn't count as played for it.
+        val before = mapOf(rWed to mapOf(7 to 50L))
+        assertEquals(i, decide(rAt(rWed, 19, 40), listOf(i), played = before).item)
+        val S = Remind.State()
+        assertNull("snoozed", decide(rAt(rWed, 19, 40), listOf(i), S.copy(snoozed = setOf(7))).item)
+        assertNull("let go", decide(rAt(rWed, 19, 40), listOf(i), S.copy(letGo = setOf(i.key))).item)
+        assertNull("removed plans are simply gone", decide(rAt(rWed, 19, 40), emptyList()).item)
+    }
+
+    @Test fun remindNotWhileYoureInTheApp() {
+        val i = Plan.Item(rWed, 7, 30, "evening")
+        val S = Remind.State(lastSeen = rAt(rWed, 19).epochSecond)
+        val d = decide(rAt(rWed, 19, 35), listOf(i), S)
+        assertNull(d.item)
+        assertEquals("tries again two hours after you were here", rAt(rWed, 21), d.next)
+        assertEquals(i, decide(rAt(rWed, 21, 1), listOf(i), S).item)
+        // Here at 20:30: two hours later is quiet time, so not tonight at all.
+        val late = decide(rAt(rWed, 20, 45), listOf(i), S.copy(lastSeen = rAt(rWed, 20, 30).epochSecond))
+        assertNull(late.item)
+        assertNull(decide(rAt(rWed, 21, 50), listOf(i), S.copy(lastSeen = rAt(rWed, 20, 30).epochSecond)).item)
+        assertEquals(rAt(rWed.plusDays(1), 8), late.next)
+    }
+
+    @Test fun remindQuietHoursAndStaleness() {
+        val e = Plan.Item(rWed, 7, 30, "evening")
+        assertNull("past 10 pm: never", decide(rAt(rWed, 22, 30), listOf(e)).item)
+        assertNull("before 8 am: never", decide(rAt(rWed, 7, 59), listOf(Plan.Item(rWed, 7, 30, null)), times = Remind.Times(anyTime = 6 * 60)).item)
+        // A time set inside quiet hours moves to 8 am, or (at night) doesn't happen.
+        assertEquals(rAt(rSat, 8), Remind.dueAt(Plan.Item(rSat, 1, 30, "morning"), Remind.Times(morning = 6 * 60), rz)!!.toInstant())
+        assertNull(Remind.dueAt(Plan.Item(rSat, 1, 30, "evening"), Remind.Times(evening = 23 * 60), rz))
+        // An afternoon plan is old news by the evening: dropped, never sent at an odd hour.
+        assertNull(decide(rAt(rWed, 19, 31), listOf(Plan.Item(rWed, 7, 30, "afternoon"))).item)
+        assertNotNull(decide(rAt(rWed, 19, 29), listOf(Plan.Item(rWed, 7, 30, "afternoon"))).item)
+        // Safety-net checks never land in quiet hours.
+        for (h in listOf(17, 20, 23, 3)) {
+            val n = decide(rAt(rWed, h), emptyList()).next.atZone(rz)
+            assertFalse("$h -> $n", Remind.isQuiet(n))
+            assertTrue(n.toInstant().epochSecond - rAt(rWed, h).epochSecond <= Remind.MAX_WAIT_S + 12 * 3600)
+        }
+        assertEquals(rAt(rWed, 9), decide(rAt(rWed, 3), emptyList()).next)
+        assertEquals("nothing planned: look again in six hours", rAt(rWed, 16), decide(rAt(rWed, 10), emptyList()).next)
+    }
+
+    @Test fun remindWeekendMorningsAndDefaults() {
+        val t = Remind.Times()
+        assertEquals(listOf(600, 990, 1170, 1080), listOf(t.morning, t.afternoon, t.evening, t.anyTime))
+        assertNull("at work on a weekday morning", Remind.dueAt(Plan.Item(rWed, 1, 30, "morning"), t, rz))
+        assertEquals(rAt(rSat, 10), Remind.dueAt(Plan.Item(rSat, 1, 30, "morning"), t, rz)!!.toInstant())
+        assertEquals(rAt(rWed, 10), Remind.dueAt(Plan.Item(rWed, 1, 30, "morning"), t.copy(weekdayMornings = true), rz)!!.toInstant())
+        assertEquals(rAt(rWed, 18), Remind.dueAt(Plan.Item(rWed, 1, 30, null), t, rz)!!.toInstant())
+        assertNull(decide(rAt(rWed, 10, 30), listOf(Plan.Item(rWed, 1, 30, "morning"))).item)
+        assertNotNull(decide(rAt(rSat, 10, 30), listOf(Plan.Item(rSat, 1, 30, "morning"))).item)
+        // Next check from Friday night finds Saturday's plan.
+        val fri = rSat.minusDays(1)
+        val sat = listOf(Plan.Item(rSat, 1, 30, "morning"))
+        assertEquals("the overnight safety net waits for 8 am", rAt(rSat, 8), decide(rAt(fri, 21), sat).next)
+        assertEquals(rAt(rSat, 10), decide(rAt(rSat, 8), sat).next)
+    }
+
+    @Test fun remindAcrossDst() {
+        val spring = LocalDate.of(2026, 3, 8)   // clocks jump 2:00 -> 3:00 in Chicago
+        val i = Plan.Item(spring, 5, 30, "evening")
+        assertEquals(java.time.Instant.parse("2026-03-09T00:30:00Z"), Remind.dueAt(i, Remind.Times(), rz)!!.toInstant())
+        val night = decide(rAt(spring.minusDays(1), 22, 30), listOf(i))
+        assertEquals("the morning check is at 8 local time, not 8 + 1", java.time.Instant.parse("2026-03-08T13:00:00Z"), night.next)
+        assertEquals(i, decide(java.time.Instant.parse("2026-03-09T00:31:00Z"), listOf(i)).item)
+        val fall = LocalDate.of(2026, 11, 1)   // 2:00 -> 1:00
+        val j = Plan.Item(fall, 5, 30, "evening")
+        assertEquals(java.time.Instant.parse("2026-11-02T01:30:00Z"), Remind.dueAt(j, Remind.Times(), rz)!!.toInstant())
+        assertNull(decide(java.time.Instant.parse("2026-11-02T01:29:00Z"), listOf(j)).item)
+        assertEquals(j, decide(java.time.Instant.parse("2026-11-02T01:31:00Z"), listOf(j)).item)
+        assertEquals(java.time.Instant.parse("2026-11-01T14:00:00Z"), decide(rAt(fall.minusDays(1), 23), listOf(j)).next)
+    }
+
+    @Test fun remindCopyIsWarm() {
+        val c = Remind.copy(Plan.Item(rWed, 367520, 30, "evening"), "Hollow Knight", null)
+        assertEquals("🌙 Hollow Knight tonight?", c.title)
+        assertTrue(c.text.contains("30 min"))
+        val many = (0L..20L).map { Remind.copy(Plan.Item(rWed.plusDays(it), 367520, 15, null), "Hades", "Bean") }
+        assertTrue("the companion shows up sometimes", many.any { "Bean is saving you the comfy spot" in it.text })
+        assertTrue("…but not every time", many.any { "Bean" !in it.text })
+        for (x in many + c) for (bad in listOf("should", "missed", "don't forget", "streak", "failed", "behind"))
+            assertFalse(x.text, (x.title + x.text).lowercase().contains(bad))
+        assertEquals("4:30 pm", Remind.label(990)); assertEquals("10 am", Remind.label(600)); assertEquals("12 pm", Remind.label(720))
+        assertEquals(21 * 60 + 30, Remind.step(21 * 60 + 30, 1)); assertEquals(8 * 60, Remind.step(8 * 60, -1)); assertEquals(17 * 60, Remind.step(990, 1))
     }
 }
