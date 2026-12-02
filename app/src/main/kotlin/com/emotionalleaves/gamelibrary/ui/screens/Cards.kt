@@ -223,10 +223,10 @@ fun PacksScreen(state: AppState) {
                                     stage = PackStage.TEARING
                                     // Charge up: three rising rumbles, then it bursts.
                                     for (k in 1..3) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); state.sfx.play("tick", 0.3f + k * 0.15f)
+                                        com.emotionalleaves.gamelibrary.ui.Haptics.charge(state.context, k / 3f); state.sfx.play("tick", 0.3f + k * 0.15f)
                                         charge.animateTo(k / 3f, tween(220))
                                     }
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.sfx.play("burst", 0.8f)
+                                    com.emotionalleaves.gamelibrary.ui.Haptics.burst(state.context); state.sfx.play("burst", 0.8f)
                                     val top = res.first.maxOf { it.rarity }
                                     flashColor = if (top >= Cards.Rarity.EPIC) Color(top.color) else Color.White
                                     launch { flash.snapTo(1f); flash.animateTo(0f, tween(650)) }
@@ -264,6 +264,7 @@ fun PacksScreen(state: AppState) {
                                             }, if (big) 0.6f else 0.55f)
                                             haptic.performHapticFeedback(if (big) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
                                             if (big) {
+                                                if (pull.rarity == Cards.Rarity.LEGENDARY) com.emotionalleaves.gamelibrary.ui.Haptics.legendary(state.context)
                                                 state.confetti.burst(if (pull.rarity == Cards.Rarity.LEGENDARY) 140 else 60)
                                                 flashColor = Color(pull.rarity.color)
                                                 state.scope.launch { flash.snapTo(if (pull.rarity == Cards.Rarity.LEGENDARY) 0.85f else 0.5f); flash.animateTo(0f, tween(700)) }
