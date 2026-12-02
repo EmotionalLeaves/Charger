@@ -221,8 +221,9 @@ fun TodayScreen(state: AppState) {
             if (adventWaiting > 0) item("advent") { AdventTeaser(state, adventWaiting) }
             item("draw") { DailyDrawCard(state) }
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
-            val extras = mutableListOf<@Composable () -> Unit>()
-            if (treasureWaiting) extras.add {
+            val extras = mutableListOf<Pair<String, @Composable () -> Unit>>()   // named keys: a card coming or going doesn't reshuffle the rest
+            fun extra(key: String, c: @Composable () -> Unit) { extras.add(key to c) }
+            if (treasureWaiting) extra("x:treasure") {
                 Glass(padding = 14.dp, onClick = { state.push(Screen.World) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("🎁", fontSize = 28.sp)
@@ -233,7 +234,7 @@ fun TodayScreen(state: AppState) {
                     }
                 }
             }
-            if (LocalDate.now().monthValue == 12) extras.add {
+            if (LocalDate.now().monthValue == 12) extra("x:wrapped") {
                 Glass(glow = Color(0xFFF472B6), padding = 14.dp, onClick = { state.push(Screen.Wrapped) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("🎁", fontSize = 30.sp)
@@ -247,8 +248,8 @@ fun TodayScreen(state: AppState) {
             if (d.packs > 0) item("packs") { PackTeaser(state, d.packs) }
             item("quests") { QuestsCard(state, d.quests, d.canSwap) }
             item("bingo") { BingoCard(state) }
-            d.next?.let { nb -> extras.add { NextTrophy(state, nb) } }
-            d.rec?.let { r -> extras.add {
+            d.next?.let { nb -> extra("x:trophy") { NextTrophy(state, nb) } }
+            d.rec?.let { r -> extra("x:rec") {
                 Glass(padding = 0.dp, onClick = { state.push(Screen.Discover) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Cover(r.hit.appid, r.hit.name, Modifier.size(120.dp, 56.dp), wide = true, radius = 0.dp)
@@ -259,7 +260,7 @@ fun TodayScreen(state: AppState) {
                     }
                 }
             } }
-            d.nearly?.let { (g, got, total) -> extras.add {
+            d.nearly?.let { (g, got, total) -> extra("x:nearly") {
                 Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("🏅", fontSize = 26.sp)
@@ -272,12 +273,12 @@ fun TodayScreen(state: AppState) {
             } }
             val sugg = Logic.rediscovery(games, ProgressStore.now()).filter { it.second.appid != pick?.appid }.take(2)
             if (sugg.isNotEmpty()) {
-                extras.add { SectionTitle("Maybe these?") }
-                extras.add { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { sugg.forEach { (k, g) -> Suggestion(state, k, g, Modifier.weight(1f)) } } }
+                extra("x:sugg_title") { SectionTitle("Maybe these?") }
+                extra("x:sugg") { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { sugg.forEach { (k, g) -> Suggestion(state, k, g, Modifier.weight(1f)) } } }
             }
-            d.insight?.let { ins -> extras.add { Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(ins, color = Muted) } } } }
+            d.insight?.let { ins -> extra("x:insight") { Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(ins, color = Muted) } } } }
             if (extras.isNotEmpty()) {
-                if (moreOpen) extras.forEachIndexed { i, c -> add("extra$i" to c) }
+                if (moreOpen) addAll(extras)
                 item("more") {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         TextButton({ moreOpen = !moreOpen }) {
@@ -579,7 +580,8 @@ private fun UpdateBanner(state: AppState, app: GameLibraryApp, ready: UpdateStat
 /** The achievement you chose to aim for, with a way straight into the game. */
 @Composable
 private fun TargetCard(state: AppState, t: com.emotionalleaves.gamelibrary.data.Repo.AchTarget) {
-    val g = remember(t.appid) { state.repo.game(t.appid) }
+    val all by state.repo.games.collectAsState()
+    val g = remember(t.appid, all) { all.firstOrNull { it.appid == t.appid } }
     Glass(glow = Gold, padding = 14.dp, onClick = { state.push(Screen.Game(t.appid)) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             coil3.compose.AsyncImage(t.icon, t.name, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -591,6 +593,9 @@ private fun TargetCard(state: AppState, t: com.emotionalleaves.gamelibrary.data.
                     color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
-        PrimaryButton("Go for it", Modifier.fillMaxWidth()) { state.push(Screen.Play(null, t.appid)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (g != null) PrimaryButton("Go for it", Modifier.weight(1f)) { state.push(Screen.Play(null, t.appid)) }
+            SoftButton("Clear", if (g != null) Modifier else Modifier.weight(1f)) { state.scope.launch(Dispatchers.IO) { state.repo.clearTarget() } }
+        }
     }
 }

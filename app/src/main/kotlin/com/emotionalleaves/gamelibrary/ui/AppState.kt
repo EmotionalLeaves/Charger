@@ -95,8 +95,9 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     /** Celebrate in order of size: level-up, then trophies, then a small XP pop. */
     fun reward(r: Rewards?) {
         if (r == null || r.isEmpty) return
-        repo.takeTargetNews()?.let { (ach, game) ->
-            celebrations += Celebration.Message("🎯 Target hit!", "You earned $ach in $game. +${com.emotionalleaves.gamelibrary.data.TARGET_XP} XP and a card pack.")
+        scope.launch {
+            val news = withContext(Dispatchers.IO) { repo.takeTargetNews() } ?: return@launch
+            celebrations += Celebration.Message("🎯 Target hit!", "You earned ${news.first} in ${news.second}. +${com.emotionalleaves.gamelibrary.data.TARGET_XP} XP and a card pack.")
             sfx.play("legendary", 0.6f); confetti.burst(100)
         }
         if (r.leveledUp) {

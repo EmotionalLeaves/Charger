@@ -117,7 +117,7 @@ fun GameScreen(state: AppState, appid: Int) {
         val a = runCatching { repo.achievements(appid) }.getOrNull() ?: Repo.AchState(0, 0, emptyList(), null)
         ach = a
         if (a.unlocked > 0) state.toast("🏅 ${a.unlocked} new achievement${if (a.unlocked > 1) "s" else ""} in ${g?.name ?: "this game"} since last time!")
-        a.milestone?.let { m -> if (a.xp > 0) state.celebrations += Celebration.Message("$m% of achievements", "You've reached $m% in ${g?.name}. Lovely.") }
+        a.milestone?.let { m -> if (a.xp > 0) state.celebrations += Celebration.Message("$m% of achievements", "You've reached $m% in ${g?.name ?: "this game"}. Lovely.") }
         state.reward(a.rewards)
     } }
     var picker by remember { mutableStateOf(false) }
@@ -408,8 +408,10 @@ private fun PickRow(label: String, color: Color?, onClick: () -> Unit) {
 private fun AchRow(a: com.emotionalleaves.gamelibrary.data.Achievement, state: AppState? = null, appid: Int = 0, isTarget: Boolean = false, onTarget: () -> Unit = {}) {
     // Tap one you haven't got to make it your target (shown on Today, with a bonus when you earn it).
     Row(Modifier.then(if (state != null && !a.achieved && a.api.isNotEmpty()) Modifier.pressable {
-        val on = state.repo.toggleTarget(appid, a); onTarget()
-        state.toast(if (on) "🎯 Target set: ${a.name}. It's on Today, with +$TARGET_XP XP and a pack when you get it." else "Target cleared.")
+        state.scope.launch {
+            val on = withContext(Dispatchers.IO) { state.repo.toggleTarget(appid, a) }; onTarget()
+            state.toast(if (on) "🎯 Target set: ${a.name}. It's on Today, with +$TARGET_XP XP and a pack when you get it." else "Target cleared.")
+        }
     } else Modifier).then(if (isTarget) Modifier.clip(RoundedCornerShape(10.dp)).background(Gold.copy(alpha = 0.14f)) else Modifier),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         AsyncImage(a.icon, a.name, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).alpha(if (a.achieved) 1f else 0.5f), contentScale = ContentScale.Crop)

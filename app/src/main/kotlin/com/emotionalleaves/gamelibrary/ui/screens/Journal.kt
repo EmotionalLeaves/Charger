@@ -30,7 +30,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private data class Entry(val appid: Int, val name: String, val at: Long, val minutes: Int?, val before: Int?, val after: Int?, val note: String?)
+private data class Entry(val id: Long, val appid: Int, val name: String, val at: Long, val minutes: Int?, val before: Int?, val after: Int?, val note: String?)
 
 /** Every session you've played through the app, newest first: when, how long, how it felt, and where you left off. */
 @Composable
@@ -38,10 +38,12 @@ fun JournalScreen(state: AppState) {
     val repo = state.repo
     val version by repo.version.collectAsState()
     val entries by rememberIO(version, null as List<Entry>?) {
-        repo.db.query("SELECT s.appid, COALESCE(g.name, 'A game'), s.started_at, s.ended_at, s.mood_before, s.mood_after, s.note FROM sessions s " +
+        // ended_at is when you checked in afterwards, which can be much later, so the time shown is capped at the planned length.
+        repo.db.query("SELECT s.id, s.appid, COALESCE(g.name, 'A game'), s.started_at, s.ended_at, s.mood_before, s.mood_after, s.note, s.planned_min FROM sessions s " +
             "LEFT JOIN games g ON g.appid = s.appid ORDER BY s.started_at DESC LIMIT 200") {
-            Entry(it.getInt(0), it.getString(1), it.getLong(2), if (it.isNull(3)) null else ((it.getLong(3) - it.getLong(2)) / 60).toInt().coerceAtLeast(1),
-                if (it.isNull(4)) null else it.getInt(4), if (it.isNull(5)) null else it.getInt(5), it.getString(6))
+            Entry(it.getLong(0), it.getInt(1), it.getString(2), it.getLong(3),
+                if (it.isNull(4)) null else ((it.getLong(4) - it.getLong(3)) / 60).toInt().coerceIn(1, it.getInt(8).coerceAtLeast(1)),
+                if (it.isNull(5)) null else it.getInt(5), if (it.isNull(6)) null else it.getInt(6), it.getString(7))
         }
     }
     val zone = ZoneId.systemDefault()
@@ -58,8 +60,8 @@ fun JournalScreen(state: AppState) {
                     var lastDay = ""
                     list.forEach { e ->
                         val day = Instant.ofEpochSecond(e.at).atZone(zone).format(dayFmt)
-                        if (day != lastDay) { lastDay = day; item(key = "d:$day:${e.at}") { Text(day, color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.height(28.dp)) } }
-                        item(key = "s:${e.at}:${e.appid}") {
+                        if (day != lastDay) { lastDay = day; item(key = "d:$day:${e.id}") { Text(day, color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.height(28.dp)) } }
+                        item(key = "s:${e.id}") {
                             Glass(padding = 10.dp, onClick = { state.push(Screen.Game(e.appid)) }) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Cover(e.appid, e.name, Modifier.width(72.dp).height(34.dp), wide = true, radius = 6.dp)

@@ -45,11 +45,11 @@ object Bingo {
     fun weekStart(day: LocalDate): LocalDate = day.minusDays((day.dayOfWeek.value - 1).toLong())
 
     /** This week's card: 9 cells, the same all week. Two cells ask for genres you actually own (your biggest ones). */
-    fun card(day: LocalDate, topGroups: List<String>): List<Cell> {
+    fun card(day: LocalDate, topGroups: List<String>, hasWorld: Boolean = true): List<Cell> {
         val ws = weekStart(day).toString()
         val genres = topGroups.take(6).sortedBy { seed(ws, "g", it) }.take(2).map { Cell("g:$it", "🗺️", "Play something $it") }
         // Squares added later join from the next new card, so this week's card never reshuffles after an update.
-        val rest = POOL.filter { weekStart(day) >= (SINCE[it.id] ?: LocalDate.MIN) }.sortedBy { seed(ws, it.id) }.take(8 - genres.size)
+        val rest = POOL.filter { weekStart(day) >= (SINCE[it.id] ?: LocalDate.MIN) && (hasWorld || it.id != "treasure2") }.sortedBy { seed(ws, it.id) }.take(8 - genres.size)
         val eight = (genres + rest).sortedBy { seed(ws, "pos", it.id) }
         return eight.take(4) + Cell(FREE, "✨", "Free space") + eight.drop(4)
     }

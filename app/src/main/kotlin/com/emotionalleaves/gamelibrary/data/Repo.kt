@@ -238,7 +238,9 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val newOnes = if (!comparable) emptyList() else items.filter { it.achieved && it.api.isNotEmpty() && it.api !in hadBefore }
         val xpBefore = progress.totalXp()
         var xp = 0
-        if (newOnes.isNotEmpty()) { xp += progress.achievementsUnlocked(appid, newOnes.size, got, name); xp += checkTarget(appid, newOnes) }
+        if (newOnes.isNotEmpty()) xp += progress.achievementsUnlocked(appid, newOnes.size, got, name)
+        // Your target counts as soon as Steam says you have it (even if it wasn't spotted as "new"), so it can never get stuck.
+        xp += checkTarget(appid, items.filter { it.achieved })
         if (milestone != null) {
             val m = progress.award("milestone", "milestone:$appid:$milestone", appid = appid, label = "$milestone% achievements in $name")
             if (m > 0) progress.log("milestone", appid)
@@ -451,6 +453,8 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     }
 
     /** One achievement at a time to aim for. Setting the one that's already set clears it. Returns true if it's now the target. */
+    fun clearTarget() { db.remove("ach_target"); bump() }
+
     fun toggleTarget(appid: Int, a: Achievement): Boolean {
         if (target()?.let { it.appid == appid && it.api == a.api } == true) { db.remove("ach_target"); bump(); return false }
         db.setJson("ach_target", JsonObject(mapOf("appid" to JsonPrimitive(appid), "api" to JsonPrimitive(a.api), "name" to JsonPrimitive(a.name),

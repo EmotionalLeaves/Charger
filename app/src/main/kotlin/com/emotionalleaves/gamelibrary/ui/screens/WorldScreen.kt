@@ -313,10 +313,17 @@ fun WorldScreen(state: AppState) {
                         }
                     }
                     // Today's treasure sits on one of your lands (a different one each day).
-                    val found by rememberIO(treasureTick, true) { state.repo.treasureFound() }
+                    val today = java.time.LocalDate.now()
+                    val found by rememberIO(treasureTick to today, true) { state.repo.treasureFound(today) }
                     val lands = map.islands.filter { it.discovered }
-                    if (!found && lands.isNotEmpty()) {
-                        val isl = lands[Math.floorMod(java.time.LocalDate.now().toEpochDay() * 31, lands.size.toLong()).toInt()]
+                    // The land is chosen once per day and remembered, so finding a new land doesn't move the chest.
+                    val chosen by rememberIO(today to lands.size, null as String?) {
+                        state.repo.db.str("treasure_land:$today").ifEmpty {
+                            lands.getOrNull(Math.floorMod(today.toEpochDay() * 31, lands.size.toLong().coerceAtLeast(1)).toInt())?.group?.also { state.repo.db.set("treasure_land:$today", it) } ?: ""
+                        }
+                    }
+                    val isl = lands.firstOrNull { it.group == chosen }
+                    if (!found && isl != null) {
                         val bob = rememberInfiniteTransition(label = "chest").animateFloat(-4f, 4f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "b")
                         Text("🎁", fontSize = 26.sp, modifier = Modifier.offset((isl.x + isl.r * 0.35f - 13).dp, (isl.y - isl.r * 0.55f - 13).dp)
                             .graphicsLayer { translationY = bob.value * 3f }

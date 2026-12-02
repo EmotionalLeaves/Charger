@@ -132,6 +132,7 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
     var phase by remember { mutableStateOf(when { running != null -> Phase.TIMER; appid != null -> Phase.PICK; else -> Phase.WHEEL }) }
     var game by remember { mutableStateOf(running?.let { repo.game(it.appid) } ?: appid?.let { repo.game(it) }) }
     var sid by remember { mutableLongStateOf(running?.id ?: -1L) }
+    var starting by remember { mutableStateOf(false) }
     var startedAt by remember { mutableLongStateOf(running?.startedAt ?: 0L) }
     var minutes by remember { mutableIntStateOf(running?.minutes ?: repo.db.int("session_minutes", DURATION_DEFAULT)) }
     var moodBefore by remember { mutableStateOf<Int?>(null) }
@@ -155,6 +156,8 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
                     Phase.PICK -> game?.let { g ->
                         PickView(state, g, landed, minutes, moodBefore, onMinutes = { minutes = it; repo.db.set("session_minutes", it) },
                             onMood = { moodBefore = if (moodBefore == it) null else it }, onRespin = { landed = false; phase = Phase.WHEEL }) {
+                            if (starting) return@PickView   // a double tap must not start two sessions
+                            starting = true
                             state.scope.launch {
                                 val now = ProgressStore.now()
                                 val id = withContext(Dispatchers.IO) {
@@ -423,7 +426,7 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
     } }
     fun complete(mood: Int?, then: () -> Unit) {
         if (claimed) return
-        claimed = true
+        claimed = true; left = true   // leaving now: late achievement news goes to a toast
         state.scope.launch {
             val lucky = withContext(Dispatchers.IO) {
                 state.repo.db.exec("UPDATE sessions SET mood_after=?, ended_at=?, note=? WHERE id=?", mood, ProgressStore.now(), note.trim().take(200).ifEmpty { null }, sid)

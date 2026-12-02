@@ -173,7 +173,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         val cells = if (saved.size == 9) saved.map { Bingo.cell(it) } else {
             val top = games.values.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS && it.group != Genres.UNSORTED && it.group.isNotBlank() && it.group != "Other" }
                 .groupingBy { it.group }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-            Bingo.card(today, top).also { if (games.isNotEmpty() && top.isNotEmpty()) db.setStrs("bingo_card:$ws", it.map { c -> c.id }) }
+            Bingo.card(today, top, db.long("SELECT COUNT(*) FROM world") > 0).also { if (games.isNotEmpty() && top.isNotEmpty()) db.setStrs("bingo_card:$ws", it.map { c -> c.id }) }
         }
         val f = facts(games, Logic.dayStart(ws, zone), Logic.dayStart(ws.plusDays(7), zone))
         val have = cells.map { Bingo.have(it, f) }

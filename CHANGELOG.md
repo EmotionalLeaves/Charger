@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.25.1
+- Review fixes
+- 🛡️ A double tap on Start can't begin two sessions (or pay its XP twice), and the Play journal can no longer crash on duplicate sessions. Journal times show how long you actually played, not when you checked in.
+- 🎯 Your target counts whenever Steam says you have it, so it can't get stuck. The Today card has a Clear button and hides Go for it if the game is gone.
+- 🎁 The day's treasure stays on the same land even if you discover a new one, and a new chest appears after midnight.
+- Smoother: target toggles and target news no longer touch the database on the main thread; Today's extra cards keep their place when one comes or goes.
+
 ## 2.25.0
 - Compare with friends
 - 👥 New: Progress → Compare with friends. Pick a friend (public libraries only) to see the games you share side by side, with your hours vs theirs.
