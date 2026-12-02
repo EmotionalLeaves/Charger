@@ -180,6 +180,7 @@ class ScreenTour {
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Weekly Bingo", substring = true)) }
             runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.35f) } }
             shot("01b_today_bingo")
+            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Advent calendar")); tap("Advent calendar"); settle(); tap("1"); settle(); shot("01c_advent"); back() }
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
             tap("Library", last = true); shot("02_library_shelf")
             tap("Map"); shot("03_library_map")

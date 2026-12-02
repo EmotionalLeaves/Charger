@@ -210,6 +210,7 @@ fun TodayScreen(state: AppState) {
         }
         if (!simple && d != null) {
             if (friendsPlaying.isNotEmpty()) item("friends") { FriendsNowCard(state, friendsPlaying) }
+            if (LocalDate.now().monthValue == 12) item("advent") { AdventTeaser(state) }
             item("draw") { DailyDrawCard(state) }
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
             val extras = mutableListOf<@Composable () -> Unit>()

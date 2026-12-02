@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.data
 
+import com.emotionalleaves.gamelibrary.domain.Advent
 import com.emotionalleaves.gamelibrary.domain.Bingo
 import com.emotionalleaves.gamelibrary.domain.Gamify
 import com.emotionalleaves.gamelibrary.domain.GameView
@@ -203,6 +204,24 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
     fun achievementsUnlocked(appid: Int, n: Int, nowAchieved: Int, name: String): Int {
         log("ach_unlock", appid, mapOf("n" to n))
         return award("ach_unlock", "ach:$appid:$nowAchieved", 10 * minOf(n, 10), appid, label = "$n new achievement${if (n > 1) "s" else ""} in $name")
+    }
+
+    fun adventOpened(year: Int): Set<Int> = (1..Advent.DOORS).filter { db.bool("advent:$year:$it") }.toSet()
+
+    /** Opens a door (once). Returns the gift, or null if it's locked or already open. Shards are handed out by the caller's repo. */
+    @Synchronized
+    fun openAdvent(day: Int, today: LocalDate = LocalDate.now(zone)): Advent.Gift? {
+        val key = "advent:${today.year}:$day"
+        if (!Advent.unlocked(day, today) || db.bool(key)) return null
+        db.set(key, true)
+        val g = Advent.gift(day)
+        when (g) {
+            is Advent.Gift.Xp -> award("advent", key, g.amount, label = "Advent door $day")
+            is Advent.Gift.Packs -> grantPacks(g.n, key)
+            is Advent.Gift.Shards -> db.set("shards_spent", db.int("shards_spent") - g.n)
+        }
+        log("advent")
+        return g
     }
 
     fun readyQuestRefs(games: Map<Int, GameView>) = questStates(games).filter { it.done && !it.claimed }.map { it.ref }.toSet()

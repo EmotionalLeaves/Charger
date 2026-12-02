@@ -155,7 +155,7 @@ fun App(state: AppState, app: GameLibraryApp) {
     AppTheme(state.palette, state.calm) {
         BackHandler(enabled = state.stack.isNotEmpty() || state.tab != 0) { if (!state.pop()) state.tab = 0 }
         Box(Modifier.fillMaxSize()) {
-            com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs })
+            com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs && it !is Screen.Advent })
             val top = state.stack.lastOrNull()
             val needsSetup = !state.repo.hasAccount && top != Screen.Setup
             AnimatedContent(
@@ -183,6 +183,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.Triage -> com.emotionalleaves.gamelibrary.ui.screens.TriageScreen(state)
                     Screen.EasyWins -> com.emotionalleaves.gamelibrary.ui.screens.EasyWinsScreen(state)
                     Screen.Duel -> com.emotionalleaves.gamelibrary.ui.screens.DuelScreen(state)
+                    Screen.Advent -> com.emotionalleaves.gamelibrary.ui.screens.AdventScreen(state)
                     Screen.Wrapped -> com.emotionalleaves.gamelibrary.ui.screens.WrappedScreen(state)
                     Screen.StoreLogin -> com.emotionalleaves.gamelibrary.ui.screens.StoreLoginScreen(state)
                 }

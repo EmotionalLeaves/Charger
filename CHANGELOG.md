@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.19.0
+- Advent calendar
+- 🎄 It's December: Today has an Advent calendar. 24 doors, a new one each day until Christmas Eve, with XP, ✨ shards, and card packs every sixth day (3 packs on the 24th).
+- Missed a day? Doors stay openable until New Year's Eve, so there's nothing to keep up with. Snow falls gently behind it (not in Calm visuals).
+
 ## 2.18.1
 - Shortcuts
 - 📱 Long-press the app icon for shortcuts: Today's pick, Spin the wheel, Open packs and Card duel. You can drag them onto your home screen too.

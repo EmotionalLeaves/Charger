@@ -143,6 +143,23 @@ class DataTest {
         assertNull("the first snapshot is a baseline", cal[today.minusDays(3)])
     }
 
+    @Test fun adventDoorsOpenOnceAndOnlyWhenUnlocked() {
+        val r = repo()
+        val d5 = java.time.LocalDate.of(2026, 12, 5)
+        assertNull("future door", r.progress.openAdvent(6, d5))
+        assertNull("not December", r.progress.openAdvent(1, java.time.LocalDate.of(2026, 11, 30)))
+        val packs = r.progress.packsAvailable()
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Advent.Gift.Xp(22), r.progress.openAdvent(1, d5))
+        assertNull("already open", r.progress.openAdvent(1, d5))
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Advent.Gift.Shards(3), r.progress.openAdvent(5, d5))
+        assertEquals(3, r.shards())
+        r.progress.openAdvent(24, java.time.LocalDate.of(2026, 12, 31))
+        assertEquals(packs + 3, r.progress.packsAvailable())
+        assertEquals(setOf(1, 5), r.progress.adventOpened(2026) - 24)
+        assertEquals(24, com.emotionalleaves.gamelibrary.domain.Advent.LAYOUT.toSet().size)
+        assertEquals((1..24).toSet(), com.emotionalleaves.gamelibrary.domain.Advent.LAYOUT.toSet())
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))
