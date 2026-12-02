@@ -112,6 +112,18 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalDate
 import kotlin.random.Random
 
+/** The data version, but only after it has stopped changing for a moment ([SETTLE_MS]), so bursts reload once. */
+@Composable
+fun rememberSettledVersion(repo: com.emotionalleaves.gamelibrary.data.Repo): Int {
+    val live by repo.version.collectAsState()
+    var settled by remember { mutableStateOf(live) }
+    LaunchedEffect(live) { kotlinx.coroutines.delay(SETTLE_MS); settled = live }
+    return settled
+}
+
+/** 300 ms: shorter than you'd notice, longer than the gaps between the bumps of one sync. */
+const val SETTLE_MS = 300L
+
 /** Runs [block] off the main thread whenever [key] changes. */
 @Composable
 fun <T> rememberIO(key: Any?, initial: T, block: () -> T): State<T> = produceState(initial, key) { value = withContext(Dispatchers.IO) { block() } }
@@ -140,7 +152,8 @@ private fun followupSession(state: AppState): RunningSession? = state.repo.db.on
 fun TodayScreen(state: AppState) {
     val repo = state.repo
     val games by repo.games.collectAsState()
-    val version by repo.version.collectAsState()
+    // Today's many cards reload from a settled version: a burst of changes (e.g. a sync) reloads them once, not ten times.
+    val version = rememberSettledVersion(repo)
     val p = LocalPalette.current
     var mood by rememberSaveable { mutableStateOf(repo.db.str("last_mood").ifEmpty { null }) }
     var reroll by remember { mutableStateOf(repo.db.int("reroll", 0)) }
@@ -185,19 +198,19 @@ fun TodayScreen(state: AppState) {
     val rediscover = remember(games) { Logic.rediscovery(games, ProgressStore.now()) }   // not reshuffled on every rebuild
     val friendsPlaying = rememberFriendsPlaying(state)
     val memory by rememberIO(LocalDate.now(), null as Triple<String, GameView, Int>?) { repo.onThisDay() }
-    val treasureWaiting by rememberIO(repo.version.collectAsState().value, false) { repo.games.value.isNotEmpty() && !repo.treasureFound() && repo.db.long("SELECT COUNT(*) FROM world") > 0 }
-    val target by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.AchTarget?) { repo.target() }
+    val treasureWaiting by rememberIO(version, false) { repo.games.value.isNotEmpty() && !repo.treasureFound() && repo.db.long("SELECT COUNT(*) FROM world") > 0 }
+    val target by rememberIO(version, null as com.emotionalleaves.gamelibrary.data.Repo.AchTarget?) { repo.target() }
     // No target yet? Offer the easiest achievement you're missing as one.
     // Heavy (reads every game's achievements), so only redone when the library or the target changes, not on every bump.
     val targetIdea by rememberIO(games to (target == null), null as com.emotionalleaves.gamelibrary.data.Repo.EasyWin?) {
         if (repo.target() != null) null else repo.easyWins(minPct = 40f, perGame = 1).firstOrNull { Logic.eligible(it.game) || it.game.status == "Playing" }
     }
-    val adventWaiting by rememberIO(repo.version.collectAsState().value, 0) {
+    val adventWaiting by rememberIO(version, 0) {
         val t = LocalDate.now()
         if (!com.emotionalleaves.gamelibrary.domain.Advent.season(t)) 0
         else repo.progress.adventOpened(t.year).let { o -> (1..minOf(t.dayOfMonth, com.emotionalleaves.gamelibrary.domain.Advent.DOORS)).count { it !in o } }
     }
-    val pet by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.PetState?) { if (repo.db.bool("pet_hidden")) null else repo.pet() }
+    val pet by rememberIO(version, null as com.emotionalleaves.gamelibrary.data.Repo.PetState?) { if (repo.db.bool("pet_hidden")) null else repo.pet() }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     val items = buildList<Pair<String, @Composable () -> Unit>> {
         // Stable keys: cards appearing above the pick (a running session, a recap) mustn't rebuild the hero and its trailer.

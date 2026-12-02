@@ -59,7 +59,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun BingoCard(state: AppState) {
     val repo = state.repo
-    val version by repo.version.collectAsState()
+    val version = rememberSettledVersion(repo)
     val loaded = repo.games.collectAsState().value.isNotEmpty()
     // Waits for the library, so a cold start never builds (and saves) a card without your genres.
     val b by rememberIO(version to loaded, null as ProgressStore.BingoState?) { if (!loaded) null else repo.progress.bingo(repo.gameMap()) }

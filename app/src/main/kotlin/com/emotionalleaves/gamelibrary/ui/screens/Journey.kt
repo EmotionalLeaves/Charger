@@ -88,7 +88,7 @@ private fun Journey.Season.b() = Color(colorB)
 /** Today: where you are on this month's Journey, glowing when a reward is waiting. */
 @Composable
 fun JourneyCard(state: AppState) {
-    val version by state.repo.version.collectAsState()
+    val version = rememberSettledVersion(state.repo)
     val st by rememberIO(version, null as JourneyStore.State?) { state.repo.journey.state() }
     // Hold the card's space while loading, so Today doesn't jump when it scrolls back into view.
     val s = st ?: run { Spacer(Modifier.fillMaxWidth().height(80.dp)); return }
