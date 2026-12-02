@@ -1,3 +1,3 @@
-2.45.1
-The low-energy toggle on Today now has a little "Calm" label so it's clear what it does.
-Play-length hints no longer split the number from its unit ("30 h" stays together).
+2.45.2
+Long-press the app icon for a new Showdown shortcut (alongside Today's pick, Spin and Open packs).
+In Your sky, tapping a star now also lets you open that whole genre in your library.

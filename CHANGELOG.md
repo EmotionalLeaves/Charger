@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.45.2
+- Shortcuts and sky links
+- Long-press the app icon for a new Showdown shortcut (alongside Today's pick, Spin and Open packs).
+- In Your sky, tapping a star now also lets you open that whole genre in your library.
+
 ## 2.45.1
 - Small polish
 - The low-energy toggle on Today now has a little "Calm" label so it's clear what it does.

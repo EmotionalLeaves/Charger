@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                 .setIntent(android.content.Intent(this, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra(EXTRA_OPEN, id)).build()
             sm.dynamicShortcuts = listOf(
                 sc("today", "Today's pick", R.drawable.sc_today), sc("spin", "Spin the wheel", R.drawable.sc_spin),
-                sc("packs", "Open packs", R.drawable.sc_packs), sc("duel", "Card duel", R.drawable.sc_duel),
+                sc("showdown", "Showdown", R.drawable.sc_duel), sc("packs", "Open packs", R.drawable.sc_packs),
             )
         }
     }
@@ -130,6 +130,8 @@ class MainActivity : ComponentActivity() {
                     "spin" -> state.push(Screen.Play(null, null))
                     "packs" -> state.push(Screen.Packs)
                     "duel" -> state.push(Screen.Duel)
+                    "showdown" -> state.push(Screen.Showdown)
+                    "starcatch" -> state.push(Screen.StarCatch)
                     "advent" -> state.push(Screen.Advent)
                 }
                 shortcut.value = null
