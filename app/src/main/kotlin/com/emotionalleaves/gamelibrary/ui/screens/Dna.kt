@@ -7,6 +7,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,8 +92,9 @@ object Dna {
 fun DnaScreen(state: AppState) {
     val repo = state.repo
     val games by repo.games.collectAsState()
-    val perfect by rememberIO(Unit, 0) { repo.achSummary().perfect }
-    val dna = remember(games, perfect) { Dna.of(games, perfect) }
+    // Wait for the achievement count so the archetype doesn't flip a moment after the screen opens.
+    val perfect by rememberIO(Unit, null as Int?) { repo.achSummary().perfect }
+    val dna = remember(games, perfect) { Dna.of(games, perfect ?: 0) }
     val p = LocalPalette.current
     val grow = remember { Animatable(0f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(1400, easing = FastOutSlowInEasing)) }
@@ -107,10 +109,12 @@ fun DnaScreen(state: AppState) {
                 contentAlignment = Alignment.Center) {
                 LightRays(p.accent2, Modifier.matchParentSizeSafe(), intensity = 0.4f)
                 Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (perfect == null) Box(Modifier.height(170.dp)) else {
                     Text(dna.archetype.emoji, fontSize = 54.sp)
                     Text("You're a", color = Muted, style = MaterialTheme.typography.labelLarge)
                     Text(dna.archetype.name, color = TextMain, style = MaterialTheme.typography.headlineMedium)
                     Text(dna.archetype.text, color = Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -119,7 +123,7 @@ fun DnaScreen(state: AppState) {
             }
             if (dna.axes.size >= 3) Glass {
                 SectionTitle("Your genre shape")
-                Radar(dna.axes, grow.value, p.accent2, Modifier.fillMaxWidth().aspectRatio(1.1f))
+                Radar(dna.axes, { grow.value }, p.accent2, Modifier.fillMaxWidth().aspectRatio(1.1f))
             }
           }
             com.emotionalleaves.gamelibrary.ui.SoftButton("📤 Share my gaming DNA", Modifier.fillMaxWidth()) { shareCard(state, shot) }
@@ -150,10 +154,11 @@ private fun Tile(v: String, k: String, modifier: Modifier) = Glass(modifier, pad
 
 /** A spider chart of where your hours go, drawing itself outward. */
 @Composable
-private fun Radar(axes: List<Pair<String, Float>>, grow: Float, color: Color, modifier: Modifier) {
+private fun Radar(axes: List<Pair<String, Float>>, growOf: () -> Float, color: Color, modifier: Modifier) {
     val labelStyle = MaterialTheme.typography.labelSmall
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     Canvas(modifier) {
+        val grow = growOf()   // read while drawing, so the growth animation only redraws this canvas
         val c = Offset(size.width / 2, size.height / 2)
         val r = minOf(size.width, size.height) * 0.34f
         val n = axes.size

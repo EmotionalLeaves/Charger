@@ -204,6 +204,7 @@ class ScreenTour {
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Advent calendar")); tap("Advent calendar"); settle(); tap("1"); settle(); shot("01c_advent"); back() }
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
             tap("Library", last = true); shot("02_library_shelf")
+            runCatching { tap("⚔️"); shot("02s_showdown"); back() }
             tap("Map"); shot("03_library_map")
             tap("Grid"); shot("04_library_grid")
             tap("Cards", last = true); shot("05_binder")

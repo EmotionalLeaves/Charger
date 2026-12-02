@@ -329,7 +329,7 @@ fun WorldScreen(state: AppState) {
                             }
                             // glowing settlements for every game you've played there
                             townsCache[idx].forEachIndexed { k, (_, x, y) ->
-                                val glowA = (0.35f + 0.25f * sin(clock * 2f + k)) * (1f + night * 0.8f)
+                                val glowA = ((0.35f + 0.25f * sin(clock * 2f + k)) * (1f + night * 0.8f)).coerceAtMost(1f)
                                 translate(x * d, y * d) { scale(9f * d, Offset.Zero) { drawCircle(townGlow, 1f, Offset.Zero, alpha = glowA) } }
                                 drawCircle(Color(0x66000000), 3.8f * d, Offset(x * d, y * d + 1.5f * d))
                                 drawCircle(Color(0xFFFFF3C4), 2.8f * d, Offset(x * d, y * d))

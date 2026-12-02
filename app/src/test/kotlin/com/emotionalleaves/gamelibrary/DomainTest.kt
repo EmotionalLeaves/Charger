@@ -351,4 +351,24 @@ class DomainTest {
         assertEquals(com.emotionalleaves.gamelibrary.domain.Pet.Mood.Content, P.mood(d, null, true))   // a pat always perks it up
         com.emotionalleaves.gamelibrary.domain.Pet.Mood.entries.forEach { m -> (0..4).forEach { st -> (-3..40).forEach { assertTrue(P.line(m, st, it).isNotBlank()) } } }
     }
+
+    @Test fun showdownBracketPlaysOut() {
+        val B = com.emotionalleaves.gamelibrary.domain.Bracket
+        var b = com.emotionalleaves.gamelibrary.domain.Bracket(listOf(listOf(1, 2, 3, 4, 5, 6, 7, 8)))
+        assertEquals(1 to 2, b.match); assertEquals(0, b.round); assertEquals("Quarter-finals", B.roundName(b.round, b.size))
+        b = b.pick(2); assertEquals(3 to 4, b.match)
+        b = b.pick(3); b = b.pick(6); assertEquals(7 to 8, b.match); b = b.pick(8)
+        assertEquals(listOf(2, 3, 6, 8), b.rounds[1]); assertEquals(2 to 3, b.match); assertEquals("Semi-finals", B.roundName(b.round, b.size))
+        b = b.pick(3); assertEquals(6 to 8, b.match); b = b.pick(6)
+        assertEquals("Final", B.roundName(b.round, b.size)); assertEquals(3 to 6, b.match); assertEquals(null, b.champion)
+        b = b.pick(6); assertEquals(null, b.match); assertEquals(6, b.champion); assertEquals(7, b.picksMade); assertEquals(7, b.picksTotal)
+        assertEquals(b, B.decode(b.encode()))
+        assertEquals(null, B.decode("")); assertEquals(null, B.decode("1,2,3"))
+        // Seeding: up next first, needs four games, never finished ones.
+        val games = (1..12).map { gv(it, status = if (it == 12) "Finished" else null) }
+        val s = B.seed(games, listOf(5), emptySet(), kotlin.random.Random(1))!!
+        assertEquals(8, s.size); assertTrue(5 in s.rounds[0]); assertFalse(12 in s.rounds[0])
+        assertEquals(4, B.seed(games.take(5), emptyList(), emptySet())!!.size)
+        assertEquals(null, B.seed(games.take(3), emptyList(), emptySet()))
+    }
 }

@@ -285,6 +285,17 @@ fun TodayScreen(state: AppState) {
             if (d.packs > 0) item("packs") { PackTeaser(state, d.packs) }
             item("quests") { QuestsCard(state, d.quests, d.canSwap) }
             item("bingo") { BingoCard(state) }
+            if (games.size >= 4) extra("x:showdown") {
+                Glass(padding = 12.dp, onClick = { state.push(Screen.Showdown) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("⚔️", fontSize = 26.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Can't decide? Showdown", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                            Text("Eight games, this-or-that, one champion. Seven taps.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
             d.next?.let { nb -> extra("x:trophy") { NextTrophy(state, nb) } }
             d.rec?.let { r -> extra("x:rec") {
                 Glass(padding = 0.dp, onClick = { state.push(Screen.Discover) }) {

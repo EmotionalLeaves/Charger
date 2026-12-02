@@ -155,6 +155,10 @@ fun LibraryScreen(state: AppState) {
                     Text("🗺️", fontSize = 22.sp)
                 }
                 Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(48.dp).clip(CircleShape).background(LocalPalette.current.cardHi).pressable { state.push(Screen.Showdown) }, contentAlignment = Alignment.Center) {
+                    Text("⚔️", fontSize = 22.sp)
+                }
+                Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(LocalPalette.current.accent, LocalPalette.current.accent2)))
                     .pressable { state.push(Screen.Play(null, null)) }, contentAlignment = Alignment.Center) { Text("🎲", fontSize = 22.sp) }
             }

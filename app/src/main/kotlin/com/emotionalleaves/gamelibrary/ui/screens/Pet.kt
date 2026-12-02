@@ -47,7 +47,10 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     var renaming by remember { mutableStateOf(false) }
-    var said by remember(pet.line) { mutableStateOf(pet.line) }
+    // A pat gets a little reaction for a few seconds, then the bubble goes back to the day's line.
+    var reaction by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(reaction) { if (reaction != null) { kotlinx.coroutines.delay(3500); reaction = null } }
+    val said = reaction ?: pet.line
     val color = Color.hsv(pet.hue, 0.42f, 0.96f)
     Glass(padding = 12.dp, glow = color.copy(alpha = 0.5f)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -55,14 +58,15 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
                 onPat = {
                     scope.launch {
                         val r = withContext(Dispatchers.IO) { state.repo.patPet() }
-                        said = listOf("Hehe ♥", "Again!", "*purr*", "That's the spot.", "♥♥♥").random()
+                        reaction = listOf("Hehe ♥", "Again!", "*purr*", "That's the spot.", "♥♥♥").filter { it != reaction }.random()
                         state.reward(r)
                     }
                 },
                 onLongPress = { renaming = true })
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(pet.name, style = MaterialTheme.typography.titleMedium, color = TextMain)
+                    Text(pet.name, style = MaterialTheme.typography.titleMedium, color = TextMain, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Text(Pet.STAGES[pet.stage], color = color, style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 2.dp))
                 }
@@ -110,6 +114,15 @@ private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (
         dismissButton = { TextButton(onDismiss) { Text("Cancel", color = Muted) } })
 }
 
+private val SIDES = floatArrayOf(-1f, 1f)
+private val SPECKLES = floatArrayOf(0.3f, 0.3f, 0.62f, 0.42f, 0.42f, 0.62f, 0.7f, 0.7f, 0.25f, 0.75f)
+/**
+ * One path reused for every shape, so a creature redrawing 60 times a second doesn't churn out garbage. Safe because
+ * drawing happens on the main thread and each shape is drawn (and recorded) before the path is reset for the next.
+ */
+private var scratchPath: Path? = null
+private fun scratch(): Path = scratchPath ?: Path().also { scratchPath = it }
+
 private class Heart(val born: Float, val dx: Float, val size: Float)
 
 /**
@@ -137,6 +150,8 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
     val body = Color.hsv(hue, 0.42f, 0.96f)
     val shade = Color.hsv(hue, 0.55f, 0.72f)
     val light = Color.hsv(hue, 0.18f, 1f)
+    val patNow by rememberUpdatedState(onPat)
+    val longNow by rememberUpdatedState(onLongPress)
     val input = if (onPat == null && onLongPress == null) Modifier else Modifier.pointerInput(Unit) {
         detectTapGestures(
             onTap = { pos ->
@@ -146,13 +161,13 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
                 awake = t
                 if (hearts.size < 12) repeat(3) { hearts += Heart(t + it * 0.08f, (Math.random().toFloat() - 0.5f) * 0.7f, 0.7f + Math.random().toFloat() * 0.5f) }
                 scope.launch { bounce.snapTo(1f); bounce.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = 260f)) }
-                onPat?.invoke()
+                patNow?.invoke()
             },
-            onLongPress = { onLongPress?.invoke() })
+            onLongPress = { longNow?.invoke() })
     }
     Canvas(modifier.then(input)) {
         val t = clock.floatValue
-        hearts.removeAll { t - it.born > 1.6f }
+        for (i in hearts.indices.reversed()) if (t - hearts[i].born > 1.6f) hearts.removeAt(i)
         val w = size.width; val h = size.height
         val sleepy = mood == Pet.Mood.Sleepy && t - awake > 4f
         val b = bounce.value
@@ -180,7 +195,7 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
         // Wings (behind the body), flapping.
         if (stage >= 3) {
             val flap = sin(t * (if (sleepy) 1.5f else 7f)) * 18f
-            for (side in listOf(-1f, 1f)) {
+            for (side in SIDES) {
                 rotate(side * (20f + flap), Offset(cx + side * bw * 0.42f, baseY - bh * 0.6f)) {
                     drawOval(light.copy(alpha = 0.9f), Offset(cx + side * bw * 0.42f - (if (side < 0) bw * 0.38f else 0f), baseY - bh * 0.78f), Size(bw * 0.38f, bh * 0.3f))
                 }
@@ -188,8 +203,8 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
         }
         scale(sx, sy, Offset(cx, baseY)) {
             // Ears
-            if (stage >= 2) for (side in listOf(-1f, 1f)) {
-                val ear = Path().apply {
+            if (stage >= 2) for (side in SIDES) {
+                val ear = scratch().apply { reset();
                     val ex = cx + side * bw * 0.3f; val ey = baseY - bh * 0.9f
                     val wig = sin(t * 3f + side) * bw * 0.02f
                     moveTo(ex - bw * 0.13f, ey + bh * 0.1f); quadraticTo(ex + side * bw * 0.05f + wig, ey - bh * 0.55f, ex + bw * 0.13f, ey + bh * 0.1f); close()
@@ -202,7 +217,7 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
             // Belly
             drawOval(light.copy(alpha = 0.55f), Offset(cx - bw * 0.25f, baseY - bh * 0.45f), Size(bw * 0.5f, bh * 0.38f))
             // Little feet
-            for (side in listOf(-1f, 1f)) drawOval(shade, Offset(cx + side * bw * 0.22f - bw * 0.1f, baseY - bh * 0.06f), Size(bw * 0.2f, bh * 0.1f))
+            for (side in SIDES) drawOval(shade, Offset(cx + side * bw * 0.22f - bw * 0.1f, baseY - bh * 0.06f), Size(bw * 0.2f, bh * 0.1f))
             // Face
             val eyeY = baseY - bh * 0.62f
             val eyeDx = bw * 0.19f
@@ -210,7 +225,7 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
             val blinkPhase = (t % 3.7f)
             val blink = if (blinkPhase > 3.56f) 0.1f else 1f
             val pupil = Offset(look.x.coerceIn(-1f, 1f) * er * 0.35f, look.y.coerceIn(-1f, 1f) * er * 0.3f)
-            for (side in listOf(-1f, 1f)) {
+            for (side in SIDES) {
                 val ec = Offset(cx + side * eyeDx, eyeY)
                 when {
                     sleepy -> drawArc(Color(0xFF2A2238), 0f, 180f, false, Offset(ec.x - er, ec.y - er * 0.5f), Size(er * 2, er), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
@@ -233,7 +248,7 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
             when {
                 sleepy -> drawCircle(Color(0xFF2A2238), er * 0.35f, Offset(cx, my + er * 0.2f))
                 mood == Pet.Mood.Happy || b > 0.1f -> {
-                    val m = Path().apply { moveTo(cx - er * 0.9f, my); quadraticTo(cx, my + er * 1.6f, cx + er * 0.9f, my); close() }
+                    val m = scratch().apply { reset(); moveTo(cx - er * 0.9f, my); quadraticTo(cx, my + er * 1.6f, cx + er * 0.9f, my); close() }
                     drawPath(m, Color(0xFF2A2238)); drawOval(Color(0xFFFF7F9E), Offset(cx - er * 0.45f, my + er * 0.45f), Size(er * 0.9f, er * 0.45f))
                 }
                 else -> drawArc(Color(0xFF2A2238), 20f, 140f, false, Offset(cx - er * 0.7f, my - er * 0.6f), Size(er * 1.4f, er * 1.1f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
@@ -241,7 +256,7 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
             // Crown
             if (stage >= 4) {
                 val cy = baseY - bh * 1.0f
-                val crown = Path().apply {
+                val crown = scratch().apply { reset();
                     moveTo(cx - bw * 0.16f, cy + bh * 0.08f); lineTo(cx - bw * 0.18f, cy - bh * 0.08f); lineTo(cx - bw * 0.08f, cy)
                     lineTo(cx, cy - bh * 0.13f); lineTo(cx + bw * 0.08f, cy); lineTo(cx + bw * 0.18f, cy - bh * 0.08f); lineTo(cx + bw * 0.16f, cy + bh * 0.08f); close()
                 }
@@ -268,13 +283,11 @@ private fun DrawScope.drawEgg(t: Float, level: Int, body: Color, shade: Color, l
         val tl = Offset(w / 2 - ew / 2, h * 0.88f - eh)
         drawOval(Brush.verticalGradient(listOf(light, body, shade), tl.y, tl.y + eh), tl, Size(ew, eh))
         // Speckles
-        listOf(0.3f to 0.3f, 0.62f to 0.42f, 0.42f to 0.62f, 0.7f to 0.7f, 0.25f to 0.75f).forEach { (x, y) ->
-            drawCircle(shade.copy(alpha = 0.5f), ew * 0.06f, Offset(tl.x + ew * x, tl.y + eh * y))
-        }
+        for (i in SPECKLES.indices step 2) drawCircle(shade.copy(alpha = 0.5f), ew * 0.06f, Offset(tl.x + ew * SPECKLES[i], tl.y + eh * SPECKLES[i + 1]))
         drawOval(Color.White.copy(alpha = 0.35f), Offset(tl.x + ew * 0.2f, tl.y + eh * 0.12f), Size(ew * 0.2f, eh * 0.18f))
         // A crack appears at level 2.
         if (level >= 2) {
-            val c = Path().apply {
+            val c = scratch().apply { reset();
                 val y = tl.y + eh * 0.42f
                 moveTo(tl.x + ew * 0.12f, y); lineTo(tl.x + ew * 0.3f, y + eh * 0.06f); lineTo(tl.x + ew * 0.45f, y - eh * 0.04f)
                 lineTo(tl.x + ew * 0.6f, y + eh * 0.05f); lineTo(tl.x + ew * 0.78f, y - eh * 0.02f)
@@ -290,7 +303,7 @@ private fun DrawScope.drawHearts(hearts: List<Heart>, t: Float) {
         if (age <= 0f || age >= 1f) return@forEach
         val pos = Offset(size.width * (0.5f + hh.dx * 0.6f + sin(age * 8f) * 0.03f), size.height * (0.45f - age * 0.45f))
         val s = size.width * 0.06f * hh.size * (0.6f + age * 0.6f)
-        val path = Path().apply {
+        val path = scratch().apply { reset();
             moveTo(pos.x, pos.y + s * 0.9f)
             cubicTo(pos.x - s * 1.4f, pos.y - s * 0.1f, pos.x - s * 0.6f, pos.y - s * 1.1f, pos.x, pos.y - s * 0.35f)
             cubicTo(pos.x + s * 0.6f, pos.y - s * 1.1f, pos.x + s * 1.4f, pos.y - s * 0.1f, pos.x, pos.y + s * 0.9f)
@@ -300,7 +313,7 @@ private fun DrawScope.drawHearts(hearts: List<Heart>, t: Float) {
 }
 
 private fun DrawScope.drawStar(c: Offset, r: Float, color: Color) {
-    val path = Path()
+    val path = scratch().apply { reset() }
     for (i in 0 until 8) {
         val a = i * PI.toFloat() / 4 - PI.toFloat() / 2
         val rr = if (i % 2 == 0) r else r * 0.4f
@@ -311,6 +324,6 @@ private fun DrawScope.drawStar(c: Offset, r: Float, color: Color) {
 }
 
 private fun DrawScope.drawZ(at: Offset, s: Float, color: Color) {
-    val path = Path().apply { moveTo(at.x, at.y); lineTo(at.x + s, at.y); lineTo(at.x, at.y + s); lineTo(at.x + s, at.y + s) }
+    val path = scratch().apply { reset(); moveTo(at.x, at.y); lineTo(at.x + s, at.y); lineTo(at.x, at.y + s); lineTo(at.x + s, at.y + s) }
     drawPath(path, color, style = Stroke(s * 0.18f, cap = StrokeCap.Round))
 }

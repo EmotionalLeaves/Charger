@@ -418,16 +418,18 @@ fun polar(cx: Float, cy: Float, r: Float, angleDeg: Float) = Offset(cx + r * cos
  * falls back to the name as text. It fades and rises in once loaded.
  */
 @Composable
-fun GameLogo(appid: Int, name: String, modifier: Modifier = Modifier, maxHeight: Dp = 72.dp, textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineMedium) {
+fun GameLogo(appid: Int, name: String, modifier: Modifier = Modifier, maxHeight: Dp = 72.dp, textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineMedium,
+             centered: Boolean = false) {
     var failed by remember(appid) { mutableStateOf(false) }
     var loaded by remember(appid) { mutableStateOf(false) }
     val rise by animateFloatAsState(if (loaded) 1f else 0f, tween(600), label = "logo")
-    if (failed) { Text(name, style = textStyle, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier); return }
-    Box(modifier) {
-        if (!loaded) Text(name, style = textStyle, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        coil3.compose.AsyncImage(SteamUrls.logo(appid), name, contentScale = androidx.compose.ui.layout.ContentScale.Fit, alignment = Alignment.BottomStart,
+    val ta = if (centered) androidx.compose.ui.text.style.TextAlign.Center else null
+    if (failed) { Text(name, style = textStyle, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = ta, modifier = modifier); return }
+    Box(modifier, contentAlignment = if (centered) Alignment.Center else Alignment.TopStart) {
+        if (!loaded) Text(name, style = textStyle, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = ta)
+        coil3.compose.AsyncImage(SteamUrls.logo(appid), name, contentScale = androidx.compose.ui.layout.ContentScale.Fit, alignment = if (centered) Alignment.Center else Alignment.BottomStart,
             onSuccess = { loaded = true }, onError = { failed = true },
-            modifier = Modifier.fillMaxWidth(0.78f).heightIn(max = maxHeight).graphicsLayer {
+            modifier = Modifier.fillMaxWidth(if (centered) 1f else 0.78f).heightIn(max = maxHeight).graphicsLayer {
                 alpha = rise; translationY = (1f - rise) * 14.dp.toPx()
                 shadowElevation = 0f
             }.drawBehind {

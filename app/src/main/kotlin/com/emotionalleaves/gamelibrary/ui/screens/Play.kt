@@ -386,12 +386,14 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
     val tint by androidx.compose.animation.animateColorAsState(art ?: p.accent, tween(900), label = "tint")
     // Frame clock for the drifting embers: read only inside draw, so only that canvas redraws.
     val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { val t0 = androidx.compose.animation.core.withInfiniteAnimationFrameMillis { it }; while (true) androidx.compose.animation.core.withInfiniteAnimationFrameMillis { clock.floatValue = (it - t0) / 1000f } }
+    val calm = com.emotionalleaves.gamelibrary.ui.LocalCalm.current
+    if (!calm) LaunchedEffect(Unit) { val t0 = androidx.compose.animation.core.withInfiniteAnimationFrameMillis { it }; while (true) androidx.compose.animation.core.withInfiniteAnimationFrameMillis { clock.floatValue = (it - t0) / 1000f } }
     val embers = remember { List(26) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.4f + Random.nextFloat() * 0.8f, 1.5f + Random.nextFloat() * 2.5f) } }
     // A ripple bursts from the ring at each quarter, with a little word of encouragement.
     val ripple = remember { Animatable(1f) }
     var milestone by remember { mutableStateOf<String?>(null) }
-    val quarter = (frac * 4).toInt().coerceIn(0, 4)
+    // Whole numbers only: reading the animated fraction here would rebuild the screen every frame.
+    val quarter = ((total - left) * 4 / total.coerceAtLeast(1)).toInt().coerceIn(0, 4)
     var lastQuarter by remember { mutableStateOf(-1) }
     LaunchedEffect(quarter) {
         if (lastQuarter in 0 until quarter && quarter in 1..3) {
@@ -404,7 +406,7 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
     Box(Modifier.fillMaxWidth().aspectRatio(1.05f).clip(RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
         KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m, onColor = { art = it }) }
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(p.bg.copy(alpha = 0.6f), p.bg.copy(alpha = 0.86f)))))
-        Canvas(Modifier.fillMaxSize()) {
+        if (!calm) Canvas(Modifier.fillMaxSize()) {
             val t = clock.floatValue
             embers.forEach { e ->
                 val y = 1f - ((e[1] + t * e[2] * 0.05f) % 1f)
@@ -445,7 +447,7 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("%02d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.displayLarge, color = TextMain, fontSize = 58.sp)
-            com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth(0.55f), maxHeight = 48.dp, textStyle = MaterialTheme.typography.bodyMedium)
+            com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth(0.55f), maxHeight = 48.dp, textStyle = MaterialTheme.typography.bodyMedium, centered = true)
         }
         androidx.compose.animation.AnimatedVisibility(milestone != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it }, exit = androidx.compose.animation.fadeOut()) {

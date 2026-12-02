@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.40.0
+- Showdown
+- New: ⚔️ Showdown. Eight of your games face off two at a time — tap the one you'd rather play. Seven taps later you have a champion, pinned to the top of Up next.
+- Undo any pick, leave halfway and it waits for you. Find it in Library (⚔️) or under More for today.
+- Fixes: the session timer no longer redraws its whole screen every frame; your companion counts Steam play too (it won't doze while you're gaming on PC); pat reactions always show; level-ups with lots of unlocks show every line; the card carousel is full-size on narrow phones; Calm visuals now also calms the timer and level-up.
+
 ## 2.39.0
 - Meet your companion
 - A little creature now lives on Today. It hatches at level 3 and grows ears, wings and finally a crown as you level up.

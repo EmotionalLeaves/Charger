@@ -1,4 +1,4 @@
-2.39.0
-A little creature now lives on Today. It hatches at level 3 and grows ears, wings and finally a crown as you level up.
-Tap it for a pat (a few XP once a day) — it bounces, blushes and sends hearts. Its eyes follow your finger.
-It's happy on days you play and just dozes off if you don't — it never gets sad. Long-press to rename it and pick its colour; turn it off in Settings.
+2.40.0
+New: ⚔️ Showdown. Eight of your games face off two at a time — tap the one you'd rather play. Seven taps later you have a champion, pinned to the top of Up next.
+Undo any pick, leave halfway and it waits for you. Find it in Library (⚔️) or under More for today.
+Fixes: the session timer no longer redraws its whole screen every frame; your companion counts Steam play too (it won't doze while you're gaming on PC); pat reactions always show; level-ups with lots of unlocks show every line; the card carousel is full-size on narrow phones; Calm visuals now also calms the timer and level-up.

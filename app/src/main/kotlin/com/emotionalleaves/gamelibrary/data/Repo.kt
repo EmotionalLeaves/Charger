@@ -596,6 +596,22 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return label to progress.evaluate(gameMap(), before).also { it.xp += gained }
     }
 
+    // ------------------------------------------------------------------ showdown
+    /** The champion goes to the front of Up next; the first showdown of a day earns a little XP. */
+    @Synchronized
+    fun showdownWon(appid: Int, today: java.time.LocalDate = java.time.LocalDate.now()): Rewards? {
+        val lst = db.intList("up_next").toMutableList()
+        lst.remove(appid); lst.add(0, appid)
+        db.setInts("up_next", lst.take(com.emotionalleaves.gamelibrary.ui.screens.UP_NEXT_MAX))
+        db.set("showdown", null)
+        progress.log("showdown", appid)
+        val before = progress.totalXp()
+        val xp = progress.award("showdown", "showdown:$today", com.emotionalleaves.gamelibrary.domain.Bracket.XP, appid = appid, label = "Showdown champion")
+        bump()
+        if (xp <= 0) return null
+        return progress.evaluate(gameMap(), before).also { it.xp += xp }
+    }
+
     // ------------------------------------------------------------------ companion
     data class PetState(val name: String, val hue: Float, val level: Int, val stage: Int, val mood: com.emotionalleaves.gamelibrary.domain.Pet.Mood,
                         val pettedToday: Boolean, val line: String)
@@ -607,7 +623,8 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             db.set("pet_name", P.NAMES.random())
             db.set("pet_hue", P.HUES.indices.random())
         }
-        val last = db.long("SELECT COALESCE(MAX(started_at),0) FROM sessions").takeIf { it > 0 }
+        // Playing on Steam counts too, not just sessions started from the app.
+        val last = maxOf(db.long("SELECT COALESCE(MAX(started_at),0) FROM sessions"), db.long("SELECT COALESCE(MAX(rtime_last_played),0) FROM games")).takeIf { it > 0 }
             ?.let { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
         val petted = db.str("pet_pat") == today.toString()
         val lvl = progress.level().level
@@ -630,7 +647,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     }
 
     fun renamePet(name: String, hue: Int) {
-        db.set("pet_name", name.trim().take(16).ifEmpty { com.emotionalleaves.gamelibrary.domain.Pet.NAMES.first() })
+        name.trim().take(16).takeIf { it.isNotEmpty() }?.let { db.set("pet_name", it) }   // blank keeps the old name
         db.set("pet_hue", hue)
         bump()
     }

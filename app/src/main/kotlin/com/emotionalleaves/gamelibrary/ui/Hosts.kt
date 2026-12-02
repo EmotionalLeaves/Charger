@@ -187,7 +187,23 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
     val spin = remember(c) { Animatable(-540f) }
     var typed by remember(c) { mutableStateOf(0) }
     var shown by remember(c) { mutableStateOf(0) }
+    val lines = remember(c) {
+        buildList {
+            add("You earned this just by playing. Enjoy it.")
+            if (c.packs > 0) add("🃏 +${c.packs} card pack${if (c.packs > 1) "s" else ""}")
+            c.unlockedSkins.forEach { add("🃏 New card back: $it") }
+            c.unlockedThemes.forEach { add("🎨 New theme: $it") }
+        }
+    }
+    val calm = LocalCalm.current
     LaunchedEffect(c) {
+        if (calm) {   // Calm visuals: everything appears with a simple fade, no spin or shockwaves.
+            spin.snapTo(0f); ring.snapTo(1f); typed = c.level.title.length
+            launch { dim.animateTo(1f, tween(300)) }
+            medal.animateTo(1f, tween(400))
+            shown = lines.size
+            return@LaunchedEffect
+        }
         launch { dim.animateTo(1f, tween(350)) }
         kotlinx.coroutines.delay(200)
         launch { ring.animateTo(1f, tween(1300, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
@@ -195,7 +211,7 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
         spin.animateTo(0f, tween(1200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
         Haptics.legendary(state.context)
         for (i in 1..c.level.title.length) { typed = i; kotlinx.coroutines.delay(35) }
-        for (i in 1..4) { kotlinx.coroutines.delay(220); shown = i }
+        for (i in 1..lines.size) { kotlinx.coroutines.delay(220); shown = i }
     }
     Dialog(onDismissRequest = { state.celebrations.removeAt(0) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(Brush.radialGradient(listOf(p.accentDeep.copy(alpha = 0.92f), Color(0xF20D0A22)))),
@@ -219,12 +235,6 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
                     Text("${c.level.level}", style = MaterialTheme.typography.displayLarge, color = Color(0xFF1A1033), fontSize = 76.sp)
                 }
                 Text(c.level.title.take(typed), style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
-                val lines = buildList {
-                    add("You earned this just by playing. Enjoy it.")
-                    if (c.packs > 0) add("🃏 +${c.packs} card pack${if (c.packs > 1) "s" else ""}")
-                    c.unlockedSkins.forEach { add("🃏 New card back: $it") }
-                    c.unlockedThemes.forEach { add("🎨 New theme: $it") }
-                }
                 lines.forEachIndexed { i, l ->
                     val vis by androidx.compose.animation.core.animateFloatAsState(if (shown > i) 1f else 0f, tween(350), label = "l$i")
                     Text(l, color = if (i == 0) Muted else TextMain, textAlign = TextAlign.Center, style = if (i == 0) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
@@ -235,7 +245,7 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
                         state.themeName = t.name; state.repo.db.set("theme", t.name); state.sfx.play("sparkle", 0.5f)
                     }
                 }
-                PrimaryButton("Yay!", Modifier.fillMaxWidth().graphicsLayer { alpha = if (shown >= 1) 1f else 0f }) { state.celebrations.removeAt(0) }
+                PrimaryButton("Yay!", Modifier.fillMaxWidth().graphicsLayer { alpha = if (shown >= 1) 1f else 0f }, enabled = shown >= 1) { state.celebrations.removeAt(0) }
             }
         }
     }

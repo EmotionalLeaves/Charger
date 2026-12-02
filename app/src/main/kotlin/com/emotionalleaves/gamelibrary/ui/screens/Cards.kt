@@ -691,10 +691,12 @@ private fun CardCarousel(cards: List<GameView>, owned: Map<Int, Repo.OwnedCard>,
     val pager = androidx.compose.foundation.pager.rememberPagerState { cards.size }
     val current = cards[pager.currentPage.coerceIn(0, cards.size - 1)]
     val glow by androidx.compose.animation.animateColorAsState(Color(Cards.rarity(current).color), tween(500), label = "glow")
-    Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
         LightRays(glow, Modifier.fillMaxSize(), intensity = 0.5f)
-        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 110.dp),
-            pageSpacing = (-28).dp, beyondViewportPageCount = 2) { i ->
+        // Fixed page width so the card is always full size, centred whatever the screen width.
+        val pageW = 168.dp
+        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = ((maxWidth - pageW) / 2).coerceAtLeast(0.dp)),
+            pageSize = androidx.compose.foundation.pager.PageSize.Fixed(pageW), pageSpacing = (-28).dp, beyondViewportPageCount = 2) { i ->
             val g = cards[i]
             Box(Modifier.fillMaxSize().zIndex(-kotlin.math.abs(pager.currentPage - i).toFloat()), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer {
