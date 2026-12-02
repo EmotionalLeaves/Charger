@@ -18,6 +18,8 @@ import com.emotionalleaves.gamelibrary.R
 data class Palette(
     val name: String, val level: Int, val accent: Color, val accentDeep: Color, val accent2: Color,
     val bg: Color, val surface: Color, val card: Color, val cardHi: Color, val line: Color,
+    /** Seasonal themes can be picked only in this month (1–12); once picked they stay. 0 = any time. */
+    val month: Int = 0,
 )
 
 val Gold = Color(0xFFFBBF24)
@@ -34,6 +36,7 @@ val THEMES = listOf(
     Palette("Ember", 10, Color(0xFFF97316), Color(0xFFC2410C), Color(0xFFFACC15), Color(0xFF160C06), Color(0xFF20120A), Color(0xFF2A180E), Color(0xFF3A2213), Color(0xFF5A3519)),
     Palette("Aurora", 15, Color(0xFF10B981), Color(0xFF047857), Color(0xFFA78BFA), Color(0xFF04140F), Color(0xFF081D16), Color(0xFF0C271E), Color(0xFF123629), Color(0xFF1D5440)),
     Palette("Midnight Gold", 20, Color(0xFFEAB308), Color(0xFFA16207), Color(0xFFF5F5F4), Color(0xFF0A0906), Color(0xFF14110B), Color(0xFF1C1810), Color(0xFF2A2416), Color(0xFF453B22)),
+    Palette("Frost ❄️", 1, Color(0xFF60A5FA), Color(0xFF1D4ED8), Color(0xFFE0F2FE), Color(0xFF06101F), Color(0xFF0B1A30), Color(0xFF102341), Color(0xFF173158), Color(0xFF24497F), month = 12),
     Palette("Holo", 25, Color(0xFFE879F9), Color(0xFF7C3AED), Color(0xFF5EEAD4), Color(0xFF0B0B1E), Color(0xFF121230), Color(0xFF1A1A40), Color(0xFF252557), Color(0xFF39397A)),
 )
 

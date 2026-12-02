@@ -99,7 +99,7 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
             sfx.play("legendary", 0.6f); confetti.burst(100)
         }
         if (r.leveledUp) {
-            val unlocked = THEMES.filter { r.levelBefore < it.level && it.level <= r.levelAfter }.map { it.name }
+            val unlocked = THEMES.filter { it.month == 0 && r.levelBefore < it.level && it.level <= r.levelAfter }.map { it.name }
             celebrations += Celebration.LevelUp(repo.progress.level(), unlocked, r.packs)
             sfx.play("levelup"); confetti.burst(90)
         }

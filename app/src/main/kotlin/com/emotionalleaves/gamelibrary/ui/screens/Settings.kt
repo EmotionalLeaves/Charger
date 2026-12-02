@@ -137,7 +137,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             SectionTitle("Theme")
             Text("New colours unlock as you level up. You're level $level.", color = Muted, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                THEMES.forEach { t ->
+                val month = java.time.LocalDate.now().monthValue
+                THEMES.filter { it.month == 0 || it.month == month || state.themeName == it.name }.forEach { t ->
                     val open = level >= t.level
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pressable {
                         if (open) { if (state.themeName != t.name) { state.sfx.play("sparkle", 0.5f); state.confetti.burst(30) }; state.themeName = t.name; repo.db.set("theme", t.name) } else state.toast("${t.name} unlocks at level ${t.level}.")
@@ -148,6 +149,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                         }
                         Text(t.name, color = if (open) TextMain else Muted, style = MaterialTheme.typography.labelSmall)
                         if (!open) Text("Lv ${t.level}", color = Muted, fontSize = 10.sp)
+                        if (t.month != 0) Text("This month only", color = Gold, fontSize = 10.sp)
                     }
                 }
             }

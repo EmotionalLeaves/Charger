@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.24.0
+- Frost
+- ❄️ A seasonal theme, Frost, can be picked in Settings → Theme during December only (it stays if you choose it).
+- 🎯 From Monday Dec 14, Bingo cards can include 'Find 2 world treasures'.
+
 ## 2.23.2
 - Treasure on your map
 - 🎁 Each day a treasure appears on one of your lands on the world map (Library → 🗺️). Tap it for XP, sometimes ✨ shards, and now and then a card pack. A new one tomorrow, on a different land.
