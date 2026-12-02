@@ -1,6 +1,5 @@
-2.6.2
-🃏 Before you flip a card, Rare backs glow, and Epic and Legendary backs tremble, so you know something good is coming. Big cards flip slowly, and once you've flipped them all your best card steps forward.
-🏆 Trophies you haven't earned yet show a ring of how close you are.
-🌳 On the Library map, sparks of light flow along the branches.
-🏁 Finishing a game gets the full fanfare.
-🎁 Sparks drift up behind your Wrapped slides.
+2.7.0
+☁️ Cloud mode: in Library, pick GeForce NOW, Boosteroid or Any cloud and the app shows only games that stream there, including Today's pick and the wheel. Covers get GFN or BOOST badges, and game pages get a button to play them on that service. GeForce NOW uses NVIDIA's official list. Boosteroid has no public list, so it uses a community-kept Steam curator list that may miss a few games. Both refresh weekly.
+🛒 Games you might like: tap 🛒 in Library. The app looks at the tags of the games you actually play (more hours count more, and games you dropped count against), searches the Steam store and shows well-reviewed games you don't own, with the price, any discount, and why it picked each one. Tap Not for me to hide one.
+⚡ Faster and smoother: the background uses a quarter of the GPU work, cards no longer each build their own shader (that caused stutter when scrolling), nothing redraws when your phone is still, and the moving background pauses behind full-screen views. Android now pre-compiles the app's code paths, so the first minutes after an update are smoother too.
+💎 Epic and Legendary cards have a frame with light running round the edge.
