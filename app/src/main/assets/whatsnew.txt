@@ -1,3 +1,2 @@
-2.9.1
-📺 On Wi-Fi, today's pick plays its trailer quietly behind it, like a console dashboard (tap 🔊 to hear it; off in Calm visuals).
-▶ In Games you might like, tap a game's picture to watch its trailer right there.
+2.9.2
+🔔 In Games you might like → Your wishlist, turn on Sale alerts and the app will quietly tell you (checking at most twice a day) when something on your wishlist goes on sale. It's off unless you turn it on.

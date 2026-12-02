@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9.2
+- Wishlist sale alerts
+- 🔔 In Games you might like → Your wishlist, turn on Sale alerts and the app will quietly tell you (checking at most twice a day) when something on your wishlist goes on sale. It's off unless you turn it on.
+
 ## 2.9.1
 - Living Today pick
 - 📺 On Wi-Fi, today's pick plays its trailer quietly behind it, like a console dashboard (tap 🔊 to hear it; off in Calm visuals).
