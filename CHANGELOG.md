@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.7
+- Wheel names always read the right way up
+- 🎡 Game names on the wheel no longer show upside down on the left side.
+
 ## 2.0.6
 - Shards and crafting
 - ✨ Spare card copies become shards. In Cards → Sets, tap a missing card (?) to craft it with shards, or jump straight into playing it.

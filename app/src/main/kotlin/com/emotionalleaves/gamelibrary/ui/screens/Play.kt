@@ -205,12 +205,18 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
                 val col = WHEEL_COLORS[i % WHEEL_COLORS.size]
                 drawArc(Brush.radialGradient(listOf(col.copy(alpha = 0.75f), col), c, r), start, sweep, true)
                 drawArc(Color(0xFF0D0A22), start, sweep, true, style = Stroke(3.dp.toPx()))
-                rotate(start + sweep / 2, c) {
+                // Labels on the left half would read upside down: turn those around so every name reads left to right.
+                val screenAngle = ((start + sweep / 2 + rot.value) % 360f + 360f) % 360f
+                val flip = screenAngle > 90f && screenAngle < 270f
+                rotate(start + sweep / 2 + if (flip) 180f else 0f, c) {
                     val label = if (g.name.length > 16) g.name.take(15) + "…" else g.name
-                    drawContext.canvas.nativeCanvas.drawText(label, c.x + r * 0.22f, c.y + 5.dp.toPx(), android.graphics.Paint().apply {
+                    val paint = android.graphics.Paint().apply {
                         color = android.graphics.Color.WHITE; textSize = 12.sp.toPx(); isAntiAlias = true; this.typeface = typeface
                         setShadowLayer(4f, 0f, 1f, android.graphics.Color.argb(140, 0, 0, 0))
-                    })
+                        textAlign = if (flip) android.graphics.Paint.Align.RIGHT else android.graphics.Paint.Align.LEFT
+                    }
+                    val x = if (flip) c.x - r * 0.22f else c.x + r * 0.22f
+                    drawContext.canvas.nativeCanvas.drawText(label, x, c.y + 5.dp.toPx(), paint)
                 }
             }
             // rim + bulbs
