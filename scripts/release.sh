@@ -11,6 +11,9 @@ s = open("CHANGELOG.md").read()
 entry = f"## {v}\n" + "".join(f"- {l}\n" for l in lines) + "\n"
 s = s.replace("# Changelog\n\n", "# Changelog\n\n" + entry, 1)
 open("CHANGELOG.md", "w").write(s)
+import os
+os.makedirs("app/src/main/assets", exist_ok=True)
+open("app/src/main/assets/whatsnew.txt", "w").write(v + "\n" + "\n".join(lines[1:] or lines) + "\n")
 PY
 git add -A
 git -c user.name="EmotionalLeaves" -c user.email="EmotionalLeaves@users.noreply.github.com" commit -q -m "Game Library $V: $NOTE

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.2
+- A short 'what's new' after each update
+- ✨ After an update, the app shows one short card about what's new, so new features don't go unnoticed.
+
 ## 2.1.1
 - 5 new card trophies
 - 🏆 New trophies: Crafter, Set Collector, Set Master, Card a Day (7 daily draws, any days, no streak) and Shiny Collection (3 foils). Each one also gives a pack.

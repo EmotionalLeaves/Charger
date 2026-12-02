@@ -25,6 +25,16 @@ suspend fun startupWork(state: AppState, app: GameLibraryApp) {
         state.celebrations += Celebration.Message("Welcome to the new Game Library ✨",
             "Rebuilt from scratch: faster, smoother, and now with collectible cards. Your XP, trophies, notes and moods came along. Here are 3 starter packs!")
     }
+    // After an update: one calm "what's new" card (never on a fresh install).
+    val seenVersion = repo.db.str("seen_version")
+    if (seenVersion != com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME) {
+        if (seenVersion.isNotEmpty() || repo.db.bool("imported_v1_seen")) {
+            val notes = runCatching { state.context.assets.open("whatsnew.txt").bufferedReader().readLines() }.getOrDefault(emptyList())
+            if (notes.size > 1 && notes[0] == com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME)
+                state.celebrations += Celebration.Message("New in ${notes[0]} ✨", notes.drop(1).filter { it.isNotBlank() }.joinToString("\n\n"))
+        }
+        repo.db.set("seen_version", com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME)
+    }
     if (repo.hasAccount) {
         withContext(Dispatchers.IO) { repo.starterPacks() }
         state.reward(withContext(Dispatchers.IO) { repo.welcomeBonus() })

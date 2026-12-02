@@ -1,0 +1,2 @@
+2.1.2
+✨ After an update, the app shows one short card about what's new, so new features don't go unnoticed.
