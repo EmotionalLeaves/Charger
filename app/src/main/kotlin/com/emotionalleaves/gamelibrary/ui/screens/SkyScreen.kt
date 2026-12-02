@@ -173,6 +173,9 @@ fun SkyScreen(state: AppState) {
                         }
                         Text("›", color = Muted, style = MaterialTheme.typography.titleLarge)
                     }
+                    val inGroup = stars.count { it.group == s.group }
+                    if (inGroup >= 1) Text("Open ${s.group} in your library ›", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.pressable { state.push(Screen.Group(s.root, s.group)) }.padding(top = 6.dp))
                 }
             }
         }

@@ -14,7 +14,8 @@ import kotlin.math.sqrt
 object Sky {
     const val HEIGHT = 1.6f
 
-    data class Star(val appid: Int, val name: String, val x: Float, val y: Float, val mag: Float, val hours: Double, val group: String, val recent: Boolean)
+    data class Star(val appid: Int, val name: String, val x: Float, val y: Float, val mag: Float, val hours: Double, val group: String, val recent: Boolean,
+                    val root: String = "")
     data class Constellation(val group: String, val cx: Float, val cy: Float, val stars: List<Star>, val links: List<Pair<Int, Int>>) {
         /** A short name for the sky: "Roguelikes & Roguelites" → "Roguelikes", "City/Colony & Management" → "City". */
         val label: String get() = group.split(" & ", "/").first().trim()
@@ -44,7 +45,7 @@ object Sky {
             val stars = gs.sortedByDescending { it.playtime }.mapIndexed { i, g ->
                 val ang = hash(g.appid) * 2 * PI.toFloat()
                 val rad = if (i == 0) 0f else spread * (0.35f + 0.65f * hash(g.appid * 7 + 3))
-                Star(g.appid, g.name, cx + cos(ang) * rad, cy + sin(ang) * rad, magnitude(g.hours), g.hours, group, g.recent > 0)
+                Star(g.appid, g.name, cx + cos(ang) * rad, cy + sin(ang) * rad, magnitude(g.hours), g.hours, group, g.recent > 0, g.root)
             }
             Constellation(group, cx, cy, stars, links(stars))
         }
