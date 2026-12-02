@@ -198,6 +198,7 @@ class ScreenTour {
             repeat(4) { runCatching { val n = rule.onAllNodes((hasText("Yay", substring = true) or hasText("Nice", substring = true) or hasText("Lovely", substring = true) or hasText("Got it", substring = true)) and hasClickAction()); if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performSemanticsAction(SemanticsActions.OnClick) }; settle() }
             shot("01_today")
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("tap for a pat", substring = true)); shot("01a_pet") }
+            runCatching { tap("Star Catch"); shot("01d_starcatch"); tap("Start"); settle(); settle(); shot("01e_starcatch_play"); back() }
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Weekly Bingo", substring = true)) }
             runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.35f) } }
             shot("01b_today_bingo")

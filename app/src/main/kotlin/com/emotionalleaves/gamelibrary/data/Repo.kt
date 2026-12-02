@@ -596,6 +596,18 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return label to progress.evaluate(gameMap(), before).also { it.xp += gained }
     }
 
+    /** Star Catch with your companion: the first round of the day earns a little XP (more stars, a bit more, capped). */
+    @Synchronized
+    fun starCatchDone(caught: Int, today: java.time.LocalDate = java.time.LocalDate.now()): Rewards? {
+        if (caught > db.int("starcatch_best", 0)) db.set("starcatch_best", caught)
+        if (caught <= 0) return null
+        val before = progress.totalXp()
+        val xp = progress.award("starcatch", "starcatch:$today", (3 + caught / 4).coerceAtMost(12), label = "Star Catch")
+        bump()
+        if (xp <= 0) return null
+        return progress.evaluate(gameMap(), before).also { it.xp += xp }
+    }
+
     // ------------------------------------------------------------------ showdown
     /** The champion goes to the front of Up next; the first showdown of a day earns a little XP. */
     @Synchronized

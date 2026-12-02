@@ -82,6 +82,8 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
                     (if (next != null) "Grows into a ${Pet.STAGES[pet.stage + 1]} in $next level${if (next > 1) "s" else ""}" else "Fully grown ✨") +
                         if (!pet.pettedToday) "  ·  tap for a pat" else "",
                     color = Muted, style = MaterialTheme.typography.labelSmall)
+                if (pet.stage > 0) Text("🌟 Play Star Catch together", color = p.accent2, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable { state.push(Screen.StarCatch) }.padding(vertical = 4.dp))
             }
         }
     }
@@ -151,7 +153,9 @@ internal class Heart(val born: Float, val dx: Float, val size: Float)
  */
 @Composable
 fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Modifier = Modifier,
-                onPat: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null, hat: String = "none") {
+                onPat: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null, hat: String = "none",
+                /** Change this to make it hop, e.g. when something good happens nearby. */
+                bounceKey: Int = 0) {
     val clock = remember { mutableFloatStateOf(0f) }
     val calm = LocalCalm.current
     LaunchedEffect(calm) {
@@ -162,6 +166,7 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
         while (true) withInfiniteAnimationFrameMillis { if (it - last >= step) { last = it; clock.floatValue = (it - t0) / 1000f } }
     }
     val bounce = remember { Animatable(0f) }
+    LaunchedEffect(bounceKey) { if (bounceKey != 0) { bounce.snapTo(0.8f); bounce.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = 300f)) } }
     val hearts = remember { ArrayList<Heart>() }   // plain list: the canvas redraws every frame anyway
     var look by remember { mutableStateOf(Offset.Zero) }   // -1..1 in each axis
     var awake by remember { mutableFloatStateOf(-10f) }      // a pat briefly wakes a sleepy pet

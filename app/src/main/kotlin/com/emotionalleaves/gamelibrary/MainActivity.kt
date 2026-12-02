@@ -195,6 +195,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.Dna -> com.emotionalleaves.gamelibrary.ui.screens.DnaScreen(state)
                     Screen.Showdown -> com.emotionalleaves.gamelibrary.ui.screens.ShowdownScreen(state)
                     Screen.Sky -> com.emotionalleaves.gamelibrary.ui.screens.SkyScreen(state)
+                    Screen.StarCatch -> com.emotionalleaves.gamelibrary.ui.screens.StarCatchScreen(state)
                     Screen.Wrapped -> com.emotionalleaves.gamelibrary.ui.screens.WrappedScreen(state)
                     Screen.StoreLogin -> com.emotionalleaves.gamelibrary.ui.screens.StoreLoginScreen(state)
                 }

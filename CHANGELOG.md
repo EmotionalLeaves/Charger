@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.44.0
+- Star Catch
+- New mini-game with your companion: 🌟 Star Catch. Tap the falling stars for 30 seconds — each one you catch flies to your companion, who hops for joy. Missing stars costs nothing.
+- Your first round each day earns a little XP, and it remembers your best score. Start it from your companion's card on Today.
+
 ## 2.43.1
 - Polish pass
 - Buttons that sit side by side are now the same height, and sideways-scrolling chip rows fade at the edge so you can tell there's more.
