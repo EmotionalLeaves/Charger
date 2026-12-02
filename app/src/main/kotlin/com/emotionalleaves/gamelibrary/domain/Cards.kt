@@ -42,17 +42,23 @@ object Cards {
         val pool = games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS }.ifEmpty { games }
         if (pool.isEmpty()) return emptyList()
         val byRarity = pool.groupBy(::rarity)
+        val used = HashSet<Int>()
         fun draw(minRarity: Rarity = Rarity.COMMON): Pull {
-            val tiers = Rarity.entries.filter { it >= minRarity && !byRarity[it].isNullOrEmpty() }
-                .ifEmpty { Rarity.entries.filter { !byRarity[it].isNullOrEmpty() } }
+            // No game twice in one pack while there are enough games to go round.
+            fun left(t: Rarity) = byRarity[t].orEmpty().filter { it.appid !in used }.ifEmpty { if (used.size >= pool.size) byRarity[t].orEmpty() else emptyList() }
+            val tiers = Rarity.entries.filter { it >= minRarity && left(it).isNotEmpty() }
+                .ifEmpty { Rarity.entries.filter { left(it).isNotEmpty() } }
             var r = rng.nextDouble() * tiers.sumOf { it.weight }
             var tier = tiers.last()
             for (t in tiers) { r -= t.weight; if (r <= 0) { tier = t; break } }
-            val g = byRarity.getValue(tier).random(rng)
+            val g = left(tier).random(rng)
+            used += g.appid
             return Pull(g, tier, rng.nextDouble() < FOIL_CHANCE)
         }
+        // The guaranteed Rare is drawn first so the other four can't use up the rare games.
+        val best = draw(Rarity.RARE)
         val pulls = MutableList(PACK_SIZE - 1) { draw() }
-        pulls += draw(Rarity.RARE)
+        pulls += best
         return pulls.sortedBy { it.rarity.ordinal }   // best card last, for the big reveal
     }
 }

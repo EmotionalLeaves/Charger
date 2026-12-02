@@ -114,7 +114,8 @@ fun WorldScreen(state: AppState) {
     val explored = map.islands.count { it.discovered }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(SEA_TOP, SEA_BOTTOM)))) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val fit = (maxWidth.value / map.width).coerceIn(0.2f, 1f)
+            // Start zoomed so the archipelago fills the screen height-wise; pan sideways to see the rest.
+            val fit = minOf(maxWidth.value / map.width * 1.7f, (maxHeight.value - 130f) / map.height).coerceIn(0.2f, 1.2f)
             val vw = maxWidth.value; val vh = maxHeight.value
             LaunchedEffect(map.width) {
                 scale.snapTo(fit)

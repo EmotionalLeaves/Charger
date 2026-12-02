@@ -163,7 +163,7 @@ fun GameScreen(state: AppState, appid: Int) {
                 ex?.lastNote?.let { n -> Glass(padding = 12.dp) { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Text("📌"); Text("Last time: $n", color = Muted) } } }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("Played", if (g.playtime > 0) Logic.fmtHours(g.playtime) else "Not yet", Modifier.weight(1f))
-                    Stat("Last played", if (g.lastPlayed > 0) DateTimeFormatter.ofPattern("d MMM yyyy").format(Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault())) else "—", Modifier.weight(1f))
+                    Stat("Last played", if (g.lastPlayed > 0) DateTimeFormatter.ofPattern(if (Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault()).year == java.time.LocalDate.now().year) "d MMM" else "MMM yyyy").format(Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault())) else "—", Modifier.weight(1f))
                     if (g.recent > 0) Stat("2 weeks", Logic.fmtHours(g.recent), Modifier.weight(1f)) else Stat("Sessions", "${ex?.sessions ?: 0}", Modifier.weight(1f))
                 }
                 PrimaryButton("Play for ${repo.db.int("session_minutes", DURATION_DEFAULT)} minutes", Modifier.fillMaxWidth(), Icons.Rounded.PlayArrow) { state.push(Screen.Play(null, appid)) }

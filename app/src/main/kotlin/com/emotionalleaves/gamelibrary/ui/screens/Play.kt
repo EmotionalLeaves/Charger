@@ -16,6 +16,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -171,7 +172,8 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
 @Composable
 private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) {
     val games = state.repo.games.value
-    val slices = remember { (Logic.moodFilter(games, mood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games }.shuffled().take(8) }
+    var wMood by remember { mutableStateOf(mood) }
+    val slices = remember(wMood) { (Logic.moodFilter(games, wMood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games.filter(Logic::eligible) }.shuffled().take(8) }
     val rot = remember { Animatable(0f) }
     var spinning by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -187,7 +189,10 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     }
     val bulbs = rememberInfiniteTransition(label = "bulbs")
     val blink by bulbs.animateFloat(0f, 1f, infiniteRepeatable(tween(500, easing = LinearEasing), RepeatMode.Reverse), label = "blink")
-    Text(Logic.MOODS[mood] ?: "Anything goes", color = Muted)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("Anything", wMood == null) { if (!spinning) wMood = null }
+        Logic.MOODS.forEach { (k, v) -> Chip(v, wMood == k) { if (!spinning) wMood = if (wMood == k) null else k } }
+    }
     if (slices.isEmpty()) { Text("Nothing to spin yet.", color = Muted); return }
     val ctx = state.context
     val typeface = remember { ResourcesCompat.getFont(ctx, R.font.jakarta_bold) }
@@ -242,6 +247,8 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
             onLanded(g)
         }
     }
+    Text("${slices.size} games from your backlog are on the wheel. Pick a mood to change them.", color = Muted,
+        style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
 }
 
 @Composable

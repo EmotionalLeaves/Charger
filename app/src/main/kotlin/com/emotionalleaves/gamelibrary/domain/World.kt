@@ -25,7 +25,7 @@ object World {
     /** Island radius grows with the square root of its game count, so a 200-game genre isn't 20x a 10-game one. */
     fun radius(n: Int): Float = 46f + 15f * sqrt(n.toFloat())
 
-    const val MARGIN = 90f
+    const val MARGIN = 70f
     /** Space between coastlines; leaves room for a label under each island. */
     const val GAP = 46f
 

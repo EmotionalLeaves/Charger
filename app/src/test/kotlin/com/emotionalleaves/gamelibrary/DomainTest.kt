@@ -158,6 +158,7 @@ class DomainTest {
         repeat(200) { seed ->
             val pack = Cards.openPack(games, Random(seed))
             assertEquals(Cards.PACK_SIZE, pack.size)
+            assertEquals("no repeats in one pack", Cards.PACK_SIZE, pack.map { it.game.appid }.toSet().size)
             assertTrue(pack.any { it.rarity >= Cards.Rarity.RARE })
             assertEquals("best card last", pack.maxOf { it.rarity }, pack.last().rarity)
         }

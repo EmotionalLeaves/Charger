@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1
+- Polish: mood picks on the wheel, no repeats in a pack
+- The wheel has mood chips (Cozy, Short, I already know, New) so you choose what's on it before you spin.
+- A card pack never gives you the same game twice.
+- Your world opens zoomed in so the islands are big enough to read.
+
 ## 2.0.0
 - Rebuilt from scratch: faster, smoother, and now a card game
 - Game Library is now a fully native app: it opens instantly, scrolls smoothly and animates properly. Everything you had (XP, trophies, notes, moods, statuses) comes along by itself.
