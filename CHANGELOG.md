@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.14.0
+- Weekly Bingo
+- 🎯 New on Today: a Weekly Bingo card. Nine small, optional goals (spin the wheel, play something cozy, play on 3 days, two from your own favourite genres...), with a free space in the middle and a new card every Monday.
+- Every line you finish draws a gold strike and gives a card pack; fill the whole card for 3 more. It fills in by itself as you play.
+- 🏆 Two new trophies: Bingo! and Blackout.
+- ⭐ Playing your pick of the day now counts in weekly goals too.
+
 ## 2.13.0
 - What your friends play
 - 👥 Game pages show which Steam friends own the game, and how long the biggest fan has played it.

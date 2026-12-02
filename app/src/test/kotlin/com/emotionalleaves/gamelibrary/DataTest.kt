@@ -96,6 +96,17 @@ class DataTest {
         assertTrue(db.query("SELECT COUNT(*) FROM friend_games") { it.getInt(0) }.first() >= 0)
     }
 
+    @Test fun bingoPaysEachLineOnce() {
+        val r = repo().withLibrary()
+        val gm = r.gameMap()
+        val b0 = r.progress.bingo(gm)
+        assertEquals(9, b0.cells.size)
+        assertTrue(b0.done[4])
+        val packs0 = r.progress.packsAvailable()
+        assertEquals(0, r.progress.claimBingo(gm).packs)
+        assertEquals(packs0, r.progress.packsAvailable())
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

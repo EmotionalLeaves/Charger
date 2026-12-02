@@ -83,6 +83,7 @@ object Gamify {
         var sessions: Int = 0, var shortSessions: Int = 0, var moodChecks: Int = 0, var cozySessions: Int = 0,
         var knownSessions: Int = 0, var newGames: Int = 0, var organized: Int = 0, var spins: Int = 0,
         var playDays: Int = 0, var genresPlayed: Int = 0, var pickSessions: Int = 0, var packs: Int = 0, var draws: Int = 0,
+        val groups: MutableSet<String> = mutableSetOf(),
     )
 
     fun questDone(q: QuestDef, f: Facts): Boolean = when (q.id) {
@@ -140,6 +141,8 @@ object Gamify {
         Badge("set_master", "Set Master", "Complete 5 genre sets", "🏛️", 300, 0xFFFDBA74),
         Badge("daily_drawer", "Card a Day", "Flip 7 daily draws (any days, no streak)", "🎴", 120, 0xFFD8B4FE),
         Badge("shiny", "Shiny Collection", "Own 3 foil cards", "💫", 150, 0xFFF9A8D4),
+        Badge("bingo", "Bingo!", "Finish a line on your weekly Bingo card", "🎯", 80, 0xFFFB7185),
+        Badge("blackout", "Blackout", "Fill a whole weekly Bingo card", "🏆", 300, 0xFFFACC15),
     )
     val BADGE_BY_ID = BADGES.associateBy { it.id }
 
@@ -149,6 +152,7 @@ object Gamify {
         var quests: Int = 0, var organized: Int = 0, var spins: Int = 0, var level: Int = 1,
         var packs: Int = 0, var legendaries: Int = 0, var uniqueCards: Int = 0,
         var crafted: Int = 0, var setsDone: Int = 0, var dailyDraws: Int = 0, var foils: Int = 0,
+        var bingoLines: Int = 0, var bingoFull: Int = 0,
     )
 
     fun badgeProgress(b: Badge, t: Totals): Pair<Int, Int> {
@@ -179,6 +183,8 @@ object Gamify {
             "set_master" -> t.setsDone to 5
             "daily_drawer" -> t.dailyDraws to 7
             "shiny" -> t.foils to 3
+            "bingo" -> t.bingoLines to 1
+            "blackout" -> t.bingoFull to 1
             else -> 0 to 1
         }
         return minOf(have, goal) to goal

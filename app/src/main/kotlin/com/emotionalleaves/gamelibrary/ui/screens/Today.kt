@@ -224,6 +224,7 @@ fun TodayScreen(state: AppState) {
             }
             if (d.packs > 0) item("packs") { PackTeaser(state, d.packs) }
             item("quests") { QuestsCard(state, d.quests, d.canSwap) }
+            item("bingo") { BingoCard(state) }
             d.next?.let { nb -> extras.add { NextTrophy(state, nb) } }
             d.rec?.let { r -> extras.add {
                 Glass(padding = 0.dp, onClick = { state.push(Screen.Discover) }) {

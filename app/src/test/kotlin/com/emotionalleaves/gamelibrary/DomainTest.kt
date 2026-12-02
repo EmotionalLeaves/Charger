@@ -246,4 +246,31 @@ class DomainTest {
         val games = listOf(gv(1), gv(2, playtime = 5), gv(3, status = "Not for me"), gv(4), gv(5, root = Genres.ROOT_TOOLS))
         assertEquals(listOf(1), com.emotionalleaves.gamelibrary.ui.screens.triagePool(games, setOf(4)).map { it.appid })
     }
+
+    @Test fun bingoCardIsStableAllWeekWithFreeMiddle() {
+        val mon = java.time.LocalDate.of(2026, 11, 30)
+        val a = com.emotionalleaves.gamelibrary.domain.Bingo.card(mon, listOf("Roguelike", "Farming", "Shooter"))
+        val b = com.emotionalleaves.gamelibrary.domain.Bingo.card(mon.plusDays(6), listOf("Roguelike", "Farming", "Shooter"))
+        assertEquals(a, b)
+        assertEquals(9, a.size)
+        assertEquals("free", a[4].id)
+        assertEquals(9, a.map { it.id }.distinct().size)
+        assertEquals(2, a.count { it.id.startsWith("g:") })
+        assertTrue(a != com.emotionalleaves.gamelibrary.domain.Bingo.card(mon.plusDays(7), listOf("Roguelike", "Farming", "Shooter")))
+    }
+
+    @Test fun bingoLinesAndNudge() {
+        val B = com.emotionalleaves.gamelibrary.domain.Bingo
+        val none = List(9) { it == 4 }
+        assertTrue(B.lines(none).isEmpty())
+        assertEquals(2, B.closest(none))
+        val diag = List(9) { it in setOf(0, 4, 8) }
+        assertEquals(listOf(6), B.lines(diag))
+        assertEquals(8, B.lines(List(9) { true }).size)
+        val f = com.emotionalleaves.gamelibrary.domain.Gamify.Facts(sessions = 5)
+        f.groups += "Farming"
+        assertEquals(3, B.have(com.emotionalleaves.gamelibrary.domain.Bingo.Cell("s3", "", "", 3), f))
+        assertEquals(1, B.have(com.emotionalleaves.gamelibrary.domain.Bingo.Cell("g:Farming", "", ""), f))
+        assertEquals(0, B.have(com.emotionalleaves.gamelibrary.domain.Bingo.Cell("g:Shooter", "", ""), f))
+    }
 }

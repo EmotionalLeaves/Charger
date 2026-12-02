@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.data
 
+import com.emotionalleaves.gamelibrary.domain.Bingo
 import com.emotionalleaves.gamelibrary.domain.Gamify
 import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
@@ -60,7 +61,9 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
 
     fun facts(games: Map<Int, GameView>, start: Long, end: Long): Gamify.Facts {
         val f = Gamify.Facts()
-        val pick = if (end - start <= 86400) db.int("pick:${Instant.ofEpochSecond(start).atZone(zone).toLocalDate()}", -1) else -1
+        // The pick of the day for the day each session happened (so weekly counts work too).
+        val picks = HashMap<LocalDate, Int>()
+        fun pickOn(at: Long) = Instant.ofEpochSecond(at).atZone(zone).toLocalDate().let { d -> picks.getOrPut(d) { db.int("pick:$d", -1) } }
         val days = HashSet<LocalDate>()
         val groups = HashSet<String>()
         db.query("SELECT kind, appid, at, meta FROM activity WHERE at>=? AND at<?", start, end) {
@@ -73,7 +76,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                     if (minutesOf(meta) == 5) f.shortSessions++
                     if (g != null && Logic.isCozy(g)) f.cozySessions++
                     if (g != null && g.playtime >= 120) f.knownSessions++
-                    if (pick >= 0 && appid == pick) f.pickSessions++
+                    if (appid != null && appid == pickOn(at)) f.pickSessions++
                 }
                 "mood" -> f.moodChecks++
                 "discovery" -> f.newGames++
@@ -89,6 +92,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         }
         f.playDays = days.size
         f.genresPlayed = groups.size
+        f.groups += groups
         return f
     }
 
@@ -107,6 +111,8 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
                 "craft" -> t.crafted = n
                 "set" -> t.setsDone = n
                 "daily_draw" -> t.dailyDraws = n
+                "bingo" -> t.bingoLines = n
+                "bingo_full" -> t.bingoFull = n
             }
         }
         val groups = HashSet<String>()
@@ -146,6 +152,40 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         val ref = "quest:$ws:${wq.id}"
         out += QuestState(wq, Gamify.questDone(wq, wf), have, goal, true, ref in claimed, ref)
         return out
+    }
+
+    data class BingoState(val week: LocalDate, val cells: List<Bingo.Cell>, val have: List<Int>, val lines: List<Int>, val claimed: Set<Int>, val full: Boolean) {
+        val done get() = cells.indices.map { have[it] >= cells[it].goal }
+    }
+
+    fun bingo(games: Map<Int, GameView>, today: LocalDate = LocalDate.now(zone)): BingoState {
+        val ws = Bingo.weekStart(today)
+        val top = games.values.groupingBy { it.group }.eachCount().entries.filter { it.key.isNotBlank() && it.key != "Other" }
+            .sortedByDescending { it.value }.map { it.key }
+        val cells = Bingo.card(today, top)
+        val f = facts(games, Logic.dayStart(ws, zone), Logic.dayStart(ws.plusDays(7), zone))
+        val have = cells.map { Bingo.have(it, f) }
+        val done = cells.indices.map { have[it] >= cells[it].goal }
+        val claimed = Bingo.LINES.indices.filter { db.bool("packref:bingo:$ws:$it") }.toSet()
+        return BingoState(ws, cells, have, Bingo.lines(done), claimed, done.all { it })
+    }
+
+    /** Claims every finished line (and a full card) that hasn't paid out yet. */
+    fun claimBingo(games: Map<Int, GameView>): Rewards {
+        val before = totalXp()
+        val b = bingo(games)
+        var xp = 0; var packs = 0
+        for (l in b.lines) if (grantPacks(Bingo.LINE_PACKS, "bingo:${b.week}:$l")) {
+            packs += Bingo.LINE_PACKS; xp += award("bingo", "bingo:${b.week}:$l", Bingo.LINE_XP, label = "Bingo line"); log("bingo")
+        }
+        if (b.full && grantPacks(Bingo.FULL_PACKS, "bingo:${b.week}:full")) {
+            packs += Bingo.FULL_PACKS; xp += award("bingo", "bingo:${b.week}:full", Bingo.FULL_XP, label = "Full Bingo card"); log("bingo_full")
+        }
+        val r = evaluate(games, before + xp)
+        r.xp += xp; r.packs += packs
+        r.levelBefore = Gamify.levelFor(before).level
+        r.levelAfter = level().level
+        return r
     }
 
     fun readyQuestRefs(games: Map<Int, GameView>) = questStates(games).filter { it.done && !it.claimed }.map { it.ref }.toSet()
