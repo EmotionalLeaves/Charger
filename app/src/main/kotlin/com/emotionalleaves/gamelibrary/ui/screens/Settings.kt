@@ -248,7 +248,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             SectionTitle("Privacy")
             Text("Everything stays on this phone. Your Steam key only goes to Steam, and the store sign-in only to the Steam store. Mood check-ins never leave the app.",
                 color = Muted, style = MaterialTheme.typography.bodySmall)
-            SwitchRow("Game lengths", "Asks SteamSpy (a public stats site) how long each of your games usually takes, by game id only. Off: no lengths, Short & sweet or Near the finish.",
+            SwitchRow("Game lengths", "Asks SteamSpy (a public stats site) how long your games and suggested games usually take, by game id only. Off: no lengths, Short & sweet or Near the finish.",
                 db().bool("game_lengths", true)) { repo.db.set("game_lengths", it); tick++ }
         }
         Spacer(Modifier.height(20.dp))

@@ -176,6 +176,8 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier) {
             }
             Text("Because you love ${r.because.joinToString(" and ")}", color = p.accent2, style = MaterialTheme.typography.bodySmall)
             val owners by rememberIO(r.hit.appid, emptyList<com.emotionalleaves.gamelibrary.data.Repo.FriendOwner>()) { state.repo.friendsWhoOwn(r.hit.appid) }
+            val len by rememberIO(r.hit.appid, 0) { state.repo.lengthFor(r.hit.appid) }
+            if (len > 0) Text("⏱️ About ${com.emotionalleaves.gamelibrary.domain.Logic.fmtHours(len)} for most players", color = Muted, style = MaterialTheme.typography.labelSmall)
             if (owners.isNotEmpty()) Text("👥 " + friendOwnersLine(owners), color = TextMain, style = MaterialTheme.typography.bodySmall)
             Text("👍 ${r.hit.reviewPct}% of ${"%,d".format(r.hit.reviews)} reviews" + if (r.hit.released.isNotEmpty()) " · ${r.hit.released}" else "",
                 color = Muted, style = MaterialTheme.typography.labelSmall)

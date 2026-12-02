@@ -378,6 +378,18 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     fun lengths(): Map<Int, Int> = lengthCache ?: db.query("SELECT appid, median FROM game_length WHERE median > 0") { it.getInt(0) to it.getInt(1) }.toMap()
         .also { lengthCache = it; Logic.lengthHints = it }
 
+    /** How long one game usually takes (looked up on demand for store suggestions; remembered like the rest). 0 = unknown. */
+    fun lengthFor(appid: Int): Int {
+        db.one("SELECT median, fetched_at FROM game_length WHERE appid=?", appid) { it.getInt(0) to it.getLong(1) }?.let { (m, at) ->
+            if (m > 0 || ProgressStore.now() - at < 30 * 86400) return m
+        }
+        if (!db.bool("game_lengths", true)) return 0
+        val len = runCatching { steam.spyLength(appid) }.getOrElse { return 0 }
+        db.exec("INSERT INTO game_length(appid, median, average, fetched_at) VALUES(?,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
+            "median=CASE WHEN excluded.median>0 THEN excluded.median ELSE median END, fetched_at=excluded.fetched_at", appid, len?.first ?: 0, len?.second ?: 0, ProgressStore.now())
+        return len?.first ?: 0
+    }
+
     /** Quietly learns how long games usually take, a few dozen per launch, unplayed and recent games first. */
     suspend fun lengthPass(max: Int = 40) = withContext(Dispatchers.IO) {
         if (!db.bool("game_lengths", true)) return@withContext   // Settings → Game lengths (asks SteamSpy about your games)
