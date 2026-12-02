@@ -306,4 +306,17 @@ class DomainTest {
         assertEquals(D.bossFor(java.time.LocalDate.of(2026, 12, 2)), D.bossFor(java.time.LocalDate.of(2026, 12, 2)))
         assertEquals(D.BOSSES.size, (0 until D.BOSSES.size).map { D.bossFor(java.time.LocalDate.of(2026, 12, 1).plusDays(it.toLong())) }.toSet().size)
     }
+
+    @Test fun newSquaresAndQuestsOnlyJoinLater() {
+        val B = com.emotionalleaves.gamelibrary.domain.Bingo
+        assertEquals(B.POOL.size, B.POOL.map { it.id }.toSet().size)
+        val before = (0 until 20).flatMap { B.card(java.time.LocalDate.of(2026, 11, 30).minusWeeks(it.toLong()), listOf("A", "B")) }
+        assertTrue("duel/ach/treasure squares never appear before their start week", before.none { it.id in setOf("duel", "ach", "treasure2") })
+        val later = (0 until 30).flatMap { B.card(java.time.LocalDate.of(2026, 12, 14).plusWeeks(it.toLong()), listOf("A", "B")) }
+        assertTrue(later.any { it.id == "treasure2" })
+        assertTrue("no treasure square without a world", (0 until 30).flatMap { B.card(java.time.LocalDate.of(2026, 12, 14).plusWeeks(it.toLong()), listOf("A"), hasWorld = false) }.none { it.id == "treasure2" })
+        val G = com.emotionalleaves.gamelibrary.domain.Gamify
+        assertTrue(G.dailyQuests(java.time.LocalDate.of(2026, 12, 2)).none { it.id == "duel" || it.id == "ach" })
+        assertEquals(B.cell("g:Farming").text, "Play something Farming")
+    }
 }
