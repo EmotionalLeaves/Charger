@@ -381,18 +381,59 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
     val frac by androidx.compose.animation.core.animateFloatAsState(1f - left.toFloat() / total, tween(1000, easing = LinearEasing), label = "frac")
     val breathe = rememberInfiniteTransition(label = "breathe")
     val glowA by breathe.animateFloat(0.25f, 0.6f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "glow")
+    // The ring and embers borrow the game's own colour once its art has loaded.
+    var art by remember { mutableStateOf<Color?>(null) }
+    val tint by androidx.compose.animation.animateColorAsState(art ?: p.accent, tween(900), label = "tint")
+    // Frame clock for the drifting embers: read only inside draw, so only that canvas redraws.
+    val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) { val t0 = androidx.compose.animation.core.withInfiniteAnimationFrameMillis { it }; while (true) androidx.compose.animation.core.withInfiniteAnimationFrameMillis { clock.floatValue = (it - t0) / 1000f } }
+    val embers = remember { List(26) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.4f + Random.nextFloat() * 0.8f, 1.5f + Random.nextFloat() * 2.5f) } }
+    // A ripple bursts from the ring at each quarter, with a little word of encouragement.
+    val ripple = remember { Animatable(1f) }
+    var milestone by remember { mutableStateOf<String?>(null) }
+    val quarter = (frac * 4).toInt().coerceIn(0, 4)
+    var lastQuarter by remember { mutableStateOf(-1) }
+    LaunchedEffect(quarter) {
+        if (lastQuarter in 0 until quarter && quarter in 1..3) {
+            milestone = when (quarter) { 1 -> "A quarter in ✨"; 2 -> "Halfway there 🌗"; else -> "Last stretch 🏁" }
+            ripple.snapTo(0f); ripple.animateTo(1f, tween(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            delay(2200); milestone = null
+        }
+        lastQuarter = quarter
+    }
     Box(Modifier.fillMaxWidth().aspectRatio(1.05f).clip(RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
-        KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
-        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.72f)))
-        Canvas(Modifier.size(240.dp)) {
+        KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m, onColor = { art = it }) }
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(p.bg.copy(alpha = 0.6f), p.bg.copy(alpha = 0.86f)))))
+        Canvas(Modifier.fillMaxSize()) {
+            val t = clock.floatValue
+            embers.forEach { e ->
+                val y = 1f - ((e[1] + t * e[2] * 0.05f) % 1f)
+                val x = e[0] + sin(t * 0.6f * e[2] + e[1] * 6f) * 0.03f
+                val a = (sin(y * PI.toFloat())).coerceAtLeast(0f) * 0.55f
+                drawCircle(tint.copy(alpha = a * 0.35f), e[3].dp.toPx() * 3f, Offset(x * size.width, y * size.height))
+                drawCircle(Color.White.copy(alpha = a), e[3].dp.toPx() * 0.6f, Offset(x * size.width, y * size.height))
+            }
+        }
+        Canvas(Modifier.size(250.dp)) {
             val sw = 14.dp.toPx()
-            drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, style = Stroke(sw), topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw))
+            val rr = (size.width - sw) / 2 - 6.dp.toPx()
+            val tl = Offset(center.x - rr, center.y - rr); val sz = Size(rr * 2, rr * 2)
+            // Minute ticks around the outside; the passed ones light up.
+            val ticks = 60
+            for (i in 0 until ticks) {
+                val ang = (-90f + i * 6f) * PI.toFloat() / 180f
+                val lit = i / ticks.toFloat() <= frac
+                val r1 = rr + sw * 0.9f; val r2 = r1 + (if (i % 5 == 0) 6.dp.toPx() else 3.dp.toPx())
+                drawLine(if (lit) tint.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.15f),
+                    Offset(center.x + cos(ang) * r1, center.y + sin(ang) * r1), Offset(center.x + cos(ang) * r2, center.y + sin(ang) * r2), 1.5.dp.toPx(), StrokeCap.Round)
+            }
+            drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, style = Stroke(sw), topLeft = tl, size = sz)
             // Soft breathing halo behind the ring.
-            drawCircle(Brush.radialGradient(listOf(Color.Transparent, p.accent.copy(alpha = glowA * 0.5f), Color.Transparent), center, size.width * 0.62f), size.width * 0.62f)
-            drawArc(Brush.sweepGradient(listOf(p.accent2, p.accent, Gold, p.accent2)), -90f, 360f * frac, false, style = Stroke(sw, cap = StrokeCap.Round),
-                topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw))
+            drawCircle(Brush.radialGradient(listOf(Color.Transparent, tint.copy(alpha = glowA * 0.5f), Color.Transparent), center, rr * 1.3f), rr * 1.3f)
+            drawArc(Brush.sweepGradient(listOf(p.accent2, tint, Gold, p.accent2)), -90f, 360f * frac, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = tl, size = sz)
+            // Quarter ripple.
+            if (ripple.value < 1f) drawCircle(tint.copy(alpha = (1f - ripple.value) * 0.7f), rr * (1f + ripple.value * 0.6f), style = Stroke(3.dp.toPx() * (1f - ripple.value) + 0.5f))
             // A glowing comet head travels along the ring with a fading tail.
-            val rr = (size.width - sw) / 2
             for (k in 0 until 8) {
                 val ang = (-90f + 360f * frac - k * 3f) * PI.toFloat() / 180f
                 val pos = Offset(center.x + cos(ang) * rr, center.y + sin(ang) * rr)
@@ -404,7 +445,12 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("%02d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.displayLarge, color = TextMain, fontSize = 58.sp)
-            com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth(0.6f), maxHeight = 52.dp, textStyle = MaterialTheme.typography.bodyMedium)
+            com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth(0.55f), maxHeight = 48.dp, textStyle = MaterialTheme.typography.bodyMedium)
+        }
+        androidx.compose.animation.AnimatedVisibility(milestone != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it }, exit = androidx.compose.animation.fadeOut()) {
+            Text(milestone ?: "", color = TextMain, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.35f)).padding(horizontal = 14.dp, vertical = 6.dp))
         }
     }
     Text("Enjoy it. When the timer ends, come back for your XP and a card pack.", color = Muted, textAlign = TextAlign.Center)

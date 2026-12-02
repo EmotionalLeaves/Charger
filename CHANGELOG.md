@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.38.3
+- A livelier session timer
+- The play timer now glows in your game's own colours, with drifting embers, minute ticks that light up as you go, and the game's logo.
+- Little ripples mark each quarter of your session — halfway there!
+
 ## 2.38.2
 - On this day
 - 📅 'More for today' remembers what you were playing this week a month, six months or a year ago (from Steam playtime), with a tap to revisit it.
