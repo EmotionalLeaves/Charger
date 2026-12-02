@@ -110,8 +110,9 @@ class PickWidget : GlanceAppWidget() {
         fun todaysPick(app: GameLibraryApp, games: List<GameView>): GameView? {
             val shown = app.repo.db.str("today_pick").split(':')
             if (shown.size == 2 && shown[0] == LocalDate.now().toString()) games.firstOrNull { it.appid == shown[1].toIntOrNull() }?.let { return it }
-            val pinned = app.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } }.filter(Logic::eligible)
-            return pinned.firstOrNull() ?: Logic.pick(games, null, Random(LocalDate.now().toEpochDay()))
+            val sn = app.repo.snoozed()
+            val pinned = app.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } }.filter { Logic.eligible(it) && it.appid !in sn }
+            return pinned.firstOrNull() ?: Logic.pick(games, null, Random(LocalDate.now().toEpochDay()), sn)
         }
 
         suspend fun refresh(context: Context) { runCatching { PickWidget().updateAll(context) } }

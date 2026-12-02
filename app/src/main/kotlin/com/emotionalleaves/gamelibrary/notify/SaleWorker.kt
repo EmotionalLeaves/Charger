@@ -34,10 +34,11 @@ class SaleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         }
         // Free-to-keep games (100% off for a few days) are worth a heads-up too, once each.
         runCatching {
-            val free = repo.freeToKeep()
+            val free = repo.freeToKeep() ?: return@runCatching   // couldn't check: change nothing, so nobody gets re-alerted
             val told = repo.db.intList("free_alerted").toSet()
             val news = free.filter { it.appid !in told }
-            repo.db.setInts("free_alerted", (told.filter { a -> free.any { it.appid == a } } + news.map { it.appid }).distinct())
+            // Remember the last 200 alerted games (not just the currently-free ones), so a hiccup never re-alerts.
+            repo.db.setInts("free_alerted", (news.map { it.appid } + told).distinct().take(200))
             if (news.isNotEmpty()) Notifier.show(applicationContext, 3002, Notifier.CHANNEL_SALES, "🎁 ${news.first().name} is free to keep",
                 "100% off on Steam for a short time" + (if (news.size > 1) ", and ${news.size - 1} more" else "") + ". Tap to see.")
         }

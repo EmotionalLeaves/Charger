@@ -218,7 +218,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
             val flip by animateFloatAsState(if (phase == DuelPhase.REVEAL) 180f else 0f, tween(520, easing = FastOutSlowInEasing), label = "rf")
             Box(Modifier.graphicsLayer { rotationY = flip; cameraDistance = 14f * density }) {
                 if (flip <= 90f) Box(contentAlignment = Alignment.Center) {
-                    CardBack(132.dp, Color(Cards.rarity(theirs.game).color))
+                    CardBack(132.dp, Color(Cards.rarity(theirs.game).color), CARD_SKINS[0])
                     if (phase == DuelPhase.RIVAL_THINKING) Text("Rival is choosing…", color = Color.White, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xAA000000)).padding(horizontal = 10.dp, vertical = 4.dp))
                 } else Box(Modifier.graphicsLayer { rotationY = 180f }) {

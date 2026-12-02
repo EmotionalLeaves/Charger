@@ -108,7 +108,7 @@ fun DiscoverScreen(state: AppState) {
         value = query to withContext(Dispatchers.IO) { runCatching { repo.searchStore(query) }.getOrDefault(emptyList()) }.map { Rec(it, 0.0, emptyList()) }
     }
     val found = searched.second.takeIf { searched.first == query }
-    val freebies by rememberIO(version, emptyList<com.emotionalleaves.gamelibrary.data.StoreHit>()) { repo.freeToKeep() }
+    val freebies by rememberIO(version, emptyList<com.emotionalleaves.gamelibrary.data.StoreHit>()) { repo.freeToKeep().orEmpty() }
     val friendFavs by androidx.compose.runtime.produceState(emptyList<Pair<com.emotionalleaves.gamelibrary.data.StoreHit, Int>>(), version) {
         value = runCatching { repo.friendFavorites() }.getOrDefault(emptyList())
     }
@@ -140,8 +140,9 @@ fun DiscoverScreen(state: AppState) {
                         val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
                         Chip(if (on) "🔔 Free game alerts on" else "🔕 Tell me when a game is free to keep", on) {
                             on = !on; val v = on
-                            state.scope.launch(Dispatchers.IO) { repo.db.set("sale_alerts", v) }
+                            repo.db.set("sale_alerts", v)   // before scheduling, so the first check sees it
                             com.emotionalleaves.gamelibrary.notify.SaleWorker.schedule(state.context, v)
+                            state.toast(if (v) "I'll tell you (at most twice a day) when a game is free to keep." else "Free game alerts off.")
                             if (v && android.os.Build.VERSION.SDK_INT >= 33) perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                         if (!repo.storeConnected) Glass(padding = 12.dp, onClick = { state.go(4) }) {

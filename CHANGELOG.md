@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.35.3
+- Review fixes
+- 🎁 Free-to-keep alerts never name games you already own (even when the app was asleep), and a network hiccup can't make the same freebie alert twice. You can turn on free-game alerts even without a wishlist.
+- 💤 'Not this week' works on pinned Up next games too (and on the widget). Today's pick no longer changes when unrelated things update in the background.
+- 🃏 Packs from shard trades can't collide with other pack updates. Duel rivals keep the classic card back.
+
 ## 2.35.2
 - Freebie alerts
 - 🔔 If you've turned on sale alerts (Discover → your wishlist), you'll also get a heads-up when a game becomes free to keep on Steam, once per game.

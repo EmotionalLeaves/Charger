@@ -407,18 +407,23 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     /** Steam review score (and price) for one game, from the public store API; remembered while the app is open. */
     fun storeHit(appid: Int): StoreHit? = reviewCache[appid] ?: runCatching { steam.storePrices(listOf(appid)).firstOrNull() }.getOrNull()?.also { reviewCache[appid] = it }
 
-    @Volatile private var freeCache: Pair<Long, List<StoreHit>>? = null
+    @Volatile private var freeCache: Pair<Long, List<StoreHit>?>? = null
 
-    /** Games that are 100% off right now (free to keep for a limited time), not owned. Checked at most every 6 hours. */
-    fun freeToKeep(): List<StoreHit> {
+    /** Games that are 100% off right now (free to keep for a limited time), minus ones you own. Checked at most every
+     *  6 hours (15 minutes after a failure). Null when the store couldn't be asked, so callers don't mistake "unknown" for "none". */
+    fun freeToKeep(): List<StoreHit>? {
         val now = ProgressStore.now()
-        freeCache?.let { (at, l) -> if (now - at < 6 * 3600) return l }
-        val mine = _games.value.map { it.appid }.toSet() + ownedApps()
-        val l = runCatching { RecsParse.searchJson(steam.publicText("https://store.steampowered.com/search/results/?maxprice=free&specials=1&category1=998&start=0&count=25&infinite=1&cc=us&l=english")) }
-            .getOrElse { return freeCache?.second.orEmpty() }
-            .filter { it.appid !in mine && it.discount >= 100 }.distinctBy { it.appid }
-        freeCache = now to l
-        return l
+        val raw = freeCache?.takeIf { (at, l) -> now - at < (if (l == null) 900 else 6 * 3600) }?.second ?: run {
+            val l = runCatching {
+                val text = steam.publicText("https://store.steampowered.com/search/results/?maxprice=free&specials=1&category1=998&start=0&count=25&infinite=1&cc=us&l=english")
+                if (!text.trimStart().startsWith("{")) null else RecsParse.searchJson(text).filter { it.discount >= 100 }.distinctBy { it.appid }
+            }.getOrNull()
+            freeCache = now to l
+            l
+        } ?: return null
+        // Owned games from the database itself (the in-memory list can be empty when a background job wakes the app).
+        val mine = db.query("SELECT appid FROM games") { it.getInt(0) }.toSet() + ownedApps()
+        return raw.filter { it.appid !in mine }
     }
 
     /** Search the Steam store by name (games only), leaving out what you own. */
@@ -591,7 +596,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     /** Sets a target only if there isn't one already (a double tap must never clear it). */
     @Synchronized
-    fun setTargetIfNone(appid: Int, a: Achievement) { if (target() == null) toggleTarget(appid, a) }
+    fun setTargetIfNone(appid: Int, a: Achievement): Boolean = if (target() == null) toggleTarget(appid, a) else false
 
     fun toggleTarget(appid: Int, a: Achievement): Boolean {
         if (target()?.let { it.appid == appid && it.api == a.api } == true) { db.remove("ach_target"); bump(); return false }
@@ -986,7 +991,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         if (shards() < SHARDS_PER_PACK) return false
         db.tx {   // both or neither
             db.set("shards_spent", db.int("shards_spent") + SHARDS_PER_PACK)
-            db.set("packs_available", progress.packsAvailable() + 1)
+            progress.addPacks(1)
         }
         bump(); return true
     }

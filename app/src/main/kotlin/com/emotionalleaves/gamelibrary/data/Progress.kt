@@ -304,6 +304,10 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
     fun packsAvailable(): Int = db.int("packs_available", 0)
 
     /** Each grant has a unique ref, so the same reward can't give two packs. */
+    /** Adds packs under the same lock as granting and opening them. */
+    @Synchronized
+    fun addPacks(n: Int) { db.set("packs_available", packsAvailable() + n) }
+
     @Synchronized
     fun grantPacks(n: Int, ref: String): Boolean {
         val key = "packref:$ref"

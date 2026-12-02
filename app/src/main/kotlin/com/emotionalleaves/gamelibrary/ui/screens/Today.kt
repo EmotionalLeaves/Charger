@@ -153,7 +153,8 @@ fun TodayScreen(state: AppState) {
             repo.recs().filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }.let { l -> l.filter { it.hit.discount > 0 }.maxByOrNull { it.hit.discount } ?: l.firstOrNull() },
         )
     }
-    val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost, version) { todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood) }
+    val snoozedNow by rememberIO(version, emptySet<Int>()) { repo.snoozed() }
+    val pick = remember(games, mood, reroll, data?.recentMood, state.cloudMode, state.gfn, state.boost, snoozedNow) { todaysPick(state, state.cloudFilter(games), mood, reroll, data?.recentMood) }
     // The home-screen widget shows the same pick.
     LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("today_pick", "${LocalDate.now()}:${it.appid}"); repo.db.set("pick:${LocalDate.now()}", it.appid)
         // Every game that was the pick today counts, so playing it (and the pick then moving on) never un-does the quest.
@@ -240,8 +241,7 @@ fun TodayScreen(state: AppState) {
                         }
                     }
                     SoftButton("Make it my target", Modifier.fillMaxWidth()) {
-                        state.scope.launch(Dispatchers.IO) { repo.setTargetIfNone(w.game.appid, w.ach) }
-                        state.toast("🎯 Target set. It's at the top of Today now.")
+                        state.scope.launch { if (withContext(Dispatchers.IO) { repo.setTargetIfNone(w.game.appid, w.ach) }) state.toast("🎯 Target set. It's at the top of Today now.") }
                     }
                 }
             } }
@@ -338,10 +338,11 @@ const val PRIVACY_STEPS = "Steam can't see your games yet. That's a privacy sett
     "2. Open Privacy settings.\n3. Set \"Game details\" to Public.\n4. Come back here and pull to refresh."
 
 private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, reroll: Int, recentMood: Double?): GameView? {
-    val pinned = state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } }.filter(Logic::eligible)
+    val sn = state.repo.snoozed()
+    val pinned = state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } }.filter { Logic.eligible(it) && it.appid !in sn }
     if (pinned.isNotEmpty() && mood == null && reroll % (pinned.size + 1) < pinned.size) return pinned[reroll % (pinned.size + 1)]
     val effective = mood ?: if (recentMood != null && recentMood <= 2.3) "cozy" else null
-    return Logic.pick(games, effective, Random("${LocalDate.now()}|$mood|$reroll".hashCode()), state.lastPick + state.repo.snoozed())
+    return Logic.pick(games, effective, Random("${LocalDate.now()}|$mood|$reroll".hashCode()), state.lastPick + sn)
 }
 
 @Composable

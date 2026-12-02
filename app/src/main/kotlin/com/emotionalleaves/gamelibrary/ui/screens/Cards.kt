@@ -642,7 +642,8 @@ private fun SetRow(state: AppState, s: Cards.SetProgress, owned: Map<Int, Repo.O
 /** Pick the design on the back of your cards (new ones unlock as you level up). */
 @Composable
 private fun CardBackPicker(state: AppState) {
-    val level by rememberIO(state.repo.version.collectAsState().value, 1) { state.repo.progress.level().level }
+    val lv by rememberIO(state.repo.version.collectAsState().value, null as Int?) { state.repo.progress.level().level }
+    val level = lv ?: return   // wait for your level, so nothing flashes as locked
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Card backs", color = Muted, style = MaterialTheme.typography.labelLarge)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
