@@ -93,7 +93,6 @@ fun WorldScreen(state: AppState) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val t = rememberInfiniteTransition(label = "sea")
-    val drift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
     val wave by t.animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "wave")
     val clock by t.animateFloat(0f, 10_000f, infiniteRepeatable(tween(10_000_000, easing = LinearEasing)), label = "clock")
     val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
@@ -215,6 +214,9 @@ fun WorldScreen(state: AppState) {
                 ) {
                     // Built once: tree shapes per island, and unit-size glow brushes that are moved and scaled per frame
                     // (so the frame loop allocates almost nothing).
+                    // Towns and settled fog only change with the map, so they're worked out once, not every frame.
+                    val townsCache = remember(map) { map.islands.map { World.towns(it) } }
+                    val fogCache = remember(map, lift.isRunning) { map.islands.map { World.fog(it, shownExplored(it)) } }
                     val treePaths = remember(trees, density) {
                         val d = density.density
                         trees.map { list -> Path().apply { list.forEach { (x, y, big) ->
@@ -282,7 +284,7 @@ fun WorldScreen(state: AppState) {
                                 drawPath(tp, Color.White.copy(alpha = 0.15f), style = Stroke(0.8f * d))
                             }
                             // glowing settlements for every game you've played there
-                            World.towns(isl).forEachIndexed { k, (_, x, y) ->
+                            townsCache[idx].forEachIndexed { k, (_, x, y) ->
                                 val glowA = 0.35f + 0.25f * sin(clock * 2f + k)
                                 translate(x * d, y * d) { scale(9f * d, Offset.Zero) { drawCircle(townGlow, 1f, Offset.Zero, alpha = glowA) } }
                                 drawCircle(Color(0x66000000), 3.8f * d, Offset(x * d, y * d + 1.5f * d))
@@ -297,7 +299,7 @@ fun WorldScreen(state: AppState) {
                                 drawPath(flag, Gold)
                             }
                             // fog of war over the unplayed share: two drifting layers that shift a little with your tilt
-                            val fog = World.fog(isl, shownExplored(isl))
+                            val fog = if (lift.isRunning) World.fog(isl, shownExplored(isl)) else fogCache[idx]
                             for (layer in 0..1) fog.forEachIndexed { k, (x, y, r) ->
                                 val sp = if (layer == 0) 1f else -0.7f
                                 val dx = (cos(k + clock * 0.25f * sp) * 7f + tv.x * (6f + layer * 8f)) * d

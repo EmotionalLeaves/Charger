@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.data
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import com.emotionalleaves.gamelibrary.domain.Cards
 import com.emotionalleaves.gamelibrary.domain.Gamify
@@ -26,6 +27,9 @@ const val MAX_FRIEND_LIBRARIES = 80
 /** Bonus XP for earning the achievement you set as your target. */
 const val TARGET_XP = 75
 
+/** How long bumps are gathered before screens refresh. */
+const val BUMP_COALESCE_MS = 150L
+
 class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))) {
     val progress = ProgressStore(db)
 
@@ -43,7 +47,14 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     val steamid get() = db.str("steamid")
     val hasAccount get() = db.str("steam_key").isNotEmpty() && steamid.isNotEmpty()
 
-    fun bump() { _version.value++ }
+    /** Tells screens something changed. Bursts (startup does a dozen in a row) are merged into one refresh a moment later,
+     *  so lists aren't rebuilt over and over while you scroll. */
+    fun bump() {
+        if (!bumpPending.compareAndSet(false, true)) return
+        bumpScope.launch { kotlinx.coroutines.delay(BUMP_COALESCE_MS); bumpPending.set(false); _version.value++ }
+    }
+    private val bumpPending = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val bumpScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
     fun gameMap() = _games.value.associateBy { it.appid }
     fun game(appid: Int) = _games.value.firstOrNull { it.appid == appid }
 

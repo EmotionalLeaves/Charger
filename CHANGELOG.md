@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.32.0
+- Smoother everywhere
+- ⚡ A performance pass aimed at the lag you mentioned:
+- • Tilting the phone no longer redraws every card and panel on screen many times a second (the biggest cause of stutter). Cards you open, packs and the hero still lean with your phone.
+- • The nebula background is about 3× cheaper: drawn at a third of the resolution with simpler clouds, updated a bit less often, and no longer reacting to tilt.
+- • The binder grid, trophy grid and game tiles stand still instead of each running its own animation; open a card to see it shine.
+- • Library search runs off the main thread, the library map caches its lines (sparks only on main branches), the world map stops rebuilding towns and fog every frame, and bursts of background updates are merged into one refresh.
+- 🎡 The wheel also leans gently toward games you feel good after.
+
 ## 2.31.0
 - Picks that feel good
 - 🙂 Today's pick and the wheel now gently favour games you usually feel better after (from your before/after mood check-ins, once a game has two). Today says so when that's why it was picked, and game pages show it too.

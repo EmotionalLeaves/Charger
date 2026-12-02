@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.draw.drawWithCache
 import com.emotionalleaves.gamelibrary.ui.recordInto
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.drawBehind
@@ -108,29 +109,36 @@ fun Modifier.holo(on: Boolean, phase: () -> Float, tilt: Float = 0f): Modifier =
 private fun Modifier.livingFrame(c: Color): Modifier {
     val t = rememberInfiniteTransition(label = "frame")
     val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "a")
-    return this.drawBehind {
-        rotate(a) {
-            drawCircle(Brush.sweepGradient(listOf(c, Color.White, c, c.copy(alpha = 0.4f), Color(0xFFF472B6), c.copy(alpha = 0.4f), c)), size.maxDimension, center)
-        }
+    return this.drawWithCache {
+        val b = Brush.sweepGradient(listOf(c, Color.White, c, c.copy(alpha = 0.4f), Color(0xFFF472B6), c.copy(alpha = 0.4f), c))
+        onDrawBehind { rotate(a) { drawCircle(b, size.maxDimension, center) } }
     }
+}
+
+/** The same frame, standing still (built once). */
+private fun Modifier.staticFrame(c: Color): Modifier = this.drawWithCache {
+    val b = Brush.sweepGradient(listOf(c, Color.White, c, c.copy(alpha = 0.4f), Color(0xFFF472B6), c.copy(alpha = 0.4f), c))
+    onDrawBehind { drawCircle(b, size.maxDimension, center) }
 }
 
 /** A collectible game card. */
 @Composable
-fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, copies: Int = 0, isNew: Boolean = false, width: Dp = 150.dp, tilt: Offset = Offset.Zero) {
+fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, copies: Int = 0, isNew: Boolean = false, width: Dp = 150.dp, tilt: Offset = Offset.Zero,
+             /** Off in grids: no tilt, running frame or moving foil per card (dozens at once made scrolling stutter). */
+             lively: Boolean = true) {
     val rarity = Cards.rarity(g)
     val rc = Color(rarity.color)
     val shiny = foil || rarity == Cards.Rarity.LEGENDARY
     val shape = RoundedCornerShape(width * 0.08f)
     val phoneTilt = LocalTilt.current
     Box(
-        modifier.graphicsLayer {
+        modifier.then(if (lively) Modifier.graphicsLayer {
             // Every card leans with your phone, like holding a real one under a light.
             val t = phoneTilt.value
             rotationY = t.x * 10f; rotationX = -t.y * 8f; cameraDistance = 16f * density
-        }.width(width).aspectRatio(0.69f).shadow(if (shiny) 22.dp else 10.dp, shape, ambientColor = rc, spotColor = rc).clip(shape)
+        } else Modifier).width(width).aspectRatio(0.69f).shadow(if (shiny) 22.dp else 10.dp, shape, ambientColor = rc, spotColor = rc).clip(shape)
             .background(Brush.verticalGradient(listOf(rc.copy(alpha = 0.95f), Color(0xFF15112F), rc.copy(alpha = 0.8f))))
-            .then(if (rarity >= Cards.Rarity.EPIC) Modifier.livingFrame(rc) else Modifier)
+            .then(if (rarity >= Cards.Rarity.EPIC) (if (lively) Modifier.livingFrame(rc) else Modifier.staticFrame(rc)) else Modifier)
             .padding(width * 0.035f),
     ) {
         Column(Modifier.fillMaxSize().clip(RoundedCornerShape(width * 0.06f)).background(Color(0xFF110D28))) {
@@ -156,7 +164,7 @@ fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, 
         }
         if (copies > 1) Text("×$copies", color = Color.White, fontSize = (width.value * 0.07f).sp, style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.BottomStart).offset(width * 0.02f).clip(RoundedCornerShape(6.dp)).background(Color(0xCC000000)).padding(horizontal = 5.dp))
-        Box(Modifier.fillMaxSize().holoFoil(shiny, Offset(tilt.x / 250f, tilt.y / 250f)))
+        if (lively) Box(Modifier.fillMaxSize().holoFoil(shiny, Offset(tilt.x / 250f, tilt.y / 250f)))
     }
 }
 
@@ -380,8 +388,8 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
     }
     var detail by remember { mutableStateOf<GameView?>(null) }
     val pool = remember(games) { games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS } }
-    val collected = pool.filter { it.appid in owned }.sortedWith(compareBy({ -Cards.rarity(it).ordinal }, { -it.playtime }))
-        .filter { filter == null || Cards.rarity(it) == filter }
+    val collected = remember(pool, owned, filter) { pool.filter { it.appid in owned }.sortedWith(compareBy({ -Cards.rarity(it).ordinal }, { -it.playtime }))
+        .filter { filter == null || Cards.rarity(it) == filter } }
 
     Column(Modifier.fillMaxSize()) {
         if (!asTab) ScreenBar(state, "Your binder")
@@ -445,7 +453,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
             if (setsView) items(sets, key = { "set:" + it.group }, span = { GridItemSpan(maxLineSpan) }) { s -> SetRow(state, s, owned, { detail = it }) { missing = it } }
             else items(collected, key = { it.appid }) { g ->
                 val c = owned.getValue(g.appid)
-                GameCard(g, Modifier.animateItem().pressable { detail = g }, foil = c.foil, copies = c.copies, width = 108.dp)
+                GameCard(g, Modifier.animateItem().pressable { detail = g }, foil = c.foil, copies = c.copies, width = 108.dp, lively = false)
             }
         }
     }

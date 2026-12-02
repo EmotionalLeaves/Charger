@@ -86,8 +86,14 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
     fun getJson(key: String): JsonElement? {
         val raw = settingsCache.getOrPut(key) { one("SELECT value FROM settings WHERE key=?", key) { it.getStringOrNull(0) } ?: NONE }
             .takeIf { it != NONE } ?: return null
-        return runCatching { Json.parseToJsonElement(raw) }.getOrElse { JsonPrimitive(raw) }.takeIf { it !is JsonNull }
+        // Parsed once per value, not on every read (screens read settings constantly while building).
+        val cached = parsedCache[key]
+        if (cached != null && cached.first === raw) return cached.second
+        val el = runCatching { Json.parseToJsonElement(raw) }.getOrElse { JsonPrimitive(raw) }.takeIf { it !is JsonNull }
+        if (el != null) parsedCache[key] = raw to el
+        return el
     }
+    private val parsedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, JsonElement>>()
 
     fun setJson(key: String, value: JsonElement) {
         val cv = ContentValues().apply { put("key", key); put("value", value.toString()) }

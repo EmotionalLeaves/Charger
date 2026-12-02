@@ -149,13 +149,13 @@ fun CelebrationHost(state: AppState) {
 }
 
 @Composable
-fun Medal(b: com.emotionalleaves.gamelibrary.domain.Gamify.Badge, earned: Boolean, size: Int = 58) {
+fun Medal(b: com.emotionalleaves.gamelibrary.domain.Gamify.Badge, earned: Boolean, size: Int = 58, shine: Boolean = true) {
     val c = Color(b.color)
     Box(
         Modifier.size(size.dp).then(if (earned) Modifier.shadow(14.dp, CircleShape, ambientColor = c, spotColor = c) else Modifier).clip(CircleShape)
             .background(if (earned) Brush.radialGradient(listOf(c, c.copy(alpha = 0.35f))) else Brush.radialGradient(listOf(Color.White.copy(0.08f), Color.White.copy(0.04f))))
             .border(3.dp, if (earned) TIER_COLORS.getValue(b.tier) else Soft.copy(alpha = 0.3f), CircleShape)
-            .then(if (earned) Modifier.holoFoil(b.tier == "Gold") else Modifier),
+            .then(if (earned && shine) Modifier.holoFoil(b.tier == "Gold") else Modifier),
         contentAlignment = Alignment.Center,
     ) { Text(b.emoji, fontSize = (size * 0.48f).sp, modifier = Modifier.graphicsLayer { alpha = if (earned) 1f else 0.35f }) }
 }

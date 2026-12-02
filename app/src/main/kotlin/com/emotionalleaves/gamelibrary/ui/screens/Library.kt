@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import com.emotionalleaves.gamelibrary.ui.PrimaryButton
 import com.emotionalleaves.gamelibrary.ui.SoftButton
 import androidx.compose.animation.core.Animatable
@@ -103,7 +105,7 @@ fun CoverTile(state: AppState, g: GameView, width: Dp = 112.dp, modifier: Modifi
     // which may move or vanish while the menu is open).
     Column(modifier.width(width).pressable(onLongClick = { state.quickGame = g }) { state.push(Screen.Game(g.appid)) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
-            Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).holoFoil(false), radius = 14.dp)
+            Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)), radius = 14.dp)
             STATUS_DOT[g.status]?.let { c -> Box(Modifier.padding(6.dp).align(Alignment.TopEnd)) { Dot(c, 10.dp) } }
             CloudBadges(state, g.appid, Modifier.align(Alignment.BottomStart).padding(5.dp))
             if (g.playtime == 0) Text("NEW", color = Color(0xFF1A1033), fontSize = 9.sp, style = MaterialTheme.typography.labelSmall,
@@ -131,6 +133,8 @@ fun LibraryScreen(state: AppState) {
     // Cloud mode shows only games that stream on the chosen service.
     val games = remember(allGames, state.cloudMode, state.gfn, state.boost) { state.cloudFilter(allGames) }
     var query by rememberSaveable { mutableStateOf("") }
+    // Searched off the main thread (big libraries made typing stutter).
+    val searchHits by rememberIO(games to query, emptyList<GameView>()) { if (query.isBlank()) emptyList() else Logic.search(games, query, 120) }
     var view by rememberSaveable { mutableStateOf(state.repo.db.str("library_view", "shelf").ifEmpty { "shelf" }) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -162,7 +166,7 @@ fun LibraryScreen(state: AppState) {
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             when {
-                query.isNotBlank() -> GameGrid(state, Logic.search(games, query, 120), "Nothing called \"$query\". Try fewer letters.")
+                query.isNotBlank() -> GameGrid(state, searchHits, "Nothing called \"$query\". Try fewer letters.")
                 games.isEmpty() && state.cloudMode.isNotEmpty() -> Text("None of your games are on that service's list yet (lists refresh weekly).", color = Muted, modifier = Modifier.padding(20.dp))
                 games.isEmpty() -> Text("Your games will show up here after the first sync.", color = Muted, modifier = Modifier.padding(20.dp))
                 view == "map" -> MapView(state, games)
@@ -189,8 +193,12 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     val version0 by state.repo.version.collectAsState()
     val pinned by rememberIO(version0 to games, emptyList<GameView>()) { state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } } }
     val playing = remember(games) { games.filter { it.status == "Playing" || (it.recent > 0 && it.status == null) }.sortedByDescending { it.lastPlayed }.take(12) }
-    val fresh = remember(games) { games.filter { it.playtime == 0 && Logic.eligible(it) }.shuffled().take(12) }
-    val tree = remember(games) { MapLayout.tree(games) }
+    // Shuffled the same way all day, so the row doesn't reshuffle every time the library refreshes.
+    val fresh = remember(games) { games.filter { it.playtime == 0 && Logic.eligible(it) }.shuffled(kotlin.random.Random(java.time.LocalDate.now().toEpochDay())).take(12) }
+    val tree by rememberIO(games, emptyList<Pair<String, List<Pair<String, List<GameView>>>>>()) {
+        MapLayout.tree(games).map { (root, groups) -> root to groups.map { (g, items) -> g to items.sortedWith(compareBy({ -it.playtime }, { it.name })) } }
+    }
+    val byId = remember(games) { games.associateBy { it.appid } }
     val version by state.repo.version.collectAsState()
     val nearly by rememberIO(version, emptyList<Triple<GameView, Int, Int>>()) { state.repo.nearlyThere() }
     val collections by rememberIO(version, LinkedHashMap<String, List<Int>>()) { state.repo.collections() }
@@ -217,7 +225,7 @@ private fun Shelf(state: AppState, games: List<GameView>) {
         if (newlyAdded.isNotEmpty()) item { ShelfRow(state, "🆕 New in your library", null, newlyAdded) }
         // Your own collections, in the order you made them.
         collections.forEach { (name, ids) ->
-            val list = ids.mapNotNull { a -> games.firstOrNull { it.appid == a } }
+            val list = ids.mapNotNull { byId[it] }
             if (list.isNotEmpty()) item(key = "coll:$name") { ShelfRow(state, "📁 $name", null, list, spin = "coll:$name") }
         }
         if (nearly.isNotEmpty()) item { ShelfRow(state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
@@ -240,11 +248,11 @@ private fun Shelf(state: AppState, games: List<GameView>) {
                 Row(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Dot(Color(Genres.color(root)), 12.dp)
                     Text(root, style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
-                    Text("${groups.values.sumOf { it.size }}", color = Muted)
+                    Text("${groups.sumOf { it.second.size }}", color = Muted)
                 }
             }
             groups.forEach { (group, items) ->
-                item(key = "g:$root:$group") { ShelfRow(state, group, Screen.Group(root, group), items.sortedWith(compareBy({ -it.playtime }, { it.name })).take(20), items.size, Color(Genres.color(group))) }
+                item(key = "g:$root:$group") { ShelfRow(state, group, Screen.Group(root, group), items.take(20), items.size, Color(Genres.color(group))) }
             }
         }
     }
@@ -277,7 +285,6 @@ private fun MapView(state: AppState, games: List<GameView>) {
     val density = LocalDensity.current
     val flowT = androidx.compose.animation.core.rememberInfiniteTransition(label = "flow")
     val flow by flowT.animateFloat(0f, 100_000f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(100_000_000, easing = androidx.compose.animation.core.LinearEasing)), label = "f")
-    val measure = remember { androidx.compose.ui.graphics.PathMeasure() }
     val edgePaths = remember(layout, density) {
         val d = density.density
         layout.edges.mapNotNull { e ->
@@ -292,7 +299,10 @@ private fun MapView(state: AppState, games: List<GameView>) {
                     is MapLayout.Op.C -> path.cubicTo(op.x1 * d, op.y1 * d, op.x2 * d, op.y2 * d, op.x * d, op.y * d)
                 }
             }
-            Triple(e, path, androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }.length)
+            // Everything per line is built once: its measured path, its gradient, and (for the first lines only) a spark brush.
+            val pm = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+            EdgeDraw(path, pm, pm.length, Brush.horizontalGradient(listOf(Color(e.colorA).copy(alpha = 0.75f), Color(e.colorB).copy(alpha = 0.75f)),
+                startX = a.x * d, endX = (b.x + 1) * d), Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), Color(e.colorB).copy(alpha = 0.5f), Color.Transparent), Offset.Zero, 1f))
         }
     }
     val scale = remember { Animatable(1f) }
@@ -327,20 +337,14 @@ private fun MapView(state: AppState, games: List<GameView>) {
                     },
             ) {
                 Canvas(Modifier.fillMaxSize()) {
-                    for ((e, path, len) in edgePaths) {
-                        val a = layout.byId[e.a] ?: continue
-                        val b = layout.byId[e.b] ?: continue
-                        val d = density.density
-                        drawPath(path, Brush.horizontalGradient(listOf(Color(e.colorA).copy(alpha = 0.75f), Color(e.colorB).copy(alpha = 0.75f)),
-                            startX = a.x * d, endX = (b.x + 1) * d), style = Stroke(2.5f * d))
-                        // Little sparks of light flow along each branch, out towards your games.
-                        if (len > 0f) {
-                            val pm = measure.also { it.setPath(path, false) }
-                            for (k in 0 until 2) {
-                                val dist = ((flow * 90f * d + k * len / 2f) % len)
-                                val pos = pm.getPosition(dist)
-                                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), Color(e.colorB).copy(alpha = 0.5f), Color.Transparent), pos, 6f * d), 6f * d, pos)
-                            }
+                    val d = density.density
+                    val stroke = Stroke(2.5f * d)
+                    edgePaths.forEachIndexed { i, ed ->
+                        drawPath(ed.path, ed.line, style = stroke)
+                        // Little sparks of light flow along the main branches (not every game's twig: that was costly).
+                        if (ed.len > 0f && i < MAX_SPARK_EDGES) for (k in 0 until 2) {
+                            val pos = ed.pm.getPosition((flow * 90f * d + k * ed.len / 2f) % ed.len)
+                            translate(pos.x, pos.y) { scale(6f * d, Offset.Zero) { drawCircle(ed.spark, 1f, Offset.Zero) } }
                         }
                     }
                 }
@@ -466,3 +470,9 @@ internal fun QuickActions(state: AppState, g: GameView, onClose: () -> Unit) {
         }
     }
 }
+
+
+private class EdgeDraw(val path: Path, val pm: androidx.compose.ui.graphics.PathMeasure, val len: Float, val line: Brush, val spark: Brush)
+
+/** Only this many map branches carry moving sparks. */
+private const val MAX_SPARK_EDGES = 40

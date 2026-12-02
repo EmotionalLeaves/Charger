@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -88,13 +89,12 @@ fun Glass(modifier: Modifier = Modifier, glow: Color? = null, onClick: (() -> Un
             .clip(shape)
             .background(color ?: p.card.copy(alpha = 0.78f))
             .border(1.dp, (glow ?: p.line).copy(alpha = if (glow != null) 0.7f else 0.45f), shape)
-            .drawWithContent {
-                drawContent()
-                // A thin bright rim where the "light" hits the card; it slides round as you tilt the phone.
-                val t = tilt.value
-                val lx = size.width * (0.5f - t.x * 0.8f); val ly = -size.height * 0.2f - t.y * size.height * 0.6f
-                drawRoundRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.38f), Color.Transparent), Offset(lx, ly), size.maxDimension * 0.7f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+            .drawWithCache {
+                // A thin bright rim where the "light" hits the card, built once per size (it used to follow tilt,
+                // which redrew every card on screen many times a second).
+                val rim = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.38f), Color.Transparent), Offset(size.width * 0.5f, -size.height * 0.2f), size.maxDimension * 0.7f)
+                val corner = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()); val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
+                onDrawWithContent { drawContent(); drawRoundRect(rim, cornerRadius = corner, style = stroke) }
             }
             .then(if (onClick != null) Modifier.pressable(onClick) else Modifier)
             .padding(padding),

@@ -178,7 +178,8 @@ object Logic {
         else -> "${fmtHours(g.playtime)} played · worth another look"
     } }
 
-    private fun norm(t: String) = t.lowercase().replace("™", "").replace("®", "").replace("’", "'").replace(Regex("[^a-z0-9' ]+"), " ")
+    private val NON_WORD = Regex("[^a-z0-9' ]+")
+    private fun norm(t: String) = t.lowercase().replace("™", "").replace("®", "").replace("’", "'").replace(NON_WORD, " ")
 
     /** Every word must appear in the name, genre or tags. Name matches rank first. */
     fun search(games: List<GameView>, query: String, limit: Int = 60): List<GameView> {

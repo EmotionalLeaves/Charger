@@ -121,7 +121,7 @@ fun ProgressScreen(state: AppState) {
         items(sorted, key = { it.id }) { b ->
             Column(Modifier.pressable { badge = b }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {   // fixed size, so names line up with or without a ring
-                    Medal(b, b.id in data.earned, 58)
+                    Medal(b, b.id in data.earned, 58, shine = false)   // the grid stays still; the detail view shines
                     // Unearned trophies show how close you are with a thin ring.
                     if (b.id !in data.earned) {
                         val (have, goal) = Gamify.badgeProgress(b, data.totals)

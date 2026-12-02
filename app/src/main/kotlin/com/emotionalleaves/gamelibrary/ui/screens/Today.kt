@@ -160,6 +160,7 @@ fun TodayScreen(state: AppState) {
     val app = state.context.applicationContext as GameLibraryApp
     val upd by app.updater.state.collectAsState()
 
+    val rediscover = remember(games) { Logic.rediscovery(games, ProgressStore.now()) }   // not reshuffled on every rebuild
     val friendsPlaying = rememberFriendsPlaying(state)
     val treasureWaiting by rememberIO(repo.version.collectAsState().value, false) { repo.games.value.isNotEmpty() && !repo.treasureFound() && repo.db.long("SELECT COUNT(*) FROM world") > 0 }
     val target by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.AchTarget?) { repo.target() }
@@ -271,7 +272,7 @@ fun TodayScreen(state: AppState) {
                     }
                 }
             } }
-            val sugg = Logic.rediscovery(games, ProgressStore.now()).filter { it.second.appid != pick?.appid }.take(2)
+            val sugg = rediscover.filter { it.second.appid != pick?.appid }.take(2)
             if (sugg.isNotEmpty()) {
                 extra("x:sugg_title") { SectionTitle("Maybe these?") }
                 extra("x:sugg") { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { sugg.forEach { (k, g) -> Suggestion(state, k, g, Modifier.weight(1f)) } } }

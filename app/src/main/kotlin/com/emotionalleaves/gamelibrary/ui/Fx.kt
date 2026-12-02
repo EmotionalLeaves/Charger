@@ -67,7 +67,8 @@ fun rememberTilt(enabled: Boolean = true): State<Offset> {
                 val old = state.value
                 val next = Offset(old.x + (rel.x - old.x) * 0.18f, old.y + (rel.y - old.y) * 0.18f)
                 // Ignore sensor jitter: when the phone is still, nothing redraws.
-                if (kotlin.math.abs(next.x - old.x) > 0.0025f || kotlin.math.abs(next.y - old.y) > 0.0025f) state.value = next
+                // (A coarse threshold: hand tremor alone shouldn't redraw every tilting card on screen.)
+                if (kotlin.math.abs(next.x - old.x) > 0.01f || kotlin.math.abs(next.y - old.y) > 0.01f) state.value = next
                 // Drift the neutral point slowly toward the current grip.
                 base = Offset(b.x + (raw.x - b.x) * 0.004f, b.y + (raw.y - b.y) * 0.004f)
             }
@@ -76,10 +77,10 @@ fun rememberTilt(enabled: Boolean = true): State<Offset> {
         // Only while the app is on screen.
         val owner = (ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle
         val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
-            if (ev == androidx.lifecycle.Lifecycle.Event.ON_START && sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_START && sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
             if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP) sm?.unregisterListener(listener)
         }
-        if (owner != null) owner.addObserver(obs) else if (sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        if (owner != null) owner.addObserver(obs) else if (sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         onDispose { owner?.removeObserver(obs); sm?.unregisterListener(listener) }
     }
     return state
@@ -206,21 +207,21 @@ float noise(float2 p) {
 }
 float fbm(float2 p) {
     float v = 0.0; float a = 0.5;
-    for (int i = 0; i < 3; i++) { v += a * noise(p); p = p * 2.03 + float2(1.7, 9.2); a *= 0.5; }
-    return v;
+    for (int i = 0; i < 2; i++) { v += a * noise(p); p = p * 2.03 + float2(1.7, 9.2); a *= 0.5; }
+    return v * 1.33;
 }
 half4 main(float2 xy) {
     float2 uv = xy / size.y;
     float t = time * 0.035;
     // Domain warping makes the clouds swirl slowly into each other.
     float2 q = float2(fbm(uv * 1.6 + t), fbm(uv * 1.6 + float2(5.2, 1.3) - t));
-    float2 r = float2(noise(uv * 2.2 + q * 1.8 + t * 0.7), noise(uv * 2.2 + q * 1.8 + float2(8.3, 2.8) - t * 0.6));
-    float f = fbm(uv * 1.6 + r * 1.5 + tilt * 0.15);
+    float2 r = q * q;   // one warp step is enough at this softness (and half the work)
+    float f = fbm(uv * 1.6 + q * 1.5 + tilt * 0.15);
     half3 col = mix(bg.rgb, c1.rgb, half(clamp(f * f * 1.6, 0.0, 0.55)));
     col = mix(col, c2.rgb, half(clamp(length(q) * 0.35 - 0.1, 0.0, 0.35)));
     col = mix(col, c3.rgb, half(clamp(r.x * r.y * 0.55, 0.0, 0.25)));
     // Stars, gently twinkling.
-    float2 cell = floor(xy / 1.5);
+    float2 cell = floor(xy);
     float s = hash(cell);
     float star = step(0.9965, s) * (0.6 + 0.4 * sin(time * 1.5 + s * 90.0));
     col += half3(star * 0.8);
@@ -239,7 +240,6 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     val sh = remember { if (shaderOk) runCatching { NebulaShader() }.onFailure { android.util.Log.w("GL", "nebula shader", it) }.getOrNull() else null }
     if (sh == null || Build.VERSION.SDK_INT < 33) { Aurora(modifier); return }
     val p = LocalPalette.current
-    val tilt = LocalTilt.current
     // The clouds drift slowly, so 20 updates a second looks the same as 60 and costs a third. It stops entirely
     // when something covers it or in calm mode.
     val calm = LocalCalm.current
@@ -253,14 +253,14 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
         while (true) {
             androidx.compose.animation.core.withInfiniteAnimationFrameNanos { now ->
                 if (startNs < 0) startNs = now
-                if (now - last >= 50_000_000L) { last = now; timeAnim.floatValue = base + (now - startNs) / 1e9f }
+                if (now - last >= 80_000_000L) { last = now; timeAnim.floatValue = base + (now - startNs) / 1e9f }
             }
         }
     }
     // Drawn at half resolution and scaled up: a quarter of the pixels to shade, and the soft clouds look the same.
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
-    Canvas(Modifier.requiredSize(maxWidth / 2, maxHeight / 2).align(androidx.compose.ui.Alignment.TopStart).graphicsLayer {
-        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f); scaleX = 2f; scaleY = 2f
+    Canvas(Modifier.requiredSize(maxWidth / 3, maxHeight / 3).align(androidx.compose.ui.Alignment.TopStart).graphicsLayer {
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f); scaleX = 3f; scaleY = 3f
         // Offscreen: rendered into its own half-size buffer, then scaled. Without this the scale is applied while
         // drawing and the shader still runs for every screen pixel.
         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
@@ -270,7 +270,7 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
         sh.s.setFloatUniform("time", timeAnim.floatValue)
         fun col(name: String, c: Color) { val a = c.toArgb(); sh.s.setFloatUniform(name, ((a shr 16) and 255) / 255f, ((a shr 8) and 255) / 255f, (a and 255) / 255f, 1f) }
         col("c1", p.accent); col("c2", p.accent2); col("c3", Color(0xFFF472B6)); col("bg", p.bg)
-        sh.s.setFloatUniform("tilt", tilt.value.x, tilt.value.y)
+        sh.s.setFloatUniform("tilt", 0f, 0f)   // tilt no longer redraws the whole background (it was most of the lag)
         drawRect(ShaderBrush(sh.s))
     }
     }
