@@ -143,4 +143,16 @@ class DataTest {
         assertEquals(listOf(g.appid), ev.map { it.first.appid })
         assertTrue(r.evolvedCards().isEmpty())
     }
+
+    @Test fun spareCopiesCraftMissingCards() {
+        val r = repo().withLibrary()
+        val (a, b) = r.games.value.sortedBy { it.playtime }
+        r.db.exec("INSERT INTO cards(appid,copies,foil,first_at,last_at) VALUES(?,4,1,0,0)", a.appid)
+        assertEquals(3, r.shards())
+        assertTrue(com.emotionalleaves.gamelibrary.domain.Cards.craftCost(com.emotionalleaves.gamelibrary.domain.Cards.rarity(b)) <= 3 || !r.craft(b.appid))
+        if (com.emotionalleaves.gamelibrary.domain.Cards.rarity(b) == com.emotionalleaves.gamelibrary.domain.Cards.Rarity.COMMON) {
+            assertTrue(r.craft(b.appid)); assertEquals(0, r.shards()); assertFalse(r.craft(b.appid))
+        }
+        assertFalse("can't craft what you own", r.craft(a.appid))
+    }
 }

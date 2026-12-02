@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.6
+- Shards and crafting
+- ✨ Spare card copies become shards. In Cards → Sets, tap a missing card (?) to craft it with shards, or jump straight into playing it.
+
 ## 2.0.5
 - Cards evolve as you play
 - ⭐ When you play a game enough, its card in your binder evolves to the next rarity (Common → Uncommon → Rare → Epic → Legendary), with a little celebration.

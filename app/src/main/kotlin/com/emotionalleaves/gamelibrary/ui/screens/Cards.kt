@@ -270,6 +270,8 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
     val owned by rememberIO(version, emptyMap<Int, Repo.OwnedCard>()) { repo.cards() }
     val packs = remember(version) { repo.progress.packsAvailable() }
     val dlc by rememberIO(version, emptyList<Pair<Int, Repo.Dlc>>()) { repo.ownedDlc() }
+    val shards by rememberIO(version, 0) { repo.shards() }
+    var missing by remember { mutableStateOf<GameView?>(null) }
     var filter by remember { mutableStateOf<Cards.Rarity?>(null) }
     var setsView by remember { mutableStateOf(false) }
     val sets = remember(games, owned) { Cards.sets(games, owned.keys) }
@@ -298,7 +300,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("${owned.size} / ${pool.size} collected", style = MaterialTheme.typography.titleLarge, color = TextMain)
-                                Text("${owned.values.count { it.foil }} foil · 3 copies of a card make it foil", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                Text("${owned.values.count { it.foil }} foil · ✨ $shards shards (spare copies craft missing cards)", color = Muted, style = MaterialTheme.typography.bodySmall)
                             }
                             Text("📒", fontSize = 34.sp)
                         }
@@ -329,7 +331,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                     else if (collected.isEmpty()) Text(if (owned.isEmpty()) "Open your first pack to start your collection!" else "No cards of this rarity yet.", color = Muted)
                 }
             }
-            if (setsView) items(sets, key = { "set:" + it.group }, span = { GridItemSpan(maxLineSpan) }) { s -> SetRow(state, s, owned) { detail = it } }
+            if (setsView) items(sets, key = { "set:" + it.group }, span = { GridItemSpan(maxLineSpan) }) { s -> SetRow(state, s, owned, { detail = it }) { missing = it } }
             else items(collected, key = { it.appid }) { g ->
                 val c = owned.getValue(g.appid)
                 GameCard(g, Modifier.pressable { detail = g }, foil = c.foil, copies = c.copies, width = 108.dp)
@@ -337,6 +339,31 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
         }
     }
     detail?.let { g -> CardDetail(state, g, owned[g.appid]) { detail = null } }
+    missing?.let { g -> CraftDialog(state, g, shards) { missing = null } }
+}
+
+@Composable
+private fun CraftDialog(state: AppState, g: GameView, shards: Int, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val cost = Cards.craftCost(Cards.rarity(g))
+    Dialog(onClose) {
+        Column(Modifier.clip(RoundedCornerShape(26.dp)).background(p.surface).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.graphicsLayer { alpha = 0.55f }) { GameCard(g, width = 150.dp) }
+            Text("You don't have ${g.name} yet", style = MaterialTheme.typography.titleMedium, color = TextMain, textAlign = TextAlign.Center)
+            Text("Craft it with ✨ $cost shards (you have $shards), or play it: a new game you try earns a pack.", color = Muted,
+                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            PrimaryButton(if (shards >= cost) "Craft for $cost ✨" else "Need ${cost - shards} more ✨", Modifier.fillMaxWidth(), enabled = shards >= cost) {
+                state.scope.launch {
+                    if (withContext(Dispatchers.IO) { state.repo.craft(g.appid) }) {
+                        state.sfx.play("claim"); state.confetti.burst(50); state.goldToast = "Crafted ${g.name}! ✨"
+                        onClose()
+                    }
+                }
+            }
+            SoftButton("Play it instead", Modifier.fillMaxWidth()) { onClose(); state.push(Screen.Play(null, g.appid)) }
+        }
+    }
 }
 
 /** Big card you can tilt with your finger: the foil shimmer follows. */
@@ -402,7 +429,7 @@ fun DailyDrawCard(state: AppState) {
 }
 
 @Composable
-private fun SetRow(state: AppState, s: Cards.SetProgress, owned: Map<Int, Repo.OwnedCard>, onCard: (GameView) -> Unit) {
+private fun SetRow(state: AppState, s: Cards.SetProgress, owned: Map<Int, Repo.OwnedCard>, onCard: (GameView) -> Unit, onMissing: (GameView) -> Unit) {
     val c = Color(Genres.color(s.group))
     Glass(glow = if (s.complete) Gold else null, padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -415,7 +442,7 @@ private fun SetRow(state: AppState, s: Cards.SetProgress, owned: Map<Int, Repo.O
                 val have = g.appid in owned
                 Box(Modifier.width(52.dp).aspectRatio(0.69f).clip(RoundedCornerShape(6.dp)).background(if (have) c.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.05f))
                     .border(1.5.dp, if (have) c else Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
-                    .pressable { if (have) onCard(g) else state.push(Screen.Game(g.appid)) }, contentAlignment = Alignment.Center) {
+                    .pressable { if (have) onCard(g) else onMissing(g) }, contentAlignment = Alignment.Center) {
                     if (have) Cover(g.appid, g.name, Modifier.fillMaxSize(), radius = 6.dp) else Text("?", color = Muted, fontSize = 20.sp)
                 }
             }

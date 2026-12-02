@@ -38,6 +38,9 @@ object Cards {
      * Five cards from your library. Rarer cards are rarer pulls, and every pack has at least one Rare or better
      * (if you own any), so every pack has a moment.
      */
+    /** Spare copies turn into shards; shards craft a card you're missing. Rarer cards cost more. */
+    fun craftCost(r: Rarity): Int = when (r) { Rarity.COMMON -> 3; Rarity.UNCOMMON -> 5; Rarity.RARE -> 8; Rarity.EPIC -> 12; Rarity.LEGENDARY -> 20 }
+
     /** A set is one genre's games. Completing it (every card collected) pays out once. */
     data class SetProgress(val group: String, val have: Int, val total: Int, val games: List<GameView>) {
         val complete get() = total >= SET_MIN && have >= total

@@ -323,6 +323,25 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return now.filter { (a, r) -> seen[a] != null && r > seen.getValue(a) }.map { (a, r) -> gm.getValue(a.toInt()) to Cards.Rarity.entries[r] }
     }
 
+    /** Every copy beyond the first is a shard, minus what you've spent crafting. */
+    fun shards(): Int = (db.long("SELECT COALESCE(SUM(copies - 1), 0) FROM cards").toInt() - db.int("shards_spent")).coerceAtLeast(0)
+
+    /** Crafts a card you don't have yet. Returns false if you can't afford it or already own it. */
+    fun craft(appid: Int): Boolean {
+        val g = game(appid) ?: return false
+        if (appid in cards()) return false
+        val cost = Cards.craftCost(Cards.rarity(g))
+        if (shards() < cost) return false
+        val now = ProgressStore.now()
+        db.tx {
+            db.set("shards_spent", db.int("shards_spent") + cost)
+            db.exec("INSERT INTO cards(appid, copies, foil, first_at, last_at) VALUES(?,1,0,?,?)", appid, now, now)
+        }
+        progress.log("craft", appid)
+        bump()
+        return true
+    }
+
     /** Pays out (once) for every genre set you've completed. Returns the newly completed sets. */
     fun claimSets(): List<String> {
         val done = Cards.sets(_games.value, cards().keys).filter { it.complete }.map { it.group }
