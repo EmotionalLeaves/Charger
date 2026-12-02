@@ -35,6 +35,12 @@ data class Media(val shots: List<Pair<String, String>>, val trailers: List<Tripl
 
 data class StoreItem(val tags: List<String>, val type: String, val isFree: Boolean)
 
+/** A Steam friend. state: 0 offline, 1 online, 2 busy, 3 away, 4 snooze, 5 looking to trade, 6 looking to play. */
+data class Friend(val steamid: String, val name: String, val avatar: String, val state: Int, val gameId: Int?, val gameName: String?, val lastOff: Long) {
+    val playing get() = gameId != null
+    val online get() = state != 0 || playing
+}
+
 data class Achievement(val name: String, val achieved: Boolean, val icon: String, val at: Long, val desc: String = "", val pct: Float = -1f, val api: String = "")
 
 /** Parsing is pure so it can be unit-tested with saved responses. */
@@ -83,6 +89,21 @@ object SteamParse {
         val p = j.obj()?.get("response").obj()?.get("players").arr()?.firstOrNull().obj() ?: return null
         return (p["personaname"].str() ?: "") to (p["avatarfull"].str() ?: "")
     }
+
+    /** Steam ids from ISteamUser/GetFriendList (only real friends, not blocked or pending). */
+    fun friendIds(j: JsonElement): List<String> =
+        j.obj()?.get("friendslist").obj()?.get("friends").arr()?.mapNotNull { f ->
+            val o = f.obj() ?: return@mapNotNull null
+            o["steamid"].str()?.takeIf { (o["relationship"].str() ?: "friend") == "friend" }
+        } ?: emptyList()
+
+    /** Friend summaries from GetPlayerSummaries: who's online, and what they're playing (gameid + name) if their profile shows it. */
+    fun friends(j: JsonElement): List<Friend> =
+        j.obj()?.get("response").obj()?.get("players").arr()?.mapNotNull { e ->
+            val o = e.obj() ?: return@mapNotNull null
+            Friend(o["steamid"].str() ?: return@mapNotNull null, o["personaname"].str() ?: "Friend", o["avatarfull"].str() ?: o["avatarmedium"].str() ?: "",
+                o["personastate"].int() ?: 0, o["gameid"].str()?.toIntOrNull(), o["gameextrainfo"].str(), o["lastlogoff"].lng() ?: 0L)
+        } ?: emptyList()
 
     private fun stripHtml(s: String) = s.replace(Regex("<[^>]+>"), "").replace("&quot;", "\"").replace("&amp;", "&")
         .replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").trim()
@@ -236,6 +257,16 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
         is SteamParse.Profile.Id -> p.id
         is SteamParse.Profile.Vanity -> SteamParse.resolveVanity(api("ISteamUser/ResolveVanityURL/v1/", "vanityurl" to p.name))
             ?: throw SteamError("Couldn't find that Steam profile", "notfound")
+    }
+
+    /** Your friends' ids, or null when your friends list is private (Steam answers 401 for that, which isn't a key problem). */
+    fun friendIds(steamid: String): List<String>? = try {
+        SteamParse.friendIds(api("ISteamUser/GetFriendList/v1/", "steamid" to steamid, "relationship" to "friend"))
+    } catch (e: SteamError) { if (e.kind == "auth") null else throw e }
+
+    /** Summaries for up to 100 people per call. */
+    fun friendSummaries(ids: List<String>): List<Friend> = ids.chunked(100).flatMap {
+        SteamParse.friends(api("ISteamUser/GetPlayerSummaries/v2/", "steamids" to it.joinToString(",")))
     }
 
     fun summary(steamid: String) = SteamParse.playerSummary(api("ISteamUser/GetPlayerSummaries/v2/", "steamids" to steamid))

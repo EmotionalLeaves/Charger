@@ -381,6 +381,20 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         } ?: emptyList()
     }.getOrDefault(emptyList())
 
+    @Volatile private var friendsCache: Pair<Long, List<com.emotionalleaves.gamelibrary.data.Friend>?>? = null
+
+    /** Your Steam friends, those in a game first, then online, then everyone else. null when your friends list is private.
+     *  Cached for 3 minutes so flipping between tabs doesn't hammer Steam. */
+    suspend fun friends(force: Boolean = false): List<com.emotionalleaves.gamelibrary.data.Friend>? = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        friendsCache?.let { (at, list) -> if (!force && now - at < 180_000) return@withContext list }
+        val ids = steam.friendIds(steamid)
+        val list = ids?.let { if (it.isEmpty()) emptyList() else steam.friendSummaries(it) }
+            ?.sortedWith(compareByDescending<com.emotionalleaves.gamelibrary.data.Friend> { it.playing }.thenByDescending { it.online }.thenBy { it.name.lowercase() })
+        friendsCache = now to list
+        list
+    }
+
     fun hideRec(appid: Int) { db.setInts("recs_hidden", (db.intList("recs_hidden") + appid).distinct()); db.setJson("recs", JsonArray(recsJson(recs().filter { it.hit.appid != appid }))); bump() }
 
     private fun recsJson(list: List<Rec>) = list.map { r ->

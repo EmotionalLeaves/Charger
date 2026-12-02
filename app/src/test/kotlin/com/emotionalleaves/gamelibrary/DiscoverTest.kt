@@ -78,4 +78,19 @@ class DiscoverTest {
         assertTrue(p.size > 30)
         assertTrue(p.getValue("AchClearTartarus") in 50f..100f)
     }
+
+    @Test fun friendsListAndWhoIsPlaying() {
+        val list = com.emotionalleaves.gamelibrary.data.SteamParse.parse("""{"friendslist":{"friends":[
+            {"steamid":"76561190000000001","relationship":"friend","friend_since":1500000000},
+            {"steamid":"76561190000000002","relationship":"friend","friend_since":1600000000}]}}""")
+        assertEquals(listOf("76561190000000001", "76561190000000002"), com.emotionalleaves.gamelibrary.data.SteamParse.friendIds(list))
+        val sum = com.emotionalleaves.gamelibrary.data.SteamParse.parse("""{"response":{"players":[
+            {"steamid":"76561190000000001","personaname":"Ari","avatarfull":"https://a/1.jpg","personastate":1,"gameid":"1145360","gameextrainfo":"Hades","lastlogoff":1700000000},
+            {"steamid":"76561190000000002","personaname":"Bo","avatarfull":"https://a/2.jpg","personastate":0,"lastlogoff":1700000001}]}}""")
+        val fr = com.emotionalleaves.gamelibrary.data.SteamParse.friends(sum)
+        assertEquals(2, fr.size)
+        assertTrue(fr[0].playing); assertEquals(1145360, fr[0].gameId); assertEquals("Hades", fr[0].gameName)
+        assertFalse(fr[1].playing); assertFalse(fr[1].online)
+        assertTrue(com.emotionalleaves.gamelibrary.data.SteamParse.friendIds(com.emotionalleaves.gamelibrary.data.SteamParse.parse("{}")).isEmpty())
+    }
 }

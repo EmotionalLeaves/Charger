@@ -163,6 +163,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             SwitchRow("Low-energy mode", "Today shows just one thing to do.", db().bool("simple_mode")) { repo.db.set("simple_mode", it); repo.bump(); tick++ }
             SwitchRow("Calm visuals", "Fewer moving effects: smoother on older phones and easier on the battery. Turns on by itself in battery saver.",
                 state.calm) { repo.db.set("calm_visuals", it); state.calm = it; tick++ }
+            SwitchRow("Friends playing now", "Shows on Today when a Steam friend is in a game. Needs your friends list to be visible on Steam.",
+                db().bool("show_friends", true)) { repo.db.set("show_friends", it); repo.bump(); tick++ }
         }
 
         Glass {

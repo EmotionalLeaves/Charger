@@ -159,6 +159,7 @@ fun TodayScreen(state: AppState) {
     val app = state.context.applicationContext as GameLibraryApp
     val upd by app.updater.state.collectAsState()
 
+    val friendsPlaying = rememberFriendsPlaying(state)
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     val items = buildList<Pair<String, @Composable () -> Unit>> {
         // Stable keys: cards appearing above the pick (a running session, a recap) mustn't rebuild the hero and its trailer.
@@ -207,6 +208,7 @@ fun TodayScreen(state: AppState) {
             }
         }
         if (!simple && d != null) {
+            if (friendsPlaying.isNotEmpty()) item("friends") { FriendsNowCard(state, friendsPlaying) }
             item("draw") { DailyDrawCard(state) }
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
             val extras = mutableListOf<@Composable () -> Unit>()

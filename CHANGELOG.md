@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.12.0
+- Friends playing now
+- 👥 Today now shows which Steam friends are in a game right now. A ✓ means you own it too, so tap to open the game and join them; otherwise it opens the Steam store page.
+- It only appears when someone is playing, and needs your friends list to be visible on Steam. Turn it off in Settings → Friends playing now.
+- 🗺️ The world map draws faster: shapes and glows are built once, and lands off screen are skipped.
+
 ## 2.11.1
 - Smoother, sturdier, and trailers that actually play
 - 🎬 Trailers now really appear: on Today's pick (on Wi-Fi) and when you tap one in Discover. They pause when you leave the app.
