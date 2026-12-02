@@ -55,4 +55,13 @@ class DiscoverTest {
         assertEquals(listOf("Roguelike", "Pixel Graphics"), ranked.first().because)
         assertFalse(Taste.rank(listOf(hit(10, listOf(1))), w, names, emptySet(), hidden = setOf(10)).any())
     }
+
+    @Test fun storePricesAndWishlist() {
+        val items = RecsParse.storeItemsDetailed(fixture("getitems_prices.json"))
+        assertEquals(listOf(1942280, 2379780, 1145360), items.map { it.appid })
+        assertEquals("$4.99", items[0].priceText); assertEquals(499, items[0].priceCents)
+        assertTrue(items[0].reviews > 1000 && items[0].reviewPct > 80)
+        assertEquals(listOf(10, 20), com.emotionalleaves.gamelibrary.data.StoreParse.wishlist("""{"rgWishlist":[10,20],"rgOwnedApps":[1]}"""))
+        assertEquals(listOf(30), com.emotionalleaves.gamelibrary.data.StoreParse.wishlist("""{"rgWishlist":[{"appid":30,"priority":1}]}"""))
+    }
 }

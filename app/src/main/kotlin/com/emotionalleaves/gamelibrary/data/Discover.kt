@@ -54,6 +54,23 @@ data class StoreHit(
 data class Rec(val hit: StoreHit, val score: Double, val because: List<String>)
 
 object RecsParse {
+    /** IStoreBrowseService/GetItems with purchase options + reviews: name, price, discount and rating per app. */
+    fun storeItemsDetailed(text: String): List<StoreHit> = runCatching {
+        val items = ((Json.parseToJsonElement(text) as JsonObject)["response"] as? JsonObject)?.get("store_items") as? JsonArray ?: return emptyList()
+        items.mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            val appid = o["appid"]?.jsonPrimitive?.content?.toIntOrNull() ?: return@mapNotNull null
+            val name = o["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val best = o["best_purchase_option"] as? JsonObject
+            val rev = ((o["reviews"] as? JsonObject)?.get("summary_filtered") as? JsonObject)
+            val free = (o["is_free"]?.jsonPrimitive?.content == "true")
+            StoreHit(appid, name, (o["tagids"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.content.toIntOrNull() } ?: emptyList(),
+                rev?.get("percent_positive")?.jsonPrimitive?.content?.toIntOrNull() ?: 0, rev?.get("review_count")?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
+                best?.get("final_price_in_cents")?.jsonPrimitive?.content?.toIntOrNull() ?: 0, best?.get("discount_pct")?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
+                best?.get("formatted_final_price")?.jsonPrimitive?.content ?: if (free) "Free" else "", "")
+        }
+    }.getOrDefault(emptyList())
+
     private val ROW_SPLIT = "<a href=\"https://store.steampowered.com/app/"
     private val APPID = Regex("data-ds-appid=\"(\\d+)\"")
     private val TAGIDS = Regex("data-ds-tagids=\"\\[([\\d,]*)\\]\"")

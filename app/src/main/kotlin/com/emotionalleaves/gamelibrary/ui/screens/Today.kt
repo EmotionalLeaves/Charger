@@ -147,7 +147,8 @@ fun TodayScreen(state: AppState) {
             repo.db.query("SELECT appid, note FROM sessions WHERE note IS NOT NULL ORDER BY started_at") { it.getInt(0) to it.getString(1) }.toMap(),
             repo.progress.recentMood(),
             repo.nearlyThere(1).firstOrNull(),
-            // A suggestion that's on sale right now beats one that isn't.
+            // Something on your wishlist that's on sale beats everything; then a suggestion on sale; then the best suggestion.
+            repo.wishlist().filter { it.discount > 0 }.maxByOrNull { it.discount }?.let { com.emotionalleaves.gamelibrary.data.Rec(it, 9.0, listOf("your wishlist")) } ?:
             repo.recs().filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }.let { l -> l.filter { it.hit.discount > 0 }.maxByOrNull { it.hit.discount } ?: l.firstOrNull() },
         )
     }
@@ -224,7 +225,7 @@ fun TodayScreen(state: AppState) {
                         Cover(r.hit.appid, r.hit.name, Modifier.size(120.dp, 56.dp), wide = true, radius = 0.dp)
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text((if (r.hit.discount > 0) "🏷️ -${r.hit.discount}% · " else "🛒 You might like ") + r.hit.name, style = MaterialTheme.typography.titleSmall, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Because you love ${r.because.joinToString(" and ")} · see more", color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (r.because == listOf("your wishlist")) "On your wishlist · ${r.hit.priceText} now" else "Because you love ${r.because.joinToString(" and ")} · see more", color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

@@ -222,8 +222,9 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     /** Refresh owned apps with the store cookie. Returns how many owned DLC the library has. */
     fun refreshStoreOwned(cookie: String): Int {
-        val apps = steam.storeOwned(cookie)
+        val (apps, wish) = steam.storeUserdata(cookie)
         db.setInts("store_owned", apps)
+        db.setInts("store_wishlist", wish)
         db.set("store_owned_at", ProgressStore.now())
         db.set("store_connected", true)
         return ownedDlcCount()
@@ -331,6 +332,31 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         "boost" -> appid in boost
         "any" -> appid in gfn || appid in boost
         else -> true
+    }
+
+    // ------------------------------------------------------------------ wishlist (needs the store sign-in)
+    fun wishlist(): List<StoreHit> = runCatching {
+        (db.getJson("wishlist_items") as? JsonArray)?.map { e ->
+            val o = e as JsonObject
+            fun s(k: String) = o[k]?.jsonPrimitive?.content ?: ""
+            fun i(k: String) = s(k).toIntOrNull() ?: 0
+            StoreHit(i("appid"), s("name"), emptyList(), i("pct"), i("reviews"), i("cents"), i("discount"), s("price"), "")
+        } ?: emptyList()
+    }.getOrDefault(emptyList())
+
+    /** Prices for your wishlist, at most daily. Sales first. */
+    suspend fun refreshWishlist(force: Boolean = false) = withContext(Dispatchers.IO) {
+        val ids = db.intList("store_wishlist")
+        if (ids.isEmpty()) return@withContext
+        if (!force && ProgressStore.now() - db.lng("wishlist_at") < 86400 && db.getJson("wishlist_items") != null) return@withContext
+        val items = ids.take(300).chunked(50).flatMap { runCatching { steam.storePrices(it) }.getOrDefault(emptyList()) }
+            .sortedWith(compareByDescending<StoreHit> { it.discount }.thenBy { it.name })
+        if (items.isEmpty()) return@withContext
+        db.setJson("wishlist_items", JsonArray(items.map { h -> JsonObject(mapOf("appid" to JsonPrimitive(h.appid), "name" to JsonPrimitive(h.name),
+            "pct" to JsonPrimitive(h.reviewPct), "reviews" to JsonPrimitive(h.reviews), "cents" to JsonPrimitive(h.priceCents),
+            "discount" to JsonPrimitive(h.discount), "price" to JsonPrimitive(h.priceText))) }))
+        db.set("wishlist_at", ProgressStore.now())
+        bump()
     }
 
     // ------------------------------------------------------------------ games you might like

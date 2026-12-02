@@ -140,6 +140,15 @@ object SteamParse {
 
 /** Steam store "userdata": what a logged-in account owns, including DLC the Web API never reports. */
 object StoreParse {
+    /** Wishlisted app ids from the same userdata document (newer format: objects with "appid"). */
+    fun wishlist(text: String): List<Int> = runCatching {
+        val o = Json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject ?: return emptyList()
+        (o["rgWishlist"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { e ->
+            (e as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
+                ?: (e as? kotlinx.serialization.json.JsonObject)?.get("appid")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() }
+        } ?: emptyList()
+    }.getOrDefault(emptyList())
+
     /** null when the answer isn't a logged-in userdata document (logged out answers with empty lists). */
     fun ownedApps(text: String): List<Int>? = runCatching {
         val o = Json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject ?: return null
@@ -224,6 +233,25 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
     }
 
     /** Owned apps from the store, using the login cookie from the in-app Steam sign-in. */
+    /** Owned apps plus wishlist from the store userdata. */
+    fun storeUserdata(cookie: String): Pair<List<Int>, List<Int>> {
+        val req = Request.Builder().url("https://store.steampowered.com/dynamicstore/userdata/?t=${System.currentTimeMillis()}")
+            .header("Cookie", cookie).header("User-Agent", "Mozilla/5.0 (Linux; Android 14) GameLibrary/2").build()
+        val text = try { http.newCall(req).execute().use { if (it.code >= 400) throw SteamError("Steam store answered ${it.code}"); it.body?.string() ?: "" } }
+        catch (e: IOException) { throw SteamError("Couldn't reach Steam", "offline") }
+        val apps = StoreParse.ownedApps(text) ?: throw SteamError("Steam store sent something unexpected")
+        if (apps.isEmpty()) throw SteamError("Signed out of the Steam store", "auth")
+        return apps to StoreParse.wishlist(text)
+    }
+
+    /** Prices, discounts and ratings for up to 50 apps at a time (US store). */
+    fun storePrices(appids: List<Int>): List<StoreHit> {
+        val q = "{\"ids\":[${appids.joinToString(",") { "{\"appid\":$it}" }}],\"context\":{\"language\":\"english\",\"country_code\":\"US\"}," +
+            "\"data_request\":{\"include_all_purchase_options\":true,\"include_reviews\":true}}"
+        val u = "https://$API_HOST/IStoreBrowseService/GetItems/v1/".toHttpUrl().newBuilder().addQueryParameter("input_json", q).build()
+        return RecsParse.storeItemsDetailed(publicText(u.toString(), store = false))
+    }
+
     fun storeOwned(cookie: String): List<Int> {
         val req = Request.Builder().url("https://store.steampowered.com/dynamicstore/userdata/?t=${System.currentTimeMillis()}")
             .header("Cookie", cookie).header("User-Agent", "Mozilla/5.0 (Linux; Android 14) GameLibrary/2").build()
