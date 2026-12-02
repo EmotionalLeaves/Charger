@@ -179,6 +179,17 @@ private fun Shelf(state: AppState, games: List<GameView>) {
         if (playing.isNotEmpty()) item { ShelfRow(state, "▶ Continue", null, playing) }
         if (pinned.isNotEmpty()) item { ShelfRow(state, "📌 Up next", null, pinned) }
         if (nearly.isNotEmpty()) item { ShelfRow(state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
+        if (fresh.isNotEmpty()) item {
+            Glass(Modifier.padding(horizontal = 16.dp), padding = 14.dp, onClick = { state.push(Screen.Triage) }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("🃏", fontSize = 26.sp)
+                    Column(Modifier.weight(1f)) {
+                        Text("Sort your backlog by swiping", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                        Text("10 quick cards: want it, not for me, or later.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
         if (fresh.isNotEmpty()) item { ShelfRow(state, "✨ Never tried · +40 XP each", null, fresh) }
         tree.forEach { (root, groups) ->
             item(key = "root:$root") {

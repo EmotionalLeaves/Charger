@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.0
+- Swipe to sort your backlog
+- 🃏 Sort your backlog like cards: Library → Sort your backlog. Swipe right if you want to play it (goes to Up next), left if it's not for you, up for later. 10 cards a round, with undo.
+
 ## 2.3.1
 - Two new themes and a daily-card quest
 - 🎨 Two new colour themes to unlock: Midnight Gold (level 20) and Holo (level 25).

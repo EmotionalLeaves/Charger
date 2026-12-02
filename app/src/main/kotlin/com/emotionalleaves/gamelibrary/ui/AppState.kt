@@ -30,6 +30,7 @@ sealed interface Screen {
     data object World : Screen
     data object StoreLogin : Screen
     data object Wrapped : Screen
+    data object Triage : Screen
 }
 
 /** Something to celebrate, shown one after another. */

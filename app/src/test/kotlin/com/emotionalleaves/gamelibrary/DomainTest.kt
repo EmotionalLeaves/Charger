@@ -241,4 +241,9 @@ class DomainTest {
         assertEquals(listOf(1, 2), w.top.map { it.appid }); assertEquals("RPGs" to 100, w.topGenre)
         assertTrue(com.emotionalleaves.gamelibrary.ui.screens.WrappedData.hoursLine(1000).contains("month"))
     }
+
+    @Test fun triagePoolOnlyUnsortedUnplayed() {
+        val games = listOf(gv(1), gv(2, playtime = 5), gv(3, status = "Not for me"), gv(4), gv(5, root = Genres.ROOT_TOOLS))
+        assertEquals(listOf(1), com.emotionalleaves.gamelibrary.ui.screens.triagePool(games, setOf(4)).map { it.appid })
+    }
 }
