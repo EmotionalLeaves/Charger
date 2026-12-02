@@ -87,7 +87,7 @@ fun WorldScreen(state: AppState) {
     val games by repo.games.collectAsState()
     val map = remember(games) { World.build(games) }
     var selected by remember { mutableStateOf<World.Island?>(null) }
-    val scale = remember { Animatable(1f) }
+    val scale = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }   // updated immediately so fast pinches don't drift
     var pan by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -174,33 +174,33 @@ fun WorldScreen(state: AppState) {
             val fit = minOf(maxWidth.value / map.width * 1.7f, (maxHeight.value - 130f) / map.height).coerceIn(0.2f, 1.2f)
             val vw = maxWidth.value; val vh = maxHeight.value
             LaunchedEffect(map.width) {
-                scale.snapTo(fit)
+                scale.floatValue = fit
                 with(density) { pan = Offset(((vw - map.width * fit) / 2).dp.toPx(), ((vh - map.height * fit) / 2).coerceAtLeast(70f).dp.toPx()) }
             }
             Box(
                 Modifier.fillMaxSize()
                     .pointerInput(map) {
                         detectTransformGestures { c, d, z, _ ->
-                            val old = scale.value; val new = (old * z).coerceIn(0.2f, 2.5f)
-                            scope.launch { scale.snapTo(new) }
+                            val old = scale.floatValue; val new = (old * z).coerceIn(0.2f, 2.5f)
+                            scale.floatValue = new
                             pan = (pan - c) * (new / old) + c + d
                         }
                     }
                     .pointerInput(map) {
                         detectTapGestures { tap ->
-                            val x = (tap.x - pan.x) / scale.value / density.density
-                            val y = (tap.y - pan.y) / scale.value / density.density
+                            val x = (tap.x - pan.x) / scale.floatValue / density.density
+                            val y = (tap.y - pan.y) / scale.floatValue / density.density
                             selected = World.hit(map, x, y)
                             selected?.let { isl ->
                                 state.sfx.play("tick", 0.5f)
                                 // Glide the camera to the island (leaving room for the sheet below).
-                                val startPan = pan; val startScale = scale.value
+                                val startPan = pan; val startScale = scale.floatValue
                                 val endScale = maxOf(startScale, 0.9f)
                                 val target = Offset(size.width / 2f - isl.x * density.density * endScale, size.height * 0.32f - isl.y * density.density * endScale)
                                 scope.launch {
                                     androidx.compose.animation.core.animate(0f, 1f, animationSpec = tween(650, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { v, _ ->
                                         pan = startPan + (target - startPan) * v
-                                        scope.launch { scale.snapTo(startScale + (endScale - startScale) * v) }
+                                        scale.floatValue = startScale + (endScale - startScale) * v
                                     }
                                 }
                             }
@@ -209,7 +209,7 @@ fun WorldScreen(state: AppState) {
             ) {
                 Box(
                     Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(map.width.dp, map.height.dp)
-                        .graphicsLayer { transformOrigin = TransformOrigin(0f, 0f); scaleX = scale.value; scaleY = scale.value; translationX = pan.x; translationY = pan.y },
+                        .graphicsLayer { transformOrigin = TransformOrigin(0f, 0f); scaleX = scale.floatValue; scaleY = scale.floatValue; translationX = pan.x; translationY = pan.y },
                 ) {
                     Canvas(Modifier.fillMaxSize()) {
                         val d = density.density

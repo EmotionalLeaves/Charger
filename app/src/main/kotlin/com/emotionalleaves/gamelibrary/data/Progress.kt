@@ -234,6 +234,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         return true
     }
 
+    @Synchronized
     fun usePack(): Boolean {
         val n = packsAvailable()
         if (n <= 0) return false

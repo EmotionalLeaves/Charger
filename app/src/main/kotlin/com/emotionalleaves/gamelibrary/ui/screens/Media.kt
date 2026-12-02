@@ -65,7 +65,7 @@ fun trailerAutoplayOk(ctx: Context): Boolean = runCatching {
     cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
 }.getOrDefault(false)
 
-/** A muted, looping trailer that fades in over the hero art. Tap the speaker to hear it. */
+/** A muted, looping trailer that fades in over the hero art. Tap the speaker to hear it. Pauses when you leave the app. */
 @OptIn(UnstableApi::class)
 @Composable
 fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
@@ -75,26 +75,36 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
     var muted by remember { mutableStateOf(true) }
     val player = remember(url) {
         ExoPlayer.Builder(ctx).build().apply {
+            setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f; playWhenReady = true
-            addListener(object : Player.Listener {
-                override fun onRenderedFirstFrame() { ready = true }
-            })
+            addListener(object : Player.Listener { override fun onRenderedFirstFrame() { ready = true } })
         }
     }
     LaunchedEffect(url) { delay(900); player.prepare() }
     DisposableEffect(url) { onDispose { player.release() } }
-    AnimatedVisibility(ready, modifier, enter = fadeIn(tween(900))) {
-        Box(Modifier.fillMaxSize()) {
-            AndroidView(factory = { c ->
-                PlayerView(c).apply {
-                    useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; this.player = player
-                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                }
-            }, modifier = Modifier.fillMaxSize())
-            Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(40.dp).clip(CircleShape).background(Color(0x99000000))
-                .pressable { muted = !muted; player.volume = if (muted) 0f else 1f }, contentAlignment = Alignment.Center) {
-                Text(if (muted) "🔇" else "🔊", fontSize = 18.sp)
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { player.pause() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { player.play() }
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (ready) 1f else 0f, tween(900), label = "trailer")
+    Box(modifier) {
+        // A TextureView always exists (so frames have somewhere to go) and fades in once the first one is drawn.
+        AndroidView(factory = { c ->
+            android.view.TextureView(c).also { tv ->
+                tv.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                player.setVideoTextureView(tv)
             }
+        }, modifier = Modifier.fillMaxSize().graphicsLayer {
+            this.alpha = alpha
+            // Crop-to-fill: scale the 16:9 video up to cover the box.
+            val vs = player.videoSize
+            if (vs.width > 0 && vs.height > 0 && size.width > 0 && size.height > 0) {
+                val videoAspect = vs.width.toFloat() / vs.height; val boxAspect = size.width / size.height
+                if (videoAspect > boxAspect) { scaleX = videoAspect / boxAspect } else { scaleY = boxAspect / videoAspect }
+            }
+        })
+        if (ready) Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(40.dp).clip(CircleShape).background(Color(0x99000000))
+            .pressable { muted = !muted; player.volume = if (muted) 0f else 1f }, contentAlignment = Alignment.Center) {
+            Text(if (muted) "🔇" else "🔊", fontSize = 18.sp)
         }
     }
 }

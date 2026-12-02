@@ -222,6 +222,9 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
 
     private fun api(path: String, vararg params: Pair<String, String>) = get("https://$API_HOST/$path", params.toMap(), true)
 
+    private val cookieHttp by lazy { http.newBuilder().followRedirects(false).followSslRedirects(false).build() }
+
+    @Synchronized
     private fun storeWait() {
         val gap = System.currentTimeMillis() - lastStore
         if (gap < storeGapMs) Thread.sleep(storeGapMs - gap)
@@ -269,7 +272,11 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
     fun storeUserdata(cookie: String): Pair<List<Int>, List<Int>> {
         val req = Request.Builder().url("https://store.steampowered.com/dynamicstore/userdata/?t=${System.currentTimeMillis()}")
             .header("Cookie", cookie).header("User-Agent", "Mozilla/5.0 (Linux; Android 14) GameLibrary/2").build()
-        val text = try { http.newCall(req).execute().use { if (it.code >= 400) throw SteamError("Steam store answered ${it.code}"); it.body?.string() ?: "" } }
+        check(req.url.host == STORE_HOST)
+        // Never follows redirects: the sign-in cookie must only ever reach store.steampowered.com.
+        val text = try { cookieHttp.newCall(req).execute().use {
+            if (it.isRedirect) throw SteamError("Signed out of the Steam store", "auth")
+            if (it.code >= 400) throw SteamError("Steam store answered ${it.code}"); it.body?.string() ?: "" } }
         catch (e: IOException) { throw SteamError("Couldn't reach Steam", "offline") }
         val apps = StoreParse.ownedApps(text) ?: throw SteamError("Steam store sent something unexpected")
         if (apps.isEmpty()) throw SteamError("Signed out of the Steam store", "auth")
@@ -287,7 +294,11 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
     fun storeOwned(cookie: String): List<Int> {
         val req = Request.Builder().url("https://store.steampowered.com/dynamicstore/userdata/?t=${System.currentTimeMillis()}")
             .header("Cookie", cookie).header("User-Agent", "Mozilla/5.0 (Linux; Android 14) GameLibrary/2").build()
-        val text = try { http.newCall(req).execute().use { if (it.code >= 400) throw SteamError("Steam store answered ${it.code}"); it.body?.string() ?: "" } }
+        check(req.url.host == STORE_HOST)
+        // Never follows redirects: the sign-in cookie must only ever reach store.steampowered.com.
+        val text = try { cookieHttp.newCall(req).execute().use {
+            if (it.isRedirect) throw SteamError("Signed out of the Steam store", "auth")
+            if (it.code >= 400) throw SteamError("Steam store answered ${it.code}"); it.body?.string() ?: "" } }
         catch (e: IOException) { throw SteamError("Couldn't reach Steam", "offline") }
         val apps = StoreParse.ownedApps(text) ?: throw SteamError("Steam store sent something unexpected")
         if (apps.isEmpty()) throw SteamError("Signed out of the Steam store", "auth")
@@ -312,6 +323,7 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
 
     companion object {
         const val API_HOST = "api.steampowered.com"
+        const val STORE_HOST = "store.steampowered.com"
         val defaultHttp: OkHttpClient = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     }
 }

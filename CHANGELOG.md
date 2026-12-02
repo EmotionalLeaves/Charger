@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.11.1
+- Smoother, sturdier, and trailers that actually play
+- 🎬 Trailers now really appear: on Today's pick (on Wi-Fi) and when you tap one in Discover. They pause when you leave the app.
+- 🃏 Each card pack counts once, so Pack Rat and pack quests are honest now. Double-tapping a pack, craft or daily draw can't give double cards or crash anymore.
+- ⚡ Smoother: the background nebula really renders at half size, the wheel and pack flash no longer rebuild the screen every frame, and light rays are drawn from a cache.
+- 🔁 Coming back to the app no longer stacks extra background syncs, so Steam stops rate-limiting you.
+- 🔒 Your Steam store sign-in is never sent anywhere but store.steampowered.com, even if Steam redirects.
+- 🧭 Pinch-zoom on the world map no longer drifts, and the wheel's ticks stay on the slice edges after changing mood.
+
 ## 2.11.0
 - Set sail, and more like this
 - 🧭 Your world now suggests an expedition: one tap starts a game from a land you haven't set foot on yet.

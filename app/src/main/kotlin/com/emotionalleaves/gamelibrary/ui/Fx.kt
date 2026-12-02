@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
@@ -70,8 +72,14 @@ fun rememberTilt(enabled: Boolean = true): State<Offset> {
             }
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
-        if (sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { sm?.unregisterListener(listener) }
+        // Only while the app is on screen.
+        val owner = (ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_START && sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP) sm?.unregisterListener(listener)
+        }
+        if (owner != null) owner.addObserver(obs) else if (sensor != null) sm?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        onDispose { owner?.removeObserver(obs); sm?.unregisterListener(listener) }
     }
     return state
 }
@@ -252,6 +260,9 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
     Canvas(Modifier.requiredSize(maxWidth / 2, maxHeight / 2).align(androidx.compose.ui.Alignment.TopStart).graphicsLayer {
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f); scaleX = 2f; scaleY = 2f
+        // Offscreen: rendered into its own half-size buffer, then scaled. Without this the scale is applied while
+        // drawing and the shader still runs for every screen pixel.
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
     }) {
         if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) { drawRect(p.bg); return@Canvas }
         sh.s.setFloatUniform("size", size.width, size.height)
@@ -271,20 +282,25 @@ fun LightRays(color: Color, modifier: Modifier = Modifier, rays: Int = 14, inten
     val t = rememberInfiniteTransition(label = "rays")
     val rot by t.animateFloat(0f, 360f, infiniteRepeatable(tween(24000, easing = LinearEasing)), label = "rot")
     val pulse by t.animateFloat(0.75f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "pulse")
-    Canvas(modifier) {
-        val c = center
+    // Wedges and gradients are built once per size; each frame only rotates and fades them.
+    androidx.compose.foundation.layout.Spacer(modifier.drawWithCache {
+        val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
         val r = size.maxDimension * 0.75f
         val sweep = 360f / rays / 2
-        for (i in 0 until rays) {
-            val a0 = rot + i * 360f / rays
-            val path = androidx.compose.ui.graphics.Path().apply {
+        val wedges = androidx.compose.ui.graphics.Path().apply {
+            for (i in 0 until rays) {
+                val a0 = i * 360f / rays
                 moveTo(c.x, c.y)
                 lineTo(c.x + r * cos((a0) * PI.toFloat() / 180f), c.y + r * sin((a0) * PI.toFloat() / 180f))
                 lineTo(c.x + r * cos((a0 + sweep) * PI.toFloat() / 180f), c.y + r * sin((a0 + sweep) * PI.toFloat() / 180f))
                 close()
             }
-            drawPath(path, Brush.radialGradient(listOf(color.copy(alpha = 0.55f * intensity * pulse), Color.Transparent), c, r))
         }
-        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.7f * intensity * pulse), Color.Transparent), c, r * 0.45f), r * 0.45f, c)
-    }
+        val rayBrush = Brush.radialGradient(listOf(color.copy(alpha = 0.55f * intensity), Color.Transparent), c, r)
+        val core = Brush.radialGradient(listOf(color.copy(alpha = 0.7f * intensity), Color.Transparent), c, r * 0.45f)
+        onDrawBehind {
+            rotate(rot, c) { drawPath(wedges, rayBrush, alpha = pulse) }
+            drawCircle(core, r * 0.45f, c, alpha = pulse)
+        }
+    })
 }

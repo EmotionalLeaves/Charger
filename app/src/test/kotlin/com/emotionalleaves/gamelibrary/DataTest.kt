@@ -72,6 +72,25 @@ class DataTest {
         cards.values.forEach { if (it.copies >= 3) assertTrue(it.foil) }
     }
 
+    @Test fun eachPackCountsOnceAndEmptyLibraryKeepsThePack() {
+        val empty = repo()
+        empty.db.set("packs_available", 1)
+        assertNull(empty.openPack())
+        assertEquals("pack kept for later", 1, empty.progress.packsAvailable())
+        val r = repo().withLibrary()
+        r.db.set("packs_available", 2)
+        repeat(2) { assertNotNull(r.openPack(Random(it))) }
+        // The Packs screen records each opening (with its rewards); the repo must not log it a second time.
+        assertEquals(0, r.db.query("SELECT COUNT(*) FROM activity WHERE kind='pack'") { it.getInt(0) }.first())
+    }
+
+    @Test fun settingsCacheFollowsWritesAndRestores() {
+        val db = repo().db
+        db.set("x", 1); assertEquals(1, db.int("x"))
+        db.set("x", 2); assertEquals(2, db.int("x"))
+        db.remove("x"); assertEquals(0, db.int("x"))
+    }
+
     @Test fun backupNeverContainsSecretsAndRestores() {
         val a = repo().withLibrary()
         a.db.set("steam_key", "SECRETKEY123")

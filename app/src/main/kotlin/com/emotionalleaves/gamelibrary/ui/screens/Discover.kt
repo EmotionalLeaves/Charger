@@ -51,6 +51,8 @@ import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.holoFoil
 import com.emotionalleaves.gamelibrary.ui.pressable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Small badges showing which cloud services stream a game. */
 @Composable
@@ -93,7 +95,7 @@ fun DiscoverScreen(state: AppState) {
     LaunchedEffect(Unit) { if (repo.storeConnected) runCatching { repo.refreshWishlist() } }
     var loading by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (repo.recs().isEmpty()) { loading = true; runCatching { repo.refreshRecs(force = true) }; loading = false }
+        if (withContext(Dispatchers.IO) { repo.recs() }.isEmpty()) { loading = true; runCatching { repo.refreshRecs(force = true) }; loading = false }
     }
     var sort by remember { mutableStateOf("match") }
     val shown = recs?.filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }?.let { l ->
@@ -168,7 +170,7 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier) {
                 color = Muted, style = MaterialTheme.typography.labelSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryButton("Store page", Modifier.weight(1f)) { state.openUrl(SteamUrls.store(r.hit.appid)) }
-                SoftButton("Not for me", Modifier.weight(1f)) { repo(state).hideRec(r.hit.appid); state.toast("Hidden. You won't see it here again.") }
+                SoftButton("Not for me", Modifier.weight(1f)) { state.scope.launch(Dispatchers.IO) { repo(state).hideRec(r.hit.appid) }; state.toast("Hidden. You won't see it here again.") }
             }
         }
     }

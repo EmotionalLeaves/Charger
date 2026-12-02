@@ -159,7 +159,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val todo = db.query("SELECT g.appid FROM games g LEFT JOIN appdetails d ON d.appid=g.appid WHERE d.appid IS NULL OR d.fetched_at < ? ORDER BY g.playtime_forever DESC",
             ProgressStore.now() - 30 * 86400) { it.getInt(0) }
         for (a in todo) {
-            val d = try { steam.appDetails(a) } catch (e: SteamError) { if (e.kind == "offline") break; if ("slow" in (e.message ?: "")) Thread.sleep(60_000); continue }
+            val d = try { steam.appDetails(a) } catch (e: SteamError) { if (e.kind == "offline") break; if ("slow" in (e.message ?: "")) kotlinx.coroutines.delay(60_000); continue }
             saveDetails(d)
         }
         if (todo.isNotEmpty()) { _games.value = loadGames(); bump() }
@@ -444,9 +444,12 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     }.associateBy { it.appid }
 
     /** Opens a pack if you have one. Returns the pulls plus which of them are new to your binder. */
+    // Card-granting actions are synchronized: a double tap can't spend one pack twice or craft the same card twice.
+    @Synchronized
     fun openPack(rng: Random = Random.Default): Pair<List<Cards.Pull>, Set<Int>>? {
-        if (!progress.usePack()) return null
         val pulls = Cards.openPack(_games.value, rng)
+        if (pulls.isEmpty()) return null            // empty library: keep the pack for later
+        if (!progress.usePack()) return null
         val owned = cards()
         val now = ProgressStore.now()
         val fresh = HashSet<Int>()
@@ -460,7 +463,6 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             }
             db.insert("INSERT INTO pack_log(opened_at, cards) VALUES(?,?)", now, pulls.joinToString(",") { "${it.game.appid}" })
         }
-        progress.log("pack")
         pulls.filter { it.rarity == Cards.Rarity.LEGENDARY }.forEach { _ -> progress.log("legendary") }
         bump()
         return pulls to fresh
@@ -484,6 +486,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     fun shards(): Int = (db.long("SELECT COALESCE(SUM(copies - 1), 0) FROM cards").toInt() - db.int("shards_spent")).coerceAtLeast(0)
 
     /** Crafts a card you don't have yet. Returns false if you can't afford it or already own it. */
+    @Synchronized
     fun craft(appid: Int): Boolean {
         val g = game(appid) ?: return false
         if (appid in cards()) return false
@@ -492,7 +495,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val now = ProgressStore.now()
         db.tx {
             db.set("shards_spent", db.int("shards_spent") + cost)
-            db.exec("INSERT INTO cards(appid, copies, foil, first_at, last_at) VALUES(?,1,0,?,?)", appid, now, now)
+            db.exec("INSERT OR IGNORE INTO cards(appid, copies, foil, first_at, last_at) VALUES(?,1,0,?,?)", appid, now, now)
         }
         progress.log("craft", appid)
         bump()
@@ -500,12 +503,14 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     }
 
     /** Pays out (once) for every genre set you've completed. Returns the newly completed sets. */
+    @Synchronized
     fun claimSets(): List<String> {
         val done = Cards.sets(_games.value, cards().keys).filter { it.complete }.map { it.group }
         return done.filter { progress.grantPacks(Cards.SET_PACKS, "set:$it") }.onEach { progress.log("set") }.also { if (it.isNotEmpty()) bump() }
     }
 
     /** A finished session earns a copy of that game's card (once per session). Returns true if it was new to the binder. */
+    @Synchronized
     fun sessionCard(appid: Int, sid: Long): Boolean? {
         if (db.str("session_card:$sid").isNotEmpty()) return null
         val isNew = appid !in cards()
@@ -523,6 +528,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         db.str("daily_draw") != today.toString() && _games.value.isNotEmpty()
 
     /** Today's free card. Returns the pull and whether it's new to your binder, or null if already drawn today. */
+    @Synchronized
     fun dailyDraw(today: java.time.LocalDate = java.time.LocalDate.now(), rng: Random = Random.Default): Pair<Cards.Pull, Boolean>? {
         if (!dailyDrawReady(today)) return null
         val p = Cards.dailyDraw(_games.value, rng) ?: return null

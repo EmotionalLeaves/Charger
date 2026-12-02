@@ -49,7 +49,7 @@ object Backup {
         val root = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         if (root["format"]?.jsonPrimitive?.content != FORMAT) return null
         var n = 0
-        db.tx {
+        try { db.tx {
             for (t in TABLES + "settings") {
                 val arr = root[t] as? JsonArray ?: continue
                 for (row in arr) {
@@ -64,7 +64,7 @@ object Backup {
                     }
                 }
             }
-        }
+        } } finally { db.clearSettingsCache() }
         return n
     }
 }

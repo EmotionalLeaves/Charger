@@ -234,9 +234,10 @@ fun PacksScreen(state: AppState) {
                                 scaleX = tear.value + c * 0.12f; scaleY = tear.value + c * 0.12f; alpha = (2.2f - tear.value).coerceIn(0f, 1f)
                             }.pressable {
                                 if (stage != PackStage.SEALED) return@pressable
+                                stage = PackStage.TEARING   // set before any work, so a double tap can't open two
                                 state.scope.launch {
-                                    val res = withContext(Dispatchers.IO) { repo.openPack() } ?: return@launch
-                                    stage = PackStage.TEARING
+                                    val res = withContext(Dispatchers.IO) { repo.openPack() }
+                                    if (res == null) { stage = PackStage.SEALED; return@launch }
                                     // Charge up: three rising rumbles, then it bursts.
                                     for (k in 1..3) {
                                         com.emotionalleaves.gamelibrary.ui.Haptics.charge(state.context, k / 3f); state.sfx.play("tick", 0.3f + k * 0.15f)
@@ -301,7 +302,7 @@ fun PacksScreen(state: AppState) {
                 }
             }
         }
-        if (flash.value > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = flash.value }.background(Brush.radialGradient(listOf(Color.White, flashColor, flashColor.copy(alpha = 0.6f)))))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = flash.value }.background(Brush.radialGradient(listOf(Color.White, flashColor, flashColor.copy(alpha = 0.6f)))))
     }
 }
 

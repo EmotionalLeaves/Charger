@@ -51,6 +51,8 @@ fun resumeWork(state: AppState, app: GameLibraryApp) {
     }
 }
 
+private var backgroundChain: kotlinx.coroutines.Job? = null
+
 suspend fun syncNow(state: AppState, force: Boolean = false) {
     val repo = state.repo
     val res = repo.sync(force)
@@ -72,7 +74,9 @@ suspend fun syncNow(state: AppState, force: Boolean = false) {
     } else if (res.error?.kind == "auth") state.repo.bump()
     // Sorting and details run quietly after the library is on screen.
     com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(state.context)
-    state.scope.launch {
+    // One background chain at a time: coming back to the app shouldn't stack another copy on top.
+    if (backgroundChain?.isActive == true) return
+    backgroundChain = state.scope.launch {
         repo.tagsPass()
         runCatching { repo.refreshCloud(); state.reloadCloud() }
         runCatching { repo.refreshRecs() }

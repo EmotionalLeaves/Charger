@@ -160,24 +160,26 @@ fun TodayScreen(state: AppState) {
     val upd by app.updater.state.collectAsState()
 
     var moreOpen by rememberSaveable { mutableStateOf(false) }
-    val items = buildList<@Composable () -> Unit> {
+    val items = buildList<Pair<String, @Composable () -> Unit>> {
+        // Stable keys: cards appearing above the pick (a running session, a recap) mustn't rebuild the hero and its trailer.
+        fun item(key: String, c: @Composable () -> Unit) { add(key to c) }
         val d = data
-        add { LevelHeader(repo.persona, repo.avatar, d?.level ?: Gamify.levelFor(0), d?.packs ?: 0, onClick = { state.tab = 3 }, onPacks = { state.push(Screen.Packs) }) }
-        if (upd is UpdateState.Ready) add { UpdateBanner(state, app, upd as UpdateState.Ready) }
-        if (repo.db.bool("key_problem")) add {
+        item("level") { LevelHeader(repo.persona, repo.avatar, d?.level ?: Gamify.levelFor(0), d?.packs ?: 0, onClick = { state.tab = 3 }, onPacks = { state.push(Screen.Packs) }) }
+        if (upd is UpdateState.Ready) item("update") { UpdateBanner(state, app, upd as UpdateState.Ready) }
+        if (repo.db.bool("key_problem")) item("key") {
             Glass {
                 Text("Steam needs a fresh key", style = MaterialTheme.typography.titleLarge, color = TextMain)
                 Text("Your Steam API key stopped working. Your games and progress are safe here. Paste a new one and you're back.", color = Muted)
                 SoftButton("Update key") { state.push(Screen.Setup) }
             }
         }
-        if (repo.db.bool("library_hidden")) add {
+        if (repo.db.bool("library_hidden")) item("hidden") {
             Glass { Text("Steam is hiding your games", style = MaterialTheme.typography.titleLarge, color = TextMain); Text(PRIVACY_STEPS, color = Muted) }
         }
-        d?.running?.let { r -> add { RunningPill(state, r) } }
-        d?.followup?.let { r -> add { FollowupCard(state, r) } }
-        d?.recap?.let { rc -> add { RecapCard(state, rc) } }
-        add {
+        d?.running?.let { r -> item("running") { RunningPill(state, r) } }
+        d?.followup?.let { r -> item("followup") { FollowupCard(state, r) } }
+        d?.recap?.let { rc -> item("recap") { RecapCard(state, rc) } }
+        item("pickhead") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Your pick for today", style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
                 IconButton({ repo.db.set("simple_mode", !simple); repo.bump(); if (!simple) state.toast("Low-energy mode: just one thing. Tap 🧘 again for everything.") }) {
@@ -186,18 +188,18 @@ fun TodayScreen(state: AppState) {
                 TextButton({ reroll++; repo.db.set("reroll", reroll) }) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
             }
         }
-        if (state.cloudMode.isNotEmpty()) add {
+        if (state.cloudMode.isNotEmpty()) item("cloud") {
             Row(Modifier.clip(RoundedCornerShape(14.dp)).background(p.accent2.copy(alpha = 0.18f)).pressable { state.setCloud("") }.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("☁️ Only games on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}", color = TextMain, style = MaterialTheme.typography.labelLarge)
                 Text("Show all ✕", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
-        add {
+        item("hero") {
             if (pick == null) Glass { Text("Once your library syncs, your pick shows up here.", color = Muted) }
             else HeroCard(state, pick, Logic.pickReason(pick, mood, d?.lastNotes?.get(pick.appid)), mood)
         }
-        add {
+        item("moods") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Logic.MOODS.forEach { (k, label) ->
                     Chip(label, mood == k) { mood = if (mood == k) null else k; repo.db.set("last_mood", mood ?: "") }
@@ -205,7 +207,7 @@ fun TodayScreen(state: AppState) {
             }
         }
         if (!simple && d != null) {
-            add { DailyDrawCard(state) }
+            item("draw") { DailyDrawCard(state) }
             // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
             val extras = mutableListOf<@Composable () -> Unit>()
             if (LocalDate.now().monthValue == 12) extras.add {
@@ -219,8 +221,8 @@ fun TodayScreen(state: AppState) {
                     }
                 }
             }
-            if (d.packs > 0) add { PackTeaser(state, d.packs) }
-            add { QuestsCard(state, d.quests, d.canSwap) }
+            if (d.packs > 0) item("packs") { PackTeaser(state, d.packs) }
+            item("quests") { QuestsCard(state, d.quests, d.canSwap) }
             d.next?.let { nb -> extras.add { NextTrophy(state, nb) } }
             d.rec?.let { r -> extras.add {
                 Glass(padding = 0.dp, onClick = { state.push(Screen.Discover) }) {
@@ -251,8 +253,8 @@ fun TodayScreen(state: AppState) {
             }
             d.insight?.let { ins -> extras.add { Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(ins, color = Muted) } } } }
             if (extras.isNotEmpty()) {
-                if (moreOpen) addAll(extras)
-                add {
+                if (moreOpen) extras.forEachIndexed { i, c -> add("extra$i" to c) }
+                item("more") {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         TextButton({ moreOpen = !moreOpen }) {
                             Text(if (moreOpen) "Show less ⌃" else "More for today (${extras.count()}) ⌄", color = p.accent2)
@@ -261,7 +263,7 @@ fun TodayScreen(state: AppState) {
                 }
             }
         }
-        if (simple) add { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButton({ repo.db.set("simple_mode", false); repo.bump() }) { Text("Show everything", color = p.accent2) } } }
+        if (simple) item("simple") { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButton({ repo.db.set("simple_mode", false); repo.bump() }) { Text("Show everything", color = p.accent2) } } }
     }
     var pulled by remember { mutableStateOf(false) }
     // Pull down to sync with Steam right now.
@@ -270,7 +272,7 @@ fun TodayScreen(state: AppState) {
         state.scope.launch { syncNow(state, force = true); pulled = false }
     }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            items(items.size) { i -> StaggerIn(i) { items[i]() } }
+            items(items.size, key = { items[it].first }) { i -> StaggerIn(i) { items[i].second() } }
         }
     }
 }

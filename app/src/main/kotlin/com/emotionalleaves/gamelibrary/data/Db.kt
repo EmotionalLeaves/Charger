@@ -74,14 +74,21 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
     }
 
     // ------------------------------------------------------------------ settings (JSON values, like the old app)
+    // Settings are read constantly by the UI (often on the main thread), so they're cached in memory after the first read.
+    private val settingsCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val NONE = "\u0000none"
+    fun clearSettingsCache() = settingsCache.clear()
+
     fun getJson(key: String): JsonElement? {
-        val raw = one("SELECT value FROM settings WHERE key=?", key) { it.getStringOrNull(0) } ?: return null
+        val raw = settingsCache.getOrPut(key) { one("SELECT value FROM settings WHERE key=?", key) { it.getStringOrNull(0) } ?: NONE }
+            .takeIf { it != NONE } ?: return null
         return runCatching { Json.parseToJsonElement(raw) }.getOrElse { JsonPrimitive(raw) }.takeIf { it !is JsonNull }
     }
 
     fun setJson(key: String, value: JsonElement) {
         val cv = ContentValues().apply { put("key", key); put("value", value.toString()) }
         w.insertWithOnConflict("settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        settingsCache[key] = value.toString()
     }
 
     fun str(key: String, default: String = ""): String = getJson(key)?.let { (it as? JsonPrimitive)?.content } ?: default
@@ -101,7 +108,7 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
     fun set(key: String, value: Boolean) = setJson(key, JsonPrimitive(value))
     fun setInts(key: String, value: List<Int>) = setJson(key, kotlinx.serialization.json.JsonArray(value.map { JsonPrimitive(it) }))
     fun setStrs(key: String, value: List<String>) = setJson(key, kotlinx.serialization.json.JsonArray(value.map { JsonPrimitive(it) }))
-    fun remove(key: String) = exec("DELETE FROM settings WHERE key=?", key)
+    fun remove(key: String) { exec("DELETE FROM settings WHERE key=?", key); settingsCache.remove(key) }
 
     // ------------------------------------------------------------------ per-game user state
     data class UserGame(val appid: Int, val status: String?, val notes: String, val feel: Int?, val groupOverride: String?)

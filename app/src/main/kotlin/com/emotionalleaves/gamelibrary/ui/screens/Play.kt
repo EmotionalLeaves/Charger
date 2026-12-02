@@ -48,6 +48,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -181,7 +182,8 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?) {
 
 @Composable
 private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) {
-    val games = state.cloudFilter(state.repo.games.value)
+    val all by state.repo.games.collectAsState()
+    val games = state.cloudFilter(all)
     var wMood by remember { mutableStateOf(mood) }
     val slices = remember(wMood) { (Logic.moodFilter(games, wMood).ifEmpty { Logic.moodFilter(games, null) }).filter { it.appid !in state.lastPick }.ifEmpty { games.filter(Logic::eligible) }.shuffled().take(8) }
     val rot = remember { Animatable(0f) }
@@ -192,8 +194,8 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     val landedIdx = remember { androidx.compose.runtime.mutableIntStateOf(-1) }
     val pointerKick = remember { Animatable(0f) }
     // A tick (sound + haptic) every time a slice edge passes the pointer, slowing down with the wheel.
-    LaunchedEffect(Unit) {
-        var lastSlice = 0
+    LaunchedEffect(sweep) {   // restarts when the mood changes the slice count, so ticks stay on the real edges
+        var lastSlice = floor((rot.value + sweep / 2) / sweep).toInt()
         snapshotFlow { rot.value }.collect { v ->
             val s = floor((v + sweep / 2) / sweep).toInt()
             if (spinning && s != lastSlice) {
@@ -223,7 +225,7 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
             // A little 3D: the wheel leans back and follows your phone.
             rotationX = 16f + tilt.value.y * 8f; rotationY = tilt.value.x * 10f; cameraDistance = 18f * density
         }, contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize().rotate(rot.value)) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = rot.value }) {
                 val r = size.minDimension / 2
                 val c = center
                 val speed = kotlin.math.abs(rot.velocity)
