@@ -1,5 +1,9 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -347,8 +351,19 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
     val p = LocalPalette.current
     val ready = st.done && !st.claimed
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val check = remember(st.ref, st.done) { androidx.compose.animation.core.Animatable(if (st.done) 0f else 1f) }
+        LaunchedEffect(st.ref, st.done) { if (st.done) check.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
         Box(Modifier.size(38.dp).clip(CircleShape).background(if (st.done) Green else Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-            Text(if (st.done) "✓" else st.quest.emoji, fontSize = 17.sp, color = if (st.done) Color(0xFF06281C) else TextMain)
+            if (!st.done) Text(st.quest.emoji, fontSize = 17.sp, color = TextMain)
+            else androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+                // The tick draws itself.
+                val k = check.value
+                val a = Offset(size.width * 0.1f, size.height * 0.55f); val b = Offset(size.width * 0.4f, size.height * 0.85f); val c = Offset(size.width * 0.92f, size.height * 0.18f)
+                val c1 = (k / 0.4f).coerceIn(0f, 1f); val c2 = ((k - 0.4f) / 0.6f).coerceIn(0f, 1f)
+                val col = Color(0xFF06281C); val w = 3.2.dp.toPx()
+                drawLine(col, a, a + (b - a) * c1, w, cap = StrokeCap.Round)
+                if (c2 > 0f) drawLine(col, b, b + (c - b) * c2, w, cap = StrokeCap.Round)
+            }
         }
         Column(Modifier.weight(1f)) {
             Text(st.quest.title, style = MaterialTheme.typography.titleSmall, color = if (st.claimed) Muted else TextMain,
@@ -363,12 +378,23 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
             }
         }
         if (ready) {
+            val pop = remember { androidx.compose.animation.core.Animatable(0f) }
             val t = rememberInfiniteTransition(label = "claim")
             val s by t.animateFloat(1f, 1.07f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "s")
             Text("Claim +${st.quest.xp}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF1A1033),
-                modifier = Modifier.graphicsLayer { scaleX = s; scaleY = s }.shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = Gold, spotColor = Gold)
+                modifier = Modifier.drawBehind {
+                    // A burst of golden sparks when you claim.
+                    val k = pop.value
+                    if (k > 0f && k < 1f) for (i in 0 until 14) {
+                        val ang = i / 14f * 6.283f
+                        val dist = size.width * (0.4f + 1.1f * k)
+                        drawCircle(Gold.copy(alpha = 1f - k), (4f * (1f - k) + 1f).dp.toPx(), center + Offset(kotlin.math.cos(ang) * dist, kotlin.math.sin(ang) * dist * 0.7f))
+                    }
+                }.graphicsLayer { scaleX = s + pop.value * 0.3f; scaleY = s + pop.value * 0.3f }.shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = Gold, spotColor = Gold)
                     .clip(RoundedCornerShape(14.dp)).background(Gold).pressable {
                         state.scope.launch {
+                            state.sfx.play("sparkle", 0.6f)
+                            pop.animateTo(1f, tween(450))
                             val r = withContext(Dispatchers.IO) { state.repo.progress.claim(state.repo.gameMap(), st) }
                             state.confetti.burst(40); state.reward(r)
                         }
