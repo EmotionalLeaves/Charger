@@ -1,5 +1,10 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -86,6 +91,7 @@ fun ToastHost(state: AppState) {
 @Composable
 fun CelebrationHost(state: AppState) {
     val c = state.celebrations.firstOrNull() ?: return
+    if (c is Celebration.LevelUp) { LevelUpCinematic(state, c); return }
     val p = LocalPalette.current
     val glow = when (c) { is Celebration.LevelUp -> Gold; is Celebration.Badge -> Color(c.badge.color); else -> p.accent2 }
     Dialog(onDismissRequest = { state.celebrations.removeAt(0) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
@@ -160,3 +166,72 @@ fun Medal(b: com.emotionalleaves.gamelibrary.domain.Gamify.Badge, earned: Boolea
         contentAlignment = Alignment.Center,
     ) { Text(b.emoji, fontSize = (size * 0.48f).sp, modifier = Modifier.graphicsLayer { alpha = if (earned) 1f else 0.35f }) }
 }
+
+
+/**
+ * Level up, full screen: the dark falls, two shockwaves ring out, the new level number spins in on a gold medal,
+ * your new title types itself out, and the rewards slide up one by one.
+ */
+@Composable
+private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
+    val p = LocalPalette.current
+    val dim = remember(c) { Animatable(0f) }
+    val ring = remember(c) { Animatable(0f) }
+    val medal = remember(c) { Animatable(0f) }
+    val spin = remember(c) { Animatable(-540f) }
+    var typed by remember(c) { mutableStateOf(0) }
+    var shown by remember(c) { mutableStateOf(0) }
+    LaunchedEffect(c) {
+        launch { dim.animateTo(1f, tween(350)) }
+        kotlinx.coroutines.delay(200)
+        launch { ring.animateTo(1f, tween(1300, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
+        launch { medal.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 160f)) }
+        spin.animateTo(0f, tween(1200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        Haptics.legendary(state.context)
+        for (i in 1..c.level.title.length) { typed = i; kotlinx.coroutines.delay(35) }
+        for (i in 1..4) { kotlinx.coroutines.delay(220); shown = i }
+    }
+    Dialog(onDismissRequest = { state.celebrations.removeAt(0) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(Brush.radialGradient(listOf(p.accentDeep.copy(alpha = 0.92f), Color(0xF20D0A22)))),
+            contentAlignment = Alignment.Center) {
+            LightRays(Gold, Modifier.fillMaxSize(), intensity = 1.1f)
+            Canvas(Modifier.fillMaxSize()) {
+                val t = ring.value
+                if (t in 0.001f..0.999f) for (k in 0..1) {
+                    val tk = ((t - k * 0.15f) / 0.85f).coerceIn(0f, 1f)
+                    if (tk > 0f) drawCircle(Gold.copy(alpha = (1f - tk) * 0.8f), size.maxDimension * 0.7f * tk, center, style = androidx.compose.ui.graphics.drawscope.Stroke((22f - 18f * tk) * density))
+                }
+            }
+            Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("LEVEL UP", style = MaterialTheme.typography.headlineLarge, color = Gold, modifier = Modifier.graphicsLayer {
+                    alpha = medal.value.coerceIn(0f, 1f); translationY = (1f - medal.value) * -40.dp.toPx()
+                })
+                Box(Modifier.size(170.dp).graphicsLayer { scaleX = medal.value; scaleY = medal.value; rotationY = spin.value; cameraDistance = 12f * density }
+                    .shadow(40.dp, CircleShape, ambientColor = Gold, spotColor = Gold).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFFFDE68A), Gold, Color(0xFFB45309)))).holoFoil(true),
+                    contentAlignment = Alignment.Center) {
+                    Text("${c.level.level}", style = MaterialTheme.typography.displayLarge, color = Color(0xFF1A1033), fontSize = 76.sp)
+                }
+                Text(c.level.title.take(typed), style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
+                val lines = buildList {
+                    add("You earned this just by playing. Enjoy it.")
+                    if (c.packs > 0) add("🃏 +${c.packs} card pack${if (c.packs > 1) "s" else ""}")
+                    c.unlockedSkins.forEach { add("🃏 New card back: $it") }
+                    c.unlockedThemes.forEach { add("🎨 New theme: $it") }
+                }
+                lines.forEachIndexed { i, l ->
+                    val vis by androidx.compose.animation.core.animateFloatAsState(if (shown > i) 1f else 0f, tween(350), label = "l$i")
+                    Text(l, color = if (i == 0) Muted else TextMain, textAlign = TextAlign.Center, style = if (i == 0) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.graphicsLayer { alpha = vis; translationY = (1f - vis) * 24.dp.toPx() })
+                }
+                THEMES.filter { it.name in c.unlockedThemes }.forEach { t ->
+                    SoftButton(if (state.themeName == t.name) "🎨 ${t.name} is on ✓" else "🎨 Try ${t.name} now", Modifier.fillMaxWidth()) {
+                        state.themeName = t.name; state.repo.db.set("theme", t.name); state.sfx.play("sparkle", 0.5f)
+                    }
+                }
+                PrimaryButton("Yay!", Modifier.fillMaxWidth().graphicsLayer { alpha = if (shown >= 1) 1f else 0f }) { state.celebrations.removeAt(0) }
+            }
+        }
+    }
+}
+

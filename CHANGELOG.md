@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.37.1
+- A real level-up moment
+- 🏆 Levelling up is now a full-screen moment: the screen dims, two golden shockwaves ring out, your new level spins in on a shining gold medal, your new title types itself out, and the rewards (packs, card backs, themes, with a one-tap theme try-on) slide up one by one.
+
 ## 2.37.0
 - Day and night on your world
 - 🌗 Your world map now follows your real clock: a bright teal sea by day with soft cloud shadows drifting across it, warm purple at sunrise and sunset with a low sun, and a deep blue night with stars, a moon and towns glowing brighter.
