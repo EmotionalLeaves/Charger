@@ -108,6 +108,7 @@ fun DiscoverScreen(state: AppState) {
         value = query to withContext(Dispatchers.IO) { runCatching { repo.searchStore(query) }.getOrDefault(emptyList()) }.map { Rec(it, 0.0, emptyList()) }
     }
     val found = searched.second.takeIf { searched.first == query }
+    val freebies by rememberIO(version, emptyList<com.emotionalleaves.gamelibrary.data.StoreHit>()) { repo.freeToKeep() }
     val friendFavs by androidx.compose.runtime.produceState(emptyList<Pair<com.emotionalleaves.gamelibrary.data.StoreHit, Int>>(), version) {
         value = runCatching { repo.friendFavorites() }.getOrDefault(emptyList())
     }
@@ -128,6 +129,7 @@ fun DiscoverScreen(state: AppState) {
                     SearchField(query, "Search the Steam store…") { query = it }
                     Text("Picked from the store by what you play most. Not ads, nothing sponsored.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     CloudModeChips(state)
+                    if (freebies.isNotEmpty()) StoreRow(state, "🎁 Free to keep right now", freebies) { "100% off" }
                     if (friendFavs.isNotEmpty()) StoreRow(state, "👥 Popular with your friends", friendFavs.map { it.first }) { h ->
                         friendFavs.firstOrNull { it.first.appid == h.appid }?.second?.let { "$it friends" } ?: ""
                     }

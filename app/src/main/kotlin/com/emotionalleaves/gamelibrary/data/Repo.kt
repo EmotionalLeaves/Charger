@@ -407,6 +407,20 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     /** Steam review score (and price) for one game, from the public store API; remembered while the app is open. */
     fun storeHit(appid: Int): StoreHit? = reviewCache[appid] ?: runCatching { steam.storePrices(listOf(appid)).firstOrNull() }.getOrNull()?.also { reviewCache[appid] = it }
 
+    @Volatile private var freeCache: Pair<Long, List<StoreHit>>? = null
+
+    /** Games that are 100% off right now (free to keep for a limited time), not owned. Checked at most every 6 hours. */
+    fun freeToKeep(): List<StoreHit> {
+        val now = ProgressStore.now()
+        freeCache?.let { (at, l) -> if (now - at < 6 * 3600) return l }
+        val mine = _games.value.map { it.appid }.toSet() + ownedApps()
+        val l = runCatching { RecsParse.searchJson(steam.publicText("https://store.steampowered.com/search/results/?maxprice=free&specials=1&category1=998&start=0&count=25&infinite=1&cc=us&l=english")) }
+            .getOrElse { return freeCache?.second.orEmpty() }
+            .filter { it.appid !in mine && it.discount >= 100 }.distinctBy { it.appid }
+        freeCache = now to l
+        return l
+    }
+
     /** Search the Steam store by name (games only), leaving out what you own. */
     fun searchStore(term: String): List<StoreHit> {
         val q = java.net.URLEncoder.encode(term.trim(), "UTF-8")
