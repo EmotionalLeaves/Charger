@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -323,7 +324,11 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
 private fun AfterView(state: AppState, g: GameView, sid: Long) {
     var note by remember { mutableStateOf("") }
     var claimed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { state.confetti.burst(90); state.sfx.play("chime") }
+    var cardNew by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        state.confetti.burst(90); state.sfx.play("chime")
+        cardNew = withContext(Dispatchers.IO) { state.repo.sessionCard(g.appid, sid) }
+    }
     fun complete(mood: Int?, then: () -> Unit) {
         if (claimed) return
         claimed = true
@@ -337,7 +342,10 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
             then()
         }
     }
-    Text("🏆", fontSize = 64.sp)
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 180f)) }
+    Box(Modifier.graphicsLayer { scaleX = enter.value; scaleY = enter.value; rotationZ = (1f - enter.value) * -25f }) { GameCard(g, width = 150.dp) }
+    Text(when (cardNew) { true -> "New card for your binder!"; false -> "+1 copy of this card"; null -> "" }, color = Gold, style = MaterialTheme.typography.labelLarge)
     Text("Session complete!", style = MaterialTheme.typography.headlineMedium, color = TextMain, textAlign = TextAlign.Center)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { XpPill(Gamify.XP.getValue("session_done")); Text("+🃏 card pack", color = TextMain) }
     Text(Logic.CELEBRATIONS.random(), color = Muted)

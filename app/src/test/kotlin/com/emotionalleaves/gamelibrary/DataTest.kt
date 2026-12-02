@@ -155,4 +155,12 @@ class DataTest {
         }
         assertFalse("can't craft what you own", r.craft(a.appid))
     }
+
+    @Test fun finishedSessionEarnsTheGamesCardOnce() {
+        val r = repo().withLibrary()
+        assertEquals(true, r.sessionCard(413150, 1))
+        assertNull(r.sessionCard(413150, 1))
+        assertEquals(false, r.sessionCard(413150, 2))
+        assertEquals(2, r.cards().getValue(413150).copies)
+    }
 }

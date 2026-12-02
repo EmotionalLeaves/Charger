@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.4
+- Every session earns that game's card
+- 🃏 Finishing a session now also gives you a copy of that game's card (new for your binder, or one step closer to foil).
+
 ## 2.1.3
 - Pull down to sync
 - 🔄 Pull down on Today to sync with Steam right away.

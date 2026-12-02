@@ -348,6 +348,20 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return done.filter { progress.grantPacks(Cards.SET_PACKS, "set:$it") }.onEach { progress.log("set") }.also { if (it.isNotEmpty()) bump() }
     }
 
+    /** A finished session earns a copy of that game's card (once per session). Returns true if it was new to the binder. */
+    fun sessionCard(appid: Int, sid: Long): Boolean? {
+        if (db.str("session_card:$sid").isNotEmpty()) return null
+        val isNew = appid !in cards()
+        val now = ProgressStore.now()
+        db.tx {
+            db.set("session_card:$sid", "1")
+            db.exec("INSERT INTO cards(appid, copies, foil, first_at, last_at) VALUES(?,1,0,?,?) ON CONFLICT(appid) DO UPDATE SET " +
+                "copies = copies + 1, foil = MAX(foil, CASE WHEN copies + 1 >= ${Cards.COPIES_FOR_FOIL} THEN 1 ELSE 0 END), last_at = excluded.last_at", appid, now, now)
+        }
+        bump()
+        return isNew
+    }
+
     fun dailyDrawReady(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean =
         db.str("daily_draw") != today.toString() && _games.value.isNotEmpty()
 

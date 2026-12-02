@@ -1,2 +1,2 @@
-2.1.3
-🔄 Pull down on Today to sync with Steam right away.
+2.1.4
+🃏 Finishing a session now also gives you a copy of that game's card (new for your binder, or one step closer to foil).
