@@ -205,6 +205,18 @@ class DataTest {
         assertFalse(r.treasureFound(d.plusDays(1)))
     }
 
+    @Test fun compareWithAFriend() {
+        val r = repo().withLibrary()
+        val ids = r.gameMap().keys.take(2)
+        r.db.exec("INSERT INTO friends(steamid, name, avatar, synced_at) VALUES('9','Ari','a',0)")
+        r.db.exec("INSERT INTO friend_games(steamid, appid, minutes) VALUES('9',?,900),('9',?,10),('9',99999,5)", ids[0], ids[1])
+        val fl = r.friendList()
+        assertEquals(1, fl.size); assertEquals(2, fl[0].shared)
+        val c = r.compareWith("9")
+        assertEquals(2, c.size)
+        assertTrue(c.any { it.first.appid == ids[0] && it.third == 900 })
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

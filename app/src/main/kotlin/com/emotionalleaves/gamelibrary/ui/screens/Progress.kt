@@ -215,6 +215,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
         SoftButton("🏅 Achievements", Modifier.weight(1f)) { state.push(Screen.EasyWins) }
         SoftButton("📔 Journal", Modifier.weight(1f)) { state.push(Screen.Journal) }
     }
+    if (state.repo.db.bool("show_friends", true)) SoftButton("👥 Compare with friends", Modifier.fillMaxWidth()) { state.push(Screen.Friends) }
     }
 }
 

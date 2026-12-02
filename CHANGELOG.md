@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.25.0
+- Compare with friends
+- 👥 New: Progress → Compare with friends. Pick a friend (public libraries only) to see the games you share side by side, with your hours vs theirs.
+- 💜 Best part: a list of games they love (10+ hours) that you already own but haven't really tried.
+- 🎁 Today's 'More for today' reminds you when a world treasure is waiting.
+
 ## 2.24.1
 - Polish
 - 🏅 The Achievements screen opens on the band that actually has something in it, and no longer says 'Nothing easy left' before anything has synced.

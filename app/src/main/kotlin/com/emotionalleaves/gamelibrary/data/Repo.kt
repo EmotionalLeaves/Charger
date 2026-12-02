@@ -663,6 +663,27 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         bump()
     }
 
+    data class FriendRow(val steamid: String, val name: String, val avatar: String, val shared: Int)
+
+    /** Friends whose libraries we know, with how many games you share, most shared first. */
+    fun friendList(): List<FriendRow> {
+        if (!friendsOn) return emptyList()
+        val mine = _games.value.map { it.appid }.toSet()
+        val owned = db.query("SELECT steamid, appid FROM friend_games") { it.getString(0) to it.getInt(1) }.groupBy({ it.first }, { it.second })
+        return db.query("SELECT steamid, name, avatar FROM friends") { Triple(it.getString(0), it.getString(1), it.getString(2)) }
+            .map { (id, n, a) -> FriendRow(id, n, a, owned[id].orEmpty().count { it in mine }) }
+            .filter { owned[it.steamid].orEmpty().isNotEmpty() }
+            .sortedByDescending { it.shared }
+    }
+
+    /** Games you both own: (game, your minutes, their minutes). */
+    fun compareWith(steamid: String): List<Triple<GameView, Int, Int>> {
+        val gm = gameMap()
+        return db.query("SELECT appid, minutes FROM friend_games WHERE steamid=?", steamid) { it.getInt(0) to it.getInt(1) }
+            .mapNotNull { (a, m) -> gm[a]?.let { Triple(it, it.playtime, m) } }
+            .sortedByDescending { it.second + it.third }
+    }
+
     data class FriendOwner(val name: String, val avatar: String, val minutes: Int)
 
     /** Friends who own this game, most-played first. */
