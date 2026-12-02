@@ -122,6 +122,7 @@ fun GameScreen(state: AppState, appid: Int) {
     } }
     var picker by remember { mutableStateOf(false) }
     val length by rememberIO(appid, 0) { repo.lengths()[appid] ?: 0 }
+    val reviews by rememberIO(appid, null as com.emotionalleaves.gamelibrary.data.StoreHit?) { repo.storeHit(appid) }
     val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, appid) { value = repo.media(appid) }
     val autoplayOk = remember { trailerAutoplayOk(state.context) }
     var playTrailer by remember { mutableStateOf(false) }
@@ -183,6 +184,9 @@ fun GameScreen(state: AppState, appid: Int) {
                     Stat("Played", if (g.playtime > 0) Logic.fmtHours(g.playtime) else "Not yet", Modifier.weight(1f))
                     Stat("Last played", if (g.lastPlayed > 0) DateTimeFormatter.ofPattern(if (Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault()).year == java.time.LocalDate.now().year) "d MMM" else "MMM yyyy").format(Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault())) else "—", Modifier.weight(1f))
                     if (g.recent > 0) Stat("2 weeks", Logic.fmtHours(g.recent), Modifier.weight(1f)) else Stat("Sessions", "${ex?.sessions ?: 0}", Modifier.weight(1f))
+                }
+                reviews?.takeIf { it.reviews > 0 }?.let { h ->
+                    Text("👍 ${h.reviewPct}% positive across ${"%,d".format(h.reviews)} Steam reviews", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 if (length > 0) Text("⏱️ Most players spend about ${Logic.fmtHours(length)} in it" +
                     when { g.playtime <= 0 -> ""; g.playtime < length -> " · you're ${g.playtime * 100 / length}% of the way"

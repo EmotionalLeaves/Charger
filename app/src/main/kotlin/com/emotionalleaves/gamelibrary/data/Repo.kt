@@ -378,6 +378,11 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     fun lengths(): Map<Int, Int> = lengthCache ?: db.query("SELECT appid, median FROM game_length WHERE median > 0") { it.getInt(0) to it.getInt(1) }.toMap()
         .also { lengthCache = it; Logic.lengthHints = it }
 
+    private val reviewCache = java.util.concurrent.ConcurrentHashMap<Int, StoreHit>()
+
+    /** Steam review score (and price) for one game, from the public store API; remembered while the app is open. */
+    fun storeHit(appid: Int): StoreHit? = reviewCache[appid] ?: runCatching { steam.storePrices(listOf(appid)).firstOrNull() }.getOrNull()?.also { reviewCache[appid] = it }
+
     /** How long one game usually takes (looked up on demand for store suggestions; remembered like the rest). 0 = unknown. */
     fun lengthFor(appid: Int): Int {
         db.one("SELECT median, fetched_at FROM game_length WHERE appid=?", appid) { it.getInt(0) to it.getLong(1) }?.let { (m, at) ->
