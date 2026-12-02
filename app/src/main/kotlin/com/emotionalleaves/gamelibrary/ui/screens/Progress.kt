@@ -114,9 +114,10 @@ fun ProgressScreen(state: AppState) {
         full { Text("Progress", style = MaterialTheme.typography.headlineLarge, color = TextMain) }
         full { ProfileCard(state, data) }
         full {
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The title opens the Trophy room, where all of these are on display.
+            Row(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).pressable { state.push(Screen.TrophyRoom) }, verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle("Trophies", Modifier.weight(1f))
-                Text("${data.earned.size}/${Gamify.BADGES.size}", color = Gold, style = MaterialTheme.typography.titleMedium)
+                Text("${data.earned.size}/${Gamify.BADGES.size}  🏛️ ›", color = Gold, style = MaterialTheme.typography.titleMedium)
             }
         }
         val sorted = Gamify.BADGES.sortedWith(compareBy({ it.id !in data.earned }, { -(data.earned[it.id] ?: 0) }))
@@ -218,6 +219,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
         add(Triple(com.emotionalleaves.gamelibrary.domain.Journey.season(LocalDate.now()).emoji, "Journey") { state.push(Screen.Journey) })
         add(Triple("🗓️", "Play plan") { state.push(Screen.Plan) })
         add(Triple("🏅", "Achievements") { state.push(Screen.EasyWins) })
+        add(Triple("🏛️", "Trophy room") { state.push(Screen.TrophyRoom) })
         add(Triple("📔", "Journal") { state.push(Screen.Journal) })
         if (state.repo.db.bool("show_friends", true)) add(Triple("👥", "Friends") { state.push(Screen.Friends) })
         add(Triple("📤", "Share card") { shareCard(state, layer) })

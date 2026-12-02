@@ -533,4 +533,5 @@ val FEATURES = listOf(
     Feature("👆", "Sort your backlog", "sort swipe triage backlog tinder", { it.push(Screen.Triage) }),
     Feature("🏠", "Companion's room", "room home house decorate pet companion", { it.push(Screen.Room) }),
     Feature("⚙️", "Settings", "settings options theme key sound widget", { it.go(4) }),
+    Feature("🏛️", "Trophy room", "trophy trophies room museum badges hall", { it.push(Screen.TrophyRoom) }),
 )
