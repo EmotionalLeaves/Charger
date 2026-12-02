@@ -45,6 +45,13 @@ suspend fun syncNow(state: AppState, force: Boolean = false) {
     val res = repo.sync(force)
     if (res.ran) {
         state.reward(withContext(Dispatchers.IO) { repo.syncRewards(res) })
+        val evolved = withContext(Dispatchers.IO) { repo.evolvedCards() }
+        if (evolved.isNotEmpty()) {
+            val (g, r) = evolved.maxBy { it.second.ordinal }
+            state.celebrations += com.emotionalleaves.gamelibrary.ui.Celebration.Message("Card evolved! ${"★".repeat(r.stars)}",
+                "Your ${g.name} card is now ${r.label}${if (evolved.size > 1) ", and ${evolved.size - 1} more grew too" else ""}. Playing makes cards rarer.")
+            state.confetti.burst(60)
+        }
         val names = repo.gameMap()
         val top = res.gains.filterValues { it >= 5 }.maxByOrNull { it.value }
         if (top != null) {

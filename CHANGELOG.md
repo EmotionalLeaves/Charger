@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.5
+- Cards evolve as you play
+- ⭐ When you play a game enough, its card in your binder evolves to the next rarity (Common → Uncommon → Rare → Epic → Legendary), with a little celebration.
+
 ## 2.0.4
 - Watch the fog lift on your world map
 - 🌫️ When you open your world after playing, the fog over those lands melts away in front of you.

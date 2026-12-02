@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
@@ -306,6 +307,20 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         pulls.filter { it.rarity == Cards.Rarity.LEGENDARY }.forEach { _ -> progress.log("legendary") }
         bump()
         return pulls to fresh
+    }
+
+    /**
+     * Cards in your binder grow rarer as you play. Returns the ones that went up a tier since last time
+     * (first call just remembers where everything is).
+     */
+    fun evolvedCards(): List<Pair<GameView, Cards.Rarity>> {
+        val owned = cards().keys
+        val gm = gameMap()
+        val seen = (db.getJson("rarity_seen") as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.content?.toIntOrNull() ?: 0 }
+        val now = owned.mapNotNull { a -> gm[a]?.let { a.toString() to Cards.rarity(it).ordinal } }.toMap()
+        db.setJson("rarity_seen", JsonObject(now.mapValues { JsonPrimitive(it.value) }))
+        if (seen == null) return emptyList()
+        return now.filter { (a, r) -> seen[a] != null && r > seen.getValue(a) }.map { (a, r) -> gm.getValue(a.toInt()) to Cards.Rarity.entries[r] }
     }
 
     /** Pays out (once) for every genre set you've completed. Returns the newly completed sets. */

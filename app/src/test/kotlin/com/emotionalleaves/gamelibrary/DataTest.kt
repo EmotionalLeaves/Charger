@@ -131,4 +131,16 @@ class DataTest {
         assertEquals(before + first.size * com.emotionalleaves.gamelibrary.domain.Cards.SET_PACKS, r.progress.packsAvailable())
         assertTrue(r.claimSets().isEmpty())
     }
+
+    @Test fun cardsEvolveWithPlaytime() {
+        val r = repo().withLibrary()
+        val g = r.games.value.minBy { it.playtime }
+        r.db.exec("INSERT INTO cards(appid,copies,foil,first_at,last_at) VALUES(?,1,0,0,0)", g.appid)
+        assertTrue("first call only remembers", r.evolvedCards().isEmpty())
+        r.db.exec("UPDATE games SET playtime_forever=? WHERE appid=?", 60 * 60, g.appid)
+        runBlocking { r.reload() }
+        val ev = r.evolvedCards()
+        assertEquals(listOf(g.appid), ev.map { it.first.appid })
+        assertTrue(r.evolvedCards().isEmpty())
+    }
 }
