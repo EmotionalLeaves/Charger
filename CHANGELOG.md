@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.54.0
+- Gentle plan reminders
+- New, off unless you turn it on: 🔔 Remind me gently (on the Play plan and in Settings). At most one quiet nudge a day for a game you planned, at its time of day — afternoon 4:30, evening 7:30, "any time" 6, weekend mornings 10 (change each by half an hour).
+- ▶ Play opens the timer for that game at the planned length; "Not today" just lets it go. Never after 10 pm or before 8 am, never for a game you already played, and never while you're in the app.
+- Today's cards now reload once after a burst of changes (like a sync) instead of many times, and the low-energy toggle is labelled Simple so it isn't confused with Calm visuals.
+
 ## 2.53.2
 - Smoother scrolling
 - Card grids in your binder draw lighter shadows, so scrolling through lots of cards is smoother.
