@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.57.0
+- Companion forms
+- ✨ Your companion now finds its own style when it grows into a Fluff, inspired by the games you play most: Mage, Scrapper, Puzzler, Meadow, Tinker, Wanderer, Ace, Snug, Confetti or Classic.
+- Already grown? It finds its style next time you open the app, with a little celebration.
+- Change its look any time in the wardrobe (long-press it on Today) — any kind of game you've played for about an hour unlocks that look.
+
 ## 2.56.0
 - Theme from a game
 - New: 🎨 Theme from a game. Any game's page can turn the whole app into that game's colours, picked from its Steam art — with a live preview first, and text that always stays easy to read.
@@ -63,9 +69,3 @@
 - New: 🗓️ Play plan. Put up to two games on any day this week or next, each with a length and an optional morning, afternoon or evening — or tap "Plan my week for me" to fill a few evenings and the weekend, with rest days in between.
 - Today's pick follows your plan (📅 Planned for today), and a small Today card shows what's next. Games you actually play get a ✓ and +15 XP.
 - Plans that don't happen just quietly slide off — no red, no "missed". At most a gentle "Want to move it to another day?". Find it in Progress, on Today, or by searching "plan".
-
-## 2.48.1
-- Journey & Week fixes
-- Journey rewards are saved all-or-nothing, so closing the app mid-claim can never lose one; the screen refreshes properly around the 1st of the month, and finished seasons are wrapped up even if the app was left open.
-- Your week no longer switches weeks by itself if a sync lands while you're watching.
-- Smoother: the nav bar, Cards and Settings no longer do database work while drawing, Journey stays still with Calm visuals, and the Moon hat is lighter to draw.

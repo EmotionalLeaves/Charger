@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.57.0
+- Companion forms
+- ✨ Your companion now finds its own style when it grows into a Fluff, inspired by the games you play most: Mage, Scrapper, Puzzler, Meadow, Tinker, Wanderer, Ace, Snug, Confetti or Classic.
+- Already grown? It finds its style next time you open the app, with a little celebration.
+- Change its look any time in the wardrobe (long-press it on Today) — any kind of game you've played for about an hour unlocks that look.
+
 ## 2.56.0
 - Theme from a game
 - New: 🎨 Theme from a game. Any game's page can turn the whole app into that game's colours, picked from its Steam art — with a live preview first, and text that always stays easy to read.
