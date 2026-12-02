@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.50.0
+- Companion's room
+- New: 🏠 your companion has its own cosy room! It wanders, naps in bed at night, sits on the beanbag, plays the console and watches the sky outside, which follows the real time of day.
+- Things you already do unlock decor — levels, trophies, cards, sessions, achievements, finished games, a Journey season (and a tree in December). New decor moves in by itself; Decorate lets you rearrange it and pick wall and floor colours.
+- Tap your companion for a pat, or tap things: the lamp switches, the plant sways, the fish darts, the poster shows your top game. Open it from your companion's card on Today, or search "room".
+
 ## 2.49.1
 - Plans start at the right length
 - Includes everything from 2.49.0 (Play plan).
