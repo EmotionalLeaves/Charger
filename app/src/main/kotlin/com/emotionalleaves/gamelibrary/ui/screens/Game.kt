@@ -142,6 +142,7 @@ fun GameScreen(state: AppState, appid: Int) {
     fun setStatus(s: String) = setGameStatus(state, g, s)
 
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val similar = similarCache(games, g)
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
@@ -270,7 +271,6 @@ fun GameScreen(state: AppState, appid: Int) {
         item { StorySoFar(state, g) }
         item { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }
         ex?.details?.description?.takeIf { it.isNotBlank() }?.let { d -> item { Text(d, color = Muted, modifier = Modifier.padding(horizontal = 16.dp)) } }
-        val similar = games.filter { it.group == g.group && it.appid != appid && it.root == g.root }.sortedWith(compareBy({ it.playtime == 0 }, { -it.playtime })).take(10)
         if (similar.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("More ${g.group} in your library", Modifier.padding(horizontal = 16.dp))
@@ -625,4 +625,11 @@ private fun StorySoFar(state: AppState, g: GameView) {
             }
         }
     }
+}
+
+
+/** "More in this genre", worked out once per library/game rather than on every recomposition. */
+@Composable
+private fun similarCache(games: List<GameView>, g: GameView): List<GameView> = remember(games, g.appid, g.group) {
+    games.filter { it.group == g.group && it.appid != g.appid && it.root == g.root }.sortedWith(compareBy({ it.playtime == 0 }, { -it.playtime })).take(10)
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.53.1
+- Snappier Today
+- Today does far less work each time something changes: the XP total is shared between cards, the achievement idea is only worked out when your library changes, and update downloads no longer rebuild the whole screen.
+- Fewer endless animations on Today (XP bars no longer shimmer forever), lighter pack banner drawing, faster Library grid and game pages, and new database indexes for the busiest questions.
+- Fixed: trophies were checked up to three times after every reward even when nothing new was earned.
+
 ## 2.53.0
 - Cases
 - New Library view: 📦 Cases. Your games as real boxes standing on wooden or glass shelves.

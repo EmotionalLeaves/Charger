@@ -234,7 +234,7 @@ fun XpBar(frac: Float, modifier: Modifier = Modifier, height: Dp = 10.dp, animat
     val f by animateFloatAsState(frac.coerceIn(0f, 1f), tween(if (animate) 900 else 0, easing = FastOutSlowInEasing), label = "xp")
     Box(modifier.height(height).clip(RoundedCornerShape(height / 2)).background(Soft.copy(alpha = 0.18f))) {
         Box(Modifier.fillMaxWidth(f).height(height).clip(RoundedCornerShape(height / 2))
-            .background(Brush.horizontalGradient(listOf(p.accent, p.accent2))).sheen(2600, 0.45f))
+            .background(Brush.horizontalGradient(listOf(p.accent, p.accent2))))   // no endless sheen: many bars sit on Today
     }
 }
 

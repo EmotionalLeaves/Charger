@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.53.1
+- Snappier Today
+- Today does far less work each time something changes: the XP total is shared between cards, the achievement idea is only worked out when your library changes, and update downloads no longer rebuild the whole screen.
+- Fewer endless animations on Today (XP bars no longer shimmer forever), lighter pack banner drawing, faster Library grid and game pages, and new database indexes for the busiest questions.
+- Fixed: trophies were checked up to three times after every reward even when nothing new was earned.
+
 ## 2.53.0
 - Cases
 - New Library view: 📦 Cases. Your games as real boxes standing on wooden or glass shelves.
@@ -60,8 +66,3 @@
 - Game pages feel more cinematic: the art drifts and fades as you scroll, and Steam, Store, Collection and Up next are now one calm row of round buttons under the big Play button.
 - New 🧭 Your story with it: a little timeline of when the game joined your library, when you first played it, your biggest stretch, and your session notes.
 - An achievements ring now sits right in the stats at the top.
-
-## 2.45.2
-- Shortcuts and sky links
-- Long-press the app icon for a new Showdown shortcut (alongside Today's pick, Spin and Open packs).
-- In Your sky, tapping a star now also lets you open that whole genre in your library.

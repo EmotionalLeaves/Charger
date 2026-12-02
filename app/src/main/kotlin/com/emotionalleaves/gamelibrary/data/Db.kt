@@ -211,6 +211,13 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
             CREATE INDEX IF NOT EXISTS activity_at ON activity(at);
             CREATE INDEX IF NOT EXISTS sessions_app_time ON sessions(appid, started_at)
             """,
+            // 10: XP by kind and time (quests, Journey months, week recaps) and sessions by time (Today, moods)
+            """
+            CREATE INDEX IF NOT EXISTS xp_events_kind ON xp_events(kind);
+            CREATE INDEX IF NOT EXISTS xp_events_at ON xp_events(at);
+            CREATE INDEX IF NOT EXISTS sessions_started ON sessions(started_at);
+            CREATE INDEX IF NOT EXISTS sessions_ended ON sessions(ended_at, started_at)
+            """,
         )
 
         /**

@@ -7,6 +7,7 @@ import coil3.request.allowHardware
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -105,6 +106,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.map
+import androidx.compose.ui.graphics.drawscope.translate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalDate
 import kotlin.random.Random
 
@@ -175,7 +179,8 @@ fun TodayScreen(state: AppState) {
         // Every game that was the pick today counts, so playing it (and the pick then moving on) never un-does the quest.
         repo.db.setInts("picks:${LocalDate.now()}", (repo.db.intList("picks:${LocalDate.now()}") + it.appid).distinct().takeLast(20)) } } }
     val app = state.context.applicationContext as GameLibraryApp
-    val upd by app.updater.state.collectAsState()
+    // Only "ready" matters here; download progress ticks would otherwise rebuild Today a hundred times.
+    val upd by remember(app) { app.updater.state.map { it as? UpdateState.Ready }.distinctUntilChanged() }.collectAsState(null)
 
     val rediscover = remember(games) { Logic.rediscovery(games, ProgressStore.now()) }   // not reshuffled on every rebuild
     val friendsPlaying = rememberFriendsPlaying(state)
@@ -183,7 +188,8 @@ fun TodayScreen(state: AppState) {
     val treasureWaiting by rememberIO(repo.version.collectAsState().value, false) { repo.games.value.isNotEmpty() && !repo.treasureFound() && repo.db.long("SELECT COUNT(*) FROM world") > 0 }
     val target by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.AchTarget?) { repo.target() }
     // No target yet? Offer the easiest achievement you're missing as one.
-    val targetIdea by rememberIO(repo.version.collectAsState().value, null as com.emotionalleaves.gamelibrary.data.Repo.EasyWin?) {
+    // Heavy (reads every game's achievements), so only redone when the library or the target changes, not on every bump.
+    val targetIdea by rememberIO(games to (target == null), null as com.emotionalleaves.gamelibrary.data.Repo.EasyWin?) {
         if (repo.target() != null) null else repo.easyWins(minPct = 40f, perGame = 1).firstOrNull { Logic.eligible(it.game) || it.game.status == "Playing" }
     }
     val adventWaiting by rememberIO(repo.version.collectAsState().value, 0) {
@@ -200,7 +206,7 @@ fun TodayScreen(state: AppState) {
         fun item(key: String, c: @Composable () -> Unit) { if (key !in hiddenCards) add(key to c) }
         val d = data
         item("level") { LevelHeader(repo.persona, repo.avatar, d?.level ?: Gamify.levelFor(0), d?.packs ?: 0, onClick = { state.tab = 3 }, onPacks = { state.push(Screen.Packs) }) }
-        if (upd is UpdateState.Ready) item("update") { UpdateBanner(state, app, upd as UpdateState.Ready) }
+        upd?.let { u -> item("update") { UpdateBanner(state, app, u) } }
         if (repo.db.bool("key_problem")) item("key") {
             Glass {
                 Text("Steam needs a fresh key", style = MaterialTheme.typography.titleLarge, color = TextMain)
@@ -502,9 +508,16 @@ private fun PackTeaser(state: AppState, n: Int) {
         Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(22.dp), ambientColor = Color(0xFFF472B6), spotColor = Color(0xFFF472B6))
             .clip(RoundedCornerShape(22.dp))
             // Read the animation while drawing only, so the card doesn't recompose 60 times a second.
-            .drawBehind {
-                drawRect(Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFFF472B6), Color(0xFF22D3EE), Color(0xFF8B5CF6)),
-                    start = androidx.compose.ui.geometry.Offset(1000f * shift - 500f, 0f), end = androidx.compose.ui.geometry.Offset(1000f * shift + 500f, 400f)))
+            // One repeating gradient built once; each frame just slides it (no new objects per frame).
+            .drawWithCache {
+                val b = Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFFF472B6), Color(0xFF22D3EE), Color(0xFF8B5CF6)),
+                    start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(1000f, 400f), tileMode = androidx.compose.ui.graphics.TileMode.Repeated)
+                onDrawBehind {
+                    val tx = 1000f * shift - 500f
+                    translate(tx, 0f) {
+                        drawRect(b, topLeft = androidx.compose.ui.geometry.Offset(-tx, 0f), size = size)
+                    }
+                }
             }
             .pressable { state.push(Screen.Packs) }.padding(18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),

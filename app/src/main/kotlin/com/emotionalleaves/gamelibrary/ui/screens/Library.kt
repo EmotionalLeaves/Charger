@@ -193,7 +193,7 @@ fun LibraryScreen(state: AppState) {
                 games.isEmpty() -> Text("Your games will show up here after the first sync.", color = Muted, modifier = Modifier.padding(20.dp))
                 view == "map" -> MapView(state, games)
                 view == "cases" -> CasesView(state, games)
-                view == "all" -> GameGrid(state, games.sortedBy { it.name.lowercase() }, "")
+                view == "all" -> GameGrid(state, remember(games) { games.sortedBy { it.name.lowercase() } }, "")
                 else -> Shelf(state, games)
             }
         }

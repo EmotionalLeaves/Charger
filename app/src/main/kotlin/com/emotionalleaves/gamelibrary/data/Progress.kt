@@ -35,7 +35,16 @@ data class QuestState(val quest: Gamify.QuestDef, val done: Boolean, val have: I
 /** Database side of the reward system: XP ledger, activity log, quests, trophies, packs. */
 class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.systemDefault()) {
 
-    fun totalXp(): Int = db.long("SELECT COALESCE(SUM(amount),0) FROM xp_events").toInt()
+    /**
+     * The XP total is asked for by many cards at once after every change, so it's kept for a moment. Awards update it
+     * straight away; anything else that writes XP (a backup restore) is picked up within [XP_TTL_MS].
+     */
+    @Volatile private var xpCache: Pair<Long, Int>? = null
+    fun totalXp(): Int {
+        val now = System.currentTimeMillis()
+        xpCache?.let { (at, v) -> if (now - at < XP_TTL_MS) return v }
+        return db.long("SELECT COALESCE(SUM(amount),0) FROM xp_events").toInt().also { xpCache = now to it }
+    }
     fun level(): Gamify.Level = Gamify.levelFor(totalXp())
 
     /** Add XP once per ref. Returns the XP actually added. */
@@ -50,6 +59,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         }
         if (db.long("SELECT COUNT(*) FROM xp_events WHERE ref=?", ref) > 0) return 0
         db.insert("INSERT INTO xp_events(kind, ref, amount, appid, label, at) VALUES(?,?,?,?,?,?)", kind, ref, amt, appid, label, at)
+        xpCache = null
         return amt
     }
 
@@ -239,11 +249,12 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
     /** Award quests? No: you tap to claim them (that's the fun part). Badges are automatic. */
     fun evaluate(games: Map<Int, GameView>, xpBefore: Int? = null): Rewards {
         val r = Rewards(levelBefore = Gamify.levelFor(xpBefore ?: totalXp()).level)
-        repeat(3) {
+        // Up to three passes (a new trophy can unlock another); stop as soon as nothing new appears.
+        for (pass in 0 until 3) {
             val t = totals(games)
             val have = earnedBadges().keys
             val new = Gamify.BADGES.filter { it.id !in have && Gamify.badgeEarned(it, t) }
-            if (new.isEmpty()) return@repeat
+            if (new.isEmpty()) break
             for (b in new) {
                 db.exec("INSERT OR IGNORE INTO badges(id, earned_at) VALUES(?,?)", b.id, now())
                 r.xp += award("badge", "badge:${b.id}", b.xp, label = b.name)
@@ -346,6 +357,8 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
     }
 
     companion object {
+        /** 2 s: long enough to share one total between all of Today's cards, short enough that nothing looks stale. */
+        const val XP_TTL_MS = 2000L
         val PLAY_KINDS = setOf("session_start", "played", "discovery", "comeback")
         val KIND_LABEL = mapOf(
             "session_start" to "Started a session", "session_done" to "Finished a session", "mood" to "Mood check-in",
