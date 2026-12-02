@@ -245,7 +245,9 @@ fun TodayScreen(state: AppState) {
 fun StaggerIn(index: Int, content: @Composable () -> Unit) {
     var shown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(40L * index.coerceAtMost(8)); shown = true }
-    AnimatedVisibility(shown, enter = fadeIn(tween(380)) + slideInVertically(tween(420)) { it / 6 }) { content() }
+    AnimatedVisibility(shown, enter = fadeIn(tween(320)) +
+        slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.68f, stiffness = 260f)) { it / 4 } +
+        androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 300f), initialScale = 0.94f)) { content() }
 }
 
 const val PRIVACY_STEPS = "Steam can't see your games yet. That's a privacy setting:\n1. Steam app → tap your picture → Profile → Edit profile.\n" +
