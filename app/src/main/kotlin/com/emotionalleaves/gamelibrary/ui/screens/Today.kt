@@ -142,9 +142,10 @@ fun TodayScreen(state: AppState) {
         TodayData(
             repo.progress.level(), repo.progress.questStates(gm), repo.progress.canSwap(), repo.progress.nextBadge(gm),
             repo.progress.packsAvailable(), runningSession(state), followupSession(state),
-            Logic.moodInsight(repo.db.query("SELECT mood_before, mood_after FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL") { it.getInt(0) to it.getInt(1) }),
+            Logic.moodInsight(repo.db.query("SELECT mood_before, mood_after FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL ORDER BY started_at DESC LIMIT 60") { it.getInt(0) to it.getInt(1) }),
             if (LocalDate.now().dayOfWeek.value == 1 && repo.db.str("recap_seen") != LocalDate.now().toString()) repo.progress.weekRecap() else null,
-            repo.db.query("SELECT appid, note FROM sessions WHERE note IS NOT NULL ORDER BY started_at") { it.getInt(0) to it.getString(1) }.toMap(),
+            // Each game's latest note (one row per game, not every session ever).
+            repo.db.query("SELECT appid, note FROM sessions s WHERE note IS NOT NULL AND started_at = (SELECT MAX(started_at) FROM sessions WHERE appid = s.appid AND note IS NOT NULL)") { it.getInt(0) to it.getString(1) }.toMap(),
             repo.progress.recentMood(),
             repo.nearlyThere(1).firstOrNull(),
             // Something on your wishlist that's on sale beats everything; then a suggestion on sale; then the best suggestion.
