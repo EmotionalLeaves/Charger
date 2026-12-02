@@ -448,3 +448,22 @@ def test_tags_pass_batches(tmp_path):
     assert sync.pending_tags(db) == []
     g = {x.appid: x for x in sync.load_games(db)}
     assert g[413150].group == "Farming & Life Sims"
+
+
+def test_backup_roundtrip_never_contains_key_and_merges(tmp_path):
+    from gamelib import backup
+    a = DB(tmp_path / "a.db")
+    a.set("steam_key", "SECRETKEY")
+    a.set("weekly_goal", 3)
+    a.update_user_game(1, status="Finished", notes="loved it", feel=5)
+    a.x("INSERT INTO sessions(appid,started_at,planned_min,mood_before,mood_after) VALUES(1,100,15,2,4)")
+    raw = backup.export_bytes(a)
+    assert b"SECRETKEY" not in raw and b"steam_key" not in raw
+    b = DB(tmp_path / "b.db")
+    b.update_user_game(1, notes="already here")
+    games, sessions = backup.restore(b, json.loads(raw))
+    assert sessions == 1 and b.user_game(1)["notes"] == "already here" and b.user_game(1)["status"] == "Finished"
+    assert backup.restore(b, json.loads(raw))[1] == 0  # idempotent
+    assert b.get("weekly_goal") == 3
+    with pytest.raises(ValueError):
+        backup.restore(b, {"format": "nope"})

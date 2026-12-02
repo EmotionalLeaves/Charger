@@ -28,6 +28,10 @@ class App:
         self.steamid = self.db.get("steamid", "")
         self.client = SteamClient(self.db.get("steam_key", "") or "")
         self.launcher = ft.UrlLauncher()
+        # Services are created once, up front, so they're registered before first use.
+        self.share = ft.Share()
+        self.picker = ft.FilePicker()
+        self.connectivity = ft.Connectivity()
         self.notifications = None
         try:
             import flet_notifications as ftn
@@ -291,7 +295,7 @@ class App:
 
     async def _on_wifi(self) -> bool:
         try:
-            kinds = await ft.Connectivity().get_connectivity()
+            kinds = await self.connectivity.get_connectivity()
             return any(k in (ft.ConnectivityType.WIFI, ft.ConnectivityType.ETHERNET) for k in kinds)
         except Exception:
             return False

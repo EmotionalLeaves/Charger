@@ -14,6 +14,8 @@ from . import theme as T
 
 NOTIFY_ID = 1501
 # Gets slower like a wheel settling; total ~1.3 s so it stays fun, not a wait.
+# 5 minutes is the "tiny step" option for days when 15 feels like a lot.
+DURATIONS = (5, 15, 30)
 SPIN_DELAYS = [0.06, 0.06, 0.07, 0.08, 0.1, 0.12, 0.15, 0.2, 0.26, 0.3]
 
 
@@ -21,7 +23,7 @@ class Session:
     def __init__(self, app, mood=None, appid=None):
         self.app = app
         self.mood = mood
-        self.minutes = 15
+        self.minutes = int(app.db.get("session_minutes", 15) or 15)
         self.mood_before: int | None = None
         self.sid: int | None = None
         self.started = 0
@@ -64,10 +66,18 @@ class Session:
             T.card(ft.Column([T.muted("How are you feeling right now? (optional, one tap)", 14),
                               ft.Row([face(i, f) for i, f in enumerate(logic.MOOD_FACES)],
                                      alignment=ft.MainAxisAlignment.SPACE_BETWEEN)], spacing=8), padding=12),
-            T.primary_button("Play for 15 minutes", self.start, ft.Icons.PLAY_ARROW_ROUNDED),
+            ft.Row([T.chip(f"{m} min", selected=self.minutes == m, on_click=lambda e, m=m: self._set_minutes(m))
+                    for m in DURATIONS], spacing=8, alignment=ft.MainAxisAlignment.CENTER),
+            T.primary_button(f"Play for {self.minutes} minutes", self.start, ft.Icons.PLAY_ARROW_ROUNDED),
             ft.Row([T.soft_button("Another one", self.another, ft.Icons.CASINO, expand=True),
                     T.soft_button("Not now", lambda e: self.app.pop(), expand=True)], spacing=10),
         ]
+
+    def _set_minutes(self, m):
+        self.minutes = m
+        self.app.db.set("session_minutes", m)
+        self.show_pick()
+        self.app.page.update()
 
     def _set_mood_before(self, v):
         self.mood_before = None if self.mood_before == v else v
@@ -121,7 +131,7 @@ class Session:
             return
         try:
             if await n.request_permissions():
-                await n.schedule(NOTIFY_ID, when=timedelta(minutes=self.minutes), title="15 minutes are up",
+                await n.schedule(NOTIFY_ID, when=timedelta(minutes=self.minutes), title=f"{self.minutes} minutes are up",
                                  body="Nice. You can stop here or keep going, both are great.")
         except Exception:
             pass
@@ -143,7 +153,7 @@ class Session:
             ft.Container(ft.Stack([self.ring, ft.Container(self.timer_text, alignment=ft.Alignment.CENTER,
                                                            width=220, height=220)], width=220, height=220),
                          alignment=ft.Alignment.CENTER, padding=10),
-            T.muted("Enjoy it. I'll let you know when 15 minutes are up.", 15),
+            T.muted(f"Enjoy it. I'll let you know when {self.minutes} minutes are up.", 15),
             T.soft_button("Open the game again", reopen, ft.Icons.OPEN_IN_NEW),
             ft.TextButton("I'm done", on_click=self.finish),
         ]

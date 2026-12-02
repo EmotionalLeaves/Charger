@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- Pick your session length, plus backups
+- Just 15 minutes now has 5 / 15 / 30 minute options. 5 minutes is there for days when 15 feels like a lot.
+- Settings → Backup saves your statuses, notes, feelings and mood check-ins to a file you can keep anywhere. Restore only adds, it never deletes.
+
 ## 1.1.1
 - Spin-to-pick and better mood picks
 - Pick for me now does a quick spin through your games before it lands on one.

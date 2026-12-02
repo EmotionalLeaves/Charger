@@ -80,6 +80,37 @@ def build_settings(app) -> ft.Control:
     async def check(e):
         await app.check_updates(manual=True)
 
+    async def export_backup(e):
+        from .. import backup
+        name = f"game-library-backup-{datetime.now():%Y-%m-%d}.json"
+        try:
+            await app.share.share_files([ft.ShareFile.from_bytes(backup.export_bytes(app.db), mime_type="application/json",
+                                                                  name=name)], title="Game Library backup")
+        except Exception:
+            app.toast("Couldn't open the share sheet on this phone.")
+
+    async def restore_backup(e):
+        import json
+        from .. import backup
+        try:
+            files = await app.picker.pick_files(dialog_title="Choose a Game Library backup",
+                                                     file_type=ft.FilePickerFileType.CUSTOM,
+                                                     allowed_extensions=["json"], with_data=True)
+        except Exception:
+            app.toast("Couldn't open the file picker.")
+            return
+        if not files:
+            return
+        f = files[0]
+        try:
+            raw = f.bytes if f.bytes else open(f.path, "rb").read()
+            games, sessions = backup.restore(app.db, json.loads(raw))
+        except Exception:
+            app.toast("That file doesn't look like a Game Library backup.")
+            return
+        app.reload_games()
+        app.toast(f"Restored notes for {games} games and {sessions} sessions.")
+
     last = app.db.get("last_sync", 0) or 0
     synced = datetime.fromtimestamp(last).strftime("%-d %b, %H:%M") if last else "not yet"
 
@@ -117,6 +148,13 @@ def build_settings(app) -> ft.Control:
                     "Android always asks you to tap Install, that part can't be skipped.", 13),
             ft.Row([T.soft_button("Check for updates", check, ft.Icons.SYSTEM_UPDATE),
                     ft.TextButton("How installing works", on_click=lambda e: app.show_install_help())], wrap=True),
+        ], spacing=10)),
+        T.card(ft.Column([
+            T.h2("Backup"),
+            T.muted("Save your statuses, notes, feelings and mood check-ins to a file (no Steam key inside). "
+                    "Restoring only adds, it never deletes.", 14),
+            ft.Row([T.soft_button("Save a backup", export_backup, ft.Icons.IOS_SHARE),
+                    ft.TextButton("Restore", on_click=restore_backup)], wrap=True),
         ], spacing=10)),
         T.card(ft.Column([
             T.h2("Privacy"),
