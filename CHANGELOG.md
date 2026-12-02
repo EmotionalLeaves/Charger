@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.21.2
+- Share a card
+- 📤 Open any card in your binder and tap Share to send a picture of it (foil and all) to anyone.
+
 ## 2.21.1
 - A more personal invitation
 - 🔔 The optional daily invitation now names something real: today's advent door (in December), card packs waiting for you, or your actual pick, like 'Fancy a little Hades?'.

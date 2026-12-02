@@ -489,6 +489,7 @@ private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onCl
     LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 200f)) }
     val rarity = Cards.rarity(g)
     val rc = Color(rarity.color)
+    val shot = androidx.compose.ui.graphics.rememberGraphicsLayer()
     Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             LightRays(rc, Modifier.size(560.dp).graphicsLayer { alpha = enter.value }, intensity = 0.35f + rarity.ordinal * 0.18f)
@@ -498,13 +499,16 @@ private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onCl
                     scaleX = 0.6f + 0.4f * enter.value; scaleY = 0.6f + 0.4f * enter.value; cameraDistance = 12f * density
                 }.pointerInput(Unit) { detectDragGestures(onDragEnd = { tilt = Offset.Zero }) { ch, d -> ch.consume(); tilt += d } }
                     .pressable { back = !back; state.sfx.play("flip", 0.6f) }) {
-                    if (flip <= 90f) GameCard(g, foil = card?.foil == true, copies = card?.copies ?: 0, width = 270.dp, tilt = tilt)
+                    if (flip <= 90f) Box(Modifier.drawWithContent { drawContent(); runCatching { shot.record { this@drawWithContent.drawContent() } } }) {
+                        GameCard(g, foil = card?.foil == true, copies = card?.copies ?: 0, width = 270.dp, tilt = tilt)
+                    }
                     else Box(Modifier.graphicsLayer { rotationY = 180f }) { CardStats(g, card, 270.dp) }
                 }
                 Text("Drag to tilt · tap to turn it over", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton("Game page") { onClose(); state.push(Screen.Game(g.appid)) }
-                    PrimaryButton("Play", Modifier.width(140.dp)) { onClose(); state.push(Screen.Play(null, g.appid)) }
+                    SoftButton("Share") { if (!back) shareCard(state, shot) }
+                    PrimaryButton("Play", Modifier.width(104.dp)) { onClose(); state.push(Screen.Play(null, g.appid)) }
                 }
             }
         }
