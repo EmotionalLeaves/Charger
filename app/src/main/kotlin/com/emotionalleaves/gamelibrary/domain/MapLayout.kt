@@ -104,7 +104,7 @@ object MapLayout {
     }
 
     // ------------------------------------------------------------------ list helpers (Group screen)
-    val SORTS = linkedMapOf("name" to "Name", "playtime" to "Playtime", "last" to "Last played", "added" to "Recently added")
+    val SORTS = linkedMapOf("name" to "Name", "playtime" to "Playtime", "last" to "Last played", "added" to "Recently added", "length" to "⏱️ Shortest")
     val FILTERS = linkedMapOf("all" to "All", "played" to "Played", "unplayed" to "Not started", "Playing" to "Playing",
         "Finished" to "Finished", "Dropped" to "Dropped", "Not for me" to "Not for me")
 
@@ -112,6 +112,8 @@ object MapLayout {
         "playtime" -> games.sortedWith(compareBy({ -it.playtime }, { it.name.lowercase() }))
         "last" -> games.sortedWith(compareBy({ -it.lastPlayed }, { it.name.lowercase() }))
         "added" -> games.sortedWith(compareBy({ -it.firstSeen }, { it.name.lowercase() }))
+        // Shortest typical playthrough first; games with no known length go last.
+        "length" -> games.sortedWith(compareBy({ Logic.lengthHints[it.appid]?.takeIf { l -> l > 0 } ?: Int.MAX_VALUE }, { it.name.lowercase() }))
         else -> games.sortedBy { it.name.lowercase() }
     }
 
