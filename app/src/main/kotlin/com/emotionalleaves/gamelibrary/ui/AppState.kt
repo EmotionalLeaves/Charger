@@ -100,7 +100,11 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     var cardSkin by mutableStateOf(repo.db.str("card_back", "classic").ifEmpty { "classic" })
     var themeName by mutableStateOf(repo.db.str("theme", "Nebula").ifEmpty { "Nebula" })
 
-    val palette get() = THEMES.firstOrNull { it.name == themeName } ?: THEMES[0]
+    /** Your "Theme from a game" palette, read with the theme name at start-up so there's no flash of the default. */
+    var artTheme by mutableStateOf(ArtTheme.load(repo.db))
+
+    val palette get() = THEMES.firstOrNull { it.name == themeName }
+        ?: artTheme?.takeIf { it.name == themeName }?.let { ArtTheme.palette(it) } ?: THEMES[0]
 
     fun push(s: Screen) { if (stack.lastOrNull() != s) stack += s }
     fun pop(): Boolean = if (stack.isNotEmpty()) { stack.removeAt(stack.lastIndex); true } else false

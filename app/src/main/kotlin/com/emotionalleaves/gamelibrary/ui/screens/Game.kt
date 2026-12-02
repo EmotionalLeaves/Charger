@@ -217,6 +217,10 @@ fun GameScreen(state: AppState, appid: Int) {
                         repo.db.setInts("up_next", lst.take(UP_NEXT_MAX)); repo.bump()
                     }
                 }
+                var artPreview by remember { mutableStateOf(false) }
+                Text("🎨 Theme from this game", color = Muted, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)).pressable { artPreview = true }.padding(horizontal = 12.dp, vertical = 6.dp))
+                if (artPreview) com.emotionalleaves.gamelibrary.ui.ArtThemePreview(state, g) { artPreview = false }
             }
         }
         item {
