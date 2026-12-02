@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.36.1
+- 3D card carousel
+- 🎠 The Cards tab opens with a 3D carousel of your best cards (up to 12): swipe and they swing round in depth, the front one glows in its rarity colour over a mirror-like reflection, and the light rays change colour to match. Tap the front card to pick it up.
+
 ## 2.36.0
 - Real game logos
 - 🖼️ Today's pick and every game page now show the game's official logo over its art, like Steam's big-screen library (it rises in once loaded; games without a logo keep their name in text).

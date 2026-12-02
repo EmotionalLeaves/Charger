@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import com.emotionalleaves.gamelibrary.ui.recordInto
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -414,20 +416,9 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (asTab) Text("Cards", style = MaterialTheme.typography.headlineLarge, color = TextMain)
-                    // Showcase: your three best cards, fanned out like a hand.
-                    val showcase = remember(owned, games) { pool.filter { it.appid in owned }.sortedWith(compareBy({ -Cards.rarity(it).ordinal }, { -it.playtime })).take(3) }
-                    if (showcase.size == 3) Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
-                        LightRays(Color(Cards.rarity(showcase[0]).color), Modifier.fillMaxSize(), intensity = 0.55f)
-                        val fan = remember { Animatable(0f) }
-                        LaunchedEffect(Unit) { fan.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 140f)) }
-                        listOf(1 to -1f, 2 to 1f, 0 to 0f).forEach { (i, side) ->
-                            val g = showcase[i]
-                            GameCard(g, Modifier.graphicsLayer {
-                                rotationZ = side * 13f * fan.value; translationX = side * 78.dp.toPx() * fan.value
-                                translationY = if (side == 0f) -6.dp.toPx() else 10.dp.toPx() * fan.value
-                            }.pressable { detail = g }, foil = owned[g.appid]?.foil == true, width = if (side == 0f) 128.dp else 112.dp)
-                        }
-                    }
+                    // Showcase: your best cards on a 3D carousel. Swipe through them; tap one to hold it.
+                    val showcase = remember(owned, games) { pool.filter { it.appid in owned }.sortedWith(compareBy({ -Cards.rarity(it).ordinal }, { -it.playtime })).take(12) }
+                    if (showcase.size >= 3) CardCarousel(showcase, owned) { detail = it }
                     Glass {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -660,5 +651,51 @@ private fun CardBackPicker(state: AppState) {
                 }
             }
         }
+    }
+}
+
+
+/**
+ * Your best cards on a turning 3D carousel: the centre card faces you and glows, neighbours swing away into depth,
+ * with a soft reflection underneath. Swipe through; tap the front card to pick it up.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun CardCarousel(cards: List<GameView>, owned: Map<Int, Repo.OwnedCard>, onOpen: (GameView) -> Unit) {
+    val pager = androidx.compose.foundation.pager.rememberPagerState { cards.size }
+    val current = cards[pager.currentPage.coerceIn(0, cards.size - 1)]
+    val glow by androidx.compose.animation.animateColorAsState(Color(Cards.rarity(current).color), tween(500), label = "glow")
+    Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+        LightRays(glow, Modifier.fillMaxSize(), intensity = 0.5f)
+        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 110.dp),
+            pageSpacing = (-28).dp, beyondViewportPageCount = 2) { i ->
+            val g = cards[i]
+            Box(Modifier.fillMaxSize().zIndex(-kotlin.math.abs(pager.currentPage - i).toFloat()), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer {
+                    // Offset from the centre, in pages (fractional while swiping): drives the swing, depth and fade.
+                    val o = ((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(-2f, 2f)
+                    val a = kotlin.math.abs(o)
+                    rotationY = o * 38f
+                    cameraDistance = 14f * density
+                    scaleX = 1f - 0.16f * a; scaleY = scaleX
+                    alpha = 1f - 0.35f * a
+                    translationY = a * 10.dp.toPx()
+                }.pressable { if (i == pager.currentPage) onOpen(g) }) {
+                    GameCard(g, foil = owned[g.appid]?.foil == true, width = 150.dp, lively = i == pager.currentPage)
+                    // Reflection: the card mirrored below, fading into the floor.
+                    Box(Modifier.width(150.dp).height(44.dp).clipToBounds()) {
+                        Box(Modifier.graphicsLayer { scaleY = -1f; alpha = 0.22f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = size.height - 44.dp.toPx(), endY = size.height),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                            }.wrapContentHeight(Alignment.Top, unbounded = true)) {
+                            GameCard(g, foil = false, width = 150.dp, lively = false)
+                        }
+                    }
+                }
+            }
+        }
+        Text("${pager.currentPage + 1} / ${cards.size}", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
