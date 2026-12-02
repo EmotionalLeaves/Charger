@@ -66,6 +66,7 @@ import com.emotionalleaves.gamelibrary.ui.SoftButton
 import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.XpBar
 import com.emotionalleaves.gamelibrary.ui.pressable
+import com.emotionalleaves.gamelibrary.ui.holoFoil
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -173,7 +174,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
     val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Box(Modifier.fillMaxWidth().drawWithContent { drawContent(); runCatching { layer.record { this@drawWithContent.drawContent() } } }
-        .clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(p.accentDeep, p.card, p.accent2.copy(alpha = 0.5f)))).padding(18.dp)) {
+        .clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(p.accentDeep, p.card, p.accent2.copy(alpha = 0.5f)))).holoFoil(d.level.level >= 10).padding(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 LevelRing(d.level.into.toFloat() / d.level.needed.coerceAtLeast(1), 84.dp) {
