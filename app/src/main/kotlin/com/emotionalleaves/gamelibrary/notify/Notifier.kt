@@ -31,6 +31,7 @@ object Notifier {
         nm.createNotificationChannel(NotificationChannel(CHANNEL_TIMER, "Session timer", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_INVITE, "Daily invitation", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_SALES, "Wishlist sales", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(Reminders.CHANNEL, "Plan reminders", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_RUNNING, "Session countdown", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
     }
 
@@ -98,7 +99,8 @@ object Notifier {
             "invite" -> {
                 val repo = (ctx.applicationContext as GameLibraryApp).repo
                 val (title, text) = runCatching { inviteText(repo) }.getOrDefault("Fancy a little game?" to "No pressure. Your pick of the day is waiting, with a pack to earn.")
-                show(ctx, ID_INVITE, CHANNEL_INVITE, title, text)
+                // A plan reminder already came today: one gentle nudge a day is plenty.
+                if (!Reminders.sentToday(repo.db)) show(ctx, ID_INVITE, CHANNEL_INVITE, title, text)
                 if (repo.db.bool("invite_on")) scheduleInvite(ctx, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
             }
         }

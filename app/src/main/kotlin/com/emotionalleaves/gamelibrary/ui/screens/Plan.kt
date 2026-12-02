@@ -99,6 +99,7 @@ fun PlanScreen(state: AppState) {
             ScreenBar(state, "🗓️ Play plan")
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item("head") { WeekHeader(view, weekOffset, today) { weekOffset = it } }
+                item("remind") { Glass(padding = 12.dp) { RemindToggle(state) } }
                 val sl = slipped
                 if (weekOffset == 0 && sl != null && gm[sl.appid] != null) item("slip") { SlipCard(state, sl, gm.getValue(sl.appid), today) }
                 val v = view

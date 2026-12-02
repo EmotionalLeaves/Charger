@@ -52,6 +52,7 @@ suspend fun startupWork(state: AppState, app: GameLibraryApp) {
 }
 
 fun resumeWork(state: AppState, app: GameLibraryApp) {
+    com.emotionalleaves.gamelibrary.notify.Reminders.back(state.repo.db)
     state.scope.launch {
         if (state.repo.hasAccount) { syncNow(state); journeyCatchUp(state) }   // a season can end while the app sits in the background
         if (ProgressStore.now() - state.repo.db.lng("last_update_check") > 3600) checkUpdates(state, app)

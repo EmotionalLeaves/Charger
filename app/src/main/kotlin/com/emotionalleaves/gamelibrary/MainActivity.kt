@@ -89,6 +89,14 @@ const val EXTRA_OPEN = "open"
 class MainActivity : ComponentActivity() {
     /** Set when the home-screen widget's Play button opened the app. */
     private val widgetPlay = androidx.compose.runtime.mutableIntStateOf(0)
+    /** With [widgetPlay]: a session length to start with (a plan reminder's ▶ Play), or 0. */
+    private val playMinutes = androidx.compose.runtime.mutableIntStateOf(0)
+
+    private fun readPlay(i: android.content.Intent?) {
+        widgetPlay.intValue = i?.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0) ?: 0
+        playMinutes.intValue = i?.getIntExtra(com.emotionalleaves.gamelibrary.notify.EXTRA_PLAY_MINUTES, 0) ?: 0
+        if (playMinutes.intValue > 0) com.emotionalleaves.gamelibrary.notify.Reminders.dismiss(this)
+    }
     /** Set when a long-press app shortcut or a widget opened the app ("spin", "packs", "duel", "today", "advent", "journey", "plan"). */
     private val shortcut = androidx.compose.runtime.mutableStateOf<String?>(null)
 
@@ -111,7 +119,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as GameLibraryApp
         if (savedInstanceState == null) {
-            widgetPlay.intValue = intent?.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0) ?: 0
+            readPlay(intent)
             shortcut.value = intent?.getStringExtra(EXTRA_OPEN)
         }
         publishShortcuts()
@@ -120,7 +128,7 @@ class MainActivity : ComponentActivity() {
             val state = remember { AppState(this, app.repo, scope) }
             val play = widgetPlay.intValue
             LaunchedEffect(play) {
-                if (play != 0) { state.stack.clear(); state.push(Screen.Play(null, play)); widgetPlay.intValue = 0 }
+                if (play != 0) { state.stack.clear(); state.push(Screen.Play(null, play, playMinutes.intValue.takeIf { it > 0 })); widgetPlay.intValue = 0; playMinutes.intValue = 0 }
             }
             val sc = shortcut.value
             LaunchedEffect(sc) {
@@ -144,7 +152,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        widgetPlay.intValue = intent.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0)
+        readPlay(intent)
         shortcut.value = intent.getStringExtra(EXTRA_OPEN)
     }
 }
@@ -156,6 +164,7 @@ fun App(state: AppState, app: GameLibraryApp) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         state.scope.launch { com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.BingoWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.PetWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.TodayWidget.refresh(app) }
         com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
+        com.emotionalleaves.gamelibrary.notify.Reminders.left(app)
     }
     AppTheme(state.palette, state.calm) {
     androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.screens.LocalCardSkin provides
