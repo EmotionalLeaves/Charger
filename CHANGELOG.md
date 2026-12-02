@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.49.1
+- Plans start at the right length
+- Includes everything from 2.49.0 (Play plan).
+- A game you planned starts its timer at the length you planned (e.g. 30 min), from Today or from the plan.
+
 ## 2.49.0
 - Play plan
 - New: 🗓️ Play plan. Put up to two games on any day this week or next, each with a length and an optional morning, afternoon or evening — or tap "Plan my week for me" to fill a few evenings and the weekend, with rest days in between.
