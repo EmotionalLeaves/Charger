@@ -205,7 +205,11 @@ fun TodayScreen(state: AppState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Your pick for today", style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
                 IconButton({ repo.db.set("simple_mode", !simple); repo.bump(); if (!simple) state.toast("Low-energy mode: just one thing. Tap 🧘 again for everything.") }) {
-                    Icon(Icons.Rounded.SelfImprovement, "Low-energy mode", tint = if (simple) p.accent2 else Muted)
+                    // A tiny label so it's clear what the icon does.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Rounded.SelfImprovement, "Low-energy mode", tint = if (simple) p.accent2 else Muted, modifier = Modifier.size(20.dp))
+                        Text("Calm", color = if (simple) p.accent2 else Muted, fontSize = 9.sp, lineHeight = 10.sp)
+                    }
                 }
                 TextButton({ reroll++; val r = reroll; state.scope.launch(Dispatchers.IO) { repo.db.set("reroll", r) } }) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
             }
