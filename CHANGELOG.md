@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.28.1
+- Richer Monday recap
+- ✨ The Monday 'Last week' card on Today now also shows your Steam playtime for the week (including play outside the app), Bingo lines, achievements earned and duels won.
+- 🆕 New Library shelf: games added to your library in the last 30 days.
+
 ## 2.28.0
 - Long-press a game
 - 👆 Long-press any game tile in your Library for quick actions: ▶ Play now, 📌 Pin to Up next, 📁 Add to a collection, or mark it Playing / Finished / Dropped / Not for me, without opening its page.

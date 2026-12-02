@@ -557,6 +557,26 @@ private fun RecapCard(state: AppState, rc: Triple<Int, Int, Int>) {
                 }
             }
         }
+        // From Steam too (so it counts play outside the app), plus the fun stuff.
+        val more by rememberIO(Unit, null as List<Pair<String, String>>?) {
+            val repo = state.repo
+            val thisMon = LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value - 1).toLong())
+            val lastMon = thisMon.minusWeeks(1)
+            val minutes = repo.playCalendar(days = 15).filterKeys { !it.isBefore(lastMon) && it.isBefore(thisMon) }.values.sum()
+            val s = com.emotionalleaves.gamelibrary.domain.Logic.dayStart(lastMon); val e = com.emotionalleaves.gamelibrary.domain.Logic.dayStart(thisMon)
+            fun n(kind: String) = repo.db.long("SELECT COUNT(*) FROM activity WHERE kind=? AND at>=? AND at<?", kind, s, e).toInt()
+            listOfNotNull(
+                ("⏱️" to com.emotionalleaves.gamelibrary.domain.Logic.fmtHours(minutes)).takeIf { minutes > 0 },
+                ("🎯" to "${n("bingo")} Bingo lines").takeIf { n("bingo") > 0 },
+                repo.db.query("SELECT meta FROM activity WHERE kind='ach_unlock' AND at>=? AND at<?", s, e) {
+                    Regex("\"n\":(\\d+)").find(it.getString(0) ?: "")?.groupValues?.get(1)?.toIntOrNull() ?: 1
+                }.sum().takeIf { it > 0 }?.let { "🏅" to "$it achievement${if (it == 1) "" else "s"}" },
+                ("⚔️" to "${n("duel_win")} duels won").takeIf { n("duel_win") > 0 },
+            )
+        }
+        more?.takeIf { it.isNotEmpty() }?.let { m ->
+            Text(m.joinToString("  ·  ") { "${it.first} ${it.second}" }, color = TextMain, style = MaterialTheme.typography.bodySmall)
+        }
         Text("Every bit of that counted. Here's to this week.", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
 }
