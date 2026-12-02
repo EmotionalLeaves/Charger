@@ -106,10 +106,12 @@ class PickWidget : GlanceAppWidget() {
     }
 
     companion object {
-        /** Same rule as Today: your pinned Up next first, otherwise a pick that stays the same all day. */
+        /** Same rule as Today: today's Play plan, then your pinned Up next, otherwise a pick that stays the same all day. */
         fun todaysPick(app: GameLibraryApp, games: List<GameView>): GameView? {
             val shown = app.repo.db.str("today_pick").split(':')
             if (shown.size == 2 && shown[0] == LocalDate.now().toString()) games.firstOrNull { it.appid == shown[1].toIntOrNull() }?.let { return it }
+            // Your Play plan for today beats the usual pick.
+            app.repo.plans.openToday().firstNotNullOfOrNull { p -> games.firstOrNull { it.appid == p.appid } }?.let { return it }
             val sn = app.repo.snoozed()
             val pinned = app.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } }.filter { Logic.eligible(it) && it.appid !in sn }
             return pinned.firstOrNull() ?: Logic.pick(games, null, Random(LocalDate.now().toEpochDay()), sn)

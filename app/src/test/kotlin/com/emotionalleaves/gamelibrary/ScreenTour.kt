@@ -236,6 +236,11 @@ class ScreenTour {
                 runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performScrollToNode(hasText("Season star")); shot("06k_journey_finale") }
                 back()
             }
+            runCatching { tap("Play plan"); shot("06l_plan"); tap("Plan my week for me"); shot("06m_plan_filled"); back()
+                runCatching { tap("Today", last = true); shot("06n_today_planned")
+                    rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Winter Journey", substring = true))
+                    runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.45f) } }; shot("06o_today_plan_card")
+                    rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0); tap("Progress", last = true) } }
             runCatching { tap("Journal"); shot("06c_journal"); back() }
             runCatching { tap("Achievements"); shot("06d_achievements"); back() }
             tap("Settings", last = true); shot("07_settings")

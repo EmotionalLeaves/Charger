@@ -8,6 +8,7 @@ import com.emotionalleaves.gamelibrary.domain.Journey
 import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.domain.Plan
 import com.emotionalleaves.gamelibrary.domain.MapLayout
 import com.emotionalleaves.gamelibrary.domain.World
 import com.emotionalleaves.gamelibrary.update.UpdateCheck
@@ -433,5 +434,84 @@ class DomainTest {
         assertEquals("none", P.wearing("j_earmuffs", 50, d))
         assertEquals("j_earmuffs", P.wearing("j_earmuffs", 1, d, setOf("j_earmuffs")))
         assertEquals("wizard", P.wearing("wizard", 20, d, setOf("j_earmuffs")))     // normal hats unchanged
+    }
+
+    // ------------------------------------------------------------ play plan
+    @Test fun planWeekMathAndEditing() {
+        val P = com.emotionalleaves.gamelibrary.domain.Plan
+        val wed = LocalDate.of(2026, 12, 2)
+        val mon = LocalDate.of(2026, 11, 30)
+        assertEquals(mon, P.weekStart(wed)); assertEquals(mon, P.weekStart(mon)); assertEquals(mon, P.weekStart(LocalDate.of(2026, 12, 6)))
+        assertEquals((0L..6L).map { mon.plusDays(it) }, P.days(mon))
+        assertEquals("Today", P.dayLabel(wed, wed)); assertEquals("Tomorrow", P.dayLabel(wed.plusDays(1), wed))
+        assertEquals("today", P.dayPhrase(wed, wed)); assertEquals("yesterday", P.dayPhrase(wed.minusDays(1), wed))
+        assertTrue(P.isWeekend(LocalDate.of(2026, 12, 5))); assertFalse(P.isWeekend(wed))
+        assertEquals(Plan.Time.EVENING, P.defaultTime(wed)); assertEquals(Plan.Time.AFTERNOON, P.defaultTime(LocalDate.of(2026, 12, 6)))
+        assertEquals("🌙 Evening · 30 min", P.describe(Plan.Item(wed, 1, 30, "evening"))); assertEquals("15 min", P.describe(Plan.Item(wed, 1, 15)))
+
+        var l = emptyList<com.emotionalleaves.gamelibrary.domain.Plan.Item>()
+        l = P.add(l, Plan.Item(wed, 1, 30, "evening")); l = P.add(l, Plan.Item(wed, 2, 15, "morning"))
+        assertEquals(2, l.size)
+        assertEquals("two a day at most", l, P.add(l, Plan.Item(wed, 3)))
+        assertEquals(listOf(2, 1), P.onDay(l, wed).map { it.appid })            // morning before evening
+        l = P.add(l, Plan.Item(wed, 1, 60, "evening"))                                // same game, same day: updated, not doubled
+        assertEquals(2, l.size); assertEquals(60, l.first { it.appid == 1 }.minutes)
+        val thu = wed.plusDays(1)
+        l = P.move(l, l.first { it.appid == 1 }, thu)
+        assertEquals(listOf(2), P.onDay(l, wed).map { it.appid }); assertEquals(listOf(1), P.onDay(l, thu).map { it.appid })
+        val full = P.add(P.add(l, Plan.Item(thu, 7)), Plan.Item(wed, 8))
+        assertEquals("can't move onto a full day", full, P.move(full, full.first { it.appid == 2 }, thu))
+        assertEquals(LocalDate.of(2026, 12, 4), P.nextFreeDay(full, wed))
+        assertEquals(listOf(1, 7), P.remove(full, Plan.Item(wed, 2)).let { P.remove(it, Plan.Item(wed, 8)) }.map { it.appid })
+        assertEquals(listOf(1), P.prune(listOf(Plan.Item(wed, 1), Plan.Item(wed.minusDays(30), 2)), wed).map { it.appid })
+    }
+
+    @Test fun planMatchesPlayAndNeverCountsMisses() {
+        val P = com.emotionalleaves.gamelibrary.domain.Plan
+        val zone = java.time.ZoneId.of("UTC")
+        val mon = LocalDate.of(2026, 11, 30); val tue = mon.plusDays(1); val wed = mon.plusDays(2)
+        fun at(d: LocalDate, h: Int) = d.atStartOfDay(zone).toEpochSecond() + h * 3600L
+        val i1 = Plan.Item(mon, 1); val i2 = Plan.Item(tue, 2); val i3 = Plan.Item(wed, 3, 30, "morning"); val i4 = Plan.Item(wed, 4, 15, "evening"); val i5 = Plan.Item(mon.plusDays(4), 5)
+        val items = listOf(i1, i2, i3, i4, i5)
+        val played = P.playedDays(
+            listOf(1 to at(mon, 12), 9 to at(mon, 13), 1 to at(mon.minusDays(3), 12)),
+            listOf(Logic.Snap(3, at(tue, 10), 100), Logic.Snap(3, at(wed, 20), 130), Logic.Snap(2, at(mon, 9), 50), Logic.Snap(2, at(tue, 22), 50)),
+            mon, wed, zone,
+        )
+        assertEquals(setOf(1, 9), played[mon]); assertNull("no rise, no play", played[tue]); assertEquals(setOf(3), played[wed])
+        assertTrue(P.isKept(i1, played)); assertFalse(P.isKept(i2, played)); assertTrue(P.isKept(i3, played))
+        assertEquals(listOf(i4), P.openToday(items, wed, played))
+        assertEquals("the one that slipped is only offered, softly", listOf(i2), P.slipped(items, wed, played))
+        assertFalse("and it quietly slides off the week", i2 in P.visible(items, wed, played))
+        val w = P.week(items, mon, wed, played)
+        assertEquals(2, w.kept); assertEquals(4, w.total); assertEquals(0.5f, w.frac, 0.001f)
+        assertEquals("2 planned sessions played this week ✨", P.weekLine(items, mon, wed, played))
+        assertEquals("Planned 2, played 2 🎯", P.weekLine(listOf(i1, i3, i5), mon, wed, played))
+        assertNull("nothing played yet: no line at all", P.weekLine(listOf(i2, i4), mon, wed, played))
+        assertTrue(P.slipped(items, mon.plusDays(10), played).isEmpty())       // long gone, never mentioned
+    }
+
+    @Test fun autoPlanIsGentleAndRespectsSnoozes() {
+        val P = com.emotionalleaves.gamelibrary.domain.Plan
+        val mon = LocalDate.of(2026, 11, 30)
+        val games = listOf(gv(10, status = "Playing", playtime = 300), gv(11, playtime = 90), gv(50, status = "Playing", playtime = 500)) +
+            (20..25).map { gv(it, tags = listOf("Roguelike"), playtime = 45) } + (30..33).map { gv(it, tags = listOf("Cozy", "Relaxing")) } +
+            (40..43).map { gv(it) } + gv(60, status = "Finished")
+        val added = P.autoPlan(emptyList(), mon, mon, games, listOf(11), setOf(50), Random(1))
+        val dows = added.map { it.date.dayOfWeek }
+        assertEquals("work-day evenings with rest days between, plus the weekend",
+            listOf(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.WEDNESDAY, java.time.DayOfWeek.FRIDAY, java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY), dows)
+        assertEquals("your Up next pin leads", 11, added.first().appid)
+        assertTrue(added.any { it.appid == 10 })
+        assertTrue("never a snoozed or finished game", added.none { it.appid == 50 || it.appid == 60 })
+        assertTrue(added.all { it.minutes in P.LENGTHS })
+        assertTrue(added.filter { P.isWeekend(it.date) }.all { it.time == "afternoon" })
+        assertTrue(added.filterNot { P.isWeekend(it.date) }.all { it.time == "evening" })
+        assertTrue(added.groupBy { it.appid }.values.all { it.size <= 3 })
+        // Mid-week: from today on, planned days left alone, and today is offered even on a rest day.
+        val tue = mon.plusDays(1)
+        val mid = P.autoPlan(listOf(Plan.Item(mon.plusDays(4), 10)), mon, tue, games, emptyList(), emptySet(), Random(2))
+        assertEquals(listOf(tue, mon.plusDays(2), mon.plusDays(5), mon.plusDays(6)), mid.map { it.date })
+        assertTrue(P.autoPlan(emptyList(), mon, mon, listOf(gv(1, status = "Finished")), emptyList(), emptySet()).isEmpty())
     }
 }
