@@ -240,12 +240,30 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     data class Dlc(val appid: Int, val name: String?, val owned: Boolean?)
 
+    /** Every owned DLC in the library as (parent game, dlc), for the binder's expansion row. */
+    fun ownedDlc(): List<Pair<Int, Dlc>> {
+        val owned = ownedApps()
+        if (owned.isEmpty()) return emptyList()
+        val names = db.query("SELECT appid, name FROM dlc_names") { it.getInt(0) to it.getString(1) }.toMap()
+        return db.query("SELECT appid, dlc FROM appdetails WHERE ok=1") { it.getInt(0) to jlist(it.getStringOrNull(1)) }
+            .flatMap { (parent, ids) -> ids.mapNotNull { it.toIntOrNull() }.filter { it in owned }.map { parent to Dlc(it, names[it], true) } }
+    }
+
     /** DLC for a game: names come from the cache (filled lazily), owned is null when the store isn't connected. */
     fun dlcFor(appid: Int): List<Dlc> {
         val ids = details(appid)?.dlc ?: return emptyList()
         val owned = if (storeConnected) ownedApps() else null
         val names = if (ids.isEmpty()) emptyMap() else db.query("SELECT appid, name FROM dlc_names WHERE appid IN (${ids.joinToString(",")})") { it.getInt(0) to it.getString(1) }.toMap()
         return ids.map { Dlc(it, names[it], owned?.contains(it)) }.sortedWith(compareBy({ it.owned != true }, { it.name == null }))
+    }
+
+    /** Names for owned DLC (for the binder), a few at a time, gently. */
+    suspend fun fillOwnedDlcNames(max: Int = 40) = withContext(Dispatchers.IO) {
+        for ((parent, d) in ownedDlc().filter { it.second.name == null }.take(max)) {
+            val n = try { steam.dlcName(d.appid) } catch (e: SteamError) { break } ?: continue
+            db.exec("INSERT OR REPLACE INTO dlc_names(appid,parent,name) VALUES(?,?,?)", d.appid, parent, n)
+        }
+        bump()
     }
 
     /** Looks up up to [max] missing DLC names (store-rate-limited). Owned DLC first. */
@@ -288,6 +306,26 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         pulls.filter { it.rarity == Cards.Rarity.LEGENDARY }.forEach { _ -> progress.log("legendary") }
         bump()
         return pulls to fresh
+    }
+
+    fun dailyDrawReady(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean =
+        db.str("daily_draw") != today.toString() && _games.value.isNotEmpty()
+
+    /** Today's free card. Returns the pull and whether it's new to your binder, or null if already drawn today. */
+    fun dailyDraw(today: java.time.LocalDate = java.time.LocalDate.now(), rng: Random = Random.Default): Pair<Cards.Pull, Boolean>? {
+        if (!dailyDrawReady(today)) return null
+        val p = Cards.dailyDraw(_games.value, rng) ?: return null
+        val isNew = p.game.appid !in cards()
+        val now = ProgressStore.now()
+        db.tx {
+            db.set("daily_draw", today.toString())
+            db.exec("INSERT INTO cards(appid, copies, foil, first_at, last_at) VALUES(?,1,?,?,?) ON CONFLICT(appid) DO UPDATE SET " +
+                "copies = copies + 1, foil = MAX(foil, excluded.foil, CASE WHEN copies + 1 >= ${Cards.COPIES_FOR_FOIL} THEN 1 ELSE 0 END), last_at = excluded.last_at",
+                p.game.appid, if (p.foil) 1 else 0, now, now)
+        }
+        if (p.rarity == Cards.Rarity.LEGENDARY) progress.log("legendary")
+        bump()
+        return p to isNew
     }
 
     // ------------------------------------------------------------------ welcome

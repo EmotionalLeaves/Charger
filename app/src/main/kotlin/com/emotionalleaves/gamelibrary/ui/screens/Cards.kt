@@ -269,6 +269,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
     val version by repo.version.collectAsState()
     val owned by rememberIO(version, emptyMap<Int, Repo.OwnedCard>()) { repo.cards() }
     val packs = remember(version) { repo.progress.packsAvailable() }
+    val dlc by rememberIO(version, emptyList<Pair<Int, Repo.Dlc>>()) { repo.ownedDlc() }
     var filter by remember { mutableStateOf<Cards.Rarity?>(null) }
     var detail by remember { mutableStateOf<GameView?>(null) }
     val pool = remember(games) { games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS } }
@@ -296,6 +297,21 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip("All", filter == null) { filter = null }
                         Cards.Rarity.entries.reversed().forEach { r -> Chip(r.label, filter == r, Color(r.color)) { filter = if (filter == r) null else r } }
+                    }
+                    if (dlc.isNotEmpty() && filter == null) Glass(padding = 12.dp) {
+                        Text("🧩 ${dlc.size} expansion card${if (dlc.size == 1) "" else "s"} · DLC you own", color = TextMain, style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            dlc.forEach { (parent, d) ->
+                                Column(Modifier.width(120.dp).pressable { state.push(Screen.Game(parent)) }) {
+                                    Box(Modifier.fillMaxWidth().aspectRatio(184f / 69f).clip(RoundedCornerShape(8.dp))
+                                        .border(2.dp, Brush.linearGradient(listOf(Gold, Color(0xFFF472B6), Color(0xFF22D3EE))), RoundedCornerShape(8.dp))) {
+                                        Cover(d.appid, d.name ?: "", Modifier.fillMaxSize(), wide = true, small = true, radius = 8.dp)
+                                    }
+                                    Text(d.name ?: (games.firstOrNull { it.appid == parent }?.name ?: "") + " DLC", color = Muted, style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
                     }
                     if (collected.isEmpty()) Text(if (owned.isEmpty()) "Open your first pack to start your collection!" else "No cards of this rarity yet.", color = Muted)
                 }
@@ -327,6 +343,46 @@ private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onCl
                 PrimaryButton("Play", Modifier.width(140.dp)) { onClose(); state.push(Screen.Play(null, g.appid)) }
             }
             Text("Rarity grows as you play: ${Logic.fmtHours(g.playtime)} so far.", color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+// ------------------------------------------------------------------ daily draw (Today)
+/** One free card a day. Shown until you flip it; after that it stays face-up until you leave Today. */
+@Composable
+fun DailyDrawCard(state: AppState) {
+    val repo = state.repo
+    var pull by remember { mutableStateOf<Pair<Cards.Pull, Boolean>?>(null) }
+    val ready = remember { repo.dailyDrawReady() }
+    if (!ready && pull == null) return
+    val haptic = LocalHapticFeedback.current
+    val p = LocalPalette.current
+    Glass(glow = pull?.let { Color(it.first.rarity.color) } ?: p.accent2) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            val got = pull
+            if (got == null) {
+                val wig = rememberInfiniteTransition(label = "dd")
+                val w by wig.animateFloat(-4f, 4f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "w")
+                Box(Modifier.graphicsLayer { rotationZ = w }.pressable {
+                    state.scope.launch {
+                        val r = withContext(Dispatchers.IO) { repo.dailyDraw() } ?: return@launch
+                        pull = r
+                        val big = r.first.rarity >= Cards.Rarity.EPIC || r.first.foil
+                        state.sfx.play(if (big) "levelup" else "chime", 0.5f)
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (big) state.confetti.burst(70)
+                    }
+                }) { CardBack(84.dp, p.accent2) }
+            } else {
+                FlipCard(got.first, true, got.second, 0) {}
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (got == null) "🎴 Daily draw" else "${got.first.rarity.label}${if (got.first.foil) " foil" else ""}!", style = MaterialTheme.typography.titleMedium,
+                    color = if (got == null) TextMain else Color(got.first.rarity.color))
+                Text(if (got == null) "One free card, every day. Tap it to flip." else if (got.second) "${got.first.game.name} joins your binder." else "Another copy of ${got.first.game.name}. Three make it foil.",
+                    color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (got != null) Text("Next one tomorrow ✨", color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }

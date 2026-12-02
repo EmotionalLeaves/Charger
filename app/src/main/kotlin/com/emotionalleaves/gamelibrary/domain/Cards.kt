@@ -38,6 +38,18 @@ object Cards {
      * Five cards from your library. Rarer cards are rarer pulls, and every pack has at least one Rare or better
      * (if you own any), so every pack has a moment.
      */
+    /** One free card a day: a normal weighted pull. No streak, nothing lost if you skip a day. */
+    fun dailyDraw(games: List<GameView>, rng: Random = Random.Default): Pull? {
+        val pool = games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS }.ifEmpty { games }
+        if (pool.isEmpty()) return null
+        val byRarity = pool.groupBy(::rarity)
+        val tiers = Rarity.entries.filter { !byRarity[it].isNullOrEmpty() }
+        var r = rng.nextDouble() * tiers.sumOf { it.weight }
+        var tier = tiers.last()
+        for (t in tiers) { r -= t.weight; if (r <= 0) { tier = t; break } }
+        return Pull(byRarity.getValue(tier).random(rng), tier, rng.nextDouble() < FOIL_CHANCE)
+    }
+
     fun openPack(games: List<GameView>, rng: Random = Random.Default): List<Pull> {
         val pool = games.filter { it.root != Genres.ROOT_TOOLS && it.root != Genres.ROOT_DEMOS }.ifEmpty { games }
         if (pool.isEmpty()) return emptyList()

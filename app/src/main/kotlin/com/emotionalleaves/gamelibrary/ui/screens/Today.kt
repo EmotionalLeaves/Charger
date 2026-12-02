@@ -184,6 +184,7 @@ fun TodayScreen(state: AppState) {
             }
         }
         if (!simple && d != null) {
+            add { DailyDrawCard(state) }
             if (d.packs > 0) add { PackTeaser(state, d.packs) }
             add { QuestsCard(state, d.quests, d.canSwap) }
             d.next?.let { nb -> add { NextTrophy(state, nb) } }

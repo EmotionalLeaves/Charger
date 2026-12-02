@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.2
+- Daily draw and DLC expansion cards
+- 🎴 Daily draw: one free card every day on Today. Tap it to flip. No streaks, nothing lost if you skip a day.
+- 🧩 DLC you own now shows in your binder as shiny expansion cards (after connecting the Steam store in Settings).
+
 ## 2.0.1
 - Polish: mood picks on the wheel, no repeats in a pack
 - The wheel has mood chips (Cozy, Short, I already know, New) so you choose what's on it before you spin.

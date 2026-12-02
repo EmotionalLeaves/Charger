@@ -104,4 +104,22 @@ class DataTest {
         r.disconnectStore()
         assertFalse(r.storeConnected); assertTrue(r.ownedApps().isEmpty())
     }
+
+    @Test fun dailyDrawOncePerDay() {
+        val r = repo().withLibrary()
+        val day = java.time.LocalDate.of(2026, 12, 1)
+        val first = r.dailyDraw(day, Random(1))
+        assertNotNull(first); assertTrue(first!!.second)
+        assertNull(r.dailyDraw(day))
+        assertNotNull(r.dailyDraw(day.plusDays(1)))
+        assertTrue(r.cards().isNotEmpty())
+    }
+
+    @Test fun ownedDlcListForBinder() {
+        val r = repo().withLibrary()
+        r.saveDetails(SteamParse.appDetails(413150, SteamParse.parse(fixture("appdetails_stardew.json"))))
+        assertTrue(r.ownedDlc().isEmpty())
+        r.db.setInts("store_owned", listOf(123)); r.db.set("store_connected", true)
+        assertEquals(listOf(413150 to 123), r.ownedDlc().map { it.first to it.second.appid })
+    }
 }

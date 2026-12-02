@@ -284,6 +284,7 @@ suspend fun refreshStore(state: AppState, toast: Boolean = false) {
         if (n > before && before > 0) withContext(Dispatchers.IO) { repo.progress.grantPacks(1, "dlc:${com.emotionalleaves.gamelibrary.data.ProgressStore.now() / 86400}") }
         repo.bump()
         if (toast) state.toast("Found $n owned DLC.")
+        repo.fillOwnedDlcNames()
     } catch (e: SteamError) {
         if (e.kind == "auth") { repo.disconnectStore(); repo.bump() }
         if (toast) state.toast(if (e.kind == "auth") "The store sign-in expired. Connect again." else "Couldn't reach the Steam store right now.")
@@ -320,6 +321,7 @@ fun StoreLoginScreen(state: AppState) {
                                         state.goldToast = "Connected! Found $n owned DLC · +1 🃏 pack"
                                         state.confetti.burst(60); state.sfx.play("chime")
                                         state.pop()
+                                        state.repo.fillOwnedDlcNames()
                                     } catch (e: SteamError) {
                                         done = false; busy = false
                                         state.toast("Signed in, but the store didn't answer yet. Try again in a moment.")
