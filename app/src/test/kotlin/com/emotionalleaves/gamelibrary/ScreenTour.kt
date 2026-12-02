@@ -1,5 +1,10 @@
 package com.emotionalleaves.gamelibrary
 
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToIndexAction
 import android.graphics.Bitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
@@ -172,6 +177,10 @@ class ScreenTour {
             // Clear any welcome celebration.
             repeat(4) { runCatching { val n = rule.onAllNodes((hasText("Yay", substring = true) or hasText("Nice", substring = true) or hasText("Lovely", substring = true) or hasText("Got it", substring = true)) and hasClickAction()); if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performSemanticsAction(SemanticsActions.OnClick) }; settle() }
             shot("01_today")
+            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Weekly Bingo", substring = true)) }
+            runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.35f) } }
+            shot("01b_today_bingo")
+            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
             tap("Library", last = true); shot("02_library_shelf")
             tap("Map"); shot("03_library_map")
             tap("Grid"); shot("04_library_grid")

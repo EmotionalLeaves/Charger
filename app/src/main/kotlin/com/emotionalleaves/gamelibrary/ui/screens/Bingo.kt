@@ -103,6 +103,7 @@ fun BingoCard(state: AppState) {
                                 Text(if (ok && c.id != Bingo.FREE) "✓" else c.emoji, fontSize = 20.sp, color = if (ok) Color.White else TextMain)
                                 Text(c.text, color = if (ok) Color.White else Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
                                     maxLines = 2, lineHeight = 12.sp, fontSize = 10.sp)
+                                if (!ok && c.goal > 1 && st.have[i] > 0) Text("${st.have[i]}/${c.goal}", color = Gold, fontSize = 10.sp, lineHeight = 11.sp)
                             }
                         }
                     }
