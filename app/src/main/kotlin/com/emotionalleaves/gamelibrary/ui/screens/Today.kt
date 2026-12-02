@@ -319,8 +319,11 @@ private fun PackTeaser(state: AppState, n: Int) {
     Row(
         Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(22.dp), ambientColor = Color(0xFFF472B6), spotColor = Color(0xFFF472B6))
             .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFFF472B6), Color(0xFF22D3EE), Color(0xFF8B5CF6)),
-                start = androidx.compose.ui.geometry.Offset(1000f * shift - 500f, 0f), end = androidx.compose.ui.geometry.Offset(1000f * shift + 500f, 400f)))
+            // Read the animation while drawing only, so the card doesn't recompose 60 times a second.
+            .drawBehind {
+                drawRect(Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFFF472B6), Color(0xFF22D3EE), Color(0xFF8B5CF6)),
+                    start = androidx.compose.ui.geometry.Offset(1000f * shift - 500f, 0f), end = androidx.compose.ui.geometry.Offset(1000f * shift + 500f, 400f)))
+            }
             .pressable { state.push(Screen.Packs) }.padding(18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

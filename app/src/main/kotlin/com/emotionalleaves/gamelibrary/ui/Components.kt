@@ -310,7 +310,7 @@ fun PackBadge(n: Int, onClick: () -> Unit) {
     val t = rememberInfiniteTransition(label = "pack")
     val s by t.animateFloat(1f, 1.08f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "s")
     Row(
-        Modifier.scale(s).clip(RoundedCornerShape(12.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFF472B6), Color(0xFF8B5CF6))))
+        Modifier.graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(12.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFF472B6), Color(0xFF8B5CF6))))
             .pressable(onClick).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { Text("🃏 $n pack${if (n == 1) "" else "s"}", style = MaterialTheme.typography.labelSmall, color = Color.White) }

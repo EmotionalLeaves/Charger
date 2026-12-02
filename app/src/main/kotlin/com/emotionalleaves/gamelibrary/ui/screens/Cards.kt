@@ -95,10 +95,10 @@ import kotlinx.coroutines.withContext
 private val RAINBOW = listOf(Color(0x00FFFFFF), Color(0x66FF6BD5), Color(0x6670E1FF), Color(0x66FFF27A), Color(0x667CFFB2), Color(0x00FFFFFF))
 
 /** Animated rainbow sheen that slides across foil and Legendary cards. [tilt] shifts it as you drag the card. */
-fun Modifier.holo(on: Boolean, phase: Float, tilt: Float = 0f): Modifier = if (!on) this else this.drawWithContent {
+fun Modifier.holo(on: Boolean, phase: () -> Float, tilt: Float = 0f): Modifier = if (!on) this else this.drawWithContent {
     drawContent()
     val w = size.width
-    val x = (phase + tilt) * w * 2 - w
+    val x = (phase() + tilt) * w * 2 - w
     drawRect(Brush.linearGradient(RAINBOW, start = Offset(x, 0f), end = Offset(x + w, size.height)), blendMode = BlendMode.Screen)
 }
 
@@ -313,7 +313,7 @@ private fun SealedPack(modifier: Modifier) {
     Box(
         modifier.width(210.dp).height(300.dp).shadow(30.dp, shape, ambientColor = Color(0xFFF472B6), spotColor = Color(0xFF8B5CF6)).clip(shape)
             .background(Brush.linearGradient(listOf(Color(0xFF6D28D9), Color(0xFFDB2777), Color(0xFF0EA5E9))))
-            .border(3.dp, Brush.linearGradient(listOf(Gold, Color.White, Gold)), shape).holo(true, ph),
+            .border(3.dp, Brush.linearGradient(listOf(Gold, Color.White, Gold)), shape).holo(true, { ph }),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

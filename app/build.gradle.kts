@@ -109,6 +109,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.glance.appwidget)
+    // Installs Compose's ahead-of-time compiled code paths for sideloaded installs: much less jank in the first minutes.
+    implementation(libs.profileinstaller)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

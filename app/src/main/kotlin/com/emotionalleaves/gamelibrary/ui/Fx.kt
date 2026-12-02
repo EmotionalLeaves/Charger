@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.graphics.RuntimeShader
 import android.hardware.Sensor
@@ -56,7 +58,9 @@ fun rememberTilt(): State<Offset> {
                 val b = base ?: raw.also { base = it }
                 val rel = Offset(((raw.x - b.x) * 2.2f).coerceIn(-1f, 1f), ((raw.y - b.y) * 2.2f).coerceIn(-1f, 1f))
                 val old = state.value
-                state.value = Offset(old.x + (rel.x - old.x) * 0.18f, old.y + (rel.y - old.y) * 0.18f)
+                val next = Offset(old.x + (rel.x - old.x) * 0.18f, old.y + (rel.y - old.y) * 0.18f)
+                // Ignore sensor jitter: when the phone is still, nothing redraws.
+                if (kotlin.math.abs(next.x - old.x) > 0.0025f || kotlin.math.abs(next.y - old.y) > 0.0025f) state.value = next
                 // Drift the neutral point slowly toward the current grip.
                 base = Offset(b.x + (raw.x - b.x) * 0.004f, b.y + (raw.y - b.y) * 0.004f)
             }
@@ -118,6 +122,14 @@ private class HoloShaders {
     val glare = RuntimeShader(GLARE_SRC)
 }
 
+/**
+ * Compiled once for the whole app: compiling a shader per card made scrolling stutter. Each draw sets its own
+ * uniforms right before drawing, and Android snapshots the shader at that moment, so sharing is safe.
+ */
+private val sharedHolo: Any? by lazy {
+    if (shaderOk) runCatching { HoloShaders() }.onFailure { android.util.Log.w("GL", "holo shader", it) }.getOrNull() else null
+}
+
 private val RAINBOW = listOf(Color(0x00FFFFFF), Color(0x66FF6BD5), Color(0x6670E1FF), Color(0x66FFF27A), Color(0x667CFFB2), Color(0x00FFFFFF))
 
 /**
@@ -127,10 +139,11 @@ private val RAINBOW = listOf(Color(0x00FFFFFF), Color(0x66FF6BD5), Color(0x6670E
 @Composable
 fun Modifier.holoFoil(shiny: Boolean, extraTilt: Offset = Offset.Zero): Modifier {
     val tilt = LocalTilt.current
-    val t = rememberInfiniteTransition(label = "holo")
-    val time by t.animateFloat(0f, 60f, infiniteRepeatable(tween(60000, easing = LinearEasing)), label = "time")
-    val shaders = remember { if (shaderOk) runCatching { HoloShaders() }.onFailure { android.util.Log.w("GL", "holo shader", it) }.getOrNull() else null }
+    // Only shiny cards need a running clock (for the glitter); plain glare just follows the tilt.
+    val timeState: State<Float>? = if (shiny) rememberInfiniteTransition(label = "holo").animateFloat(0f, 60f, infiniteRepeatable(tween(60000, easing = LinearEasing)), label = "time") else null
+    val shaders = sharedHolo
     if (shaders != null && Build.VERSION.SDK_INT >= 33) {
+        shaders as HoloShaders
         return this.drawWithContent {
             drawContent()
             val tv = tilt.value + extraTilt
@@ -142,7 +155,7 @@ fun Modifier.holoFoil(shiny: Boolean, extraTilt: Offset = Offset.Zero): Modifier
             if (shiny) {
                 shaders.holo.setFloatUniform("size", size.width, size.height)
                 shaders.holo.setFloatUniform("tilt", tv.x, tv.y)
-                shaders.holo.setFloatUniform("time", time)
+                shaders.holo.setFloatUniform("time", timeState?.value ?: 0f)
                 shaders.holo.setFloatUniform("strength", 1f)
                 drawRect(ShaderBrush(shaders.holo), blendMode = BlendMode.Plus)
             } else {
@@ -157,7 +170,7 @@ fun Modifier.holoFoil(shiny: Boolean, extraTilt: Offset = Offset.Zero): Modifier
         drawContent()
         val tv = tilt.value + extraTilt
         val w = size.width
-        val x = ((time / 3f) % 1f + tv.x * 0.5f) * w * 2 - w
+        val x = (((timeState?.value ?: 0f) / 3f) % 1f + tv.x * 0.5f) * w * 2 - w
         drawRect(Brush.linearGradient(RAINBOW, start = Offset(x, 0f), end = Offset(x + w, size.height)), blendMode = BlendMode.Screen)
     }
 }
@@ -180,7 +193,7 @@ float noise(float2 p) {
 }
 float fbm(float2 p) {
     float v = 0.0; float a = 0.5;
-    for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + float2(1.7, 9.2); a *= 0.5; }
+    for (int i = 0; i < 3; i++) { v += a * noise(p); p = p * 2.03 + float2(1.7, 9.2); a *= 0.5; }
     return v;
 }
 half4 main(float2 xy) {
@@ -188,13 +201,13 @@ half4 main(float2 xy) {
     float t = time * 0.035;
     // Domain warping makes the clouds swirl slowly into each other.
     float2 q = float2(fbm(uv * 1.6 + t), fbm(uv * 1.6 + float2(5.2, 1.3) - t));
-    float2 r = float2(fbm(uv * 1.6 + q * 1.8 + float2(1.7, 9.2) + t * 0.7), fbm(uv * 1.6 + q * 1.8 + float2(8.3, 2.8) - t * 0.6));
+    float2 r = float2(noise(uv * 2.2 + q * 1.8 + t * 0.7), noise(uv * 2.2 + q * 1.8 + float2(8.3, 2.8) - t * 0.6));
     float f = fbm(uv * 1.6 + r * 1.5 + tilt * 0.15);
     half3 col = mix(bg.rgb, c1.rgb, half(clamp(f * f * 1.6, 0.0, 0.55)));
     col = mix(col, c2.rgb, half(clamp(length(q) * 0.35 - 0.1, 0.0, 0.35)));
     col = mix(col, c3.rgb, half(clamp(r.x * r.y * 0.55, 0.0, 0.25)));
     // Stars, gently twinkling.
-    float2 cell = floor(xy / 3.0);
+    float2 cell = floor(xy / 1.5);
     float s = hash(cell);
     float star = step(0.9965, s) * (0.6 + 0.4 * sin(time * 1.5 + s * 90.0));
     col += half3(star * 0.8);
@@ -209,21 +222,29 @@ private class NebulaShader { val s = RuntimeShader(NEBULA_SRC) }
 
 /** Full-screen animated nebula behind everything (GPU shader on Android 13+, soft glowing orbs before that). */
 @Composable
-fun Nebula(modifier: Modifier = Modifier) {
+fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     val sh = remember { if (shaderOk) runCatching { NebulaShader() }.onFailure { android.util.Log.w("GL", "nebula shader", it) }.getOrNull() else null }
     if (sh == null || Build.VERSION.SDK_INT < 33) { Aurora(modifier); return }
     val p = LocalPalette.current
     val tilt = LocalTilt.current
     val t = rememberInfiniteTransition(label = "nebula")
-    val time by t.animateFloat(0f, 1000f, infiniteRepeatable(tween(1_000_000, easing = LinearEasing), RepeatMode.Restart), label = "t")
-    Canvas(modifier.fillMaxSize()) {
+    val timeAnim = t.animateFloat(0f, 1000f, infiniteRepeatable(tween(1_000_000, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    // When another full-screen view covers it, the sky freezes instead of burning GPU time underneath.
+    val frozen = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    if (!animate) androidx.compose.runtime.LaunchedEffect(Unit) { frozen.floatValue = timeAnim.value }
+    // Drawn at half resolution and scaled up: a quarter of the pixels to shade, and the soft clouds look the same.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+    Canvas(Modifier.requiredSize(maxWidth / 2, maxHeight / 2).align(androidx.compose.ui.Alignment.TopStart).graphicsLayer {
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f); scaleX = 2f; scaleY = 2f
+    }) {
         if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) { drawRect(p.bg); return@Canvas }
         sh.s.setFloatUniform("size", size.width, size.height)
-        sh.s.setFloatUniform("time", time)
+        sh.s.setFloatUniform("time", if (animate) timeAnim.value else frozen.floatValue)
         fun col(name: String, c: Color) { val a = c.toArgb(); sh.s.setFloatUniform(name, ((a shr 16) and 255) / 255f, ((a shr 8) and 255) / 255f, (a and 255) / 255f, 1f) }
         col("c1", p.accent); col("c2", p.accent2); col("c3", Color(0xFFF472B6)); col("bg", p.bg)
         sh.s.setFloatUniform("tilt", tilt.value.x, tilt.value.y)
         drawRect(ShaderBrush(sh.s))
+    }
     }
 }
 
