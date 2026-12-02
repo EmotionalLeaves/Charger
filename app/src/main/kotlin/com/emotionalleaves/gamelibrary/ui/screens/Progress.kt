@@ -211,7 +211,10 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
         SoftButton("🎁 Your Wrapped", Modifier.weight(1f)) { state.push(Screen.Wrapped) }
         SoftButton("Share my card", Modifier.weight(1f)) { shareCard(state, layer) }
     }
-    SoftButton("🏅 Achievements: rarest and easiest", Modifier.fillMaxWidth()) { state.push(Screen.EasyWins) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SoftButton("🏅 Achievements", Modifier.weight(1f)) { state.push(Screen.EasyWins) }
+        SoftButton("📔 Journal", Modifier.weight(1f)) { state.push(Screen.Journal) }
+    }
     }
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.23.1
+- Play journal
+- 📔 New on Progress: your Play journal. Every session you've played through the app, by day, with how long it lasted, how you felt before → after, and your 'where I left off' notes. Tap one to open the game.
+- 📚 The Library grid can now sort by ⏱️ Shortest (typical playthrough).
+
 ## 2.23.0
 - Achievement targets
 - 🎯 Pick an achievement to aim for: on a game page, tap one you haven't got (under Easiest next, or in See all). It becomes your target, shown on Today with a Go for it button.

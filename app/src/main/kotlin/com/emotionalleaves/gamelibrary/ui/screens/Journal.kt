@@ -1,0 +1,82 @@
+package com.emotionalleaves.gamelibrary.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.ui.AppState
+import com.emotionalleaves.gamelibrary.ui.Cover
+import com.emotionalleaves.gamelibrary.ui.Glass
+import com.emotionalleaves.gamelibrary.ui.Muted
+import com.emotionalleaves.gamelibrary.ui.Screen
+import com.emotionalleaves.gamelibrary.ui.TextMain
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private data class Entry(val appid: Int, val name: String, val at: Long, val minutes: Int?, val before: Int?, val after: Int?, val note: String?)
+
+/** Every session you've played through the app, newest first: when, how long, how it felt, and where you left off. */
+@Composable
+fun JournalScreen(state: AppState) {
+    val repo = state.repo
+    val version by repo.version.collectAsState()
+    val entries by rememberIO(version, null as List<Entry>?) {
+        repo.db.query("SELECT s.appid, COALESCE(g.name, 'A game'), s.started_at, s.ended_at, s.mood_before, s.mood_after, s.note FROM sessions s " +
+            "LEFT JOIN games g ON g.appid = s.appid ORDER BY s.started_at DESC LIMIT 200") {
+            Entry(it.getInt(0), it.getString(1), it.getLong(2), if (it.isNull(3)) null else ((it.getLong(3) - it.getLong(2)) / 60).toInt().coerceAtLeast(1),
+                if (it.isNull(4)) null else it.getInt(4), if (it.isNull(5)) null else it.getInt(5), it.getString(6))
+        }
+    }
+    val zone = ZoneId.systemDefault()
+    val dayFmt = DateTimeFormatter.ofPattern("EEEE d MMMM")
+    val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
+    Column(Modifier.fillMaxSize()) {
+        ScreenBar(state, "📔 Play journal")
+        val list = entries
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            when {
+                list == null -> item { Text("Opening your journal…", color = Muted) }
+                list.isEmpty() -> item { Glass { Text("Sessions you play from the app show up here, with how they felt and where you left off.", color = Muted) } }
+                else -> {
+                    var lastDay = ""
+                    list.forEach { e ->
+                        val day = Instant.ofEpochSecond(e.at).atZone(zone).format(dayFmt)
+                        if (day != lastDay) { lastDay = day; item(key = "d:$day:${e.at}") { Text(day, color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.height(28.dp)) } }
+                        item(key = "s:${e.at}:${e.appid}") {
+                            Glass(padding = 10.dp, onClick = { state.push(Screen.Game(e.appid)) }) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Cover(e.appid, e.name, Modifier.width(72.dp).height(34.dp), wide = true, radius = 6.dp)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(e.name, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(Instant.ofEpochSecond(e.at).atZone(zone).format(timeFmt) + (e.minutes?.let { " · ${Logic.fmtHours(it)}" } ?: " · unfinished"),
+                                            color = Muted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    val faces = listOfNotNull(e.before, e.after).map { Logic.MOOD_FACES.getOrElse(it - 1) { "" } }
+                                    if (faces.isNotEmpty()) Text(faces.joinToString(" → "), fontSize = 18.sp)
+                                }
+                                e.note?.takeIf { it.isNotBlank() }?.let { Text("📌 $it", color = Muted, style = MaterialTheme.typography.bodySmall) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
