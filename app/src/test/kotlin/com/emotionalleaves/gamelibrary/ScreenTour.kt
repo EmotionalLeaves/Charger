@@ -162,6 +162,11 @@ class ScreenTour {
                 appid, now, 1, "game", 0, "A game you own.", "[]", "[]", "[]", if (appid == 413150) "[1001,1002]" else "[]")
         }
         db.exec("INSERT INTO dlc_names(appid,parent,name) VALUES(1001,413150,'Stardew Valley Soundtrack')")
+        // Steam playtime over the last two weeks (for "Your week"): a rise between two syncs is play.
+        listOf(413150 to listOf(13 to 8800, 11 to 8890, 9 to 8950, 6 to 8990, 4 to 9030, 2 to 9060, 0 to 9100),
+            1145360 to listOf(12 to 3050, 8 to 3110, 3 to 3160, 1 to 3200), 504230 to listOf(10 to 200, 5 to 230, 1 to 260)).forEach { (a, pts) ->
+            pts.forEach { (d, m) -> db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(?,?,?)", a, now - d * 86400L - 3600, m) }
+        }
         // Cloud lists and suggestions are seeded so the tour never waits on the network.
         db.setJson("cloud_gfn", kotlinx.serialization.json.JsonObject(listOf(1091500, 292030, 1245620, 1145360).associate { it.toString() to JsonPrimitive(100000000L + it) }))
         db.setInts("cloud_boost", listOf(1091500, 1245620, 105600)); db.set("cloud_at", now)
@@ -182,6 +187,7 @@ class ScreenTour {
         p.award("session_done", "seed:1", appid = 413150, label = "Played Stardew Valley", at = now - 86400)
         p.award("discovery", "seed:2", appid = 504230, label = "Discovered Celeste", at = now - 3 * 86400)
         p.award("quest", "seed:3", amount = 60, label = "Quest: Try something new", at = now - 2 * 86400)
+        p.log("ach_unlock", 1145360, mapOf("n" to 2), at = now - 86400)
         db.exec("INSERT INTO sessions(appid,started_at,planned_min,mood_before,mood_after,ended_at,note) VALUES(?,?,?,?,?,?,?)", 413150, now - 86400, 15, 3, 4, now - 85000, "Day 12, finishing the bridge")
         db.exec("INSERT INTO sessions(appid,started_at,planned_min,mood_before,mood_after,ended_at) VALUES(?,?,?,?,?,?)", 1145360, now - 2 * 86400, 15, 2, 4, now - 2 * 86000)
         p.evaluate(app.repo.gameMap())
@@ -215,6 +221,13 @@ class ScreenTour {
             tap("Wrapped"); shot("06b_wrapped"); back()
             runCatching { tap("Your DNA"); shot("06e_dna"); back() }
             runCatching { tap("Your sky"); shot("06f_sky"); back() }
+            runCatching {
+                tap("Your week"); shot("06g_week")
+                repeat(4) { k -> runCatching { rule.onNode(hasContentDescription("Next slide")).performClick() }; shot("06g_week_${k + 2}") }
+                tap("This week"); shot("06h_week_now")
+                repeat(7) { k -> runCatching { rule.onNode(hasContentDescription("Next slide")).performClick() }; shot("06h_week_now_${k + 2}") }
+                back()
+            }
             runCatching { tap("Journal"); shot("06c_journal"); back() }
             runCatching { tap("Achievements"); shot("06d_achievements"); back() }
             tap("Settings", last = true); shot("07_settings")

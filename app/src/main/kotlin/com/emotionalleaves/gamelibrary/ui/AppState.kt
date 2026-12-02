@@ -41,6 +41,7 @@ sealed interface Screen {
     data object Dna : Screen
     data object Showdown : Screen
     data object Sky : Screen
+    data object Week : Screen
     data object StarCatch : Screen
 }
 

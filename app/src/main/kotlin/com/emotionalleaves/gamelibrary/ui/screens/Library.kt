@@ -517,6 +517,7 @@ val FEATURES = listOf(
     Feature("🌟", "Star Catch", "star catch minigame game companion pet", { it.push(Screen.StarCatch) }),
     Feature("🎡", "Spin the wheel", "wheel spin random roulette", { it.push(Screen.Play(null, null)) }),
     Feature("🧬", "Your DNA", "dna profile personality archetype", { it.push(Screen.Dna) }),
+    Feature("📅", "Your week", "week recap story weekly summary", { it.push(Screen.Week) }),
     Feature("🎁", "Wrapped", "wrapped year review stats", { it.push(Screen.Wrapped) }),
     Feature("📔", "Journal", "journal diary notes history", { it.push(Screen.Journal) }),
     Feature("🏅", "Achievements", "achievements trophies easy wins", { it.push(Screen.EasyWins) }),
