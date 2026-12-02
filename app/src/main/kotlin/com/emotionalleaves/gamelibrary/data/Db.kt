@@ -114,6 +114,10 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
 
     fun set(key: String, value: String?) = setJson(key, if (value == null) JsonNull else JsonPrimitive(value))
     fun set(key: String, value: Int) = setJson(key, JsonPrimitive(value))
+
+    /** Read-modify-write of an int setting as one step, so two features changing it at once can't overwrite each other. */
+    fun addInt(key: String, delta: Int) = synchronized(intLock) { set(key, int(key) + delta) }
+    private val intLock = Any()
     fun set(key: String, value: Long) = setJson(key, JsonPrimitive(value))
     fun set(key: String, value: Boolean) = setJson(key, JsonPrimitive(value))
     fun setInts(key: String, value: List<Int>) = setJson(key, kotlinx.serialization.json.JsonArray(value.map { JsonPrimitive(it) }))

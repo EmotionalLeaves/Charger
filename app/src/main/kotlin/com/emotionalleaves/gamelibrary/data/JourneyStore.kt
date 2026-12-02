@@ -124,7 +124,7 @@ class JourneyStore(private val db: Db, private val progress: ProgressStore, priv
     }
 
     /** Shards are "copies minus spent", so a gift lowers the spent count (as treasure and Advent do). */
-    private fun addShards(n: Int) = db.set("shards_spent", db.int("shards_spent") - n)
+    private fun addShards(n: Int) = db.addInt("shards_spent", -(n))
 
     private fun addTo(key: String, v: String): Boolean {
         val l = db.strList(key)

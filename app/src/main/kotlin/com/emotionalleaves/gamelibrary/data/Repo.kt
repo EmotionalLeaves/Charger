@@ -533,7 +533,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     @Synchronized
     fun duelPayout(): Boolean {
         if (duelWinsToday() >= com.emotionalleaves.gamelibrary.domain.Duel.DAILY_REWARDS) return false
-        db.set("shards_spent", db.int("shards_spent") - com.emotionalleaves.gamelibrary.domain.Duel.REWARD_SHARDS)
+        db.addInt("shards_spent", -(com.emotionalleaves.gamelibrary.domain.Duel.REWARD_SHARDS))
         return true
     }
 
@@ -613,7 +613,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         val roll = Math.floorMod(today.toEpochDay() * 2654435761L, 100L)
         val label = when {
             roll < 10 -> { progress.grantPacks(1, "treasure:$today"); "a card pack 🃏" }
-            roll < 40 -> { db.set("shards_spent", db.int("shards_spent") - 2); "✨ 2 shards" }
+            roll < 40 -> { db.addInt("shards_spent", -(2)); "✨ 2 shards" }
             else -> { progress.award("treasure", "treasure:$today", 25, label = "World treasure"); "+25 XP" }
         }
         progress.log("treasure")
@@ -1102,7 +1102,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     fun tradeShardsForPack(): Boolean {
         if (shards() < SHARDS_PER_PACK) return false
         db.tx {   // both or neither
-            db.set("shards_spent", db.int("shards_spent") + SHARDS_PER_PACK)
+            db.addInt("shards_spent", SHARDS_PER_PACK)
             progress.addPacks(1)
         }
         bump(); return true
@@ -1117,7 +1117,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         if (shards() < cost) return false
         val now = ProgressStore.now()
         db.tx {
-            db.set("shards_spent", db.int("shards_spent") + cost)
+            db.addInt("shards_spent", cost)
             db.exec("INSERT OR IGNORE INTO cards(appid, copies, foil, first_at, last_at) VALUES(?,1,0,?,?)", appid, now, now)
         }
         progress.log("craft", appid)

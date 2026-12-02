@@ -220,7 +220,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
         when (g) {
             is Advent.Gift.Xp -> award("advent", key, g.amount, label = "Advent door $day")
             is Advent.Gift.Packs -> grantPacks(g.n, key)
-            is Advent.Gift.Shards -> db.set("shards_spent", db.int("shards_spent") - g.n)
+            is Advent.Gift.Shards -> db.addInt("shards_spent", -(g.n))
         }
         log("advent")
         return g
