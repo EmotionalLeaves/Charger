@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -138,8 +140,12 @@ fun GameScreen(state: AppState, appid: Int) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
-                KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
+            val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).clipToBounds()) {
+                // The art floats behind the page and drifts as you tilt the phone.
+                KenBurns(Modifier.fillMaxSize().graphicsLayer {
+                    translationX = -tilt.value.x * 26.dp.toPx(); translationY = -tilt.value.y * 16.dp.toPx(); scaleX = 1.12f; scaleY = 1.12f
+                }) { m -> HeroArt(g, m) }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x660D0A22), Color.Transparent, p.bg.copy(alpha = 0.6f), p.bg))))
                 Row(Modifier.statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x88000000)).pressable { state.pop() }, contentAlignment = Alignment.Center) {
