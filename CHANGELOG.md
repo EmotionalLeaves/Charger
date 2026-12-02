@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.17.1
+- Achievements right after you play
+- 🏅 When a session ends, the app checks Steam straight away. If you earned achievements while playing, they appear on the session screen with their icons and how rare they are (💎 for ones under 10% of players), plus a little fanfare.
+- The session-complete message no longer flickers between phrases.
+
 ## 2.17.0
 - Your real achievements count
 - 🏅 When you earn Steam achievements in your games, the app notices next time you open it: +10 XP each, with a toast showing how many and where.

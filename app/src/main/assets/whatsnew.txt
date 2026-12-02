@@ -1,5 +1,3 @@
-2.17.0
-🏅 When you earn Steam achievements in your games, the app notices next time you open it: +10 XP each, with a toast showing how many and where.
-Games you've just played are rechecked within the hour (instead of weekly), so it feels quick.
-New trophies: Achiever (10 achievements) and Trophy Case (50). From tomorrow there's an 'Earn a Steam achievement' quest, and from Monday a Bingo square.
-⚔️ Duel cards are easier to read on the rival's side.
+2.17.1
+🏅 When a session ends, the app checks Steam straight away. If you earned achievements while playing, they appear on the session screen with their icons and how rare they are (💎 for ones under 10% of players), plus a little fanfare.
+The session-complete message no longer flickers between phrases.

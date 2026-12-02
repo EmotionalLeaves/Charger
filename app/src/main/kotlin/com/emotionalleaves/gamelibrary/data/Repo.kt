@@ -188,7 +188,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     // ------------------------------------------------------------------ achievements
     data class AchState(val achieved: Int, val total: Int, val items: List<Achievement>, val milestone: Int?, val unlocked: Int = 0, val xp: Int = 0)
 
-    suspend fun achievements(appid: Int): AchState? = withContext(Dispatchers.IO) {
+    suspend fun achievements(appid: Int, force: Boolean = false): AchState? = withContext(Dispatchers.IO) {
         val cached = db.one("SELECT fetched_at, achieved, total, best_seen_pct, detail FROM achievements WHERE appid=?", appid) {
             listOf(it.getLong(0), it.getLong(1), it.getLong(2), it.getLong(3)) to (it.getStringOrNull(4) ?: "[]")
         }
@@ -200,7 +200,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
                     o["desc"]?.jsonPrimitive?.content ?: "", o["pct"]?.jsonPrimitive?.content?.toFloatOrNull() ?: -1f)
             }
         }.getOrDefault(emptyList())
-        if (cached != null && ProgressStore.now() - cached.first[0] < 6 * 3600) {
+        if (!force && cached != null && ProgressStore.now() - cached.first[0] < 6 * 3600) {
             return@withContext AchState(cached.first[1].toInt(), cached.first[2].toInt(), parseItems(cached.second), null)
         }
         val items = try { steam.achievements(steamid, appid) } catch (e: SteamError) {

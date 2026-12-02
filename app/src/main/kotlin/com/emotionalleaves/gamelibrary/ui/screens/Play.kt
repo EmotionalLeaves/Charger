@@ -400,9 +400,21 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
     var note by remember { mutableStateOf("") }
     var claimed by remember { mutableStateOf(false) }
     var cardNew by remember { mutableStateOf<Boolean?>(null) }
+    var newAch by remember { mutableStateOf<List<com.emotionalleaves.gamelibrary.data.Achievement>>(emptyList()) }
     LaunchedEffect(Unit) {
         state.confetti.burst(90); state.sfx.play("chime")
         cardNew = withContext(Dispatchers.IO) { state.repo.sessionCard(g.appid, sid) }
+    }
+    // Did you earn any achievements while you played? Steam usually knows within seconds.
+    LaunchedEffect(Unit) {
+        if (!state.repo.hasAccount) return@LaunchedEffect
+        kotlinx.coroutines.delay(1500)
+        val st = runCatching { state.repo.achievements(g.appid, force = true) }.getOrNull() ?: return@LaunchedEffect
+        if (st.unlocked > 0) {
+            newAch = st.items.filter { it.achieved }.sortedByDescending { it.at }.take(st.unlocked)
+            state.sfx.play("legendary", 0.5f); state.confetti.burst(70)
+            state.reward(withContext(Dispatchers.IO) { state.repo.progress.evaluate(state.repo.gameMap()) })
+        }
     }
     fun complete(mood: Int?, then: () -> Unit) {
         if (claimed) return
@@ -426,7 +438,20 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
     Text(when (cardNew) { true -> "New card for your binder!"; false -> "+1 copy of this card"; null -> "" }, color = Gold, style = MaterialTheme.typography.labelLarge)
     Text("Session complete!", style = MaterialTheme.typography.headlineMedium, color = TextMain, textAlign = TextAlign.Center)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { XpPill(Gamify.XP.getValue("session_done")); Text("+🃏 card pack", color = TextMain) }
-    Text(Logic.CELEBRATIONS.random(), color = Muted)
+    Text(remember { Logic.CELEBRATIONS.random() }, color = Muted)
+    if (newAch.isNotEmpty()) Glass(padding = 12.dp, glow = Gold) {
+        Text("🏅 You earned ${newAch.size} achievement${if (newAch.size > 1) "s" else ""} this session! +${10 * minOf(newAch.size, 10)} XP", color = Gold, style = MaterialTheme.typography.titleSmall)
+        newAch.take(4).forEach { a ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                coil3.compose.AsyncImage(a.icon, a.name, Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)))
+                Column(Modifier.weight(1f)) {
+                    Text(a.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    if (a.pct >= 0f) Text(if (a.pct < 10f) "💎 Only ${"%.1f".format(a.pct)}% of players have this" else "${a.pct.toInt()}% of players have this",
+                        color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
     Glass(padding = 12.dp) {
         Text("How do you feel now? Tap to collect (+5 XP)", color = Muted, style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
