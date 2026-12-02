@@ -23,6 +23,7 @@ class GameView:
     group: str
     status: str | None = None
     first_seen: int = 0
+    recent: int = 0  # minutes in the last two weeks
 
     @property
     def hours(self) -> float:
@@ -93,12 +94,21 @@ def rediscovery(games: list[GameView], now: int, *, limit: int = 3, rng: random.
     rng.shuffle(untouched)
     revisit.sort(key=lambda g: -g.playtime)
     out: list[tuple[str, GameView]] = []
+    # Lowest-friction option first: something already in motion.
+    current = sorted([g for g in pool if g.recent > 0 or g.status == "Playing"],
+                     key=lambda g: -(g.last_played or 0))
+    if current:
+        out.append(("continue", current[0]))
     for g in revisit[:2]:
-        out.append(("revisit", g))
+        if len(out) >= limit:
+            break
+        if all(g.appid != o.appid for _, o in out):
+            out.append(("revisit", g))
     for g in untouched:
         if len(out) >= limit:
             break
-        out.append(("untouched", g))
+        if all(g.appid != o.appid for _, o in out):
+            out.append(("untouched", g))
     return out[:limit]
 
 

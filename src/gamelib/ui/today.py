@@ -76,7 +76,9 @@ class TodayScreen:
         ], spacing=14), glow_color=T.ACCENT, color=T.CARD)
 
     def _suggestion(self, kind: str, g) -> ft.Control:
-        if kind == "revisit":
+        if kind == "continue":
+            text = f"Pick up {g.name} where you left off?"
+        elif kind == "revisit":
             text = f"You played {g.name} for {fmt_hours(g.playtime)}. Want to revisit?"
         else:
             text = f"{g.name} has been waiting quietly. Curious?"

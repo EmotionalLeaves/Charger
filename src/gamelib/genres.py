@@ -34,6 +34,12 @@ GROUPS: list[tuple[str, str, list[str]]] = [
     ("Action-Adventure", "#f87171", ["action-adventure", "adventure", "action", "hack and slash", "open world", "exploration", "horror"]),
 ]
 GROUP_NAMES = [g[0] for g in GROUPS]
+
+# Steam's own genres are few and curated, so one of them is worth about a top-3 tag.
+GENRE_WEIGHT = 1.8
+# Broad groups that match almost everything ("Action", "Open World") would swallow the
+# library; damping them lets a more specific match win (Cyberpunk 2077 -> RPGs, not Action-Adventure).
+CATCH_ALL = {"Action-Adventure": 0.55, "Simulation": 0.8, "Arcade & Casual": 0.8}
 COLORS = {g: c for g, c, _ in GROUPS}
 COLORS.update({
     UNSORTED: "#64748b",
@@ -81,7 +87,7 @@ def group_for(*, genres: list[str] | None = None, categories: list[str] | None =
     for i, t in enumerate(tags or []):
         weighted.append((t.lower(), 3.0 / (1 + i * 0.25)))
     for g in genres or []:
-        weighted.append((g.lower(), 1.0))
+        weighted.append((g.lower(), GENRE_WEIGHT))
     for c in categories or []:
         cl = c.lower()
         if "co-op" in cl or "multi-player" in cl and "pvp" not in cl:
@@ -94,6 +100,9 @@ def group_for(*, genres: list[str] | None = None, categories: list[str] | None =
                 scores[group] = scores.get(group, 0.0) + w * bonus
     if not scores:
         return UNSORTED
+    for group, factor in CATCH_ALL.items():
+        if group in scores:
+            scores[group] *= factor
     return max(scores.items(), key=lambda kv: (kv[1], -GROUP_NAMES.index(kv[0])))[0]
 
 

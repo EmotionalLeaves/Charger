@@ -367,3 +367,26 @@ def test_check_statuses():
     assert updater.check("1.0.0", http=FakeHttp([OSError("offline")]))[0] == updater.UpdateStatus.OFFLINE
     st, u = updater.check("1.0.0", http=FakeHttp([FakeResp(200, fx("release_latest.json"))]), token=None)
     assert st == updater.UpdateStatus.OK and u.version == "1.2.0"
+
+
+# ------------------------------------------------------------ real responses (probe, Dec 2026)
+@pytest.mark.parametrize("appid,expected", [
+    (1091500, (genres.ROOT_GAMES, "RPGs")),
+    (730, (genres.ROOT_FREE, "Shooters")),
+])
+def test_real_store_data_classifies(appid, expected):
+    d = steam.parse_appdetails(appid, fx(f"real_appdetails_{appid}.json"))
+    t = steam.parse_steamspy_tags(fx(f"real_steamspy_{appid}.json"))
+    assert d.ok and d.header_image.startswith("https://")
+    assert genres.classify("x", app_type=d.type, is_free=d.is_free, genres=d.genres,
+                           categories=d.categories, tags=t) == expected
+
+
+def test_rediscovery_continue_first_and_no_duplicates():
+    now = int(time.time())
+    playing = gv(1, playtime=3000, status="Playing", last=now - 100 * 86400)
+    recent = logic.GameView(2, "R", 300, now - 3600, genres.ROOT_GAMES, "RPGs", None, 0, recent=60)
+    out = logic.rediscovery([playing, recent, gv(3)], now)
+    assert out[0] == ("continue", recent)
+    ids = [g.appid for _, g in out]
+    assert len(ids) == len(set(ids)) <= 3
