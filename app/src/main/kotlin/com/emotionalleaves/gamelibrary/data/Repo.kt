@@ -377,6 +377,13 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     // ------------------------------------------------------------------ how long games take
     @Volatile private var lengthCache: Map<Int, Int>? = null
 
+    /** Learns which games tend to lift your mood (two or more before-and-after check-ins), for Today's pick. */
+    fun refreshFeelHints() {
+        Logic.feelHints = db.query("SELECT appid, AVG(mood_after - mood_before), COUNT(*) FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL GROUP BY appid") {
+            Triple(it.getInt(0), it.getFloat(1), it.getInt(2))
+        }.filter { it.third >= 2 && it.second > 0f }.associate { it.first to it.second }
+    }
+
     /** Median minutes most players spend in each game (only games we know about). */
     fun lengths(): Map<Int, Int> = lengthCache ?: db.query("SELECT appid, median FROM game_length WHERE median > 0") { it.getInt(0) to it.getInt(1) }.toMap()
         .also { lengthCache = it; Logic.lengthHints = it }

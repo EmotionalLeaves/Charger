@@ -77,7 +77,7 @@ suspend fun syncNow(state: AppState, force: Boolean = false) {
     // One background chain at a time: coming back to the app shouldn't stack another copy on top.
     if (backgroundChain?.isActive == true) return
     backgroundChain = state.scope.launch {
-        withContext(Dispatchers.IO) { runCatching { repo.lengths() } }   // lets "Short" moods use real game lengths
+        withContext(Dispatchers.IO) { runCatching { repo.lengths(); repo.refreshFeelHints() } }   // lets "Short" moods use real game lengths
         repo.tagsPass()
         runCatching { repo.refreshCloud(); state.reloadCloud() }
         runCatching { repo.refreshRecs() }

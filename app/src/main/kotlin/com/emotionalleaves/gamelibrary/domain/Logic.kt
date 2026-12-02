@@ -43,6 +43,9 @@ object Logic {
         return g.group in COZY_GROUPS || top.count { it in COZY_TAGS } >= 2
     }
 
+    /** How much better you tend to feel after each game (average mood after minus before, from 2+ check-ins). Set by the repo. */
+    @Volatile var feelHints: Map<Int, Float> = emptyMap()
+
     /** Median minutes players spend per game (from SteamSpy), when known. Set by the repo; empty in tests. */
     @Volatile var lengthHints: Map<Int, Int> = emptyMap()
     /** Under 5 hours for most players counts as short; over 20 never does, whatever the tags say. */
@@ -72,7 +75,8 @@ object Logic {
         var pool = moodFilter(games, mood).ifEmpty { moodFilter(games, null) }
         if (avoid.isNotEmpty()) pool = pool.filter { it.appid !in avoid }.ifEmpty { pool }
         if (pool.isEmpty()) return null
-        val weights = pool.map { g -> 1.0 + (if (g.status == "Playing") 1.0 else 0.0) + (if (g.playtime in 1..599) 0.5 else 0.0) }
+        // Games you usually feel better after get a gentle nudge up (never a guarantee: variety still matters).
+        val weights = pool.map { g -> 1.0 + (if (g.status == "Playing") 1.0 else 0.0) + (if (g.playtime in 1..599) 0.5 else 0.0) + (feelHints[g.appid]?.coerceIn(0f, 1f) ?: 0f) }
         var r = rng.nextDouble() * weights.sum()
         for ((i, w) in weights.withIndex()) { r -= w; if (r <= 0) return pool[i] }
         return pool.last()
@@ -163,6 +167,7 @@ object Logic {
 
     fun pickReason(g: GameView, mood: String?, lastNote: String? = null): String { val len = lengthHints[g.appid] ?: 0; return when {
         !lastNote.isNullOrBlank() -> "Last time: $lastNote"
+        (feelHints[g.appid] ?: 0f) >= 0.75f -> "You usually feel better after this one 🙂"
         g.recent > 0 -> "You've been playing this lately"
         g.playtime == 0 -> "Never played · +40 XP discovery bonus" + (if (len > 0) " · about ${fmtHours(len)} for most" else "")
         mood == "cozy" -> "Cozy and low-key"

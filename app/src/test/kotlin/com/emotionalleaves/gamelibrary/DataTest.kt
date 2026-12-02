@@ -250,6 +250,16 @@ class DataTest {
         assertTrue(csv.contains("\"Cosy, \"\"winter\"\"\""))
     }
 
+    @Test fun feelGoodHintsNeedTwoCheckIns() {
+        val r = repo()
+        r.db.exec("INSERT INTO sessions(appid, started_at, planned_min, mood_before, mood_after) VALUES(1,1,15,2,4),(1,2,15,3,4),(2,3,15,2,5),(3,4,15,4,2),(3,5,15,4,3)")
+        r.refreshFeelHints()
+        assertEquals(1.5f, com.emotionalleaves.gamelibrary.domain.Logic.feelHints[1])
+        assertNull("one check-in isn't enough", com.emotionalleaves.gamelibrary.domain.Logic.feelHints[2])
+        assertNull("only games that lift your mood", com.emotionalleaves.gamelibrary.domain.Logic.feelHints[3])
+        com.emotionalleaves.gamelibrary.domain.Logic.feelHints = emptyMap()
+    }
+
     @Test fun settingsCacheFollowsWritesAndRestores() {
         val db = repo().db
         db.set("x", 1); assertEquals(1, db.int("x"))

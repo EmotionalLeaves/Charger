@@ -177,6 +177,7 @@ fun GameScreen(state: AppState, appid: Int) {
                 reviews?.takeIf { it.reviews > 0 }?.let { h ->
                     Text("👍 ${h.reviewPct}% positive across ${"%,d".format(h.reviews)} Steam reviews", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
+                Logic.feelHints[appid]?.takeIf { it >= 0.5f }?.let { Text("🙂 You usually feel better after playing this", color = Muted, style = MaterialTheme.typography.bodySmall) }
                 if (length > 0) Text("⏱️ Most players spend about ${Logic.fmtHours(length)} in it" +
                     when { g.playtime <= 0 -> ""; g.playtime < length -> " · you're ${g.playtime * 100 / length}% of the way"
                         g.playtime < length * 2 -> " · you've gone past that"; else -> " · you've played ${"%.0f".format(g.playtime.toFloat() / length)}× that 💜" },

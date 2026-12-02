@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.31.0
+- Picks that feel good
+- 🙂 Today's pick and the wheel now gently favour games you usually feel better after (from your before/after mood check-ins, once a game has two). Today says so when that's why it was picked, and game pages show it too.
+- It's a nudge, not a rule: variety still wins most days.
+
 ## 2.30.1
 - Library spreadsheet
 - 📊 Settings → Backup → Export library as a spreadsheet (CSV): every game with its genre, hours, status, last played, typical length, achievements and collections. Opens in Google Sheets or Excel.
