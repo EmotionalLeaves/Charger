@@ -401,6 +401,14 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             }.sortedByDescending { it.ach.pct }
     }
 
+    /** Your rarest achievements across the library (fewest players have them). */
+    fun rarestOwned(limit: Int = 12): List<EasyWin> {
+        val gm = gameMap()
+        return db.query("SELECT appid, detail FROM achievements WHERE achieved > 0") { it.getInt(0) to (it.getStringOrNull(1) ?: "[]") }
+            .flatMap { (a, detail) -> val g = gm[a] ?: return@flatMap emptyList(); parseAchievements(detail).filter { it.achieved && it.pct >= 0f }.map { EasyWin(g, it) } }
+            .sortedBy { it.ach.pct }.take(limit)
+    }
+
     fun achSummary(): AchSummary = db.one("SELECT COALESCE(SUM(achieved),0), COALESCE(SUM(total),0), COUNT(*), SUM(CASE WHEN achieved=total AND total>0 THEN 1 ELSE 0 END) FROM achievements WHERE total>0") {
         AchSummary(it.getInt(0), it.getInt(1), it.getInt(2), it.getInt(3))
     } ?: AchSummary(0, 0, 0, 0)

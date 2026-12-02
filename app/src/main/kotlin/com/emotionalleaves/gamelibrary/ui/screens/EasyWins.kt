@@ -54,10 +54,11 @@ fun EasyWinsScreen(state: AppState) {
     val wins by rememberIO(version, null as List<Repo.EasyWin>?) { repo.easyWins() }
     val sum by rememberIO(version, null as Repo.AchSummary?) { repo.achSummary() }
     var band by remember { mutableStateOf(50) }
+    val rare by rememberIO(version, emptyList<Repo.EasyWin>()) { repo.rarestOwned() }
     val p = LocalPalette.current
     val shown = wins.orEmpty().filter { it.ach.pct >= band }
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "Easy achievements")
+        ScreenBar(state, "🏅 Achievements")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Glass(padding = 14.dp) {
@@ -73,8 +74,27 @@ fun EasyWinsScreen(state: AppState) {
                     }
                 }
             }
+            if (rare.isNotEmpty()) item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("💎 Your rarest", style = MaterialTheme.typography.titleMedium, color = TextMain)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rare.forEach { w ->
+                            Column(Modifier.width(92.dp).pressable { state.push(Screen.Game(w.game.appid)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(Brush.radialGradient(listOf(Gold.copy(alpha = 0.5f), Color.Transparent))),
+                                    contentAlignment = Alignment.Center) {
+                                    AsyncImage(w.ach.icon, w.ach.name, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                                }
+                                Text(w.ach.name, color = TextMain, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (w.ach.pct < 1f) "${"%.1f".format(w.ach.pct)}%" else "${w.ach.pct.toInt()}%", color = Gold, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    Text("Only that share of players has each of these.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("🎯 Easy ones to go for", style = MaterialTheme.typography.titleMedium, color = TextMain)
                     Text("Ones lots of players already have. A good pick when you want a small, clear goal.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(50 to "🟢 Most players", 30 to "🟡 Many", 20 to "🟠 Some").forEach { (k, v) -> Chip(v, band == k) { band = k } }

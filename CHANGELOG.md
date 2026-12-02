@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.20.2
+- Your rarest achievements
+- 💎 The Achievements screen (Progress → 🏅) now opens with your rarest achievements across your whole library, with how few players have each. Tap one to open its game. The easy ones to go for are still below.
+
 ## 2.20.1
 - Sturdier rewards
 - 🏅 Achievements are now compared by name. A hiccup from Steam (rate limit or outage) can't fake '37 new achievements' anymore, and two checks at once can't count the same ones twice.

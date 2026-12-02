@@ -1,7 +1,2 @@
-2.20.1
-🏅 Achievements are now compared by name. A hiccup from Steam (rate limit or outage) can't fake '37 new achievements' anymore, and two checks at once can't count the same ones twice.
-⬆️ Level-ups from advent doors, achievements and milestones now celebrate properly and give their level-up pack (they could be skipped before).
-🏆 Achievement % milestones reached in the background are no longer lost.
-⚔️ Duel: bosses never field a game that's in your hand, a double tap can't score a round twice, and it no longer gets stuck on 'Shuffling…'.
-📅 Play calendar totals cover exactly the days shown. 💜 Wishlist games show '📉 Lowest we've seen' (after two weeks of watching prices), and sale alerts mention it.
-📈 Game pages show your hours per month for the last half year.
+2.20.2
+💎 The Achievements screen (Progress → 🏅) now opens with your rarest achievements across your whole library, with how few players have each. Tap one to open its game. The easy ones to go for are still below.
