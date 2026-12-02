@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.recordInto
 import androidx.compose.ui.text.drawText
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -97,7 +98,10 @@ fun DnaScreen(state: AppState) {
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(1400, easing = FastOutSlowInEasing)) }
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, "🧬 Your gaming DNA")
+        val shot = androidx.compose.ui.graphics.rememberGraphicsLayer()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+          // Everything in this block becomes the shareable picture.
+          Column(Modifier.recordInto(shot).background(p.bg).padding(4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // The archetype, front and centre.
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(p.accentDeep, p.card, p.accent2.copy(alpha = 0.5f)))),
                 contentAlignment = Alignment.Center) {
@@ -117,6 +121,8 @@ fun DnaScreen(state: AppState) {
                 SectionTitle("Your genre shape")
                 Radar(dna.axes, grow.value, p.accent2, Modifier.fillMaxWidth().aspectRatio(1.1f))
             }
+          }
+            com.emotionalleaves.gamelibrary.ui.SoftButton("📤 Share my gaming DNA", Modifier.fillMaxWidth()) { shareCard(state, shot) }
             if (dna.tags.isNotEmpty()) Glass {
                 SectionTitle("What you love")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -122,6 +122,7 @@ fun GameScreen(state: AppState, appid: Int) {
         a.milestone?.let { m -> if (a.xp > 0) state.celebrations += Celebration.Message("$m% of achievements", "You've reached $m% in ${g?.name ?: "this game"}. Lovely.") }
         state.reward(a.rewards)
     } }
+    var artGlow by remember(appid) { mutableStateOf<Color?>(null) }
     var picker by remember { mutableStateOf(false) }
     val length by rememberIO(appid, 0) { repo.lengths()[appid] ?: 0 }
     val reviews by rememberIO(appid, null as com.emotionalleaves.gamelibrary.data.StoreHit?) { repo.storeHit(appid) }
@@ -146,9 +147,12 @@ fun GameScreen(state: AppState, appid: Int) {
                 // The art floats behind the page and drifts as you tilt the phone.
                 KenBurns(Modifier.fillMaxSize().graphicsLayer {
                     translationX = -tilt.value.x * 26.dp.toPx(); translationY = -tilt.value.y * 16.dp.toPx(); scaleX = 1.12f; scaleY = 1.12f
-                }) { m -> HeroArt(g, m) }
+                }) { m -> HeroArt(g, m) { artGlow = it } }
                 media?.trailers?.firstOrNull()?.let { tr -> if (autoplay) TrailerLayer(tr.third, Modifier.fillMaxSize()) }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x660D0A22), Color.Transparent, p.bg.copy(alpha = 0.6f), p.bg))))
+                // A wash of the game's own colours rising from the bottom of the art.
+                val glowC by androidx.compose.animation.animateColorAsState((artGlow ?: Color.Transparent).copy(alpha = if (artGlow != null) 0.35f else 0f), androidx.compose.animation.core.tween(900), label = "wash")
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, glowC))))
                 Row(Modifier.statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x88000000)).pressable { state.pop() }, contentAlignment = Alignment.Center) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = TextMain)

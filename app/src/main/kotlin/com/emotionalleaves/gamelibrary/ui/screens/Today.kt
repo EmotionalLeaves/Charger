@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import coil3.request.allowHardware
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -356,7 +357,9 @@ fun KenBurns(modifier: Modifier = Modifier, content: @Composable (Modifier) -> U
 @Composable
 private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?) {
     val p = LocalPalette.current
-    val color = Color(Genres.color(g.group))
+    // The card glows in the colours of the game's own art (genre colour until the picture arrives).
+    var artGlow by remember(g.appid) { mutableStateOf<Color?>(null) }
+    val color by androidx.compose.animation.animateColorAsState(artGlow ?: Color(Genres.color(g.group)), tween(800), label = "glow")
     val minutes = state.repo.db.int("session_minutes", 15)
     val pinned = g.appid in state.repo.db.intList("up_next")
     Column(
@@ -367,7 +370,7 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).pressable { state.push(Screen.Game(g.appid)) }
             .then(Modifier.holoFoil(false))) {
             // Parallax: the art drifts against your phone's tilt, like looking through a window.
-            KenBurns(Modifier.fillMaxSize().graphicsLayer { translationX = -tilt.value.x * 22.dp.toPx(); translationY = -tilt.value.y * 14.dp.toPx(); scaleX = 1.08f; scaleY = 1.08f }) { m -> HeroArt(g, m) }
+            KenBurns(Modifier.fillMaxSize().graphicsLayer { translationX = -tilt.value.x * 22.dp.toPx(); translationY = -tilt.value.y * 14.dp.toPx(); scaleX = 1.08f; scaleY = 1.08f }) { m -> HeroArt(g, m) { artGlow = it } }
             // Like a console dashboard: on Wi-Fi the pick's trailer quietly plays behind it.
             val autoplay = remember { trailerAutoplayOk(state.context) }
             if (autoplay) {
@@ -402,13 +405,38 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
 
 /** The wide "library hero" art Steam has for most games, falling back to the store header. */
 @Composable
-fun HeroArt(g: GameView, modifier: Modifier) {
+fun HeroArt(g: GameView, modifier: Modifier, onColor: ((Color) -> Unit)? = null) {
     var fallback by remember(g.appid) { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val url = if (fallback) SteamUrls.header(g.appid) else SteamUrls.hero(g.appid)
+    // Software bitmap only when we want its colour (hardware bitmaps can't be read back).
+    val req = remember(url, onColor != null) { coil3.request.ImageRequest.Builder(ctx).data(url).apply { if (onColor != null) allowHardware(false) }.build() }
     SubcomposeAsyncImage(
-        model = if (fallback) SteamUrls.header(g.appid) else SteamUrls.hero(g.appid), contentDescription = g.name,
+        model = req, contentDescription = g.name,
         contentScale = ContentScale.Crop, modifier = modifier,
         loading = { Shimmer() }, error = { if (!fallback) LaunchedEffect(Unit) { fallback = true } else Box(Modifier.fillMaxSize().background(LocalPalette.current.cardHi)) },
+        onSuccess = { st -> if (onColor != null) runCatching { artColor(st.result.image) }.getOrNull()?.let(onColor) },
     )
+}
+
+/** The art's main colour, brightened a little so it works as a glow: averaged over a tiny copy of the picture. */
+internal fun artColor(img: coil3.Image): Color? {
+    val bmp = (img as? coil3.BitmapImage)?.bitmap ?: return null
+    val small = android.graphics.Bitmap.createScaledBitmap(bmp, 8, 8, true)
+    var r = 0f; var g = 0f; var b = 0f; var n = 0f
+    for (x in 0 until 8) for (y in 0 until 8) {
+        val c = small.getPixel(x, y)
+        val cr = ((c shr 16) and 255) / 255f; val cg = ((c shr 8) and 255) / 255f; val cb = (c and 255) / 255f
+        // Favour colourful pixels over greys, so the glow has character.
+        val w = 0.2f + (maxOf(cr, cg, cb) - minOf(cr, cg, cb))
+        r += cr * w; g += cg * w; b += cb * w; n += w
+    }
+    if (small !== bmp) small.recycle()
+    if (n == 0f) return null
+    val hsv = FloatArray(3)
+    android.graphics.Color.RGBToHSV((r / n * 255).toInt(), (g / n * 255).toInt(), (b / n * 255).toInt(), hsv)
+    hsv[1] = (hsv[1] * 1.4f).coerceIn(0.35f, 0.9f); hsv[2] = hsv[2].coerceIn(0.75f, 1f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 @Composable
