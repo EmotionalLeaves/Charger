@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8.0
+- Your wishlist, with sales
+- 💜 With the Steam store connected (Settings), Games you might like starts with your wishlist: current prices, sales first, and cloud badges.
+- 🏷️ When something on your wishlist goes on sale, it shows on Today.
+
 ## 2.7.2
 - Calm visuals, smoother scrolling, smarter shopping
 - 🧘 New Settings → Calm visuals: fewer moving effects, smoother on older phones and easier on the battery. It turns on by itself in battery saver.
