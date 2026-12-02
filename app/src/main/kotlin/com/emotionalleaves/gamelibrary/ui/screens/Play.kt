@@ -309,7 +309,19 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
 private fun PickView(state: AppState, g: GameView, landed: Boolean, minutes: Int, moodBefore: Int?, onMinutes: (Int) -> Unit, onMood: (Int) -> Unit,
                      onRespin: () -> Unit, onStart: () -> Unit) {
     val color = Color(Genres.color(g.group))
-    if (landed) Text("🎉 The wheel picked", color = Gold, style = MaterialTheme.typography.titleMedium)
+    if (landed) {
+        Text("🎉 The wheel picked", color = Gold, style = MaterialTheme.typography.titleMedium)
+        // The winner's card spins in under a spotlight.
+        val enter = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 120f)) }
+        Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
+            com.emotionalleaves.gamelibrary.ui.LightRays(color, Modifier.fillMaxSize().graphicsLayer { alpha = enter.value; scaleX = 1.4f; scaleY = 1.4f }, intensity = 0.9f)
+            Box(Modifier.graphicsLayer {
+                rotationY = (1f - enter.value) * 540f; scaleX = 0.3f + 0.7f * enter.value; scaleY = 0.3f + 0.7f * enter.value
+                translationY = (1f - enter.value) * 200f; cameraDistance = 14f * density
+            }) { com.emotionalleaves.gamelibrary.ui.screens.GameCard(g, width = 170.dp) }
+        }
+    }
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).shadow(20.dp, RoundedCornerShape(22.dp), ambientColor = color, spotColor = color).clip(RoundedCornerShape(22.dp))
         .pressable { state.push(com.emotionalleaves.gamelibrary.ui.Screen.Game(g.appid)) }) {
         KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
@@ -347,15 +359,29 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
     LaunchedEffect(Unit) { while (true) { now = ProgressStore.now(); if (now >= startedAt + minutes * 60) { onDone(); break }; delay(1000) } }
     val total = minutes * 60
     val left = (startedAt + total - now).coerceAtLeast(0)
-    val frac = 1f - left.toFloat() / total
+    val frac by androidx.compose.animation.core.animateFloatAsState(1f - left.toFloat() / total, tween(1000, easing = LinearEasing), label = "frac")
+    val breathe = rememberInfiniteTransition(label = "breathe")
+    val glowA by breathe.animateFloat(0.25f, 0.6f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "glow")
     Box(Modifier.fillMaxWidth().aspectRatio(1.05f).clip(RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
         KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
         Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.72f)))
         Canvas(Modifier.size(240.dp)) {
             val sw = 14.dp.toPx()
             drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, style = Stroke(sw), topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw))
+            // Soft breathing halo behind the ring.
+            drawCircle(Brush.radialGradient(listOf(Color.Transparent, p.accent.copy(alpha = glowA * 0.5f), Color.Transparent), center, size.width * 0.62f), size.width * 0.62f)
             drawArc(Brush.sweepGradient(listOf(p.accent2, p.accent, Gold, p.accent2)), -90f, 360f * frac, false, style = Stroke(sw, cap = StrokeCap.Round),
                 topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw))
+            // A glowing comet head travels along the ring with a fading tail.
+            val rr = (size.width - sw) / 2
+            for (k in 0 until 8) {
+                val ang = (-90f + 360f * frac - k * 3f) * PI.toFloat() / 180f
+                val pos = Offset(center.x + cos(ang) * rr, center.y + sin(ang) * rr)
+                drawCircle(Color.White.copy(alpha = 0.9f * (1f - k / 8f)), (sw * 0.55f) * (1f - k / 10f), pos)
+            }
+            val head = (-90f + 360f * frac) * PI.toFloat() / 180f
+            val hp = Offset(center.x + cos(head) * rr, center.y + sin(head) * rr)
+            drawCircle(Brush.radialGradient(listOf(Gold.copy(alpha = 0.8f), Color.Transparent), hp, sw * 2.2f), sw * 2.2f, hp)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("%02d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.displayLarge, color = TextMain, fontSize = 58.sp)
@@ -391,7 +417,10 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
     }
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 180f)) }
-    Box(Modifier.graphicsLayer { scaleX = enter.value; scaleY = enter.value; rotationZ = (1f - enter.value) * -25f }) { GameCard(g, width = 150.dp) }
+    Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
+        com.emotionalleaves.gamelibrary.ui.LightRays(Gold, Modifier.fillMaxSize().graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); scaleX = 1.4f; scaleY = 1.4f }, intensity = 0.8f)
+        Box(Modifier.graphicsLayer { scaleX = enter.value; scaleY = enter.value; rotationZ = (1f - enter.value) * -25f }) { GameCard(g, width = 150.dp) }
+    }
     Text(when (cardNew) { true -> "New card for your binder!"; false -> "+1 copy of this card"; null -> "" }, color = Gold, style = MaterialTheme.typography.labelLarge)
     Text("Session complete!", style = MaterialTheme.typography.headlineMedium, color = TextMain, textAlign = TextAlign.Center)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { XpPill(Gamify.XP.getValue("session_done")); Text("+🃏 card pack", color = TextMain) }
