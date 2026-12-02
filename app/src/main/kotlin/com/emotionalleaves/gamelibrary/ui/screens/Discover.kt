@@ -92,7 +92,14 @@ fun DiscoverScreen(state: AppState) {
     LaunchedEffect(Unit) {
         if (repo.recs().isEmpty()) { loading = true; runCatching { repo.refreshRecs(force = true) }; loading = false }
     }
-    val shown = recs?.filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }
+    var sort by remember { mutableStateOf("match") }
+    val shown = recs?.filter { state.cloudMode.isEmpty() || state.cloudOk(it.hit.appid) }?.let { l ->
+        when (sort) {
+            "sale" -> l.filter { it.hit.discount > 0 }.sortedByDescending { it.hit.discount }
+            "cheap" -> l.filter { it.hit.priceCents in 1..1000 || it.hit.priceText.contains("Free", true) }.sortedBy { it.hit.priceCents }
+            else -> l
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, "Games you might like")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -100,6 +107,9 @@ fun DiscoverScreen(state: AppState) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Picked from the store by what you play most. Not ads, nothing sponsored.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     CloudModeChips(state)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("match" to "✨ Best match", "sale" to "🏷️ On sale", "cheap" to "💸 Under $10").forEach { (k, v) -> Chip(v, sort == k) { sort = k } }
+                    }
                 }
             }
             when {
