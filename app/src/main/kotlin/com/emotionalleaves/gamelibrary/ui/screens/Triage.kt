@@ -83,6 +83,7 @@ fun TriageScreen(state: AppState) {
         val g = deck.firstOrNull() ?: return
         scope.launch {
             val target = when (choice) { "want" -> Offset(1400f, 0f); "nope" -> Offset(-1400f, 0f); else -> Offset(0f, -1800f) }
+            state.sfx.play("flip", 0.5f)
             offset.animateTo(target, tween(220))
             deck.removeAt(0); offset.snapTo(Offset.Zero)
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -130,6 +131,10 @@ fun TriageScreen(state: AppState) {
                     else PrimaryButton("Done") { state.pop() }
                 }
             } else {
+                val o0 = offset.value
+                // The light behind the deck takes the colour of where you're about to throw the card.
+                val glow = when { o0.x > 80 -> Green; o0.x < -80 -> Color(0xFF94A3B8); o0.y < -100 -> Gold; else -> p.accent }
+                com.emotionalleaves.gamelibrary.ui.LightRays(glow, Modifier.size(460.dp), intensity = 0.4f + (kotlin.math.abs(o0.x) + kotlin.math.abs(o0.y)) / 600f)
                 deck.getOrNull(1)?.let { Box(Modifier.graphicsLayer { scaleX = 0.92f; scaleY = 0.92f; alpha = 0.6f }) { GameCard(it, width = 250.dp) } }
                 val o = offset.value
                 Box(
