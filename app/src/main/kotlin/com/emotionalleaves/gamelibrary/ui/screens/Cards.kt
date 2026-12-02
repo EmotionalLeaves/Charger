@@ -172,15 +172,31 @@ private fun Modifier.offset(x: Dp) = this.then(Modifier.padding(start = x, botto
 
 /** The back of a card, before you flip it. */
 @Composable
-fun CardBack(width: Dp, glowColor: Color) {
+fun CardBack(width: Dp, glowColor: Color, skin: CardSkin = LocalCardSkin.current) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(width * 0.08f)
+    val colors = skin.colors ?: listOf(p.accentDeep, Color(0xFF15112F), p.accent)
     Box(
         Modifier.width(width).aspectRatio(0.69f).shadow(12.dp, shape, ambientColor = glowColor, spotColor = glowColor).clip(shape)
-            .background(Brush.linearGradient(listOf(p.accentDeep, Color(0xFF15112F), p.accent))).border(3.dp, Gold.copy(alpha = 0.6f), shape),
+            .background(Brush.linearGradient(colors)).then(if (skin.holo) Modifier.holoFoil(true) else Modifier)
+            .border(3.dp, Color(skin.border).copy(alpha = 0.7f), shape),
         contentAlignment = Alignment.Center,
-    ) { Text("🎮", fontSize = (width.value * 0.3f).sp) }
+    ) { Text(skin.emoji, fontSize = (width.value * 0.3f).sp) }
 }
+
+/** Card-back designs, unlocked by level (purely for looks). */
+data class CardSkin(val id: String, val name: String, val level: Int, val emoji: String, val colors: List<Color>?, val border: Long, val holo: Boolean = false)
+
+val CARD_SKINS = listOf(
+    CardSkin("classic", "Classic", 1, "🎮", null, 0xFFFBBF24),
+    CardSkin("stars", "Starfield", 4, "⭐", listOf(Color(0xFF0B1030), Color(0xFF1E3A8A), Color(0xFF0B1030)), 0xFF93C5FD),
+    CardSkin("ember", "Ember", 7, "🔥", listOf(Color(0xFF7F1D1D), Color(0xFFEA580C), Color(0xFF450A0A)), 0xFFFDBA74),
+    CardSkin("forest", "Forest", 10, "🌿", listOf(Color(0xFF052E16), Color(0xFF15803D), Color(0xFF052E16)), 0xFF86EFAC),
+    CardSkin("royal", "Royal", 14, "👑", listOf(Color(0xFF3B0764), Color(0xFF7E22CE), Color(0xFFA16207)), 0xFFFDE047),
+    CardSkin("holo", "Holo", 20, "💎", listOf(Color(0xFF1E1B4B), Color(0xFF6D28D9), Color(0xFF0E7490)), 0xFFE9D5FF, holo = true),
+)
+
+val LocalCardSkin = androidx.compose.runtime.staticCompositionLocalOf { CARD_SKINS[0] }
 
 // ------------------------------------------------------------------ pack opening
 private enum class PackStage { SEALED, TEARING, REVEAL }
@@ -431,6 +447,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                             SoftButton("⚔️ Duel", Modifier.weight(0.7f)) { state.push(Screen.Duel) }
                         }
                     }
+                    CardBackPicker(state)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip("📚 Sets ${sets.count { it.complete }}/${sets.size}", setsView, Gold) { setsView = !setsView; filter = null }
                         Chip("All", filter == null && !setsView) { filter = null; setsView = false }
@@ -615,6 +632,30 @@ private fun SetRow(state: AppState, s: Cards.SetProgress, owned: Map<Int, Repo.O
                     .border(1.5.dp, if (have) c else Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
                     .pressable { if (have) onCard(g) else onMissing(g) }, contentAlignment = Alignment.Center) {
                     if (have) Cover(g.appid, g.name, Modifier.fillMaxSize(), radius = 6.dp) else Text("?", color = Muted, fontSize = 20.sp)
+                }
+            }
+        }
+    }
+}
+
+
+/** Pick the design on the back of your cards (new ones unlock as you level up). */
+@Composable
+private fun CardBackPicker(state: AppState) {
+    val level by rememberIO(state.repo.version.collectAsState().value, 1) { state.repo.progress.level().level }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Card backs", color = Muted, style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CARD_SKINS.forEach { sk ->
+                val open = level >= sk.level
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pressable {
+                    if (!open) state.toast("${sk.name} unlocks at level ${sk.level}.")
+                    else { state.cardSkin = sk.id; state.scope.launch(Dispatchers.IO) { state.repo.db.set("card_back", sk.id) }; state.sfx.play("flip", 0.5f) }
+                }) {
+                    Box(Modifier.graphicsLayer { alpha = if (open) 1f else 0.45f }.then(if (state.cardSkin == sk.id) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)) {
+                        CardBack(44.dp, Color(sk.border), sk)
+                    }
+                    Text(if (open) sk.name else "🔒 Lv ${sk.level}", color = if (open) TextMain else Muted, fontSize = 10.sp)
                 }
             }
         }

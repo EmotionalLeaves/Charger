@@ -85,6 +85,7 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     fun reloadCloud() { gfn = repo.gfnIds(); boost = repo.boosteroidIds() }
     /** The game whose long-press menu is open (shown above everything). */
     var quickGame by mutableStateOf<com.emotionalleaves.gamelibrary.domain.GameView?>(null)
+    var cardSkin by mutableStateOf(repo.db.str("card_back", "classic").ifEmpty { "classic" })
     var themeName by mutableStateOf(repo.db.str("theme", "Nebula").ifEmpty { "Nebula" })
 
     val palette get() = THEMES.firstOrNull { it.name == themeName } ?: THEMES[0]

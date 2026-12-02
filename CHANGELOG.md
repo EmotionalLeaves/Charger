@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.35.0
+- Card backs
+- 🃏 Choose the design on the back of your cards (Cards tab): Classic, plus Starfield, Ember, Forest, Royal and a shimmering Holo that unlock as you level up. You'll see it on packs, duels and the daily draw.
+- 🕒 The Achievements screen also shows what you earned most recently.
+
 ## 2.34.1
 - A nudge at your time
 - ⏰ With the daily invitation on, Settings now suggests a time based on when you usually start playing (an hour before), one tap to use it.

@@ -154,6 +154,8 @@ fun App(state: AppState, app: GameLibraryApp) {
         com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
     }
     AppTheme(state.palette, state.calm) {
+    androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.screens.LocalCardSkin provides
+        (com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS.firstOrNull { it.id == state.cardSkin } ?: com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS[0])) {
         BackHandler(enabled = state.stack.isNotEmpty() || state.tab != 0) { if (!state.pop()) state.tab = 0 }
         Box(Modifier.fillMaxSize()) {
             // The background pauses on screens that cover it and under pop-ups (no point animating what you can't see).
@@ -199,6 +201,7 @@ fun App(state: AppState, app: GameLibraryApp) {
             ToastHost(state)
             CelebrationHost(state)
         }
+    }
     }
 }
 
