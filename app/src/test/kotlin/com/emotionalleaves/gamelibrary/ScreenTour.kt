@@ -131,6 +131,11 @@ class ScreenTour {
         val now = ProgressStore.now()
         db.set("steam_key", "test"); db.set("steamid", "76561197960287930"); db.set("persona", "DaffyDerp")
         db.set("last_sync", now); db.set("auto_update", false); db.set("sound", false); db.set("onboarded", true)
+        // No real network from tests: seed a few game lengths instead of asking SteamSpy, and skip friends.
+        db.set("game_lengths", false); db.set("show_friends", false)
+        listOf(413150 to 1680, 1145360 to 1320, 367520 to 1800, 620 to 480).forEach { (a, m) ->
+            db.exec("INSERT OR REPLACE INTO game_length(appid, median, average, fetched_at) VALUES(?,?,?,?)", a, m, m, now)
+        }
         LIBRARY.forEachIndexed { i, (g, play) ->
             val (appid, name, tags) = g
             val last = if (play > 0) now - (i * 5L + 1) * 86400 else 0
