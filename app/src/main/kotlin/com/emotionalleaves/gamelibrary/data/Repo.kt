@@ -657,7 +657,9 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
 
     // ------------------------------------------------------------------ companion
     data class PetState(val name: String, val hue: Float, val level: Int, val stage: Int, val mood: com.emotionalleaves.gamelibrary.domain.Pet.Mood,
-                        val pettedToday: Boolean, val line: String, val hat: String = "none", val ownedHats: Set<String> = emptySet())
+                        val pettedToday: Boolean, val line: String, val hat: String = "none", val ownedHats: Set<String> = emptySet(),
+                        val form: String = com.emotionalleaves.gamelibrary.domain.Pet.CLASSIC,
+                        val earnedForms: Set<String> = setOf(com.emotionalleaves.gamelibrary.domain.Pet.CLASSIC))
 
     fun pet(today: java.time.LocalDate = java.time.LocalDate.now()): PetState {
         val P = com.emotionalleaves.gamelibrary.domain.Pet
@@ -678,8 +680,36 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             else runCatching { plans.openToday(today).firstOrNull() }.getOrNull()?.let { p -> games.value.firstOrNull { it.appid == p.appid } }
         val line = planned?.let { g -> listOf("We're playing ${g.name} today! 🎮", "${g.name} today? I can't wait.", "Saving the comfy spot for ${g.name}.")[Math.floorMod(today.toEpochDay().toInt(), 3)] }
             ?: P.line(mood, stage, (today.toEpochDay() * 31 + mood.ordinal).toInt())
+        val form = petForm(stage)
         return PetState(db.str("pet_name"), P.HUES[db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], lvl, stage, mood, petted,
-            line, P.wearing(db.str("pet_hat"), lvl, today, journey.ownedHats()), journey.ownedHats())
+            line, P.wearing(db.str("pet_hat"), lvl, today, journey.ownedHats()), journey.ownedHats(),
+            form, P.earnedForms(games.value, form))
+    }
+
+    /**
+     * Its form, decided once when it first reaches a Fluff (from what you play most) and kept from then on.
+     * Before that, or while the library is still loading, it's Classic and nothing is saved. A form decided here
+     * (rather than in a level-up) is announced once on Today: see [takePetFormNews].
+     */
+    @Synchronized
+    fun petForm(stage: Int, announce: Boolean = true): String {
+        val P = com.emotionalleaves.gamelibrary.domain.Pet
+        val saved = db.str("pet_form")
+        if (saved.isNotEmpty()) return P.form(saved).id
+        val gs = games.value
+        if (stage < P.FORM_STAGE || gs.isEmpty()) return P.CLASSIC
+        val f = P.formFor(gs)
+        db.set("pet_form", f)
+        if (announce) db.set("pet_form_news", true)
+        return f
+    }
+
+    /** True once after a form was found outside a level-up (e.g. a companion that was already grown before forms existed). */
+    @Synchronized
+    fun takePetFormNews(): Boolean {
+        if (!db.bool("pet_form_news")) return false
+        db.set("pet_form_news", false)
+        return true
     }
 
     /** One pat a day earns a little XP; any pat after that is just for fun (null). */
@@ -694,8 +724,9 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         return progress.evaluate(gameMap(), before).also { it.xp += xp; it.note = "${db.str("pet_name")} loved that" }
     }
 
-    fun renamePet(name: String, hue: Int, hat: String) {
+    fun renamePet(name: String, hue: Int, hat: String, form: String? = null) {
         db.set("pet_hat", hat)
+        form?.let { f -> com.emotionalleaves.gamelibrary.domain.Pet.FORMS.firstOrNull { it.id == f }?.let { db.set("pet_form", it.id) } }
         name.trim().take(16).takeIf { it.isNotEmpty() }?.let { db.set("pet_name", it) }   // blank keeps the old name
         db.set("pet_hue", hue)
         bump()

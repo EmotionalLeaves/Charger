@@ -328,7 +328,7 @@ private fun Track(state: AppState, s: JourneyStore.State, pet: Repo.PetState?, m
             val side = if (hx > w / 2) -1 else 1
             val px = hx + (if (here < 0) 46.dp else 70.dp) * side - 34.dp
             Box(Modifier.offset(px, hy - 52.dp).size(68.dp)) {
-                if (pet != null) PetCreature(pet.stage, pet.hue, pet.mood, pet.level, Modifier.fillMaxSize(), hat = pet.hat, bounceKey = s.claimed.size)
+                if (pet != null) PetCreature(pet.stage, pet.hue, pet.mood, pet.level, Modifier.fillMaxSize(), hat = pet.hat, bounceKey = s.claimed.size, form = pet.form)
                 else Text("🚩", fontSize = 34.sp, modifier = Modifier.align(Alignment.Center))
             }
             Text("you", color = Color.White.copy(alpha = 0.75f), fontSize = 10.sp, fontWeight = FontWeight.Bold,

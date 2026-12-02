@@ -360,6 +360,33 @@ class DomainTest {
         com.emotionalleaves.gamelibrary.domain.Pet.Mood.entries.forEach { m -> (0..4).forEach { st -> (-3..40).forEach { assertTrue(P.line(m, st, it).isNotBlank()) } } }
     }
 
+    @Test fun petFormFollowsWhatYouPlayMost() {
+        val P = com.emotionalleaves.gamelibrary.domain.Pet
+        fun g(id: Int, mins: Int, group: String, root: String = Genres.ROOT_GAMES) = GameView(id, "G$id", mins, 0, root, group)
+        // Nothing played (or only unplayed/unsorted things): Classic.
+        assertEquals(P.CLASSIC, P.formFor(emptyList()))
+        assertEquals(P.CLASSIC, P.formFor(listOf(g(1, 0, "RPGs"), g(2, 500, Genres.UNSORTED))))
+        // Most playtime wins, summed across the groups a form covers.
+        assertEquals("mage", P.formFor(listOf(g(1, 900, "RPGs"), g(2, 300, "Shooters"))))
+        assertEquals("ace", P.formFor(listOf(g(1, 500, "RPGs"), g(2, 300, "Shooters"), g(3, 300, "Looter Shooters"))))
+        assertEquals("tinker", P.formFor(listOf(g(1, 200, "Factory & Automation"), g(2, 200, "Strategy & Tower Defense"), g(3, 300, "RPGs"))))
+        // Free games count; tools and demos don't.
+        assertEquals("meadow", P.formFor(listOf(g(1, 400, "Farming & Life Sims", Genres.ROOT_FREE), g(2, 9000, "Utilities", Genres.ROOT_TOOLS),
+            g(3, 9000, "RPGs", Genres.ROOT_DEMOS))))
+        // A tie goes to the earlier form, so it's stable.
+        assertEquals("mage", P.formFor(listOf(g(1, 100, "Story & Narrative"), g(2, 100, "RPGs"))))
+        // Every group has a form, every form id is unique and resolvable, and unknown ids fall back to Classic.
+        Genres.GROUP_NAMES.forEach { grp -> assertTrue(grp, P.FORMS.any { grp in it.groups }) }
+        assertEquals(P.FORMS.size, P.FORMS.map { it.id }.toSet().size)
+        assertTrue(P.FORMS.size in 8..10)
+        assertEquals(P.CLASSIC, P.form("bogus").id)
+        // Earned: Classic always, the current one always, anything with an hour or more.
+        val lib = listOf(g(1, 600, "RPGs"), g(2, 59, "Shooters"), g(3, 30, "Survival & Crafting"), g(4, 30, "Survival & Crafting"))
+        assertEquals(setOf(P.CLASSIC, "mage", "snug"), P.earnedForms(lib))
+        assertEquals(setOf(P.CLASSIC, "mage", "snug", "puzzler"), P.earnedForms(lib, current = "puzzler"))
+        assertEquals(setOf(P.CLASSIC), P.earnedForms(emptyList()))
+    }
+
     @Test fun showdownBracketPlaysOut() {
         val B = com.emotionalleaves.gamelibrary.domain.Bracket
         var b = com.emotionalleaves.gamelibrary.domain.Bracket(listOf(listOf(1, 2, 3, 4, 5, 6, 7, 8)))

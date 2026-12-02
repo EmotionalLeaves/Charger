@@ -443,7 +443,7 @@ private fun AchSlide(w: WeekStory) {
 @Composable
 private fun PetSlide(w: WeekStory, pet: Repo.PetState) {
     Kicker("Your companion")
-    PetCreature(pet.stage, pet.hue, pet.mood, pet.level, Modifier.size(220.dp), hat = pet.hat)
+    PetCreature(pet.stage, pet.hue, pet.mood, pet.level, Modifier.size(220.dp), hat = pet.hat, form = pet.form)
     Headline(pet.name)
     Body(w.petLine(pet.name))
 }

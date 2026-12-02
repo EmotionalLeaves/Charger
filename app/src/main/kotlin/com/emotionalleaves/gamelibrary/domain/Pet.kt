@@ -61,6 +61,58 @@ object Pet {
     fun wearing(saved: String, level: Int, today: LocalDate, owned: Set<String> = emptySet()): String =
         HATS.firstOrNull { it.id == saved }?.takeIf { hatUnlocked(it, level, today, owned) }?.id ?: "none"
 
+    /**
+     * A look it grows into as a Fluff, inspired by what you play most. [groups] are [Genres] groups; [vibe] finishes
+     * "inspired by …". Purely cosmetic and changeable any time in the wardrobe.
+     */
+    data class Form(val id: String, val name: String, val emoji: String, val groups: List<String>, val vibe: String)
+
+    const val CLASSIC = "classic"
+    /** The stage at which it finds its form. */
+    const val FORM_STAGE = 2
+    /** "Played that genre at least a little": an hour in total across its games is enough to try the look on. */
+    const val FORM_EARN_MINUTES = 60
+
+    val FORMS = listOf(
+        Form(CLASSIC, "Classic", "🐾", emptyList(), "a love of the classics"),
+        Form("mage", "Mage", "🔮", listOf("RPGs"), "all your RPG adventures"),
+        Form("scrapper", "Scrapper", "⚔️", listOf("Roguelikes & Roguelites", "Stealth"), "one more run"),
+        Form("puzzler", "Puzzler", "🧩", listOf("Puzzle & Platformers"), "your puzzles and platformers"),
+        Form("meadow", "Meadow", "🌱", listOf("Farming & Life Sims", "Idle & Incremental"), "your cosy farms and life sims"),
+        Form("tinker", "Tinker", "⚙️", listOf("Factory & Automation", "City/Colony & Management", "Strategy & Tower Defense", "Simulation", "Sandbox & Physics"), "all your building and planning"),
+        Form("wanderer", "Wanderer", "🧣", listOf("Story & Narrative", "Action-Adventure"), "the stories you've wandered through"),
+        Form("ace", "Ace", "🎯", listOf("Shooters", "Looter Shooters", "Tactical & Military Shooters"), "your sharp aim"),
+        Form("snug", "Snug", "❄️", listOf("Survival & Crafting"), "surviving the wilds together"),
+        Form("confetti", "Confetti", "🎉", listOf("Co-op/Heist & Party", "Arcade & Casual"), "party nights and arcade fun"),
+    )
+
+    fun form(id: String): Form = FORMS.firstOrNull { it.id == id } ?: FORMS[0]
+
+    private val FORM_OF_GROUP: Map<String, String> = FORMS.flatMap { f -> f.groups.map { it to f.id } }.toMap()
+
+    /** Minutes played per form (tools, demos and unsorted games don't count). */
+    fun formMinutes(games: List<GameView>): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        for (g in games) {
+            if (g.playtime <= 0 || (g.root != Genres.ROOT_GAMES && g.root != Genres.ROOT_FREE)) continue
+            val f = FORM_OF_GROUP[g.group] ?: continue
+            out[f] = (out[f] ?: 0) + g.playtime
+        }
+        return out
+    }
+
+    /** The form your most-played kind of game suggests; [CLASSIC] when nothing's been played yet. Ties go to the earlier form. */
+    fun formFor(games: List<GameView>): String {
+        val m = formMinutes(games)
+        return FORMS.filter { (m[it.id] ?: 0) > 0 }.maxByOrNull { m.getValue(it.id) * 1000L - FORMS.indexOf(it) }?.id ?: CLASSIC
+    }
+
+    /** Forms you can pick in the wardrobe: Classic, anything you've played a little of, and the one it has now. */
+    fun earnedForms(games: List<GameView>, current: String = CLASSIC): Set<String> {
+        val m = formMinutes(games)
+        return FORMS.filter { it.id == CLASSIC || it.id == current || (m[it.id] ?: 0) >= FORM_EARN_MINUTES }.map { it.id }.toSet()
+    }
+
     /** A line for the speech bubble. [seed] keeps it steady through a day. */
     fun line(mood: Mood, stage: Int, seed: Int): String {
         if (stage == 0) return listOf(
