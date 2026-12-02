@@ -169,7 +169,7 @@ object Logic {
         !lastNote.isNullOrBlank() -> "Last time: $lastNote"
         (feelHints[g.appid] ?: 0f) >= 0.75f -> "You usually feel better after this one 🙂"
         g.recent > 0 -> "You've been playing this lately"
-        g.playtime == 0 -> "Never played · +40 XP discovery bonus" + (if (len > 0) " · about ${fmtHours(len)} for most" else "")
+        g.playtime == 0 -> "Never played · +40 XP discovery bonus" + (if (len > 0) " · about ${fmtHours(len).replace(' ', '\u00A0')} for most" else "")
         mood == "cozy" -> "Cozy and low-key"
         mood == "short" -> "Good for a short session"
         // Close to the usual finish line: worth saying so.
