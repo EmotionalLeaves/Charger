@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -211,12 +212,15 @@ internal fun GameHub(state: AppState, ctl: GameHubCtl, d: GameHubData, notes: St
                             HubTab.Overview -> OverviewTab(state, ctl, d, lists[page]) { openTab(HubTab.Achievements.ordinal) }
                             HubTab.Achievements -> AchievementsTab(state, ctl, d, lists[page])
                             HubTab.News -> NewsTab(state, g, lists[page])
-                            HubTab.Notes -> NotesTab(state, g, lists[page], notes, notesReady, onNotes)
+                            HubTab.Notes -> NotesTab(state, g, lists[page], notes, notesReady, onNotes) {
+                                // Typing a note folds the art away, so the field sits above the keyboard.
+                                scope.launch { Animatable(hub.offset).animateTo(-hub.range, tween(300)) { hub.offset = value } }
+                            }
                         }
                     }
                 },
             ),
-            modifier = Modifier.fillMaxSize().nestedScroll(hub.connection),
+            modifier = Modifier.fillMaxSize().imePadding().nestedScroll(hub.connection),
         ) { (hm, tm, pm), c ->
             val bar = statusBars.getTop(this) + BAR.roundToPx()
             val loose = c.copy(minHeight = 0, maxHeight = Constraints.Infinity)
@@ -432,8 +436,9 @@ internal fun GameMood(state: AppState, g: GameView, content: @Composable () -> U
     LaunchedEffect(g.appid) {
         if (ArtTheme.cached(g.appid) != null) return@LaunchedEffect
         val art = ArtTheme.extract(state.context, g.appid) ?: return@LaunchedEffect
-        from = to; to = art; k.snapTo(0f)
-        if (calm) k.snapTo(1f) else k.animateTo(1f, tween(900))
+        // One quiet switch once the page has landed (blending recomposed the whole page every frame, right over the cover's flight).
+        if (!calm) kotlinx.coroutines.delay(450)
+        from = to; to = art; k.snapTo(1f)
     }
     val kv = k.value
     val mood = remember(base, from, to, kv) { moodPalette(base, from, to, kv) }

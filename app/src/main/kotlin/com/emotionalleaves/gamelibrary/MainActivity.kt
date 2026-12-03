@@ -255,6 +255,13 @@ fun App(state: AppState, app: GameLibraryApp) {
             val entry = NavEntry(if (needsSetup) Screen.Setup else top, state.stack.size)
             val nav = remember { NavMemory() }
             remember(entry) { nav.step(entry) }
+            // Each place keeps its own remembered state (search text, scroll position) while it's on the stack, so coming
+            // back finds it as you left it (and a cover has somewhere to fly back to). Places popped off are forgotten.
+            val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            val savedKeys = remember { HashMap<String, Int>() }
+            remember(entry) {
+                savedKeys.entries.removeAll { (k, d) -> (d > entry.depth).also { gone -> if (gone) saved.removeState(k) } }
+            }
             val view = androidx.compose.ui.platform.LocalView.current
             // Everything that moves between screens; a game's cover flies from where you tapped it into its page.
             SharedTransitionLayout(Modifier.fillMaxSize()) {
@@ -264,7 +271,9 @@ fun App(state: AppState, app: GameLibraryApp) {
                         val returning = remember { nav.lastDir == Motion.Dir.Back }
                         DisposableEffect(e) { onDispose { if (back.screen == e) { back.screen = null; backScope.launch { back.progress.snapTo(0f) } } } }
                         CompositionLocalProvider(LocalNavScope provides this, LocalNavDepth provides e.depth, LocalNavReturn provides returning) {
-                            Box(Modifier.fillMaxSize().graphicsLayer { back.apply(this, e) }) { NavScreen(state, app, e.screen) }
+                            val key = "${e.depth}:${e.screen}"
+                            savedKeys[key] = e.depth
+                            Box(Modifier.fillMaxSize().graphicsLayer { back.apply(this, e) }) { saved.SaveableStateProvider(key) { NavScreen(state, app, e.screen) } }
                         }
                     }
                 }

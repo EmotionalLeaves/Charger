@@ -1,6 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
 import android.os.Build
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -461,7 +462,7 @@ internal fun NewsTab(state: AppState, g: GameView, list: LazyListState) {
 private data class SessionRow(val id: Long, val at: Long, val minutes: Int?, val before: Int?, val after: Int?, val note: String?)
 
 @Composable
-internal fun NotesTab(state: AppState, g: GameView, list: LazyListState, notes: String, ready: Boolean, onNotes: (String) -> Unit) {
+internal fun NotesTab(state: AppState, g: GameView, list: LazyListState, notes: String, ready: Boolean, onNotes: (String) -> Unit, onFocus: () -> Unit = {}) {
     val p = LocalPalette.current
     val version by state.repo.version.collectAsState()
     val sessions by rememberIO(version to g.appid, null as List<SessionRow>?) {
@@ -478,7 +479,8 @@ internal fun NotesTab(state: AppState, g: GameView, list: LazyListState, notes: 
             Column(H, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionTitle("Notes for future you")
                 if (!ready) Placeholder(110.dp, radius = 16.dp)
-                else OutlinedTextField(notes, onNotes, Modifier.fillMaxWidth().heightIn(min = 110.dp),
+                else OutlinedTextField(notes, onNotes, Modifier.fillMaxWidth().heightIn(min = 110.dp)
+                    .onFocusChanged { if (it.isFocused) onFocus() },
                     placeholder = { Text("Where you are, what to try next, a code to remember…", color = Muted) },
                     shape = RoundedCornerShape(16.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain,
                         focusedContainerColor = p.card, unfocusedContainerColor = p.card, focusedBorderColor = p.accent, unfocusedBorderColor = p.line.copy(alpha = 0.6f),

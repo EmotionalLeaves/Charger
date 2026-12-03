@@ -56,7 +56,12 @@ fun InstantGamingPrice(state: AppState, hit: StoreHit, style: IgStyle, modifier:
     if (!store.enabled || hit.appid <= 0 || hit.priceText.contains("Free", ignoreCase = true)) return
     val result by produceState(null as InstantGaming.Result?, hit.appid, fetch) {
         value = withContext(Dispatchers.IO) { store.cached(hit.appid) }
-        if (fetch) runCatching { store.lookup(hit.appid, hit.name) }.getOrNull()?.let { value = it }
+        if (fetch) {
+            val got = runCatching { store.lookup(hit.appid, hit.name) }
+            got.getOrNull()?.let { value = it }
+            // Something unexpected: show the look-up link rather than "Checking…" forever.
+            if (got.isFailure && value == null) value = InstantGaming.Result(InstantGaming.Status.FAILED, null, System.currentTimeMillis() / 1000)
+        }
     }
     val p = LocalPalette.current
     val r = result

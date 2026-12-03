@@ -252,7 +252,9 @@ fun TodayScreen(state: AppState) {
     // "How are you playing?" narrows the pick like the cloud filter does (sofa, phone, with someone; the desk is everything).
     val setup = state.playSetup
     val pick = remember(games, mood, reroll, d?.recentMood, state.cloudMode, state.gfn, state.boost, setup, snoozedNow, planOpen) {
-        todaysPick(state, Setup.pickPool(state.cloudFilter(games), setup), mood, reroll, d?.recentMood, planOpen.map { it.appid }, reroll - rerollBase)
+        // Today's plan and Up next pins are your own choices: the setup filter never hides them (only the cloud filter, as before).
+        todaysPick(state, Setup.pickPool(state.cloudFilter(games), setup), mood, reroll, d?.recentMood, planOpen.map { it.appid }, reroll - rerollBase,
+            chosen = state.cloudFilter(games))
     }
     // Nothing suits the setup (but there's something to play without it): a kind line instead of the pick.
     val anyToPlay = remember(games) { games.any(Logic::eligible) }
@@ -792,12 +794,12 @@ const val PRIVACY_STEPS = "Steam can't see your games yet. That's a privacy sett
     "2. Open Privacy settings.\n3. Set \"Game details\" to Public.\n4. Come back here and pull to refresh."
 
 private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, reroll: Int, recentMood: Double?,
-                       planned: List<Int> = emptyList(), planTurn: Int = 0): GameView? {
+                       planned: List<Int> = emptyList(), planTurn: Int = 0, chosen: List<GameView> = games): GameView? {
     // Planned for today comes first; "Another" steps through today's plans, then on to the usual picks.
-    val plan = if (mood == null) planned.mapNotNull { a -> games.firstOrNull { it.appid == a } } else emptyList()
+    val plan = if (mood == null) planned.mapNotNull { a -> chosen.firstOrNull { it.appid == a } } else emptyList()
     if (plan.isNotEmpty() && planTurn % (plan.size + 1) < plan.size) return plan[planTurn % (plan.size + 1)]
     val sn = state.repo.snoozed()
-    val pinned = state.repo.db.intList("up_next").mapNotNull { a -> games.firstOrNull { it.appid == a } }.filter { Logic.eligible(it) && it.appid !in sn }
+    val pinned = state.repo.db.intList("up_next").mapNotNull { a -> chosen.firstOrNull { it.appid == a } }.filter { Logic.eligible(it) && it.appid !in sn }
     if (pinned.isNotEmpty() && mood == null && reroll % (pinned.size + 1) < pinned.size) return pinned[reroll % (pinned.size + 1)]
     val effective = mood ?: if (recentMood != null && recentMood <= 2.3) "cozy" else null
     return Logic.pick(games, effective, Random("${LocalDate.now()}|$mood|$reroll".hashCode()), state.lastPick + sn)

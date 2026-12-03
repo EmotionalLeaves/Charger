@@ -402,7 +402,7 @@ private fun DaySheet(state: AppState, day: Insights.Day?, onClose: () -> Unit) {
                     modifier = Modifier.semantics { heading() })
                 val sub = when {
                     !dd.tracked -> "📍 Before Game Library started keeping your history, so there's nothing to show here (which isn't the same as nothing played)."
-                    dd.minutes == 0 && dd.sessions == 0 -> "🌙 A rest day. Rest is part of play too."
+                    dd.minutes == 0 && dd.sessions == 0 && dd.achievements == 0 -> "🌙 A rest day. Rest is part of play too."
                     dd.minutes == 0 -> "No Steam playtime landed on this day."
                     else -> "About ${Logic.fmtHours(dd.minutes)} of play"
                 }

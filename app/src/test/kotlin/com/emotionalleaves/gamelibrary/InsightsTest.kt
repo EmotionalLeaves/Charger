@@ -193,7 +193,7 @@ class InsightsTest {
         val d4 = build(listOf(game(1)), emptyList()) { it.copy(sessions = few) }[Range.Year]!!
         assertNull(d4.clock); assertEquals(4, d4.sessions)
         // Five evening sessions (Monday the 16th to Friday the 20th), one of them 20:30 to 21:30, plus a Monday morning.
-        val s = (16..20).map { Insights.Session(1, at(2026, 11, it, 20, 30), at(2026, 11, it, 21, 30)) } + Insights.Session(1, at(2026, 11, 23, 9), null, planned = 20)
+        val s = (16..20).map { Insights.Session(1, at(2026, 11, it, 20, 30), at(2026, 11, it, 21, 30), planned = 60) } + Insights.Session(1, at(2026, 11, 23, 9), null, planned = 20)
         val c = build(listOf(game(1)), emptyList()) { it.copy(sessions = s) }[Range.Year]!!.clock!!
         assertEquals(6, c.sessions)
         assertEquals(150, c.hours[20]); assertEquals(150, c.hours[21]); assertEquals(20, c.hours[9])   // a session with no end counts as planned
@@ -205,7 +205,7 @@ class InsightsTest {
         val ny = build(listOf(game(1)), emptyList(), ZoneId.of("America/New_York")) { it.copy(sessions = s) }[Range.Year]!!.clock!!
         assertEquals(150, ny.hours[15])
         // A session left running overnight is cut to twelve hours.
-        val long = s + Insights.Session(1, at(2026, 11, 24, 8), at(2026, 11, 26, 8))
+        val long = s + Insights.Session(1, at(2026, 11, 24, 8), at(2026, 11, 26, 8), planned = 48 * 60)
         val dl = build(listOf(game(1)), emptyList()) { it.copy(sessions = long) }[Range.Year]!!
         assertEquals("12 h", dl.tiles.first { it.label == "longest session" }.value)
     }
@@ -251,7 +251,7 @@ class InsightsTest {
         val games = listOf(game(1, "Hades"), game(2, "Celeste"))
         val snaps = listOf(snap(1, 2025, 6, 1, 0), snap(2, 2025, 6, 1, 0), tick(2026, 11, 28, 1), snap(1, 2026, 11, 28, 90, h = 23), snap(2, 2026, 11, 28, 30, h = 23))
         val d = build(games, snaps) {
-            it.copy(sessions = listOf(Insights.Session(1, at(2026, 11, 28, 20), at(2026, 11, 28, 21))), achievements = listOf(YearStory.Event(1, at(2026, 11, 28, 21))))
+            it.copy(sessions = listOf(Insights.Session(1, at(2026, 11, 28, 20), at(2026, 11, 28, 21), planned = 60)), achievements = listOf(YearStory.Event(1, at(2026, 11, 28, 21))))
         }[Range.Quarter]!!
         val day = d.day(LocalDate.of(2026, 11, 28))
         assertEquals(listOf("Hades" to 90, "Celeste" to 30), day.games.map { it.first.name to it.second })

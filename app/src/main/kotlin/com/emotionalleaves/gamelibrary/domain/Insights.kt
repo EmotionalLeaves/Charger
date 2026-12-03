@@ -344,7 +344,9 @@ object Insights {
         val calendar = Calendar(calStart, today, dayMinutes, historyStart)
 
         val sess = i.sessions.filter { it.start in rangeStartAt until endAt }
-        fun sessEnd(s: Session) = (s.end ?: (s.start + s.planned * 60L)).coerceIn(s.start, s.start + SESSION_CAP_MIN * 60L)
+        // The check-in can come hours later (the next morning), so a session never runs past what was planned (as in Journal and Notes).
+        fun sessEnd(s: Session) = (s.end ?: (s.start + s.planned * 60L))
+            .coerceIn(s.start, s.start + minOf(SESSION_CAP_MIN.toLong(), s.planned.coerceAtLeast(1).toLong()) * 60L)
         val sessByDay = sess.groupBy { date(it.start) }
         val achByDay = i.achievements.filter { it.at in rangeStartAt until endAt }.groupingBy { date(it.at) }.eachCount()
         val days = HashMap<LocalDate, Day>()

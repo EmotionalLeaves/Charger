@@ -31,8 +31,13 @@ class InstantGamingStore(private val db: Db, client: OkHttpClient? = null) {
     private val http: OkHttpClient by lazy {
         (client ?: SteamClient.defaultHttp).newBuilder()
             .cookieJar(CookieJar.NO_COOKIES)
+            .followRedirects(false)       // a redirect is never followed: nothing reaches another site
             .followSslRedirects(false)
             .callTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor { chain ->      // checked before connecting, too
+                if (chain.request().url.host != InstantGaming.HOST) throw IOException("refusing to leave Instant Gaming")
+                chain.proceed(chain.request())
+            }
             .addNetworkInterceptor { chain ->
                 if (chain.request().url.host != InstantGaming.HOST) throw IOException("refusing to leave Instant Gaming")
                 chain.proceed(chain.request())
