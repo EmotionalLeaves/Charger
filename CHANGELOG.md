@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.68.0
+- How are you playing?
+- 🛋️ New on Today: "How are you playing?" Choose 🖥️ Desk, 🛋️ Sofa, 📱 Phone or 👥 Together, and your pick and suggestions only show games that suit where you are (controller support, Remote Play on Phone, co-op). The app remembers your choice.
+- Once chosen it folds into a quiet pill above your pick: tap to change, or Show all to clear. The Library has the same filter next to the cloud chips.
+- Games whose Steam details haven't loaded yet are never hidden, just ranked last. If nothing fits, one kind line offers to show everything.
+
 ## 2.67.0
 - Core screens polished
 - Today, Library and game pages now fit narrow phones and large text: no more broken words or a pick title spread over three lines.

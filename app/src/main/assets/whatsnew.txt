@@ -1,5 +1,4 @@
-2.67.0
-Today, Library and game pages now fit narrow phones and large text: no more broken words or a pick title spread over three lines.
-Screens hold still while loading: Today's pick, achievements, News, Discover and Sale plan show placeholders of the right size, and nothing jumps.
-Small buttons are easier to tap and have names for screen readers, and empty lists show a friendly line with one next step.
-Game news: tapping its Today card counts as seeing it, a game you dropped is never invited back, and sale posts and countdowns don't count as news.
+2.68.0
+🛋️ New on Today: "How are you playing?" Choose 🖥️ Desk, 🛋️ Sofa, 📱 Phone or 👥 Together, and your pick and suggestions only show games that suit where you are (controller support, Remote Play on Phone, co-op). The app remembers your choice.
+Once chosen it folds into a quiet pill above your pick: tap to change, or Show all to clear. The Library has the same filter next to the cloud chips.
+Games whose Steam details haven't loaded yet are never hidden, just ranked last. If nothing fits, one kind line offers to show everything.
