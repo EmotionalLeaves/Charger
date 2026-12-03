@@ -628,6 +628,7 @@ val FEATURES = listOf(
     Feature("setup", "🛋️", "How are you playing?", "controller gamepad couch sofa tv co-op coop multiplayer together split screen local friends " +
         "phone mobile touch steam link remote play setup", oldNames = listOf("Play setup"), inExplore = false) { it.go(0) },
     Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
+    Feature("goals", "🎯", "Goals", "goals goal quest log todo to-do checklist next step steps remember objectives") { it.push(Screen.Goals) },
 )
 
 private val FEATURE_BY_ID = FEATURES.associateBy { it.id }

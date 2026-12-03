@@ -50,6 +50,7 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
     val journey = JourneyStore(db, progress)
     val plans = PlanStore(db, progress)
     val news = NewsStore(db)
+    val goals = GoalStore(db, progress)
 
     private val _games = MutableStateFlow<List<GameView>>(emptyList())
     val games: StateFlow<List<GameView>> = _games.asStateFlow()

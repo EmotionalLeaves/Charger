@@ -178,6 +178,7 @@ fun SearchEverythingScreen(state: AppState, initial: String = "") {
         saveRecent()
         when (d.kind) {
             Kind.GAME, Kind.NOTE, Kind.JOURNAL, Kind.ACH -> state.openGame(d.appid, "search:${d.key}")
+            Kind.GOAL -> GoalNav.open(state, d.appid, "search:${d.key}")
             Kind.FEATURE -> FEATURES.firstOrNull { it.id == d.ref }?.open?.invoke(state)
             Kind.SETTING -> openSetting(state, d.ref)
             Kind.NEWS -> {
