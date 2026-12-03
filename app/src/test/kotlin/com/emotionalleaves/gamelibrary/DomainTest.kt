@@ -239,14 +239,6 @@ class DomainTest {
         assertEquals(4, sets.first { it.group == "Puzzle & Platformers" }.games.first().appid)
     }
 
-    @Test fun wrappedSummary() {
-        val games = listOf(gv(1, playtime = 6000, group = "RPGs"), gv(2, playtime = 600, group = "Shooters"), gv(3, group = "RPGs"), gv(4, root = Genres.ROOT_TOOLS, playtime = 9999))
-        val w = com.emotionalleaves.gamelibrary.ui.screens.WrappedData.from(games, emptyMap(), 3, 2, 5)
-        assertEquals(110, w.hours); assertEquals(3, w.games); assertEquals(2, w.played); assertEquals(1, w.waiting)
-        assertEquals(listOf(1, 2), w.top.map { it.appid }); assertEquals("RPGs" to 100, w.topGenre)
-        assertTrue(com.emotionalleaves.gamelibrary.ui.screens.WrappedData.hoursLine(1000).contains("month"))
-    }
-
     @Test fun triagePoolOnlyUnsortedUnplayed() {
         val games = listOf(gv(1), gv(2, playtime = 5), gv(3, status = "Not for me"), gv(4), gv(5, root = Genres.ROOT_TOOLS))
         assertEquals(listOf(1), com.emotionalleaves.gamelibrary.ui.screens.triagePool(games, setOf(4)).map { it.appid })

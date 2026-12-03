@@ -172,6 +172,13 @@ class ScreenTour {
             1145360 to listOf(12 to 3050, 8 to 3110, 3 to 3160, 1 to 3200), 504230 to listOf(10 to 200, 5 to 230, 1 to 260)).forEach { (a, pts) ->
             pts.forEach { (d, m) -> db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(?,?,?)", a, now - d * 86400L - 3600, m) }
         }
+        // A year of history before that (for "Your year in games"), ending where the two weeks above begin so the week is unchanged:
+        // steady favourites, a game finished in spring, one started this year and one picked up again after a long break.
+        listOf(413150 to listOf(350 to 5000, 280 to 5600, 220 to 6100, 150 to 7000, 90 to 7900, 40 to 8500, 20 to 8800),
+            1145360 to listOf(300 to 1000, 250 to 1800, 200 to 2500, 60 to 3050), 292030 to listOf(345 to 9000, 300 to 10500, 260 to 12500),
+            1245620 to listOf(330 to 0, 180 to 2500, 100 to 7000), 620 to listOf(350 to 600, 120 to 900)).forEach { (a, pts) ->
+            pts.forEach { (d, m) -> db.exec("INSERT INTO snapshots(appid,taken_at,playtime_forever) VALUES(?,?,?)", a, now - d * 86400L - 7200, m) }
+        }
         // Cloud lists and suggestions are seeded so the tour never waits on the network.
         db.setJson("cloud_gfn", kotlinx.serialization.json.JsonObject(listOf(1091500, 292030, 1245620, 1145360).associate { it.toString() to JsonPrimitive(100000000L + it) }))
         db.setInts("cloud_boost", listOf(1091500, 1245620, 105600)); db.set("cloud_at", now)
@@ -200,6 +207,8 @@ class ScreenTour {
         p.log("ach_unlock", 1145360, mapOf("n" to 2), at = now - 86400)
         db.exec("INSERT INTO sessions(appid,started_at,planned_min,mood_before,mood_after,ended_at,note) VALUES(?,?,?,?,?,?,?)", 413150, now - 86400, 15, 3, 4, now - 85000, "Day 12, finishing the bridge")
         db.exec("INSERT INTO sessions(appid,started_at,planned_min,mood_before,mood_after,ended_at) VALUES(?,?,?,?,?,?)", 1145360, now - 2 * 86400, 15, 2, 4, now - 2 * 86000)
+        // Earlier sessions on the same day of the week (a rhythm for "Your year in games").
+        (1..4).forEach { k -> db.exec("INSERT INTO sessions(appid,started_at,planned_min,ended_at) VALUES(?,?,?,?)", 413150, now - (7L * k + 1) * 86400, 15, now - (7L * k + 1) * 86400 + 900) }
         p.evaluate(app.repo.gameMap())
         app.repo.openPack(kotlin.random.Random(3))
         app.repo.bump()
@@ -247,7 +256,16 @@ class ScreenTour {
             tap("Sets"); shot("05b_sets"); tap("All")
             runCatching { tap("⚔️ Duel"); settle(); shot("05c_duel_lobby"); tap("⚔️ Quick duel"); settle(); shot("05c_duel"); runCatching { tap("⚡ Power") }; settle(); shot("05d_duel_reveal"); back(); back() }
             tap("Progress", last = true); shot("06_progress")
-            tap("Wrapped"); shot("06b_wrapped"); back()
+            runCatching {
+                tap("Wrapped"); shot("06b_wrapped")
+                // Tap through the story to the poster at the end.
+                for (k in 2..18) {
+                    if (rule.onAllNodes(hasText("Share your year", substring = true)).fetchSemanticsNodes().isNotEmpty()) break
+                    runCatching { rule.onNode(hasContentDescription("Next slide")).performClick() }
+                    shot("06b_wrapped_$k")
+                }
+                back()
+            }
             runCatching { tap("Your DNA"); shot("06e_dna"); back() }
             runCatching { tap("Your sky"); shot("06f_sky"); back() }
             runCatching { tap("Explore all"); shot("06s_explore"); back() }
