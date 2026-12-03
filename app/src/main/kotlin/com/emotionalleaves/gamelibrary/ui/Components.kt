@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.node.invalidateDraw
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.translate
@@ -90,12 +91,18 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
+/**
+ * Cards drawn in the home screens' quiet style ([Glass] reads it): solid, no glow shadows or rim light, a hairline in
+ * the card's own colour and a faint wash of it from the top. One look for every card on the page, and cheaper to draw.
+ */
+val LocalQuietCards = staticCompositionLocalOf { false }
+
 /** Slightly see-through card with a hairline border, so the aurora glows through. */
 @Composable
 fun Glass(modifier: Modifier = Modifier, glow: Color? = null, onClick: (() -> Unit)? = null, padding: Dp = 16.dp,
           color: Color? = null, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalQuietCards.current) { QuietCard(modifier, glow, onClick, padding, color, content); return }
     val p = LocalPalette.current
-    val tilt = LocalTilt.current
     val shape = RoundedCornerShape(22.dp)
     Column(
         modifier
@@ -109,6 +116,34 @@ fun Glass(modifier: Modifier = Modifier, glow: Color? = null, onClick: (() -> Un
                 val rim = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.38f), Color.Transparent), Offset(size.width * 0.5f, -size.height * 0.2f), size.maxDimension * 0.7f)
                 val corner = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()); val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
                 onDrawWithContent { drawContent(); drawRoundRect(rim, cornerRadius = corner, style = stroke) }
+            }
+            .then(if (onClick != null) Modifier.pressable(onClick) else Modifier)
+            .padding(padding),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun QuietCard(modifier: Modifier, glow: Color?, onClick: (() -> Unit)?, padding: Dp, color: Color?, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(20.dp)
+    val ground = color ?: p.card
+    Column(
+        modifier
+            .clip(shape)
+            .drawWithCache {
+                // A highlighted card (gold for rewards, pink for the year…) says so with a soft wash from the top and its
+                // hairline, never a glow shadow: the page stays calm, and nothing translucent stacks up while scrolling.
+                val wash = glow?.let { Brush.verticalGradient(listOf(it.copy(alpha = if (p.light) 0.10f else 0.16f), Color.Transparent), 0f, size.height * 0.8f) }
+                val corner = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx())
+                val w = 1.dp.toPx()
+                val edge = (glow ?: p.line).copy(alpha = if (glow != null) 0.55f else if (p.light) 0.7f else 0.4f)
+                onDrawBehind {
+                    drawRoundRect(ground, cornerRadius = corner)
+                    if (wash != null) drawRect(wash)
+                    drawRoundRect(edge, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), corner, style = Stroke(w))
+                }
             }
             .then(if (onClick != null) Modifier.pressable(onClick) else Modifier)
             .padding(padding),

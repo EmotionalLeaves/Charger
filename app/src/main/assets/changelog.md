@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.77.0
+- A new Today and Library
+- 🌅 Today opens on your pick, edge to edge: its art and trailer on a dark stage, its logo, one big Play button, and "Something else" or "Not this week" beside it. The whole page takes on the colours of the game's art.
+- Below: a greeting, your moods and "How are you playing?", an Up next poster row, then at most three cards for today. Low-energy mode still shows just the pick.
+- 📚 The Library is a wall of big posters, with a Continue playing row of large landscape cards on top. Search stays at the top while you scroll.
+- Views (Shelves, Grid, Cases, Map) live behind one button and filters behind another, with active filters shown as pills you can tap to clear. Collections and Picked for you shelves have their own look. Nothing was removed.
+
+## 2.76.0
+- Goals
+- 🎯 Goals: a short to-do list for each game ("Find the 3rd key"), with up to 5 steps per goal. Drag to reorder, star, edit or delete with Undo, and tick goals off with a calm check. Finished ones fold under Done.
+- Your ★ Next up goal shows under Play on the game page and as "Your next step" on Today's pick, so you always know where you left off. After a session, "Anything to remember for next time?" turns your answer into the next step in one tap.
+- Finishing a goal gives a little XP (once only). A new Goals screen in Explore lists every game's next step, and Search everything finds goals (try "goals:").
+
 ## 2.75.0
 - Polished in every mode
 - Light mode reads properly everywhere: the game page's facts, Insights charts, search highlights, Instant Gaming prices and price charts are all clear on white.
@@ -62,19 +75,3 @@
 - Each game page has a small folded News section with the latest 3 posts; tap one to read it on Steam.
 - When a game you're playing gets a big update, or one you'd put down has had a big update since you last played (a good time to come back), one quiet card waits under "More for today". Hide it like any other card.
 - News checks only use Wi-Fi in the background, and never send your Steam key anywhere new.
-
-## 2.65.1
-- Calm pass fixes
-- A failed restore never replaces your undo point, and "Undo the last restore" now asks first. Undoing never brings back a reminder or sale alert you've already had.
-- If the sale-morning heads-up can't be shown (notifications off, or you're in the app), your plan reminders and evening invitation still come as usual. Sale alerts never pop up while you're in the app.
-- Undoing "Finished" also takes it out of your journal, your year and badge counts.
-- On Today, the daily draw no longer vanishes mid-reveal, a claimed quest stays where it was, hiding a card never flickers back, and the claim pulse is lighter on the battery.
-
-## 2.65.0
-- A calmer Today
-- Today is calmer: under your pick you'll see at most three cards (today's plan, your target, the sale or your-year card) plus one "🎁 little things waiting" card that holds the daily draw, advent doors, packs, quest claims, Journey rewards and the map treasure. Everything else is under "More for today".
-- Hold any Today card to hide it (with Undo). Quests, Bingo, Journey and Plan no longer show "0/3" counts: just "1 done ✓" once you've done something. Any one is plenty.
-- Settings has a 🧘 Calm & Today section at the top and one 🔔 Notifications section with every switch. You'll never get more than one nudge a day, and wishlist sales and free games arrive together in one note.
-- Every feature now has one name and emoji everywhere (Low-energy mode, Your year, Your world, Play journal, Card packs, 🤺 Card duel). Search still finds the old names.
-- Restoring a backup asks first and can be undone for a day. Marking a game Finished offers "Not yet? Undo" (the XP stays).
-- Waiting card packs are quieter: no shimmer and no header pill. The Cards tab badge still counts them.

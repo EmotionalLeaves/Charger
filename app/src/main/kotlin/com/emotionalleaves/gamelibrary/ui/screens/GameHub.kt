@@ -455,7 +455,7 @@ internal fun GameMood(state: AppState, g: GameView, content: @Composable () -> U
     }
 }
 
-private fun moodPalette(base: Palette, from: ArtPalette.Colors, to: ArtPalette.Colors, k: Float): Palette {
+internal fun moodPalette(base: Palette, from: ArtPalette.Colors, to: ArtPalette.Colors, k: Float): Palette {
     fun c(a: Int, b: Int) = lerp(Color(a), Color(b), k)
     // The art's colours are made for the dark look: turned into the current mode (light, black) the same way as any theme.
     val art = com.emotionalleaves.gamelibrary.ui.Shades.of(Palette(base.name, base.level,
