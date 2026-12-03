@@ -357,6 +357,12 @@ private fun NotificationsCard(state: AppState) {
             } else Notifier.cancelInvite(ctx)
             tick++
         }
+        val careOn = db().bool(com.emotionalleaves.gamelibrary.notify.PlaySessions.CARE_ON, true)
+        SwitchRow("🌿 Gentle check-ins while playing", "When your planned time ends, one soft \"finish your moment, then stretch?\". Only one more if you're still going long after.", careOn) { v ->
+            repo.db.set(com.emotionalleaves.gamelibrary.notify.PlaySessions.CARE_ON, v)   // cached: the switch shows it at once
+            state.scope.launch(Dispatchers.IO) { com.emotionalleaves.gamelibrary.notify.PlaySessions.setCare(ctx, repo, v) }
+            tick++
+        }
         // A time that suits you: an hour before you usually start playing (from your sessions).
         val usual by rememberIO(Unit, null as Int?) {
             repo.db.query("SELECT started_at FROM sessions ORDER BY started_at DESC LIMIT 60") { it.getLong(0) }
