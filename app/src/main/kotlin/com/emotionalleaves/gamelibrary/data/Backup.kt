@@ -92,7 +92,8 @@ object Backup {
     /** The copy of how things were, saved on the phone just before a restore. */
     const val BEFORE_RESTORE = "before-restore.json"
     /** "Undo the last restore" is offered for this long. */
-    const val UNDO_RESTORE_SECONDS = 7 * 86400L
+    // A day: undoing puts back the exact earlier state, so play logged after the restore would go too. Keep that window short.
+    const val UNDO_RESTORE_SECONDS = 86400L
 
     private fun beforeFile(ctx: android.content.Context) = java.io.File(ctx.filesDir, BEFORE_RESTORE)
 
