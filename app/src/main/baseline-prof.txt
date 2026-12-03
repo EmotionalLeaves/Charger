@@ -2,3 +2,11 @@
 # profileinstaller applies this on sideloaded installs too, which smooths first scrolls and screen changes.
 HSPLcom/emotionalleaves/gamelibrary/**->**(**)**
 Lcom/emotionalleaves/gamelibrary/**;
+# Libraries on the launch and scrolling paths that don't ship profiles of their own: JSON (settings, library tags),
+# Coil (every cover in the Library) and coroutines (every screen's loads hop threads).
+HSPLkotlinx/serialization/json/**->**(**)**
+Lkotlinx/serialization/json/**;
+HSPLcoil3/**->**(**)**
+Lcoil3/**;
+HSPLkotlinx/coroutines/**->**(**)**
+Lkotlinx/coroutines/**;

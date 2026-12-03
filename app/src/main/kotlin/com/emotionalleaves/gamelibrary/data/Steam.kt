@@ -226,7 +226,10 @@ object SteamUrls {
 }
 
 /** The Steam key only ever goes to api.steampowered.com, and it never appears in an error message. */
-class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHttp) {
+class SteamClient(var apiKey: String, client: OkHttpClient? = null) {
+    // Built on first use, not when the app starts: an OkHttp client sets up TLS (loads the system certificates), which
+    // used to cost the main thread a noticeable moment before the first frame.
+    private val http: OkHttpClient by lazy { client ?: defaultHttp }
     private var lastStore = 0L
     var storeGapMs = 1600L
 
@@ -385,6 +388,6 @@ class SteamClient(var apiKey: String, private val http: OkHttpClient = defaultHt
     companion object {
         const val API_HOST = "api.steampowered.com"
         const val STORE_HOST = "store.steampowered.com"
-        val defaultHttp: OkHttpClient = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+        val defaultHttp: OkHttpClient by lazy { OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build() }
     }
 }

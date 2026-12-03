@@ -64,15 +64,20 @@ sealed interface Celebration {
                        val grew: Boolean = true) : Celebration
 }
 
-class Sfx(context: Context) {
+class Sfx(context: Context, scope: CoroutineScope? = null) {
     private val pool = SoundPool.Builder().setMaxStreams(6)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    private val ids = mapOf(
-        "tick" to pool.load(context, R.raw.sfx_tick, 1), "chime" to pool.load(context, R.raw.sfx_chime, 1),
-        "claim" to pool.load(context, R.raw.sfx_claim, 1), "levelup" to pool.load(context, R.raw.sfx_levelup, 1),
-        "flip" to pool.load(context, R.raw.sfx_flip, 1), "burst" to pool.load(context, R.raw.sfx_burst, 1),
-        "legendary" to pool.load(context, R.raw.sfx_legendary, 1), "sparkle" to pool.load(context, R.raw.sfx_sparkle, 1),
-    )
+    private val ids = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private fun loadAll(context: Context) {
+        listOf("tick" to R.raw.sfx_tick, "chime" to R.raw.sfx_chime, "claim" to R.raw.sfx_claim, "levelup" to R.raw.sfx_levelup,
+            "flip" to R.raw.sfx_flip, "burst" to R.raw.sfx_burst, "legendary" to R.raw.sfx_legendary, "sparkle" to R.raw.sfx_sparkle,
+        ).forEach { (name, res) -> ids[name] = pool.load(context, res, 1) }
+    }
+    init {
+        // Opening the eight sound files used to happen on the main thread before the first frame; a sound asked for in
+        // the first moment just doesn't play (as it didn't before, while SoundPool was still decoding it).
+        if (scope != null) scope.launch(Dispatchers.IO) { runCatching { loadAll(context) } } else loadAll(context)
+    }
     var enabled = true
     fun play(name: String, volume: Float = 0.6f) { if (enabled) ids[name]?.let { pool.play(it, volume, volume, 1, 0, 1f) } }
 }
@@ -84,7 +89,7 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     var toast by mutableStateOf<Pair<String, (() -> Unit)?>?>(null)
     var goldToast by mutableStateOf<String?>(null)
     val confetti = ConfettiState()
-    val sfx = Sfx(context).also { it.enabled = repo.db.bool("sound", true) }
+    val sfx = Sfx(context, scope).also { it.enabled = repo.db.bool("sound", true) }
     var ignoredInvites by mutableStateOf(0)
     var lastPick: Set<Int> = emptySet()
     /** Cloud mode: "" (all games), "gfn", "boost" or "any". Filters the library, the wheel and today's pick. */
@@ -94,13 +99,32 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
         context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode ||
             context.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice
     }.getOrDefault(false))
-    var gfn by mutableStateOf(repo.gfnIds())
-    var boost by mutableStateOf(repo.boosteroidIds())
+    // The cloud lists hold thousands of games: parsed off the main thread just after launch (they used to be parsed
+    // before the first frame). Until then they're empty, which only matters with a cloud filter on (see cloudLoaded).
+    var gfn by mutableStateOf<Map<Int, Long>>(emptyMap())
+    var boost by mutableStateOf<Set<Int>>(emptySet())
+    /** False for the first moment after launch, while the cloud lists are still being read. */
+    var cloudLoaded by mutableStateOf(false)
+        private set
+    private var cloudGen = 0
+    init {
+        val gen = cloudGen
+        scope.launch {
+            val (g, b) = withContext(Dispatchers.IO) { repo.gfnIds() to repo.boosteroidIds() }
+            // A refresh that finished first already put newer lists in place: keep those.
+            if (cloudGen == gen) { gfn = g; boost = b; cloudLoaded = true }
+        }
+    }
     fun cloudOk(appid: Int) = repo.cloudOk(appid, cloudMode, gfn, boost)
     fun cloudFilter(games: List<com.emotionalleaves.gamelibrary.domain.GameView>) = if (cloudMode.isEmpty()) games else games.filter { cloudOk(it.appid) }
     /** The filter changes at once; saving it happens off the main thread. */
     fun setCloud(mode: String) { cloudMode = mode; scope.launch(Dispatchers.IO) { repo.db.set("cloud_mode", mode); repo.bump() } }
-    fun reloadCloud() { gfn = repo.gfnIds(); boost = repo.boosteroidIds() }
+    /** Re-reads the cloud lists after a refresh (parsed off the main thread: they're big). */
+    suspend fun reloadCloud() {
+        cloudGen++
+        val (g, b) = withContext(Dispatchers.IO) { repo.gfnIds() to repo.boosteroidIds() }
+        gfn = g; boost = b; cloudLoaded = true
+    }
     /** The game whose long-press menu is open (shown above everything). */
     var quickGame by mutableStateOf<com.emotionalleaves.gamelibrary.domain.GameView?>(null)
     var cardSkin by mutableStateOf(repo.db.str("card_back", "classic").ifEmpty { "classic" })

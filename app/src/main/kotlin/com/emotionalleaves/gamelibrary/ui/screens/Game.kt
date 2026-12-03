@@ -107,14 +107,16 @@ fun GameScreen(state: AppState, appid: Int) {
     val repo = state.repo
     val games by repo.games.collectAsState()
     val version by repo.version.collectAsState()
-    val g = games.firstOrNull { it.appid == appid }
+    val g = remember(games, appid) { games.firstOrNull { it.appid == appid } }
     var dlcTick by remember { mutableIntStateOf(0) }
     val ex by rememberIO(version to dlcTick, null as GameExtras?) {
         GameExtras(repo.db.userGame(appid), repo.details(appid),
             repo.db.one("SELECT note FROM sessions WHERE appid=? AND note IS NOT NULL ORDER BY started_at DESC LIMIT 1", appid) { it.getString(0) },
-            repo.dlcFor(appid), repo.cards()[appid], repo.db.long("SELECT COUNT(*) FROM sessions WHERE appid=?", appid).toInt())
+            repo.dlcFor(appid), repo.card(appid), repo.db.long("SELECT COUNT(*) FROM sessions WHERE appid=?", appid).toInt())
     }
     var ach by remember(appid) { mutableStateOf<Repo.AchState?>(null) }
+    // What's saved shows at once (the fresh check below can wait on the network, or behind a background check).
+    LaunchedEffect(appid) { val saved = withContext(Dispatchers.IO) { runCatching { repo.savedAchievements(appid) }.getOrNull() }; if (ach == null && saved != null) ach = saved }
     // Fetched in the app's scope: leaving the page early can't swallow new achievements or a level-up.
     LaunchedEffect(appid) { state.scope.launch {
         val a = runCatching { repo.achievements(appid) }.getOrNull() ?: Repo.AchState(0, 0, emptyList(), null)
@@ -144,7 +146,7 @@ fun GameScreen(state: AppState, appid: Int) {
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val similar = similarCache(games, g)
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
+        item(key = "header") {
             val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
             // Cinematic scroll: the header drifts at half speed and dims as the page moves over it (read only in the layer).
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).graphicsLayer {
@@ -180,7 +182,7 @@ fun GameScreen(state: AppState, appid: Int) {
                 }
             }
         }
-        item {
+        item(key = "main") {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ex?.lastNote?.let { n -> Glass(padding = 12.dp) { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Text("📌"); Text("Last time: $n", color = Muted) } } }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -214,7 +216,9 @@ fun GameScreen(state: AppState, appid: Int) {
                     ActionIcon(if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin, if (pinned) "Pinned" else "Up next", on = pinned) {
                         val lst = repo.db.intList("up_next").toMutableList()
                         if (appid in lst) { lst.remove(appid); state.toast("Unpinned from Up next.") } else { lst.add(0, appid); state.toast("Pinned to Up next. It'll be your pick on Today.") }
-                        repo.db.setInts("up_next", lst.take(UP_NEXT_MAX)); repo.bump()
+                        // Saved off the main thread; the bump afterwards refreshes the page (as before).
+                        val keep = lst.take(UP_NEXT_MAX)
+                        state.scope.launch(Dispatchers.IO) { repo.db.setInts("up_next", keep); repo.bump() }
                     }
                 }
                 var artPreview by remember { mutableStateOf(false) }
@@ -229,7 +233,7 @@ fun GameScreen(state: AppState, appid: Int) {
                 if (artPreview) com.emotionalleaves.gamelibrary.ui.ArtThemePreview(state, g) { artPreview = false }
             }
         }
-        item {
+        item(key = "status") {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Where is it for you?") { Text("Finished = +100 XP", color = Muted, style = MaterialTheme.typography.labelSmall) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -250,7 +254,7 @@ fun GameScreen(state: AppState, appid: Int) {
                 }
             }
         }
-        item {
+        item(key = "card") {
             val card = ex?.card
             Glass(Modifier.padding(horizontal = 16.dp), padding = 12.dp, onClick = { state.go(2) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -267,7 +271,7 @@ fun GameScreen(state: AppState, appid: Int) {
                 }
             }
         }
-        media?.shots?.takeIf { it.isNotEmpty() }?.let { shots -> item {
+        media?.shots?.takeIf { it.isNotEmpty() }?.let { shots -> item(key = "shots") {
             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Screenshots", Modifier.padding(horizontal = 16.dp)) {
                     media?.trailers?.firstOrNull()?.let { tr -> if (!autoplay) Text("▶ Watch trailer", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
@@ -276,12 +280,14 @@ fun GameScreen(state: AppState, appid: Int) {
                 ScreenshotStrip(shots, Modifier.padding(horizontal = 16.dp))
             }
         } }
-        item { Achievements(ach, Modifier.padding(horizontal = 16.dp), state, appid) }
-        item { MonthlyPlay(state, appid) }
-        item { StorySoFar(state, g) }
-        item { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }
-        ex?.details?.description?.takeIf { it.isNotBlank() }?.let { d -> item { Text(d, color = Muted, modifier = Modifier.padding(horizontal = 16.dp)) } }
-        if (similar.isNotEmpty()) item {
+        item(key = "ach") { Achievements(ach, Modifier.padding(horizontal = 16.dp), state, appid) }
+        item(key = "monthly") { MonthlyPlay(state, appid) }
+        item(key = "story") { StorySoFar(state, g) }
+        // Keyed sections: one that appears late (screenshots, DLC) no longer shifts the ones below onto another's state
+        // (it used to rebuild them, and could reset the notes you were typing).
+        item(key = "notes") { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }
+        ex?.details?.description?.takeIf { it.isNotBlank() }?.let { d -> item(key = "desc") { Text(d, color = Muted, modifier = Modifier.padding(horizontal = 16.dp)) } }
+        if (similar.isNotEmpty()) item(key = "similar") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("More ${g.group} in your library", Modifier.padding(horizontal = 16.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -289,9 +295,9 @@ fun GameScreen(state: AppState, appid: Int) {
                 }
             }
         }
-        ex?.dlc?.takeIf { it.isNotEmpty() }?.let { dlc -> item { DlcSection(state, dlc, Modifier.padding(horizontal = 16.dp)) } }
-        item { FriendsWhoOwn(state, appid) }
-        item { SimilarOnStore(state, appid) }
+        ex?.dlc?.takeIf { it.isNotEmpty() }?.let { dlc -> item(key = "dlc") { DlcSection(state, dlc, Modifier.padding(horizontal = 16.dp)) } }
+        item(key = "friends") { FriendsWhoOwn(state, appid) }
+        item(key = "store") { SimilarOnStore(state, appid) }
     }
     if (picker) GroupPicker(g, { picker = false }) { choice ->
         picker = false
@@ -330,16 +336,16 @@ private fun Achievements(ach: Repo.AchState?, modifier: Modifier, state: AppStat
                     XpBar(pct, Modifier.weight(1f)); Text("${(pct * 100).toInt()}%", color = TextMain, style = MaterialTheme.typography.titleMedium)
                 }
                 Text("${ach.achieved} of ${ach.total} unlocked", color = Muted, style = MaterialTheme.typography.bodySmall)
-                // Recently unlocked first, then a few still to get (dimmed).
-                val got = ach.items.filter { it.achieved }.sortedByDescending { it.at }.take(10)
-                val todo = ach.items.filter { !it.achieved }.take(5)
+                // Recently unlocked first, then a few still to get (dimmed). Worked out once per list, not on every tap.
+                val got = remember(ach.items) { ach.items.filter { it.achieved }.sortedByDescending { it.at }.take(10) }
+                val todo = remember(ach.items) { ach.items.filter { !it.achieved }.take(5) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (got + todo).filter { it.icon.isNotEmpty() }.forEach { a ->
                         AsyncImage(a.icon, a.name, Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).alpha(if (a.achieved) 1f else 0.35f), contentScale = ContentScale.Crop)
                     }
                 }
                 // The easiest ones you haven't got yet: most players have them, so they're a good next step.
-                val easiest = ach.items.filter { !it.achieved && it.pct >= 0f }.sortedByDescending { it.pct }.take(3)
+                val easiest = remember(ach.items) { ach.items.filter { !it.achieved && it.pct >= 0f }.sortedByDescending { it.pct }.take(3) }
                 if (easiest.isNotEmpty()) {
                     Text("Easiest next", color = TextMain, style = MaterialTheme.typography.titleSmall)
                     easiest.forEach { a -> AchRow(a, state, appid, isT(a)) { tick++ } }
@@ -351,8 +357,9 @@ private fun Achievements(ach: Repo.AchState?, modifier: Modifier, state: AppStat
                     Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).padding(16.dp).heightIn(max = 600.dp)) {
                         Text("Achievements · ${ach.achieved}/${ach.total}", style = MaterialTheme.typography.titleLarge, color = TextMain)
                         Spacer(Modifier.height(8.dp))
+                        val sorted = remember(ach.items) { ach.items.sortedWith(compareBy({ !it.achieved }, { -it.at }, { -it.pct })) }
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(ach.items.sortedWith(compareBy({ !it.achieved }, { -it.at }, { -it.pct }))) { a -> AchRow(a, state, appid, isT(a)) { tick++ } }
+                            items(sorted) { a -> AchRow(a, state, appid, isT(a)) { tick++ } }
                         }
                     }
                 }

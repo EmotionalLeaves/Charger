@@ -16,17 +16,23 @@ import com.emotionalleaves.gamelibrary.update.Updater
 class GameLibraryApp : Application(), SingletonImageLoader.Factory {
     lateinit var repo: Repo
         private set
-    lateinit var updater: Updater
-        private set
+    /** Made on first use (or by the warm-up below): its HTTP client sets up TLS, which is slow on the main thread. */
+    val updater: Updater by lazy { Updater(this, BuildConfig.VERSION_NAME, BuildConfig.UPDATE_REPO) }
 
     override fun onCreate() {
         super.onCreate()
         // The first (Python) app's database comes along on the first launch: nothing is lost in the move.
         val imported = Db.importLegacy(this)
+        // Apart from the one-time import note, nothing here touches the database: opening it (and any migrations) happens
+        // on the warm-up thread while the activity is being created. Whoever needs it first simply waits for that to
+        // finish (SQLiteOpenHelper locks), so nothing ever sees a half-open database.
         repo = Repo(Db(this))
         if (imported) repo.db.set("imported_v1", true)
-        updater = Updater(this, BuildConfig.VERSION_NAME, BuildConfig.UPDATE_REPO)
         Notifier.channels(this)
+        Thread({
+            runCatching { repo.db.prewarm() }
+            runCatching { com.emotionalleaves.gamelibrary.data.SteamClient.defaultHttp; updater }
+        }, "gl-warmup").start()
     }
 
     /** Cover art cache: decoded small, kept on disk so the library loads instantly next time. */

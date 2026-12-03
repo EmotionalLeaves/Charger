@@ -143,8 +143,10 @@ fun LibraryScreen(state: AppState) {
     // Cloud mode shows only games that stream on the chosen service.
     val games = remember(allGames, state.cloudMode, state.gfn, state.boost) { state.cloudFilter(allGames) }
     var query by rememberSaveable { mutableStateOf("") }
-    // Searched off the main thread (big libraries made typing stutter).
-    val searched by rememberIO(games to query, "" to emptyList<GameView>()) { query to (if (query.isBlank()) emptyList() else Logic.search(games, query, 120)) }
+    // Searched off the main thread (big libraries made typing stutter), with each game's searchable text prepared once
+    // per library (built on first search, off the main thread) instead of on every keystroke.
+    val index = remember(games) { lazy { LibrarySearch(games) } }
+    val searched by rememberIO(games to query, "" to emptyList<GameView>()) { query to (if (query.isBlank()) emptyList() else index.value.search(query, 120)) }
     val searchDone = searched.first == query
     val searchHits = if (searchDone) searched.second else emptyList()
     var view by rememberSaveable { mutableStateOf(state.repo.db.str("library_view", "shelf").ifEmpty { "shelf" }) }
@@ -189,11 +191,12 @@ fun LibraryScreen(state: AppState) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             when {
                 query.isNotBlank() -> GameGrid(state, searchHits, if (searchDone) "Nothing called \"$query\". Try fewer letters." else "Searching…")
-                games.isEmpty() && state.cloudMode.isNotEmpty() -> Text("None of your games are on that service's list yet (lists refresh weekly).", color = Muted, modifier = Modifier.padding(20.dp))
+                // The cloud lists are read just after launch; until then there's nothing to say yet.
+                games.isEmpty() && state.cloudMode.isNotEmpty() -> if (state.cloudLoaded) Text("None of your games are on that service's list yet (lists refresh weekly).", color = Muted, modifier = Modifier.padding(20.dp))
                 games.isEmpty() -> Text("Your games will show up here after the first sync.", color = Muted, modifier = Modifier.padding(20.dp))
                 view == "map" -> MapView(state, games)
                 view == "cases" -> CasesView(state, games)
-                view == "all" -> GameGrid(state, remember(games) { games.sortedBy { it.name.lowercase() } }, "")
+                view == "all" -> GameGrid(state, remember(games) { sortGamesFast(games, "name") }, "")
                 else -> Shelf(state, games)
             }
         }
@@ -242,17 +245,19 @@ private fun Shelf(state: AppState, games: List<GameView>) {
         games.filter { g -> val l = len[g.appid] ?: 0; Logic.eligible(g) && g.status != "Finished" && l >= 120 && g.playtime in (l * 7 / 10) until l }
             .sortedByDescending { it.playtime * 100 / (len[it.appid] ?: 1) }.take(20)
     }
+    // Every item has a stable key (shelves that load a moment later, like Up next, don't shift the others onto the wrong
+    // composition and scroll position) and a content type, so rows recycle into rows and headers into headers.
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        if (playing.isNotEmpty()) item { ShelfRow(state, "▶ Continue", null, playing) }
-        if (pinned.isNotEmpty()) item { ShelfRow(state, "📌 Up next", null, pinned) }
-        if (newlyAdded.isNotEmpty()) item { ShelfRow(state, "🆕 New in your library", null, newlyAdded) }
+        if (playing.isNotEmpty()) item(key = "playing", contentType = SHELF_ROW) { ShelfRow(state, "▶ Continue", null, playing) }
+        if (pinned.isNotEmpty()) item(key = "pinned", contentType = SHELF_ROW) { ShelfRow(state, "📌 Up next", null, pinned) }
+        if (newlyAdded.isNotEmpty()) item(key = "new", contentType = SHELF_ROW) { ShelfRow(state, "🆕 New in your library", null, newlyAdded) }
         // Your own collections, in the order you made them.
         collections.forEach { (name, ids) ->
             val list = ids.mapNotNull { byId[it] }
-            if (list.isNotEmpty()) item(key = "coll:$name") { ShelfRow(state, "📁 $name", null, list, spin = "coll:$name") }
+            if (list.isNotEmpty()) item(key = "coll:$name", contentType = SHELF_ROW) { ShelfRow(state, "📁 $name", null, list, spin = "coll:$name") }
         }
-        if (nearly.isNotEmpty()) item { ShelfRow(state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
-        if (fresh.isNotEmpty()) item {
+        if (nearly.isNotEmpty()) item(key = "nearly", contentType = SHELF_ROW) { ShelfRow(state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
+        if (fresh.isNotEmpty()) item(key = "triage", contentType = "triage") {
             Glass(Modifier.padding(horizontal = 16.dp), padding = 14.dp, onClick = { state.push(Screen.Triage) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("🃏", fontSize = 26.sp)
@@ -263,11 +268,11 @@ private fun Shelf(state: AppState, games: List<GameView>) {
                 }
             }
         }
-        if (fresh.isNotEmpty()) item { ShelfRow(state, "✨ Never tried · +40 XP each", null, fresh) }
-        if (closeOnes.isNotEmpty()) item { ShelfRow(state, "🏁 Near the finish · 70%+ of a typical playthrough", null, closeOnes) }
-        if (shortOnes.isNotEmpty()) item { ShelfRow(state, "⏱️ Short & sweet · under 5 h for most players", null, shortOnes) }
+        if (fresh.isNotEmpty()) item(key = "fresh", contentType = SHELF_ROW) { ShelfRow(state, "✨ Never tried · +40 XP each", null, fresh) }
+        if (closeOnes.isNotEmpty()) item(key = "close", contentType = SHELF_ROW) { ShelfRow(state, "🏁 Near the finish · 70%+ of a typical playthrough", null, closeOnes) }
+        if (shortOnes.isNotEmpty()) item(key = "short", contentType = SHELF_ROW) { ShelfRow(state, "⏱️ Short & sweet · under 5 h for most players", null, shortOnes) }
         tree.forEach { (root, groups) ->
-            item(key = "root:$root") {
+            item(key = "root:$root", contentType = "root") {
                 Row(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Dot(Color(Genres.color(root)), 12.dp)
                     Text(root, style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
@@ -275,7 +280,7 @@ private fun Shelf(state: AppState, games: List<GameView>) {
                 }
             }
             groups.forEach { (group, items) ->
-                item(key = "g:$root:$group") { ShelfRow(state, group, Screen.Group(root, group), items.take(20), items.size, Color(Genres.color(group))) }
+                item(key = "g:$root:$group", contentType = SHELF_ROW) { ShelfRow(state, group, Screen.Group(root, group), items.take(20), items.size, Color(Genres.color(group))) }
             }
         }
     }
@@ -436,7 +441,7 @@ fun GroupScreen(state: AppState, root: String?, group: String?) {
     var sort by rememberSaveable { mutableStateOf(state.repo.db.str("list_sort", "playtime").ifEmpty { "playtime" }) }
     var show by rememberSaveable { mutableStateOf("all") }
     val base = remember(games, root, group) { games.filter { (root == null || it.root == root) && (group == null || it.group == group) } }
-    val list = remember(base, sort, show) { MapLayout.sortGames(MapLayout.filterGames(base, show), sort) }
+    val list = remember(base, sort, show) { sortGamesFast(MapLayout.filterGames(base, show), sort) }
     val color = Color(Genres.color(group ?: root ?: ""))
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, group ?: root ?: "All games")
@@ -536,3 +541,64 @@ val FEATURES = listOf(
     Feature("⚙️", "Settings", "settings options theme key sound widget", { it.go(4) }),
     Feature("🏛️", "Trophy room", "trophy trophies room museum badges hall", { it.push(Screen.TrophyRoom) }),
 )
+
+
+private const val SHELF_ROW = "row"
+
+/**
+ * The same order as [MapLayout.sortGames], with each game's lower-case name worked out once instead of twice per
+ * comparison (sorting "All games" by name or playtime allocated tens of thousands of strings on the main thread).
+ */
+internal fun sortGamesFast(games: List<GameView>, key: String): List<GameView> {
+    val lower = Array(games.size) { games[it].name.lowercase() }
+    val primary: ((GameView) -> Long)? = when (key) {
+        "playtime" -> { g -> -g.playtime.toLong() }
+        "last" -> { g -> -g.lastPlayed }
+        "added" -> { g -> -g.firstSeen }
+        "length" -> { g -> (Logic.lengthHints[g.appid]?.takeIf { l -> l > 0 } ?: Int.MAX_VALUE).toLong() }
+        else -> null
+    }
+    val first = if (primary == null) null else LongArray(games.size) { primary(games[it]) }
+    val order = games.indices.sortedWith { a, b ->
+        val c = if (first == null) 0 else first[a].compareTo(first[b])
+        if (c != 0) c else lower[a].compareTo(lower[b])
+    }
+    return order.map { games[it] }
+}
+
+/**
+ * Library search: the same matching and order as [Logic.search], but each game's normalised name and searchable text
+ * are prepared once per library rather than for every game on every keystroke.
+ */
+internal class LibrarySearch(private val games: List<GameView>) {
+    private val names = Array(games.size) { norm(games[it].name) }
+    private val hays = Array(games.size) { i -> val g = games[i]; "${names[i]} ${norm(g.group)} ${norm(g.tags.take(12).joinToString(" "))}" }
+    private val lower by lazy { Array(games.size) { games[it].name.lowercase() } }
+
+    fun search(query: String, limit: Int = 60): List<GameView> {
+        val words = norm(query).split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        val hits = ArrayList<Int>()
+        val rank = IntArray(games.size)
+        for (i in games.indices) {
+            val hay = hays[i]
+            if (!words.all { it in hay }) continue
+            val name = names[i]
+            rank[i] = if (name.startsWith(words[0])) 0 else if (words.all { it in name }) 1 else 2
+            hits += i
+        }
+        val lw = lower
+        return hits.sortedWith { a, b ->
+            var c = rank[a].compareTo(rank[b])
+            if (c == 0) c = (-games[a].playtime).compareTo(-games[b].playtime)
+            if (c == 0) c = lw[a].compareTo(lw[b])
+            c
+        }.take(limit).map { games[it] }
+    }
+
+    private companion object {
+        // Kept identical to Logic's private normalisation, so results match it exactly (a test checks this).
+        private val NON_WORD = Regex("[^a-z0-9' ]+")
+        fun norm(t: String) = t.lowercase().replace("™", "").replace("®", "").replace("’", "'").replace(NON_WORD, " ")
+    }
+}

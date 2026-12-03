@@ -34,7 +34,9 @@ const val BUMP_COALESCE_MS = 150L
 /** Shards that trade for one card pack. */
 const val SHARDS_PER_PACK = 10
 
-class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))) {
+class Repo(val db: Db, steamClient: SteamClient? = null) {
+    /** Made on first use: reading the key opens the database, and launch shouldn't wait for that on the main thread. */
+    val steam: SteamClient by lazy { steamClient ?: SteamClient(db.str("steam_key")) }
     val progress = ProgressStore(db)
     val journey = JourneyStore(db, progress)
     val plans = PlanStore(db, progress)
@@ -73,9 +75,14 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
     // ------------------------------------------------------------------ load
     suspend fun reload() = withContext(Dispatchers.IO) { _games.value = loadGames(); bump() }
 
-    private fun jlist(s: String?): List<String> = s?.let {
-        runCatching { (Json.parseToJsonElement(it) as JsonArray).map { e -> e.jsonPrimitive.content } }.getOrNull()
-    } ?: emptyList()
+    private fun jlist(s: String?): List<String> = s?.let { fastStrings(it) ?: runCatching { (Json.parseToJsonElement(it) as JsonArray).map { e -> e.jsonPrimitive.content } }.getOrNull() } ?: emptyList()
+
+    /** What a game's group depends on, exactly as stored. Same inputs, same answer: no need to parse and classify again. */
+    private data class ClassifyKey(val name: String, val ok: Int?, val dType: String?, val dFree: Int, val genres: String?, val categories: String?,
+                                   val dTags: String?, val override: String?, val sTags: String?, val sType: String?, val sFree: Int?)
+    private class Classified(val key: ClassifyKey, val root: String, val group: String, val tags: List<String>)
+    /** The library is reloaded after every sync, status change and pass; most games haven't changed in between. */
+    private val classified = java.util.concurrent.ConcurrentHashMap<Int, Classified>()
 
     fun loadGames(): List<GameView> = db.query(
         "SELECT g.appid, g.name, g.playtime_forever, g.rtime_last_played, g.first_seen, g.playtime_2weeks, " +
@@ -83,19 +90,32 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             "FROM games g LEFT JOIN appdetails d ON d.appid=g.appid LEFT JOIN user_game u ON u.appid=g.appid " +
             "LEFT JOIN store_tags t ON t.appid=g.appid",
     ) { c ->
+        val appid = c.getInt(0)
         val name = c.getString(1)
-        val ok = if (c.isNull(6)) null else c.getInt(6) == 1
-        val stags = jlist(c.getStringOrNull(14))
-        val tags = stags.ifEmpty { jlist(c.getStringOrNull(11)) }
-        val appType = (if (ok == true) c.getStringOrNull(7) else null)?.takeIf { it.isNotEmpty() } ?: c.getStringOrNull(15) ?: ""
-        val isFree = if (ok == true) c.getInt(8) == 1 else (!c.isNull(16) && c.getInt(16) == 1)
-        val override = c.getStringOrNull(13)
+        val key = ClassifyKey(name, if (c.isNull(6)) null else c.getInt(6), c.getStringOrNull(7), if (c.isNull(8)) 0 else c.getInt(8), c.getStringOrNull(9),
+            c.getStringOrNull(10), c.getStringOrNull(11), c.getStringOrNull(13), c.getStringOrNull(14), c.getStringOrNull(15), if (c.isNull(16)) null else c.getInt(16))
+        val cl = classified[appid]?.takeIf { it.key == key } ?: classify(key).also { classified[appid] = it }
+        GameView(appid, name, c.getInt(2), c.getLong(3), cl.root, cl.group, c.getStringOrNull(12), c.getLong(4), c.getInt(5), cl.tags)
+    }.let { gs ->
+        // Sorted by lower-case name, each name lowered once (not twice per comparison). Stable, like sortedBy.
+        val keys = arrayOfNulls<String>(gs.size).also { k -> gs.forEachIndexed { i, g -> k[i] = g.name.lowercase() } }
+        gs.indices.sortedBy { keys[it] }.map { gs[it] }
+    }
+
+    private fun classify(k: ClassifyKey): Classified {
+        val name = k.name
+        val ok = k.ok?.let { it == 1 }
+        val stags = jlist(k.sTags)
+        val tags = stags.ifEmpty { jlist(k.dTags) }
+        val appType = (if (ok == true) k.dType else null)?.takeIf { it.isNotEmpty() } ?: k.sType ?: ""
+        val isFree = if (ok == true) k.dFree == 1 else (k.sFree != null && k.sFree == 1)
+        val override = k.override
         val (root, group) = if (ok == null && stags.isEmpty() && override.isNullOrEmpty()) {
             val r = Genres.rootFor(name)
             r to when (r) { Genres.ROOT_TOOLS -> Genres.toolSubgroup(name); Genres.ROOT_DEMOS -> "Demos & Prologues"; else -> Genres.UNSORTED }
-        } else Genres.classify(name, appType, isFree, jlist(c.getStringOrNull(9)), jlist(c.getStringOrNull(10)), tags, override)
-        GameView(c.getInt(0), name, c.getInt(2), c.getLong(3), root, group, c.getStringOrNull(12), c.getLong(4), c.getInt(5), tags)
-    }.sortedBy { it.name.lowercase() }
+        } else Genres.classify(name, appType, isFree, jlist(k.genres), jlist(k.categories), tags, override)
+        return Classified(k, root, group, tags)
+    }
 
     // ------------------------------------------------------------------ sync
     data class SyncResult(val ran: Boolean, val count: Int = 0, val hidden: Boolean = false, val error: SteamError? = null,
@@ -220,6 +240,14 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
                         val rewards: Rewards? = null, val newOnes: List<Achievement> = emptyList())
 
     private val achLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * What's saved for a game's achievements, read straight away (no network, no waiting behind a background check
+     * that holds the lock), so its page can show them while [achievements] makes sure they're fresh. Null if never fetched.
+     */
+    fun savedAchievements(appid: Int): AchState? = db.one("SELECT achieved, total, detail FROM achievements WHERE appid=?", appid) {
+        Triple(it.getInt(0), it.getInt(1), it.getStringOrNull(2) ?: "[]")
+    }?.let { (got, total, detail) -> AchState(got, total, parseAchievements(detail), null) }
 
     /** Achievements for a game (cached 6 h unless [force]). Newly earned ones and % milestones give XP here, once;
      *  with [evaluate] the level-ups and trophies that XP causes come back in [AchState.rewards] for the screen to show. */
@@ -1149,6 +1177,11 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         OwnedCard(it.getInt(0), it.getInt(1), it.getInt(2) == 1, it.getLong(3))
     }.associateBy { it.appid }
 
+    /** One game's card (a game page needs just this, not the whole binder). */
+    fun card(appid: Int): OwnedCard? = db.one("SELECT appid, copies, foil, first_at FROM cards WHERE appid=?", appid) {
+        OwnedCard(it.getInt(0), it.getInt(1), it.getInt(2) == 1, it.getLong(3))
+    }
+
     /** Opens a pack if you have one. Returns the pulls plus which of them are new to your binder. */
     // Card-granting actions are synchronized: a double tap can't spend one pack twice or craft the same card twice.
     @Synchronized
@@ -1285,5 +1318,58 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         const val COMEBACK_GAP = 60 * 86400L
         const val WELCOME_XP_PER_GAME = 10
         const val WELCOME_MAX_XP = 1500
+    }
+}
+
+/**
+ * A JSON array of strings (how tags, genres and categories are stored) read without building a JSON tree: loading the
+ * library reads thousands of them. Anything that isn't a plain array of strings returns null, and the caller falls back
+ * to the full JSON parser, so the answer is always the same as before.
+ */
+internal fun fastStrings(s: String): List<String>? {
+    var i = 0
+    val n = s.length
+    fun ws() { while (i < n && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) i++ }
+    ws()
+    if (i >= n || s[i] != '[') return null
+    i++; ws()
+    val out = ArrayList<String>()
+    if (i < n && s[i] == ']') { i++; ws(); return if (i == n) out else null }
+    val sb = StringBuilder()
+    while (true) {
+        if (i >= n || s[i] != '"') return null
+        i++
+        sb.setLength(0)
+        while (true) {
+            if (i >= n) return null
+            val ch = s[i++]
+            when {
+                ch == '"' -> break
+                ch < ' ' -> return null
+                ch == '\\' -> {
+                    if (i >= n) return null
+                    when (s[i++]) {
+                        '"' -> sb.append('"'); '\\' -> sb.append('\\'); '/' -> sb.append('/')
+                        'b' -> sb.append('\b'); 'f' -> sb.append('\u000C'); 'n' -> sb.append('\n'); 'r' -> sb.append('\r'); 't' -> sb.append('\t')
+                        'u' -> {
+                            if (i + 4 > n) return null
+                            var code = 0
+                            repeat(4) { val h = s[i++]; val d = when (h) { in '0'..'9' -> h - '0'; in 'a'..'f' -> h - 'a' + 10; in 'A'..'F' -> h - 'A' + 10; else -> return null }; code = code * 16 + d }
+                            sb.append(code.toChar())
+                        }
+                        else -> return null
+                    }
+                }
+                else -> sb.append(ch)
+            }
+        }
+        out += sb.toString()
+        ws()
+        if (i >= n) return null
+        when (s[i++]) {
+            ',' -> ws()
+            ']' -> { ws(); return if (i == n) out else null }
+            else -> return null
+        }
     }
 }

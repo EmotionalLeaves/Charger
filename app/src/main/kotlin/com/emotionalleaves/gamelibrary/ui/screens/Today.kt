@@ -129,7 +129,7 @@ const val SETTLE_MS = 300L
 fun <T> rememberIO(key: Any?, initial: T, block: () -> T): State<T> = produceState(initial, key) { value = withContext(Dispatchers.IO) { block() } }
 
 @androidx.compose.runtime.Immutable
-private data class TodayData(
+internal data class TodayData(
     val level: Gamify.Level, val quests: List<QuestState>, val canSwap: Boolean, val next: Triple<Gamify.Badge, Int, Int>?,
     val packs: Int, val running: RunningSession?, val followup: RunningSession?, val insight: String?, val recap: Triple<Int, Int, Int>?,
     val lastNotes: Map<Int, String>, val recentMood: Double?, val nearly: Triple<GameView, Int, Int>? = null,
@@ -141,7 +141,7 @@ private data class TodayData(
  * (it used to be a dozen separate loads, each reading the same plan and activity again).
  */
 @androidx.compose.runtime.Immutable
-private data class TodaySnapshot(
+internal data class TodaySnapshot(
     val data: TodayData,
     val snoozed: Set<Int>,
     val planView: com.emotionalleaves.gamelibrary.data.PlanStore.View,
@@ -168,7 +168,7 @@ private fun followupSession(state: AppState): RunningSession? = state.repo.db.on
 ) { RunningSession(it.getLong(0), it.getInt(1), it.getLong(2), it.getInt(3)) }
 
 /** Reads Today in one pass (off the main thread). Shared reads (the plan, this week's activity, the library map) happen once. */
-private fun loadToday(state: AppState): TodaySnapshot {
+internal fun loadToday(state: AppState): TodaySnapshot {
     val repo = state.repo
     val gm = repo.gameMap()
     val today = LocalDate.now()

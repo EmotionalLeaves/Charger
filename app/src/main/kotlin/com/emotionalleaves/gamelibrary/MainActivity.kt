@@ -129,7 +129,8 @@ class MainActivity : ComponentActivity() {
             readPlay(intent)
             shortcut.value = intent?.getStringExtra(EXTRA_OPEN)
         }
-        publishShortcuts()
+        // A system call that needn't hold up the first frame.
+        kotlin.concurrent.thread(name = "gl-shortcuts") { publishShortcuts() }
         setContent {
             val scope = rememberCoroutineScope()
             val state = remember { AppState(this, app.repo, scope) }
