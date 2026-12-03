@@ -183,17 +183,18 @@ fun SpotlightHost(state: AppState) {
     val ambient = LocalAmbient.current
     val motion = LocalMotion.current
     var book by remember { mutableStateOf<NewFeatures.TipBook?>(null) }
-    LaunchedEffect(Unit) {
+    // Settings can change under it (Low-energy, "No more tips" or tips back on, a restore): read again off the main thread.
+    val flags by remember {
+        state.repo.version.map { db.bool("simple_mode") to db.bool(NewFeatures.KEY_TIPS_OFF) }.distinctUntilChanged().flowOn(Dispatchers.IO)
+    }.collectAsState(null)
+    val lowEnergy = flags?.first ?: true
+    val tipsOff = flags?.second
+    LaunchedEffect(tipsOff) {
+        if (tipsOff == null) return@LaunchedEffect
         book = withContext(Dispatchers.IO) {
             NewFeatures.TipBook(db.strList(NewFeatures.KEY_TIPS_SEEN).toSet(), db.lng(NewFeatures.KEY_TIPS_DAY), db.int(NewFeatures.KEY_TIPS_TODAY), db.bool(NewFeatures.KEY_TIPS_OFF))
         }
     }
-    // Settings can change under it (Low-energy, "No more tips" from elsewhere, a restore): read again off the main thread.
-    val flags by remember {
-        state.repo.version.map { db.bool("simple_mode") to db.bool(NewFeatures.KEY_TIPS_OFF) }.distinctUntilChanged().flowOn(Dispatchers.IO)
-    }.collectAsState(true to true)
-    val lowEnergy = flags.first
-    LaunchedEffect(flags.second) { book?.let { if (it.off != flags.second) book = it.copy(off = flags.second) } }
 
     // Changing your light setting or how you're playing counts as finding those features.
     LaunchedEffect(Unit) { snapshotFlow { state.brightness }.drop(1).collectLatest { state.discovery.open("light") } }
@@ -206,7 +207,7 @@ fun SpotlightHost(state: AppState) {
     // A showcase or other pop-up counts as this visit's moment: no tip right after it on the same screen.
     LaunchedEffect(visit) { snapshotFlow { state.celebrations.isNotEmpty() }.collect { if (it) shownIn = visit } }
 
-    LaunchedEffect(visit, book == null, lowEnergy) {
+    LaunchedEffect(visit, book == null, lowEnergy, tipsOff) {
         showing = null
         val b0 = book ?: return@LaunchedEffect
         if (lowEnergy || b0.off) return@LaunchedEffect
@@ -243,7 +244,7 @@ fun SpotlightHost(state: AppState) {
     SpotlightOverlay(target, tip.text, animate = motion == MotionLevel.Full, onGotIt = { showing = null }, onNoMore = {
         showing = null
         book = book?.copy(off = true)
-        state.scope.launch(Dispatchers.IO) { db.set(NewFeatures.KEY_TIPS_OFF, true) }
+        state.scope.launch(Dispatchers.IO) { db.set(NewFeatures.KEY_TIPS_OFF, true); state.repo.bump() }
         state.toast("Okay, no more tips. Settings → ✨ Discover features shows everything that's new.")
     })
 }
