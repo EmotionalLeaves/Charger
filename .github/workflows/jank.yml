@@ -4,6 +4,10 @@ name: Jank (emulator frame timing)
 # library), runs it on an API 34 emulator and records real frame timing per scenario (dumpsys gfxinfo), cold start
 # (am start -W) and screenshots. Never publishes anything.
 on:
+  # Until this file is on main it can't be dispatched by name: a push to this work branch (only) runs it.
+  push:
+    branches: [feat-jank]
+    paths: [".github/workflows/jank.yml", "scripts/jank/**"]
   workflow_dispatch:
     inputs:
       build_type:
@@ -40,7 +44,7 @@ jobs:
 
       - name: Build APK
         run: |
-          BT="${{ inputs.build_type }}"; BT="${BT:-benchmark}"
+          BT="${{ inputs.build_type || 'benchmark' }}"; BT="${BT:-benchmark}"
           TASK="assemble$(echo "${BT:0:1}" | tr a-z A-Z)${BT:1}"
           ./gradlew --console=plain ":app:$TASK"
           cp "app/build/outputs/apk/$BT/app-$BT.apk" app-under-test.apk
@@ -64,7 +68,7 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/jank/emulator_session.sh "${{ inputs.label }}" "${{ inputs.trace }}"
+          script: bash scripts/jank/emulator_session.sh "${{ inputs.label || github.sha }}" "${{ github.event_name == 'push' || inputs.trace }}"
 
       - name: Summary
         if: always()
