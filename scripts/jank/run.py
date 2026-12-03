@@ -247,12 +247,21 @@ def pct(vals, p):
     return round(s[k], 1)
 
 
+def alive():
+    return "ok" in adb("shell", "echo ok", timeout=20)
+
+
 class Run:
     def __init__(self, dev, out):
         self.dev = dev; self.out = out; self.results = {}; self.order = []
 
     def scenario(self, name, fn, settle=1.2, setup=None):
         print("== %s" % name, flush=True)
+        if getattr(self, "dead", False) or not alive():
+            self.dead = True
+            print("  emulator not responding: skipped", flush=True)
+            self.results[name] = {"skipped": "emulator not responding"}; self.order.append(name)
+            return
         if setup:
             try:
                 setup()
@@ -459,6 +468,31 @@ def main():
     dev.shot("01_cold_start")
     time.sleep(3)
 
+    # What matters most first (the emulator has been seen to hang for good with a video playing; whatever ran before
+    # that is kept): cold starts side by side, then the look of the trailers, then the frame timing passes.
+    if a.base_apk:
+        # Cold start, the older build and this one side by side (same emulator, same data, same compile state).
+        cmp = {}
+        for tag, path in (("base", a.base_apk), ("test", a.apk)):
+            prepare_apk(path)
+            ts = []; fds = []
+            cold_start(trace_to=os.path.join(a.out, "traces", "cold_%s.pftrace" % tag),
+                       perf_to=os.path.join(a.out, "traces", "cold_%s_simpleperf" % tag) if tag == "test" else None)
+            for i in range(5):
+                t, fd = cold_start(); ts.append(t); fds.append(fd)
+                print("%s cold start %d: %s ms (fully drawn %s ms)" % (tag, i + 1, t, fd), flush=True)
+            cmp[tag] = {"runs_ms": ts, "median_ms": median(ts), "fully_drawn_ms": fds, "fully_drawn_median_ms": median(fds)}
+        run.results["cold_compare"] = cmp
+    elif a.trace:
+        cold_start(trace_to=os.path.join(a.out, "traces", "cold_test.pftrace"), perf_to=os.path.join(a.out, "traces", "cold_test_simpleperf"))
+
+    if a.visual:
+        try:
+            visual(dev, a.out)
+        except Exception as e:  # never lose the rest of the run to the pictures
+            print("visual failed: %r" % e, flush=True)
+
+
     def today_scroll():
         dev.fling_up(5); dev.fling_down(5); dev.drag_up(3); dev.fling_down(2)
 
@@ -594,22 +628,6 @@ def main():
             time.sleep(3)
     run.results["ab_settings"] = a.ab
 
-    if a.base_apk:
-        # Cold start, the older build and this one side by side (same emulator, same data, same compile state).
-        cmp = {}
-        for tag, path in (("base", a.base_apk), ("test", a.apk)):
-            prepare_apk(path)
-            ts = []; fds = []
-            cold_start(trace_to=os.path.join(a.out, "traces", "cold_%s.pftrace" % tag),
-                       perf_to=os.path.join(a.out, "traces", "cold_%s_simpleperf" % tag) if tag == "test" else None)
-            for i in range(5):
-                t, fd = cold_start(); ts.append(t); fds.append(fd)
-                print("%s cold start %d: %s ms (fully drawn %s ms)" % (tag, i + 1, t, fd), flush=True)
-            cmp[tag] = {"runs_ms": ts, "median_ms": median(ts), "fully_drawn_ms": fds, "fully_drawn_median_ms": median(fds)}
-        run.results["cold_compare"] = cmp
-    elif a.trace:
-        cold_start(trace_to=os.path.join(a.out, "traces", "cold_test.pftrace"), perf_to=os.path.join(a.out, "traces", "cold_test_simpleperf"))
-
     if a.trace:
         # Perfetto traces (with the app's own trace sections) of a Library fling and of Today's scroll with its trailer,
         # in a fresh process (no measurement switches left over from an A/B pass).
@@ -629,12 +647,6 @@ def main():
         dev.home(); time.sleep(9)
         traced("today_scroll", today_scroll, secs=24)
         sh("cmd statusbar collapse")
-
-    if a.visual:
-        try:
-            visual(dev, a.out)
-        except Exception as e:  # never lose the rest of the run to the pictures
-            print("visual failed: %r" % e, flush=True)
 
     sh("dumpsys meminfo %s > /sdcard/meminfo.txt" % PKG)
     adb("pull", "/sdcard/meminfo.txt", os.path.join(a.out, "meminfo.txt"))

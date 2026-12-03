@@ -57,7 +57,8 @@ jobs:
           ls -la app-under-test.apk
           mkdir -p jank-out
           cp "app/build/outputs/mapping/$BT/mapping.txt" jank-out/mapping.txt 2>/dev/null || true
-          { unzip -l app-under-test.apk | grep -i -E 'baseline|dexopt' || true
+          { python3 scripts/jank/profinfo.py app-under-test.apk || true
+            unzip -l app-under-test.apk | grep -i -E 'baseline|dexopt|classes' || true
             find app/build/intermediates -ipath '*art_profile*' -type f -exec wc -c {} + 2>/dev/null || true
             for f in $(find app/build/intermediates -ipath '*art_profile*' -name '*.txt' 2>/dev/null); do echo "== $f"; wc -l "$f"; grep -c 'gamelibrary' "$f"; head -5 "$f"; done
           } > jank-out/profile_info.txt 2>&1
@@ -70,6 +71,7 @@ jobs:
           cd ../base
           ./gradlew --console=plain :app:assembleBenchmark
           cp app/build/outputs/apk/benchmark/app-benchmark.apk "$GITHUB_WORKSPACE/app-base.apk"
+          { echo "== base"; python3 "$GITHUB_WORKSPACE/scripts/jank/profinfo.py" "$GITHUB_WORKSPACE/app-base.apk" || true; } >> "$GITHUB_WORKSPACE/jank-out/profile_info.txt"
 
       - name: Enable KVM
         run: |
