@@ -280,6 +280,12 @@ class Run:
         if PKG not in f:
             r["focus_lost"] = f
             print("  !! focus not on the app: %s" % f, flush=True)
+            # Keep whatever explains it, then carry on with the app open again.
+            crash = adb("logcat", "-d", "-b", "crash", timeout=30)
+            with open(os.path.join(self.out, "crash_%s.txt" % name), "w") as fh:
+                fh.write(crash)
+            print(crash[-3000:], flush=True)
+            launch(); time.sleep(4)
         self.results[name] = r; self.order.append(name)
         self.dev.shot(name)
         print("   %s" % json.dumps(r), flush=True)
@@ -359,11 +365,28 @@ def main():
     def to_library():
         dev.home(); dev.nav_tab(1); time.sleep(2.5)
 
+    def game_page_scroll():
+        dev.fling_up(3); dev.fling_down(3)
+        y = int(dev.h * 0.65)
+        for _ in range(2):
+            dev.swipe(int(dev.w * 0.85), y, int(dev.w * 0.15), y, 220); time.sleep(1.0)
+        for _ in range(2):
+            dev.swipe(int(dev.w * 0.15), y, int(dev.w * 0.85), y, 220); time.sleep(1.0)
+        dev.fling_up(2); dev.fling_down(2)
+
+    def open_first_game():
+        to_library(); time.sleep(1)
+        p = dev.first_tile()
+        dev.tap(*(p or (dev.dp(16 + 52), int(dev.h * 0.45))))
+        time.sleep(3.5)
+
     def main_pass(tag=""):
         run.scenario(tag + "today_idle", lambda: time.sleep(5), setup=lambda: (dev.home(), time.sleep(2)))
         run.scenario(tag + "today_scroll", today_scroll, setup=dev.home)
         run.scenario(tag + "library_open", lambda: (dev.nav_tab(1), time.sleep(2.5)), setup=dev.home)
         run.scenario(tag + "library_shelf_fling", shelf, setup=to_library)
+        run.scenario(tag + "game_page_scroll", game_page_scroll, setup=open_first_game)
+        run.scenario(tag + "game_page_back", lambda: (dev.back(), time.sleep(2.5)))
 
     main_pass()
 

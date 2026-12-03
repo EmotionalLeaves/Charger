@@ -100,6 +100,7 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
             setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f
             prepare()
         }).apply {
+            if (parked != null) prepare()
             addListener(firstFrame)
             volume = 0f; setAudioAttributes(TRAILER_AUDIO, false)
             playWhenReady = started
@@ -160,8 +161,8 @@ internal class TrailerQuality(val maxWidth: Int, val maxHeight: Int, val pauseWh
 }
 
 /**
- * Trailer players that just left the screen, kept (paused, silent) for a little while so coming back to them is
- * instant. At most two; a player not taken back within [KEEP_MS] is let go when the main thread is next idle (letting
+ * Trailer players that just left the screen, kept (stopped, so they hold no decoder) for a little while so coming
+ * back to them doesn't build a new one. At most two; a player not taken back within [KEEP_MS] is let go when the main thread is next idle (letting
  * one go blocks it briefly, so never in the middle of a scroll).
  */
 internal object TrailerPool {
@@ -179,7 +180,9 @@ internal object TrailerPool {
 
     fun park(url: String, p: ExoPlayer) {
         if (com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("fixes")) { p.release(); return }   // measuring the old way
-        p.pause(); p.clearVideoSurface()
+        // Stopped (not released): its decoder goes back to the system at once, without the wait release() makes the
+        // main thread do; the player itself is kept, so coming back only has to prepare it again.
+        p.pause(); p.clearVideoSurface(); p.stop()
         parked.remove(url)?.takeIf { it !== p }?.let(::releaseWhenIdle)
         parked[url] = p
         while (parked.size > MAX) { val (u, old) = parked.entries.first(); parked.remove(u); expiry.remove(u)?.let(handler::removeCallbacks); releaseWhenIdle(old) }
