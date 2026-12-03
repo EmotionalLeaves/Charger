@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.64.1
+- Your year, counted fairly
+- Your year in games counts play more fairly: hours are spread over the days between syncs, so a long gap over New Year splits properly between the two years. A new game, a switched Steam account or a playtime glitch no longer inflates your hours.
+- The story keeps showing last year until the end of February, and you can switch years with ‹ 2026 › at the top. A year that's only just begun says "Your year's just getting started 🌱".
+- If your year can't be put together you get a gentle note with Try again instead of a crash. ✕ and swipe-down work while it loads, and Done closes the story from the poster.
+
 ## 2.64.0
 - Your 2026 in games
 - 🎁 Wrapped is now "Your 2026 in games": a calm tap-through story (tap right or left, swipe down to close, no timers) with soft moving backgrounds.
@@ -67,9 +73,3 @@
 - New: 🎨 Theme from a game. Any game's page can turn the whole app into that game's colours, picked from its Steam art — with a live preview first, and text that always stays easy to read.
 - Your game theme sits first in Settings' theme row (with the game's art) so you can switch back and forth; long-press it to remove it. Open to everyone.
 - Long-pressable tiles (Library, Cases) press more smoothly.
-
-## 2.55.0
-- Trophy room
-- New: 🏛️ Trophy room. A museum hall of everything you've earned — medals on velvet, finished games as golden plaques, your rarest Steam achievements in glass cases, Journey season stars and Showdown champions.
-- Tap anything for a spotlight with the details and a share card. Open it from Progress (the new tile or the Trophies heading), or search "trophy".
-- Reminder fixes: never two nudges in one day (the daily invitation steps aside for a plan reminder), none while you're using the app, and if notifications are blocked the switch tells you instead of silently doing nothing.

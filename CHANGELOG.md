@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.64.1
+- Your year, counted fairly
+- Your year in games counts play more fairly: hours are spread over the days between syncs, so a long gap over New Year splits properly between the two years. A new game, a switched Steam account or a playtime glitch no longer inflates your hours.
+- The story keeps showing last year until the end of February, and you can switch years with ‹ 2026 › at the top. A year that's only just begun says "Your year's just getting started 🌱".
+- If your year can't be put together you get a gentle note with Try again instead of a crash. ✕ and swipe-down work while it loads, and Done closes the story from the poster.
+
 ## 2.64.0
 - Your 2026 in games
 - 🎁 Wrapped is now "Your 2026 in games": a calm tap-through story (tap right or left, swipe down to close, no timers) with soft moving backgrounds.
