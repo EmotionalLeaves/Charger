@@ -72,7 +72,7 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
     // ------------------------------------------------------------------ what "Search everything" indexes
     /**
      * Moves on every write to something the search index holds (the library, your notes and statuses, the play
-     * journal, achievements, news, collections, the wishlist and suggestions), and on nothing else: pinning a game,
+     * journal, achievements, news, collections (smart ones too), the wishlist and suggestions), and on nothing else: pinning a game,
      * marking news seen or any other setting leaves it alone, so the index isn't rebuilt for them.
      */
     val indexStamp: Int get() = indexWrites.get()
@@ -202,7 +202,7 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
         /** Tables behind the search index (settings: only a restore writes those with SQL, and it may change anything). */
         private val INDEXED_TABLES = setOf("games", "user_game", "sessions", "achievements", "news", "settings", "goals")
         /** Settings behind the search index. */
-        private val INDEXED_SETTINGS = setOf("collections", "wishlist_items", "recs")
+        private val INDEXED_SETTINGS = setOf("collections", SmartStore.KEY, "wishlist_items", "recs")
 
         val MIGRATIONS = listOf(
             // 1: first schema (identical to the Python app's)

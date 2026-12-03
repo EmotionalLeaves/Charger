@@ -60,6 +60,9 @@ object SearchIndex {
     /** The last index built, whatever it was built from: shown at once while a fresh one is made. */
     fun peek(): Built? = cache?.get()?.second
 
+    /** [Doc.ref] of a smart collection's result: this, then its id. */
+    const val SMART_REF = "smart:"
+
     /** Forgets the cached index (tests). */
     fun clear() { cache = null }
 
@@ -174,6 +177,16 @@ object SearchIndex {
         runCatching { repo.collections() }.getOrDefault(LinkedHashMap()).entries.forEachIndexed { i, (name, ids) ->
             val inLib = ids.filter { it in byId }
             docs += Doc(Kind.COLLECTION, name, "${inLib.size} game${if (inLib.size == 1) "" else "s"}", "collection", inLib.firstOrNull() ?: 0, -i.toLong(), name)
+        }
+        // ✨ Smart collections (they fill themselves): found by name, and by "smart". [Doc.ref] "smart:<id>", [Doc.image] its emoji.
+        runCatching {
+            val smart = repo.smart.all()
+            val inEach = if (smart.isEmpty()) emptyMap() else repo.smart.results(games)
+            smart.forEachIndexed { i, s ->
+                val n = inEach[s.id].orEmpty()
+                docs += Doc(Kind.COLLECTION, s.name, "✨ Smart collection · ${n.size} game${if (n.size == 1) "" else "s"}", "collection smart ${s.emoji}",
+                    n.firstOrNull()?.appid ?: 0, -(1000L + i), SMART_REF + s.id, image = s.emoji)
+            }
         }
 
         // Wishlist (when the store is connected) and suggested games.

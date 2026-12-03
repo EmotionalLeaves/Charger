@@ -311,8 +311,12 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     val all by state.repo.games.collectAsState()
     val games = state.cloudFilter(all)
     var wMood by remember { mutableStateOf(mood) }
-    // "coll:<name>" spins only that collection (from its Library shelf).
-    val collIds = remember(wMood) { wMood?.takeIf { it.startsWith("coll:") }?.let { state.repo.collections()[it.removePrefix("coll:")] }?.toSet() }
+    // "coll:<name>" spins only that collection (from its Library shelf); "smart:<id>" a ✨ smart one (as last worked out, from memory).
+    val collIds = remember(wMood) { wMood?.let { m -> when {
+        m.startsWith("coll:") -> state.repo.collections()[m.removePrefix("coll:")]?.toSet()
+        m.startsWith("smart:") -> state.repo.smart.peek(m.removePrefix("smart:"))?.toSet()
+        else -> null
+    } } }
     LaunchedEffect(wMood, games.isEmpty()) {
         if (collIds != null && games.isNotEmpty() && games.count { it.appid in collIds } < 2) state.toast("That collection needs at least 2 games to spin, so the wheel uses your whole library.")
     }

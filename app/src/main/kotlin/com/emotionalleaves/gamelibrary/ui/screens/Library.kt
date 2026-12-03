@@ -265,14 +265,14 @@ private fun LibraryTitle(state: AppState, shown: Int, all: Int, played: Int) {
     }
 }
 
-/** The places that used to be a row of picture buttons, in one small menu: Discover, your world, Showdown. */
+/** The places that used to be a row of picture buttons, in one small menu: Discover, your world, Showdown, smart collections. */
 @Composable
 private fun PlacesMenu(state: AppState, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     Box {
         com.emotionalleaves.gamelibrary.ui.IconTap("More places", modifier, onClick = { open = true }) { Icon(Icons.Rounded.MoreHoriz, null, tint = TextMain) }
         androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = LocalPalette.current.surface) {
-            listOf("discover", "world", "showdown").forEach { id ->
+            listOf("discover", "world", "showdown", "smart").forEach { id ->
                 val f = feature(id)
                 androidx.compose.material3.DropdownMenuItem(text = { Text("${f.emoji}  ${f.name}", color = TextMain) }, onClick = { open = false; f.open(state) })
             }
@@ -472,6 +472,8 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     val version by state.repo.version.collectAsState()
     val nearly by rememberIO(version, emptyList<Triple<GameView, Int, Int>>()) { state.repo.nearlyThere() }
     val collections by rememberIO(version, LinkedHashMap<String, List<Int>>()) { state.repo.collections() }
+    // ✨ Smart collections, filled from their rules (off the main thread, from the games shown here).
+    val (mine, mineGames) = rememberSmart(state, games)
     // Games that arrived in the last 30 days (bought, gifted, claimed free). Not shown on the very first sync, when everything is "new".
     val newlyAdded = remember(games) {
         val now = com.emotionalleaves.gamelibrary.data.ProgressStore.now()
@@ -501,6 +503,24 @@ private fun Shelf(state: AppState, games: List<GameView>) {
         if (colls.isNotEmpty()) item(key = "h:colls", contentType = "section") { ShelfSection(motionItem(entrance, "h:colls"), "Your collections", null) }
         colls.forEach { (name, list) ->
             item(key = "coll:$name", contentType = SHELF_PANEL) { ShelfRow(motionItem(entrance, "coll:$name"), state, name, null, list, spin = "coll:$name", kind = ShelfKind.Collection) }
+        }
+        // ✨ Your smart collections: shelves that fill themselves, each saying what it holds; then the way to make more.
+        val mineShown = mine.mapNotNull { sc -> mineGames[sc.id]?.takeIf { it.isNotEmpty() }?.let { sc to it } }
+        item(key = "h:mine", contentType = "section") { ShelfSection(motionItem(entrance, "h:mine"), "Smart collections", null) }
+        mineShown.forEach { (sc, list) ->
+            item(key = "smart:${sc.id}", contentType = SHELF_ROW) {
+                ShelfRow(motionItem(entrance, "smart:${sc.id}"), state, sc.title, Screen.SmartCollection(sc.id), list.take(20), list.size, spin = "smart:${sc.id}",
+                    subtitle = com.emotionalleaves.gamelibrary.domain.SmartCollections.sentence(sc), kind = ShelfKind.Smart, smartBadge = true)
+            }
+        }
+        item(key = "smartEntry", contentType = "smartEntry") {
+            Row(motionItem(entrance, "smartEntry").fillMaxWidth().padding(horizontal = PAGE).clip(RoundedCornerShape(14.dp))
+                .semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable { state.push(Screen.SmartCollections) }
+                .heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (mine.isEmpty()) "${feature("smart").emoji} Make a shelf that fills itself" else "${feature("smart").emoji} Add or change smart collections",
+                    color = readable(LocalPalette.current.accent2), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("›", color = Muted, style = MaterialTheme.typography.titleLarge)
+            }
         }
         // Shelves the app gathers for you: each says why its games are there.
         val smart = listOfNotNull(
@@ -591,7 +611,7 @@ private fun ContinueCard(state: AppState, g: GameView, width: Dp) {
 
 @Composable
 private fun ShelfRow(modifier: Modifier, state: AppState, title: String, more: Screen?, games: List<GameView>, total: Int = games.size, color: Color? = null,
-                     spin: String? = null, subtitle: String? = null, kind: ShelfKind = ShelfKind.Plain) {
+                     spin: String? = null, subtitle: String? = null, kind: ShelfKind = ShelfKind.Plain, smartBadge: Boolean = false) {
     val p = LocalPalette.current
     // A collection sits on a panel of its own, so your own shelves read as yours at a glance.
     val panel = if (kind == ShelfKind.Collection) Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(24.dp)).background(p.card.copy(alpha = if (p.light) 0.9f else 0.72f))
@@ -606,7 +626,11 @@ private fun ShelfRow(modifier: Modifier, state: AppState, title: String, more: S
                 ShelfKind.Plain -> if (color != null) Box(Modifier.size(8.dp).clip(CircleShape).background(color))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = HomeType.section, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // A ✨ smart collection (yours, filled by its rules) says so beside its name.
+                if (kind == ShelfKind.Smart && smartBadge) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(title, style = HomeType.section, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    SmartBadge(compact = true)
+                } else Text(title, style = HomeType.section, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) Text(subtitle, style = HomeType.meta, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 else if (kind == ShelfKind.Collection) Text("${games.size} game${if (games.size == 1) "" else "s"}", style = HomeType.meta, color = Muted, maxLines = 1)
             }
@@ -890,6 +914,9 @@ val FEATURES = listOf(
     // A filter rather than a place (it lives on Today and in the Library's filters), so not listed in Explore.
     Feature("setup", "🛋️", "How are you playing?", "controller gamepad couch sofa tv co-op coop multiplayer together split screen local friends " +
         "phone mobile touch steam link remote play setup", oldNames = listOf("Play setup"), inExplore = false) { it.go(0) },
+    // 🪄, not ✨: every feature has its own emoji and ✨ is Your sky's (the ✨ mark stays on the smart collections themselves).
+    Feature("smart", "🪄", "Smart collections", "smart collections collection shelves shelf rules automatic auto filter lists playlists folders " +
+        "templates cozy short sofa unfinished", oldNames = listOf("Smart shelves")) { it.push(Screen.SmartCollections) },
     Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
     Feature("goals", "🎯", "Goals", "goals goal quest log todo to-do checklist next step steps remember objectives") { it.push(Screen.Goals) },
 )
