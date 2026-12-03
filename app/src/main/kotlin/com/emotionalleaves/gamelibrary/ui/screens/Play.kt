@@ -89,7 +89,8 @@ import com.emotionalleaves.gamelibrary.domain.Gamify
 import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
-import com.emotionalleaves.gamelibrary.notify.Notifier
+import com.emotionalleaves.gamelibrary.domain.PlaySession
+import com.emotionalleaves.gamelibrary.notify.PlaySessions
 import com.emotionalleaves.gamelibrary.ui.AppState
 import com.emotionalleaves.gamelibrary.ui.Chip
 import com.emotionalleaves.gamelibrary.ui.Glass
@@ -128,65 +129,177 @@ fun ScreenBar(state: AppState, title: String, onBack: () -> Unit = { state.pop()
     }
 }
 
+/** What the Play screen opens on: the session that's still open, if any (read off the main thread). */
+private class PlayStart(val live: PlaySessions.Live?)
+
+/**
+ * Play: spin the wheel (or start from a game), then the session itself, full screen (see Session.kt), then its
+ * check-in. An open session always comes first: tapping Play anywhere brings you back to it, unless its plan has
+ * long ended and you've picked a different game (then starting the new one wraps the old one up for you).
+ */
 @Composable
 fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null) {
     val repo = state.repo
-    val running = remember { runningSession(state) }
-    var phase by remember { mutableStateOf(when { running != null -> Phase.TIMER; appid != null -> Phase.PICK; else -> Phase.WHEEL }) }
-    var game by remember { mutableStateOf(running?.let { repo.game(it.appid) } ?: appid?.let { repo.game(it) }) }
+    val ctx = state.context
+    val start by rememberIO(Unit, null as PlayStart?) { PlayStart(PlaySessions.open(repo.db)) }
+    var phase by remember { mutableStateOf<Phase?>(null) }
+    var live by remember { mutableStateOf<PlaySessions.Live?>(null) }
+    var endedAt by remember { mutableLongStateOf(0L) }
+    var game by remember { mutableStateOf(appid?.let { repo.game(it) }) }
+    var starting by remember { mutableStateOf(false) }
+    var minutes by remember { mutableIntStateOf(planned ?: repo.db.int("session_minutes", DURATION_DEFAULT)) }
+    var moodBefore by remember { mutableStateOf<Int?>(null) }
+    var landed by remember { mutableStateOf(false) }
+    var care by remember { mutableStateOf(PlaySession.CareState()) }
+    var keepOn by remember { mutableStateOf(false) }
+    var goal by remember { mutableStateOf<com.emotionalleaves.gamelibrary.domain.Goal?>(null) }
+    var ticked by remember { mutableStateOf(emptyList<String>()) }
+    fun io(block: () -> Unit) { state.scope.launch(Dispatchers.IO) { runCatching(block) } }
+
+    /** "I'm done" (here or from the shade): the session ends now; the check-in follows. */
+    fun finish(at: Long) {
+        val l = live ?: return
+        endedAt = at; phase = Phase.AFTER
+        io { repo.db.exec("UPDATE sessions SET ended_at=? WHERE id=? AND ended_at IS NULL", at, l.id); PlaySessions.end(ctx, l.id); repo.bump() }
+    }
+
+    LaunchedEffect(start) {
+        val s = start ?: return@LaunchedEffect
+        if (phase != null) return@LaunchedEffect
+        val r = s.live
+        val now = ProgressStore.now()
+        val done = SessionNav.takeDone()
+        when {
+            r != null && done -> { live = r; game = repo.game(r.appid) ?: game; finish(now) }
+            done -> state.pop()   // the shade's Done, but the session already ended elsewhere
+            r != null && (appid == null || appid == r.appid || !r.clock.overtime(now)) -> { live = r; game = repo.game(r.appid) ?: game; phase = Phase.TIMER }
+            appid != null -> phase = Phase.PICK
+            else -> phase = Phase.WHEEL
+        }
+    }
     // Opened from a widget or shortcut before the library loaded: pick the game up as soon as it arrives.
     val allGames by repo.games.collectAsState()
-    LaunchedEffect(allGames) {
-        if (game == null) (running?.appid ?: appid)?.let { a -> allGames.firstOrNull { it.appid == a } }?.let { game = it }
+    LaunchedEffect(allGames, phase) {
+        if (game == null) (live?.appid ?: appid)?.let { a -> allGames.firstOrNull { it.appid == a } }?.let { game = it }
         // The widget's game isn't in the library any more: let the wheel choose instead of showing an empty page.
         if (game == null && allGames.isNotEmpty() && phase == Phase.PICK) phase = Phase.WHEEL
     }
-    var sid by remember { mutableLongStateOf(running?.id ?: -1L) }
-    var starting by remember { mutableStateOf(false) }
-    var startedAt by remember { mutableLongStateOf(running?.startedAt ?: 0L) }
-    var minutes by remember { mutableIntStateOf(running?.minutes ?: planned ?: repo.db.int("session_minutes", DURATION_DEFAULT)) }
-    var moodBefore by remember { mutableStateOf<Int?>(null) }
-    var landed by remember { mutableStateOf(false) }
-    val notifPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-    LaunchedEffect(Unit) {
-        // Ask once, the first time you play: the timer needs it to tell you when time's up.
-        if (android.os.Build.VERSION.SDK_INT >= 33 && !repo.db.bool("asked_notif") &&
-            state.context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            state.scope.launch(Dispatchers.IO) { repo.db.set("asked_notif", true) }; notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
+    // The session as saved: +15 min or "I'm still happily playing" from the shade, care switched, a goal ticked elsewhere.
+    val version by repo.version.collectAsState()
+    val sid = live?.id
+    LaunchedEffect(version, sid) {
+        val id = sid ?: return@LaunchedEffect
+        if (phase != Phase.TIMER) return@LaunchedEffect
+        val a = live?.appid ?: return@LaunchedEffect
+        val fresh = withContext(Dispatchers.IO) { PlaySessions.get(repo.db, id) }
+        val (c, k, gl) = withContext(Dispatchers.IO) { Triple(PlaySessions.care(repo.db, id), repo.db.bool(PlaySessions.KEEP_ON), repo.goals.nextUp(a)) }
+        if (phase != Phase.TIMER) return@LaunchedEffect
+        // Collected somewhere else (Today's check-in): nothing left to show here.
+        if (fresh == null) { state.pop(); return@LaunchedEffect }
+        if (fresh.clock != live?.clock) live = fresh
+        care = c; keepOn = k; goal = gl
     }
 
-    Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, when (phase) { Phase.WHEEL -> feature("wheel").title; Phase.PICK -> "🎮 Let's play"; Phase.TIMER -> "⏱️ Playing"; Phase.AFTER -> "✨ Nice!" })
-        AnimatedContent(phase, transitionSpec = { (fadeIn(tween(300)) + scaleIn(tween(300), 0.96f)) togetherWith fadeOut(tween(150)) }, label = "phase") { ph ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                when (ph) {
-                    Phase.WHEEL -> Wheel(state, mood) { g -> game = g; landed = true; phase = Phase.PICK }
-                    Phase.PICK -> game?.let { g ->
-                        PickView(state, g, landed, minutes, moodBefore, onMinutes = { minutes = it; state.scope.launch(Dispatchers.IO) { repo.db.set("session_minutes", it) } },
-                            onMood = { moodBefore = if (moodBefore == it) null else it }, onRespin = { landed = false; phase = Phase.WHEEL }) {
-                            if (starting) return@PickView   // a double tap must not start two sessions
-                            starting = true
-                            state.scope.launch {
-                                val now = ProgressStore.now()
-                                val id = withContext(Dispatchers.IO) {
-                                    val newId = repo.db.insert("INSERT INTO sessions(appid,started_at,planned_min,mood_before) VALUES(?,?,?,?)", g.appid, now, minutes, moodBefore)
-                                    if ((repo.db.userGame(g.appid).status ?: "Backlog") == "Backlog") repo.db.updateUserGame(g.appid, status = "Playing")
-                                    if (moodBefore != null) { repo.progress.log("mood", g.appid); repo.progress.award("mood", "mood:$newId:before", appid = g.appid, label = "Mood check-in") }
-                                    newId
-                                }
-                                sid = id; startedAt = now
-                                state.record("session_start", g.appid, "session:$id:start", mapOf("minutes" to minutes), "Started ${g.name}")
-                                runCatching { Notifier.scheduleTimer(state.context, (now + minutes * 60) * 1000) }
-                                Notifier.showCountdown(state.context, g.name, (now + minutes * 60) * 1000)
-                                phase = Phase.TIMER
-                                state.launchGame(g.appid)
+    fun begin(g: GameView) {
+        if (starting) return   // a double tap must not start two sessions
+        starting = true
+        state.scope.launch {
+            val now = ProgressStore.now()
+            val (id, old) = withContext(Dispatchers.IO) {
+                // A session still open from before (its plan long done) is wrapped up for you, XP and all.
+                val old = PlaySessions.open(repo.db, now)?.also { o ->
+                    repo.db.exec("UPDATE sessions SET ended_at=? WHERE id=? AND ended_at IS NULL", minOf(now, o.clock.endsAt), o.id)
+                }
+                val newId = repo.db.insert("INSERT INTO sessions(appid,started_at,planned_min,mood_before) VALUES(?,?,?,?)", g.appid, now, minutes, moodBefore)
+                if ((repo.db.userGame(g.appid).status ?: "Backlog") == "Backlog") repo.db.updateUserGame(g.appid, status = "Playing")
+                if (moodBefore != null) { repo.progress.log("mood", g.appid); repo.progress.award("mood", "mood:$newId:before", appid = g.appid, label = "Mood check-in") }
+                newId to old
+            }
+            old?.let { o -> state.record("session_done", o.appid, "session:${o.id}:done", label = "Played ${repo.game(o.appid)?.name ?: "a game"}") }
+            live = PlaySessions.Live(id, g.appid, PlaySession.Clock(now, minutes)); game = g
+            phase = Phase.TIMER
+            state.record("session_start", g.appid, "session:$id:start", mapOf("minutes" to minutes), "Started ${g.name}")
+            withContext(Dispatchers.IO) { runCatching { PlaySessions.refresh(ctx, repo, id, now) } }
+            state.launchGame(g.appid)
+        }
+    }
+    // Notifications: asked once, the first time you start a session, after a kind word about why (Android 13+).
+    var waiting by remember { mutableStateOf<GameView?>(null) }
+    var asking by remember { mutableStateOf<GameView?>(null) }
+    val askedBefore by rememberIO(Unit, true) { repo.db.bool("asked_notif") }
+    val notifPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
+        waiting?.let { g -> waiting = null; begin(g) }
+    }
+    fun onStart(g: GameView) {
+        val need = android.os.Build.VERSION.SDK_INT >= 33 && !askedBefore && asking == null &&
+            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (need) asking = g else begin(g)
+    }
+    asking?.let { g ->
+        fun asked() = io { repo.db.set("asked_notif", true) }
+        NotifyAsk(onYes = {
+            asking = null; asked(); waiting = g
+            runCatching { notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS) }.onFailure { waiting = null; begin(g) }
+        }, onNo = { asking = null; asked(); begin(g) })
+    }
+
+    val mode = when (phase) { null -> 0; Phase.WHEEL, Phase.PICK -> 1; Phase.TIMER -> 2; Phase.AFTER -> 3 }
+    androidx.compose.animation.Crossfade(mode, label = "playMode") { m ->
+        when (m) {
+            0 -> Box(Modifier.fillMaxSize())
+            2 -> { val g = game; val l = live; if (g != null && l != null) SessionView(state, g, l.clock, care, keepOn, goal, ticked,
+                onBack = { state.pop() },
+                onDone = { finish(ProgressStore.now()) },
+                onExtend = {
+                    val now = ProgressStore.now()
+                    live = l.copy(clock = l.clock.copy(minutes = PlaySession.extend(l.clock, now)))
+                    io { PlaySessions.extend(ctx, repo, l.id, now) }
+                    state.toast("Another ${PlaySession.EXTEND_MIN} minutes. Enjoy ✨")
+                },
+                onSnooze = { care = care.copy(snoozed = true); io { PlaySessions.snooze(ctx, repo, l.id) } },
+                onCare = { on -> care = care.copy(on = on); io { PlaySessions.setCare(ctx, repo, on) } },
+                onKeepOn = { on -> keepOn = on; io { repo.db.set(PlaySessions.KEEP_ON, on) } },
+                onTick = { gl ->
+                    ticked = ticked + gl.text; goal = null
+                    state.sfx.play("tick", 0.4f)
+                    state.scope.launch {
+                        val c = withContext(Dispatchers.IO) { repo.goals.complete(gl.id, repo.gameMap()).also { runCatching { PlaySessions.refresh(ctx, repo, l.id) } } }
+                        if (c.rewards.xp > 0) c.rewards.note = "🎯 ${if (gl.isStep) "Step" else "Goal"} done"
+                        state.reward(c.rewards)
+                        repo.bump()
+                    }
+                },
+                onJot = { text, asGoal -> state.scope.launch {
+                    if (asGoal) {
+                        val added = withContext(Dispatchers.IO) { repo.goals.add(g.appid, text, next = goal == null) } ?: return@launch
+                        repo.bump()
+                        state.toast("🎯 Added to ${g.name}'s goals") { io { repo.goals.delete(added.id); repo.bump() } }
+                    } else {
+                        val before = withContext(Dispatchers.IO) {
+                            val cur = repo.db.userGame(g.appid).notes
+                            val line = "💭 ${java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))}: $text"
+                            repo.db.updateUserGame(g.appid, notes = if (cur.isBlank()) line else cur.trimEnd() + "\n" + line)
+                        }
+                        repo.bump()
+                        state.toast("💭 Saved to ${g.name}'s notes") { io { repo.db.updateUserGame(g.appid, notes = before.notes); repo.bump() } }
+                    }
+                } },
+            ) }
+            3 -> { val g = game; val l = live; if (g != null && l != null) SessionAfter(state, g, l.id, l.clock, endedAt) }
+            else -> Column(Modifier.fillMaxSize()) {
+                ScreenBar(state, if (phase == Phase.WHEEL) feature("wheel").title else "🎮 Let's play")
+                AnimatedContent(phase, transitionSpec = { (fadeIn(tween(300)) + scaleIn(tween(300), 0.96f)) togetherWith fadeOut(tween(150)) }, label = "phase") { ph ->
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        when (ph) {
+                            Phase.WHEEL -> Wheel(state, mood) { g -> game = g; landed = true; phase = Phase.PICK }
+                            Phase.PICK -> game?.let { g ->
+                                PickView(state, g, landed, minutes, moodBefore, onMinutes = { minutes = it; state.scope.launch(Dispatchers.IO) { repo.db.set("session_minutes", it) } },
+                                    onMood = { moodBefore = if (moodBefore == it) null else it }, onRespin = { landed = false; phase = Phase.WHEEL }) { onStart(g) }
                             }
+                            else -> Unit
                         }
                     }
-                    Phase.TIMER -> game?.let { g -> TimerView(state, g, startedAt, minutes) { phase = Phase.AFTER; Notifier.cancelTimer(state.context) } }
-                    Phase.AFTER -> game?.let { g -> AfterView(state, g, sid) }
                 }
             }
         }
@@ -373,183 +486,5 @@ private fun PickView(state: AppState, g: GameView, landed: Boolean, minutes: Int
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SoftButton("Spin again", Modifier.weight(1f), Icons.Rounded.Casino, onClick = onRespin)
         SoftButton("Not now", Modifier.weight(1f)) { state.pop() }
-    }
-}
-
-@Composable
-private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: Int, onDone: () -> Unit) {
-    val p = LocalPalette.current
-    var now by remember { mutableLongStateOf(ProgressStore.now()) }
-    LaunchedEffect(Unit) { while (true) { now = ProgressStore.now(); if (now >= startedAt + minutes * 60) { onDone(); break }; delay(1000) } }
-    val total = minutes * 60
-    val left = (startedAt + total - now).coerceAtLeast(0)
-    val frac by androidx.compose.animation.core.animateFloatAsState(1f - left.toFloat() / total, tween(1000, easing = LinearEasing), label = "frac")
-    val breathe = rememberInfiniteTransition(label = "breathe")
-    val glowA by breathe.animateFloat(0.25f, 0.6f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "glow")
-    // The ring and embers borrow the game's own colour once its art has loaded.
-    var art by remember { mutableStateOf<Color?>(null) }
-    val tint by androidx.compose.animation.animateColorAsState(art ?: p.accent, tween(900), label = "tint")
-    // Frame clock for the drifting embers: read only inside draw, so only that canvas redraws.
-    val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val calm = com.emotionalleaves.gamelibrary.ui.LocalCalm.current
-    if (!calm) LaunchedEffect(Unit) { val t0 = androidx.compose.animation.core.withInfiniteAnimationFrameMillis { it }; while (true) androidx.compose.animation.core.withInfiniteAnimationFrameMillis { clock.floatValue = (it - t0) / 1000f } }
-    val embers = remember { List(26) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.4f + Random.nextFloat() * 0.8f, 1.5f + Random.nextFloat() * 2.5f) } }
-    // A ripple bursts from the ring at each quarter, with a little word of encouragement.
-    val ripple = remember { Animatable(1f) }
-    var milestone by remember { mutableStateOf<String?>(null) }
-    // Whole numbers only: reading the animated fraction here would rebuild the screen every frame.
-    val quarter = ((total - left) * 4 / total.coerceAtLeast(1)).toInt().coerceIn(0, 4)
-    var lastQuarter by remember { mutableStateOf(-1) }
-    LaunchedEffect(quarter) {
-        if (lastQuarter in 0 until quarter && quarter in 1..3) {
-            milestone = when (quarter) { 1 -> "A quarter in ✨"; 2 -> "Halfway there 🌗"; else -> "Last stretch 🏁" }
-            ripple.snapTo(0f); ripple.animateTo(1f, tween(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            delay(2200); milestone = null
-        }
-        lastQuarter = quarter
-    }
-    Box(Modifier.fillMaxWidth().aspectRatio(1.05f).clip(RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
-        KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m, onColor = { art = it }) }
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(p.bg.copy(alpha = 0.6f), p.bg.copy(alpha = 0.86f)))))
-        if (!calm) Canvas(Modifier.fillMaxSize()) {
-            val t = clock.floatValue
-            embers.forEach { e ->
-                val y = 1f - ((e[1] + t * e[2] * 0.05f) % 1f)
-                val x = e[0] + sin(t * 0.6f * e[2] + e[1] * 6f) * 0.03f
-                val a = (sin(y * PI.toFloat())).coerceAtLeast(0f) * 0.55f
-                drawCircle(tint.copy(alpha = a * 0.35f), e[3].dp.toPx() * 3f, Offset(x * size.width, y * size.height))
-                drawCircle(Color.White.copy(alpha = a), e[3].dp.toPx() * 0.6f, Offset(x * size.width, y * size.height))
-            }
-        }
-        Canvas(Modifier.size(250.dp)) {
-            val sw = 14.dp.toPx()
-            val rr = (size.width - sw) / 2 - 6.dp.toPx()
-            val tl = Offset(center.x - rr, center.y - rr); val sz = Size(rr * 2, rr * 2)
-            // Minute ticks around the outside; the passed ones light up.
-            val ticks = 60
-            for (i in 0 until ticks) {
-                val ang = (-90f + i * 6f) * PI.toFloat() / 180f
-                val lit = i / ticks.toFloat() <= frac
-                val r1 = rr + sw * 0.9f; val r2 = r1 + (if (i % 5 == 0) 6.dp.toPx() else 3.dp.toPx())
-                drawLine(if (lit) tint.copy(alpha = 0.9f) else p.text.copy(alpha = 0.15f),
-                    Offset(center.x + cos(ang) * r1, center.y + sin(ang) * r1), Offset(center.x + cos(ang) * r2, center.y + sin(ang) * r2), 1.5.dp.toPx(), StrokeCap.Round)
-            }
-            drawArc(p.text.copy(alpha = 0.12f), 0f, 360f, false, style = Stroke(sw), topLeft = tl, size = sz)
-            // Soft breathing halo behind the ring.
-            drawCircle(Brush.radialGradient(listOf(Color.Transparent, tint.copy(alpha = glowA * 0.5f), Color.Transparent), center, rr * 1.3f), rr * 1.3f)
-            drawArc(Brush.sweepGradient(listOf(p.accent2, tint, GoldFill, p.accent2)), -90f, 360f * frac, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = tl, size = sz)
-            // Quarter ripple.
-            if (ripple.value < 1f) drawCircle(tint.copy(alpha = (1f - ripple.value) * 0.7f), rr * (1f + ripple.value * 0.6f), style = Stroke(3.dp.toPx() * (1f - ripple.value) + 0.5f))
-            // A glowing comet head travels along the ring with a fading tail.
-            for (k in 0 until 8) {
-                val ang = (-90f + 360f * frac - k * 3f) * PI.toFloat() / 180f
-                val pos = Offset(center.x + cos(ang) * rr, center.y + sin(ang) * rr)
-                drawCircle(Color.White.copy(alpha = 0.9f * (1f - k / 8f)), (sw * 0.55f) * (1f - k / 10f), pos)
-            }
-            val head = (-90f + 360f * frac) * PI.toFloat() / 180f
-            val hp = Offset(center.x + cos(head) * rr, center.y + sin(head) * rr)
-            drawCircle(Brush.radialGradient(listOf(GoldFill.copy(alpha = 0.8f), Color.Transparent), hp, sw * 2.2f), sw * 2.2f, hp)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("%02d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.displayLarge, color = TextMain, fontSize = 58.sp)
-            com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth(0.55f), maxHeight = 48.dp, textStyle = MaterialTheme.typography.bodyMedium, centered = true)
-        }
-        androidx.compose.animation.AnimatedVisibility(milestone != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
-            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it }, exit = androidx.compose.animation.fadeOut()) {
-            Text(milestone ?: "", color = TextMain, style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.35f)).padding(horizontal = 14.dp, vertical = 6.dp))
-        }
-    }
-    Text("Enjoy it. When the timer ends, come back for your XP and a card pack.", color = Muted, textAlign = TextAlign.Center)
-    SoftButton("Open the game again", Modifier.fillMaxWidth(), Icons.Rounded.OpenInNew) { state.launchGame(g.appid) }
-    TextButton(onDone) { Text("I'm done", color = p.accent2) }
-}
-
-@Composable
-private fun AfterView(state: AppState, g: GameView, sid: Long) {
-    var note by remember { mutableStateOf("") }
-    var claimed by remember { mutableStateOf(false) }
-    var cardNew by remember { mutableStateOf<Boolean?>(null) }
-    var newAch by remember { mutableStateOf<List<com.emotionalleaves.gamelibrary.data.Achievement>>(emptyList()) }
-    var newAchXp by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
-        state.confetti.burst(90); state.sfx.play("chime")
-        cardNew = withContext(Dispatchers.IO) { state.repo.sessionCard(g.appid, sid) }
-    }
-    // Did you earn any achievements while you played? Steam usually knows within seconds.
-    // Runs in the app's scope, so tapping a face and leaving straight away doesn't lose the news (it arrives as a toast instead).
-    var left by remember { mutableStateOf(false) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { left = true } }
-    LaunchedEffect(Unit) { if (state.repo.hasAccount) state.scope.launch {
-        kotlinx.coroutines.delay(1500)
-        val st = runCatching { state.repo.achievements(g.appid, force = true) }.getOrNull() ?: return@launch
-        if (st.newOnes.isNotEmpty()) {
-            if (left) state.toast("🏅 ${st.newOnes.size} new achievement${if (st.newOnes.size > 1) "s" else ""} in ${g.name}!")
-            else { newAch = st.newOnes; newAchXp = st.xp }
-            state.sfx.play("legendary", 0.5f); state.confetti.burst(70)
-        }
-        st.milestone?.let { m -> if (st.xp > 0) state.celebrations += com.emotionalleaves.gamelibrary.ui.Celebration.Message("$m% of achievements", "You've reached $m% in ${g.name}. Lovely.") }
-        state.reward(st.rewards)
-    } }
-    fun complete(mood: Int?, then: () -> Unit) {
-        if (claimed) return
-        claimed = true; left = true   // leaving now: late achievement news goes to a toast
-        state.scope.launch {
-            val lucky = withContext(Dispatchers.IO) {
-                state.repo.db.exec("UPDATE sessions SET mood_after=?, ended_at=?, note=? WHERE id=?", mood, ProgressStore.now(), note.trim().take(200).ifEmpty { null }, sid)
-                if (mood != null) { state.repo.progress.log("mood", g.appid); state.repo.progress.award("mood", "mood:$sid:after", appid = g.appid, label = "Mood check-in") }
-                if (Random.nextDouble() < Gamify.LUCKY_CHANCE) state.repo.progress.award("lucky", "lucky:$sid", appid = g.appid, label = "🍀 Lucky bonus") else 0
-            }
-            state.record("session_done", g.appid, "session:$sid:done", label = "Played ${g.name}", bonus = if (lucky > 0) "🍀 Lucky!" to lucky else null)
-            then()
-        }
-    }
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 180f)) }
-    Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
-        com.emotionalleaves.gamelibrary.ui.LightRays(Gold, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = enter.value.coerceIn(0f, 1f); scaleX = 1.4f; scaleY = 1.4f }, intensity = 0.8f)
-        Box(Modifier.graphicsLayer { scaleX = enter.value; scaleY = enter.value; rotationZ = (1f - enter.value) * -25f }) { GameCard(g, width = 150.dp) }
-    }
-    Text(when (cardNew) { true -> "New card for your binder!"; false -> "+1 copy of this card"; null -> "" }, color = Gold, style = MaterialTheme.typography.labelLarge)
-    Text("Session complete!", style = MaterialTheme.typography.headlineMedium, color = TextMain, textAlign = TextAlign.Center)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { XpPill(Gamify.XP.getValue("session_done")); Text("+🃏 card pack", color = TextMain) }
-    Text(remember { Logic.CELEBRATIONS.random() }, color = Muted)
-    // Your companion is thrilled too.
-    val petName = remember { state.repo.db.str("pet_name").takeIf { it.isNotEmpty() && !state.repo.db.bool("pet_hidden") } }
-    if (petName != null) {
-        val P = com.emotionalleaves.gamelibrary.domain.Pet
-        val lvl = remember { state.repo.progress.level().level }
-        val form = remember { state.repo.db.str("pet_form").ifEmpty { P.CLASSIC } }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PetCreature(P.stage(lvl), P.HUES[state.repo.db.int("pet_hue", 0).coerceIn(0, P.HUES.lastIndex)], com.emotionalleaves.gamelibrary.domain.Pet.Mood.Happy, lvl, Modifier.size(64.dp),
-                form = form)
-            Text(if (P.stage(lvl) == 0) "Your egg wobbled happily!" else "$petName is wide awake and happy!", color = TextMain, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-    if (newAch.isNotEmpty()) Glass(padding = 12.dp, glow = Gold) {
-        Text("🏅 You earned ${newAch.size} achievement${if (newAch.size > 1) "s" else ""} this session!" + if (newAchXp > 0) " +$newAchXp XP" else "", color = Gold, style = MaterialTheme.typography.titleSmall)
-        newAch.take(4).forEach { a ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                coil3.compose.AsyncImage(a.icon, a.name, Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)))
-                Column(Modifier.weight(1f)) {
-                    Text(a.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                    if (a.pct >= 0f) Text(if (a.pct < 10f) "💎 Only ${"%.1f".format(a.pct)}% of players have this" else "${a.pct.toInt()}% of players have this",
-                        color = Muted, style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-    }
-    Glass(padding = 12.dp) {
-        Text("How do you feel now? Tap to collect (+5 XP)", color = Muted, style = MaterialTheme.typography.bodySmall)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Logic.MOOD_FACES.forEachIndexed { i, f -> Text(f, fontSize = 32.sp, modifier = Modifier.clip(CircleShape).pressable { complete(i + 1) { state.pop() } }.padding(8.dp)) }
-        }
-    }
-    OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), placeholder = { Text("Where did you leave off? (optional)") }, singleLine = true,
-        shape = RoundedCornerShape(14.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain))
-    GoalCheckIn(state, g.appid)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SoftButton("Keep playing", Modifier.weight(1f)) { complete(null) { state.launchGame(g.appid); state.pop() } }
-        PrimaryButton("Collect", Modifier.weight(1f)) { complete(null) { state.pop() } }
     }
 }

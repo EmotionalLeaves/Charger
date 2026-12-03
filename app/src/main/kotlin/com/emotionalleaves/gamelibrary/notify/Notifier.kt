@@ -15,7 +15,7 @@ import com.emotionalleaves.gamelibrary.MainActivity
 import com.emotionalleaves.gamelibrary.R
 import java.util.Calendar
 
-/** Session-timer and (optional) daily invitation notifications. Wording is an invitation, never a nag. */
+/** The (optional) daily invitation (session mode lives in [PlaySessions]). Wording is an invitation, never a nag. */
 object Notifier {
     private const val CHANNEL_TIMER = "timer"
     private const val CHANNEL_INVITE = "invite"
@@ -28,32 +28,17 @@ object Notifier {
     fun channels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_TIMER, "Session timer", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_INVITE, "Daily invitation", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_SALES, "Wishlist sales", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(Reminders.CHANNEL, "Plan reminders", NotificationManager.IMPORTANCE_DEFAULT))
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_RUNNING, "Session countdown", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        // The old timer's channels go: session mode has its own ("Play session", "Gentle check-ins").
+        nm.deleteNotificationChannel(CHANNEL_RUNNING); nm.deleteNotificationChannel(CHANNEL_TIMER)
+        PlaySessions.channels(ctx)
     }
 
     private fun pending(ctx: Context, kind: String, req: Int): PendingIntent =
         PendingIntent.getBroadcast(ctx, req, Intent(ctx, AlarmReceiver::class.java).putExtra(EXTRA_KIND, kind),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-
-    fun scheduleTimer(ctx: Context, atMillis: Long) {
-        val am = ctx.getSystemService(AlarmManager::class.java)
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending(ctx, "timer", ID_TIMER))
-    }
-
-    /** A quiet countdown in the notification shade while you play; the "time's up" one replaces it. */
-    fun showCountdown(ctx: Context, game: String, endMillis: Long) {
-        val open = PendingIntent.getActivity(ctx, ID_TIMER, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(ctx, CHANNEL_RUNNING).setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Playing $game").setContentText("Come back when the timer ends for your XP and a pack ✨")
-            .setWhen(endMillis).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
-            .setOngoing(false).setSilent(true).setContentIntent(open).setTimeoutAfter(endMillis - System.currentTimeMillis()).build()
-        runCatching { NotificationManagerCompat.from(ctx).notify(ID_TIMER, n) }
-    }
 
     fun cancelTimer(ctx: Context) {
         ctx.getSystemService(AlarmManager::class.java).cancel(pending(ctx, "timer", ID_TIMER))
@@ -101,7 +86,6 @@ object Notifier {
 
     internal fun fire(ctx: Context, kind: String) {
         when (kind) {
-            "timer" -> show(ctx, ID_TIMER, CHANNEL_TIMER, "Time's up ✨", "Nice! Open Game Library to collect your XP and a card pack.")
             "invite" -> {
                 val repo = (ctx.applicationContext as GameLibraryApp).repo
                 val (title, text) = runCatching { inviteText(repo) }.getOrDefault("Fancy a little game?" to "No pressure. Your pick of the day is waiting, with a pack to earn.")
@@ -129,5 +113,8 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val repo = (context.applicationContext as GameLibraryApp).repo
         if (repo.db.bool("invite_on")) Notifier.scheduleInvite(context, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
+        // A session that was open when the phone restarted gets its shade timer and alarm back.
+        val pending = goAsync()
+        Thread { try { PlaySessions.rearm(context, repo) } catch (_: Exception) {} finally { pending.finish() } }.start()
     }
 }
