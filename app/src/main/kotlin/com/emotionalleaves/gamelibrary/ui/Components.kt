@@ -432,10 +432,10 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, onClick: () -> 
             Box(contentAlignment = Alignment.Center) {
                 // A soft halo slowly turns around your level ring.
                 if (!LocalCalm.current && !PerfKnobs.off("ambient")) {
-                val spin = rememberInfiniteTransition(label = "halo")
-                val ang by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "ang")
+                // A turn every 7 s on the shared ambient clock (in step with the other idle motion, still while you scroll).
+                val ambient = rememberAmbient()
                 // Drawn once; only the layer turns (no redraw per frame).
-                Spacer(Modifier.size(86.dp).graphicsLayer { rotationZ = ang }.drawWithCache {
+                Spacer(Modifier.size(86.dp).graphicsLayer { rotationZ = (ambient.seconds.floatValue / 7f * 360f) % 360f }.drawWithCache {
                     val b = Brush.sweepGradient(listOf(Color.Transparent, p.accent2.copy(alpha = 0.55f), Color.Transparent, GoldFill.copy(alpha = 0.45f), Color.Transparent))
                     val st = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx())
                     onDrawBehind { drawCircle(b, size.minDimension / 2, style = st) }

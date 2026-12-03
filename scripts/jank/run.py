@@ -373,11 +373,15 @@ def main():
             dev.save_dump("library_no_grid")
         time.sleep(2.5)
     run.scenario("library_grid_fling", lambda: (dev.fling_up(8), dev.fling_down(8)), setup=grid_setup)
+    run.results["library_grid_fling"]["note"] = "grid view"
 
     def open_game():
         p = dev.first_tile()
         dev.tap(*(p or (dev.dp(16 + 52), int(dev.h * 0.45))))
         time.sleep(3)
+    def back_to_shelf():
+        # The Library remembers its view: back to the shelves for every later pass (after the game page has been measured).
+        to_library(); dev.tap_text(text="Shelf", exact=True); time.sleep(1)
     run.scenario("game_open", open_game, setup=lambda: (dev.fling_down(4, pause=0.3), time.sleep(1)), settle=0.5)
 
     def game_scroll():
@@ -395,6 +399,7 @@ def main():
 
     def insights_open():
         dev.tap_text(text="Insights", scroll=6); time.sleep(3)
+    back_to_shelf()
     run.scenario("insights_open", insights_open, setup=lambda: (dev.home(), dev.nav_tab(3), time.sleep(2.5)))
     run.scenario("insights_scroll", lambda: (dev.fling_up(6), dev.fling_down(6)))
 

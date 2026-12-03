@@ -811,9 +811,13 @@ private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, re
 @Composable
 fun KenBurns(modifier: Modifier = Modifier, still: Boolean = false, content: @Composable (Modifier) -> Unit) {
     if (still || com.emotionalleaves.gamelibrary.ui.LocalCalm.current || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("ambient")) { content(modifier.graphicsLayer { scaleX = 1.05f; scaleY = 1.05f }); return }
-    val t = rememberInfiniteTransition(label = "kb")
-    val s by t.animateFloat(1f, 1.1f, infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Reverse), label = "s")
-    content(modifier.graphicsLayer { scaleX = s; scaleY = s })
+    // 1 → 1.1 and back over 24 s, on the shared ambient clock (in step with the other idle motion, still while you scroll).
+    val ambient = com.emotionalleaves.gamelibrary.ui.rememberAmbient()
+    content(modifier.graphicsLayer {
+        val ph = (ambient.seconds.floatValue / 12f) % 2f
+        val s = 1f + 0.1f * (if (ph <= 1f) ph else 2f - ph)
+        scaleX = s; scaleY = s
+    })
 }
 
 @Composable

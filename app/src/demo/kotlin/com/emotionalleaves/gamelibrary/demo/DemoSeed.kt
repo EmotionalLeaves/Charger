@@ -77,7 +77,8 @@ object DemoSeed {
         val now = ProgressStore.now()
         val rnd = Random(42)
         db.set("steam_key", "demo"); db.set("steamid", "76561197960287930"); db.set("persona", "Demo")
-        db.set("last_sync", now); db.set("auto_update", false); db.set("sound", false); db.set("onboarded", true)
+        // "Synced" a day ahead, so no sync (which would fail without a real key) starts during a measurement.
+        db.set("last_sync", now + 86400); db.set("auto_update", false); db.set("sound", false); db.set("onboarded", true)
         db.set("game_lengths", false); db.set("show_friends", false); db.set("seen_version", BuildConfig.VERSION_NAME)
         db.set("asked_notif", true)
         val played = ArrayList<Int>()

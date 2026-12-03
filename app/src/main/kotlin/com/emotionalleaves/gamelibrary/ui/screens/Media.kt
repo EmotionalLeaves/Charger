@@ -74,25 +74,32 @@ private val TRAILER_AUDIO = androidx.media3.common.AudioAttributes.Builder().set
 @Composable
 fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    if (LocalCalm.current || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("ambient")) return
+    if (LocalCalm.current || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("ambient") || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("video")) return
     var ready by remember(url) { mutableStateOf(false) }
     var muted by remember { mutableStateOf(true) }
     // The player is made a moment after the screen appears (building it while the screen is laid out caused a hitch).
+    // Scrolled away and back (Today's pick leaves the list, a game page folds its art), the same player comes back from
+    // TrailerPool: building one and letting one go both run on the main thread and showed up as the longest frames.
     var player by remember(url) { mutableStateOf<ExoPlayer?>(null) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val firstFrame = remember(url) { object : Player.Listener { override fun onRenderedFirstFrame() { ready = true } } }
     LaunchedEffect(url) {
-        delay(900)
+        val parked = TrailerPool.take(url)
+        if (parked == null) delay(900)
         // If you left the app during that pause, it starts paused (and plays when you're back).
         val started = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
-        player = ExoPlayer.Builder(ctx).build().apply {
+        player = (parked ?: ExoPlayer.Builder(ctx).build().apply {
             // No audio focus while muted, so a silent trailer never pauses your music or podcast.
             setAudioAttributes(TRAILER_AUDIO, false)
-            setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f; playWhenReady = started
-            addListener(object : Player.Listener { override fun onRenderedFirstFrame() { ready = true } })
+            setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f
             prepare()
+        }).apply {
+            addListener(firstFrame)
+            volume = 0f; setAudioAttributes(TRAILER_AUDIO, false)
+            playWhenReady = started
         }
     }
-    DisposableEffect(url) { onDispose { player?.release(); player = null } }
+    DisposableEffect(url) { onDispose { player?.let { it.removeListener(firstFrame); TrailerPool.park(url, it) }; player = null } }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { player?.pause() }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { player?.play() }
     val pl = player
@@ -116,6 +123,38 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
             .pressable { muted = !muted; pl?.volume = if (muted) 0f else 1f; pl?.setAudioAttributes(TRAILER_AUDIO, !muted) }, contentAlignment = Alignment.Center) {
             Text(if (muted) "🔇" else "🔊", fontSize = 18.sp)
         }
+    }
+}
+
+/**
+ * Trailer players that just left the screen, kept (paused, silent) for a little while so coming back to them is
+ * instant. At most two; a player not taken back within [KEEP_MS] is let go when the main thread is next idle (letting
+ * one go blocks it briefly, so never in the middle of a scroll).
+ */
+internal object TrailerPool {
+    private const val KEEP_MS = 20_000L
+    private const val MAX = 2
+    private val parked = LinkedHashMap<String, ExoPlayer>()
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val expiry = HashMap<String, Runnable>()
+
+    fun take(url: String): ExoPlayer? {
+        expiry.remove(url)?.let(handler::removeCallbacks)
+        return parked.remove(url)
+    }
+
+    fun park(url: String, p: ExoPlayer) {
+        p.pause(); p.clearVideoSurface()
+        parked.remove(url)?.takeIf { it !== p }?.let(::releaseWhenIdle)
+        parked[url] = p
+        while (parked.size > MAX) { val (u, old) = parked.entries.first(); parked.remove(u); expiry.remove(u)?.let(handler::removeCallbacks); releaseWhenIdle(old) }
+        val r = Runnable { expiry.remove(url); parked.remove(url)?.let(::releaseWhenIdle) }
+        expiry.put(url, r)?.let(handler::removeCallbacks)
+        handler.postDelayed(r, KEEP_MS)
+    }
+
+    private fun releaseWhenIdle(p: ExoPlayer) {
+        android.os.Looper.myQueue().addIdleHandler { p.release(); false }
     }
 }
 
