@@ -157,6 +157,7 @@ internal suspend fun showcaseAfterUpdate(state: AppState, seenVersion: String, c
         val found = if (db.bool(NewFeatures.KEY_INFERRED)) emptySet() else runCatching {
             NewFeatures.inferOpened(mapOf(
                 "goals" to state.repo.goals.all().isNotEmpty(),
+                "memories" to (state.repo.memories.count() > 0),
                 "smart" to (db.getJson(com.emotionalleaves.gamelibrary.data.SmartStore.KEY) != null),
                 "card" to (db.getJson(com.emotionalleaves.gamelibrary.domain.GamerCard.KEY) != null),
                 "sale" to (db.getJson(com.emotionalleaves.gamelibrary.data.SaleStore.KEY) != null),
@@ -378,6 +379,7 @@ private fun Preview(state: AppState, id: String, live: Boolean, height: androidx
             "ask" -> AskPreview(remember(games) { val calm = setOf("Cozy", "Relaxing", "Farming Sim", "Life Sim", "Casual")
                 state.repo.games.value.firstOrNull { g -> g.tags.any { it in calm } } ?: games.firstOrNull() }, live)
             "goals" -> GoalsPreview(name(0), live)
+            "memories" -> MemoriesPreview(games, wave(live, 3200, 0.5f))
             "session" -> SessionPreview(name(0), live)
             "search" -> SearchPreview(name(0), name(1), live)
             "smart" -> SmartPreview(games, live)
