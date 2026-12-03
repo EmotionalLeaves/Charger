@@ -13,26 +13,37 @@ import com.emotionalleaves.gamelibrary.data.Repo
 import com.emotionalleaves.gamelibrary.notify.Notifier
 import com.emotionalleaves.gamelibrary.update.Updater
 
-class GameLibraryApp : Application(), SingletonImageLoader.Factory {
+class GameLibraryApp : Application(), SingletonImageLoader.Factory, androidx.work.Configuration.Provider {
+    /** WorkManager is set up on first use (see the manifest), off the launch path. */
+    override val workManagerConfiguration: androidx.work.Configuration get() = androidx.work.Configuration.Builder().build()
+
     lateinit var repo: Repo
         private set
     /** Made on first use (or by the warm-up below): its HTTP client sets up TLS, which is slow on the main thread. */
     val updater: Updater by lazy { Updater(this, BuildConfig.VERSION_NAME, BuildConfig.UPDATE_REPO) }
 
     override fun onCreate() {
+        android.os.Trace.beginSection("GL.app.onCreate")
         super.onCreate()
         // The first (Python) app's database comes along on the first launch: nothing is lost in the move.
         val imported = Db.importLegacy(this)
         // Apart from the one-time import note, nothing here touches the database: opening it (and any migrations) happens
         // on the warm-up thread while the activity is being created. Whoever needs it first simply waits for that to
         // finish (SQLiteOpenHelper locks), so nothing ever sees a half-open database.
+        android.os.Trace.beginSection("GL.repo")
         repo = Repo(Db(this))
+        android.os.Trace.endSection()
         if (imported) repo.db.set("imported_v1", true)
+        android.os.Trace.beginSection("GL.channels")
         Notifier.channels(this)
+        android.os.Trace.endSection()
         Thread({
+            android.os.Trace.beginSection("GL.warmup")
             runCatching { repo.db.prewarm() }
+            android.os.Trace.endSection()
             runCatching { com.emotionalleaves.gamelibrary.data.SteamClient.defaultHttp; updater }
         }, "gl-warmup").start()
+        android.os.Trace.endSection()
     }
 
     /** Cover art cache: decoded small, kept on disk so the library loads instantly next time. */

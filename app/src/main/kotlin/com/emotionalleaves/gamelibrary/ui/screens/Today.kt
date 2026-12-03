@@ -232,6 +232,8 @@ private fun <T> same(v: T): T = remember(v) { v }
 fun TodayScreen(state: AppState) {
     val repo = state.repo
     val games by repo.games.collectAsState()
+    // "Fully drawn" (the system's launch timing) is when your library, and so the pick, is on screen.
+    androidx.activity.compose.ReportDrawnWhen { games.isNotEmpty() }
     // Today's many cards reload from a settled version: a burst of changes (e.g. a sync) reloads them once, not ten times.
     val version = rememberSettledVersion(repo)
     var mood by rememberSaveable { mutableStateOf(repo.db.str("last_mood").ifEmpty { null }) }

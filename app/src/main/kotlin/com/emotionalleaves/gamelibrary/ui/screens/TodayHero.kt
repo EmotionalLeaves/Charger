@@ -38,6 +38,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -150,7 +151,7 @@ private fun StageArt(state: AppState, g: GameView, simple: Boolean, list: LazyLi
     val stage = LocalStage.current
     val tilt = LocalTilt.current
     val calm = LocalCalm.current
-    val autoplay = remember { trailerAutoplayOk(state.context) } && !simple
+    val autoplay = remember { trailerAutoplayOk(state.context, state.repo.db) } && !simple
     // The cover flies from here into the game's page; a tap anywhere on the art opens it.
     Box(modifier.coverSource(g.appid, 0.dp, "today-hero").clipToBounds()
         .semantics { contentDescription = "Open ${g.name}"; role = Role.Button }
@@ -161,11 +162,13 @@ private fun StageArt(state: AppState, g: GameView, simple: Boolean, list: LazyLi
             translationX = -tilt.value.x * 18.dp.toPx()
             scaleX = 1.1f; scaleY = 1.1f
         }) {
-            KenBurns(Modifier.fillMaxSize(), still = autoplay || simple || calm) { m -> Landscape(g.appid, g.name, tintOf(g), m, showName = false) }
+            // The art goes over the trailer (which plays underneath the window, see TrailerLayer) and fades away to show it.
+            val curtain = remember(g.appid) { TrailerCurtain() }
+            KenBurns(Modifier.fillMaxSize().zIndex(1f).graphicsLayer { alpha = curtain.alpha }, still = autoplay || simple || calm) { m -> Landscape(g.appid, g.name, tintOf(g), m, showName = false) }
             if (autoplay) {
                 val media by produceState(null as com.emotionalleaves.gamelibrary.data.Media?, g.appid) { value = null; value = state.repo.media(g.appid) }
                 // Keyed by game, so a new pick gets a fresh player (and never the last pick's trailer).
-                media?.trailers?.firstOrNull()?.let { androidx.compose.runtime.key(g.appid) { TrailerLayer(it.third, Modifier.fillMaxSize()) } }
+                media?.trailers?.firstOrNull()?.let { androidx.compose.runtime.key(g.appid) { TrailerLayer(it.third, Modifier.fillMaxSize(), curtain) } }
             }
         }
         // Dark at the top for the status bar and the buttons; melting into the stage at the bottom, with the art's colour rising.

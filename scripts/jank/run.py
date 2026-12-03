@@ -233,6 +233,11 @@ def parse_framestats(text):
     return frames
 
 
+def median(xs):
+    xs = sorted(x for x in xs if x)
+    return xs[len(xs) // 2] if xs else None
+
+
 def pct(vals, p):
     if not vals:
         return None
@@ -297,6 +302,101 @@ def launch(wait=True):
     return int(m.group(1)) if m else None
 
 
+def fully_drawn():
+    """The last "Fully drawn" time (ms) the system logged for the app (it reports when Today has your library)."""
+    o = adb("logcat", "-d", "-s", "ActivityTaskManager:I", timeout=30)
+    ms = None
+    for m in re.finditer(r"Fully drawn %s/\.MainActivity: \+(?:(\d+)s)?(\d+)ms" % re.escape(PKG), o):
+        ms = int(m.group(1) or 0) * 1000 + int(m.group(2))
+    return ms
+
+
+def cold_start(trace_to=None, perf_to=None):
+    """One cold start: (TotalTime, fully drawn) in ms. Optionally a perfetto trace and/or a simpleperf profile of it."""
+    sh("am force-stop %s" % PKG); time.sleep(2)
+    adb("logcat", "-c")
+    tp = pp = None
+    if trace_to:
+        sh("rm -f /data/misc/perfetto-traces/cold.pftrace")
+        tp = subprocess.Popen(["adb", "shell", "perfetto -o /data/misc/perfetto-traces/cold.pftrace -t 9s -b 96mb "
+                               "sched freq idle gfx view am wm dalvik binder_driver res input ss aidl --app %s" % PKG])
+        time.sleep(2.5)
+    if perf_to:
+        sh("rm -f /data/local/tmp/cold.data")
+        pp = subprocess.Popen(["adb", "shell", "simpleperf record --app %s -g -f 1500 --duration 7 -o /data/local/tmp/cold.data" % PKG])
+        time.sleep(2.5)
+    t = launch()
+    time.sleep(6)
+    fd = fully_drawn()
+    if tp:
+        try:
+            tp.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            tp.kill()
+        adb("pull", "/data/misc/perfetto-traces/cold.pftrace", trace_to, timeout=120)
+    if pp:
+        try:
+            pp.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            pp.kill()
+        sh("simpleperf report -i /data/local/tmp/cold.data --children --sort comm,symbol --percent-limit 0.5 -o /data/local/tmp/cold_report.txt", timeout=240)
+        sh("simpleperf report -i /data/local/tmp/cold.data --sort comm,symbol --percent-limit 0.3 -o /data/local/tmp/cold_self.txt", timeout=240)
+        adb("pull", "/data/local/tmp/cold_report.txt", perf_to + "_children.txt", timeout=60)
+        adb("pull", "/data/local/tmp/cold_self.txt", perf_to + "_self.txt", timeout=60)
+    return t, fd
+
+
+def record(out, name, actions, secs=9):
+    """A screen recording while [actions] run, cut into a contact sheet (8 frames a second) with ffmpeg if it's there."""
+    sh("rm -f /sdcard/rec.mp4")
+    p = subprocess.Popen(["adb", "shell", "screenrecord --time-limit %d --size 360x800 --bit-rate 4000000 /sdcard/rec.mp4" % secs])
+    time.sleep(1)
+    try:
+        actions()
+    except Exception as e:
+        print("  record %s: %r" % (name, e), flush=True)
+    try:
+        p.wait(timeout=secs + 30)
+    except subprocess.TimeoutExpired:
+        p.kill()
+    time.sleep(1)
+    mp4 = os.path.join(out, "shots", name + ".mp4")
+    adb("pull", "/sdcard/rec.mp4", mp4, timeout=60)
+    if os.path.exists(mp4):
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", mp4, "-vf", "fps=8,scale=180:-1,tile=10x%d" % max(1, (secs * 8 + 9) // 10),
+                        "-frames:v", "1", os.path.join(out, "shots", name + "_sheet.png")], timeout=120)
+
+
+def visual(dev, out):
+    """Trailers, looked at: playing on Today and on a game page, while scrolling, and through screen changes."""
+    print("== visual", flush=True)
+    sh("am force-stop %s" % PKG); time.sleep(1)   # no measurement switches left over from an A/B pass
+    launch(); time.sleep(3)
+    dev.home(); time.sleep(9)
+    dev.shot("v_today_trailer")
+    record(out, "v_today", lambda: (dev.drag_up(1, ms=900, pause=1.0), dev.fling_down(1, pause=2.0), dev.nav_tab(1), time.sleep(1.5), dev.nav_tab(0), time.sleep(3)))
+    dev.home(); time.sleep(8)
+    # Opening the pick (its art flies into the page), the trailer there, and back.
+    p = dev.find(desc="Open ")
+    record(out, "v_pick_open_back", lambda: (dev.tap(*(p or (dev.w // 2, dev.dp(200)))), time.sleep(7.5)), secs=9)
+    dev.shot("v_game_trailer")
+    record(out, "v_game_scroll_back", lambda: (dev.drag_up(1, ms=900, pause=1.0), dev.fling_down(1, pause=1.5), dev.back(), time.sleep(3)), secs=8)
+    dev.shot("v_after_back")
+
+
+def prepare_apk(path):
+    """Installs [path] over the app (its data stays), with the compile state a release install reaches."""
+    print(adb("install", "-r", "-g", path, timeout=240), flush=True)
+    sh("am force-stop %s" % PKG)
+    launch(); time.sleep(5)
+    print(sh("am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE %s/androidx.profileinstaller.ProfileInstallReceiver" % PKG), flush=True)
+    time.sleep(3)
+    sh("am force-stop %s" % PKG)
+    print(sh("cmd package compile -f -m speed-profile %s" % PKG, timeout=300), flush=True)
+    print(sh("dumpsys package dexopt | grep -A3 '\\[%s\\]'" % PKG), flush=True)
+    launch(); time.sleep(5)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="jank-out")
@@ -305,6 +405,9 @@ def main():
     ap.add_argument("--size", default="720x1600", help="wm size for the run ('' keeps the device's own)")
     ap.add_argument("--density", default="280")
     ap.add_argument("--ab", default="calm:set=calm_visuals=true", help="A/B passes, see below; '' to skip")
+    ap.add_argument("--apk", default="app-under-test.apk", help="the APK under test (reinstalled after --base-apk)")
+    ap.add_argument("--base-apk", default="", help="an older build: cold starts of both, side by side, at the end")
+    ap.add_argument("--visual", action="store_true", help="screen recordings of trailers and screen changes (contact sheets)")
     a = ap.parse_args()
     for d in ("shots", "gfx", "traces"):
         os.makedirs(os.path.join(a.out, d), exist_ok=True)
@@ -342,13 +445,12 @@ def main():
     dev.nav_tab(0); time.sleep(1)
 
     # 2. Cold start, 3 runs.
-    cold = []
+    cold = []; drawn = []
     for i in range(3):
-        sh("am force-stop %s" % PKG); time.sleep(2)
-        t = launch(); cold.append(t); print("cold start %d: %s ms" % (i + 1, t), flush=True)
-        time.sleep(5)
+        t, fd = cold_start(); cold.append(t); drawn.append(fd)
+        print("cold start %d: %s ms (fully drawn %s ms)" % (i + 1, t, fd), flush=True)
     run = Run(dev, a.out)
-    run.results["cold_start"] = {"runs_ms": cold, "median_ms": sorted(x for x in cold if x)[len([x for x in cold if x]) // 2] if any(cold) else None}
+    run.results["cold_start"] = {"runs_ms": cold, "median_ms": median(cold), "fully_drawn_ms": drawn, "fully_drawn_median_ms": median(drawn)}
     dev.shot("01_cold_start")
     time.sleep(3)
 
@@ -498,6 +600,25 @@ def main():
         p.wait(timeout=60)
         adb("pull", "/data/misc/perfetto-traces/fling.pftrace", os.path.join(a.out, "traces", "library_fling.pftrace"), timeout=120)
 
+    if a.visual:
+        visual(dev, a.out)
+
+    if a.base_apk:
+        # Cold start, the older build and this one side by side (same emulator, same data, same compile state).
+        cmp = {}
+        for tag, path in (("base", a.base_apk), ("test", a.apk)):
+            prepare_apk(path)
+            ts = []; fds = []
+            cold_start(trace_to=os.path.join(a.out, "traces", "cold_%s.pftrace" % tag),
+                       perf_to=os.path.join(a.out, "traces", "cold_%s_simpleperf" % tag) if tag == "test" else None)
+            for i in range(5):
+                t, fd = cold_start(); ts.append(t); fds.append(fd)
+                print("%s cold start %d: %s ms (fully drawn %s ms)" % (tag, i + 1, t, fd), flush=True)
+            cmp[tag] = {"runs_ms": ts, "median_ms": median(ts), "fully_drawn_ms": fds, "fully_drawn_median_ms": median(fds)}
+        run.results["cold_compare"] = cmp
+    elif a.trace:
+        cold_start(trace_to=os.path.join(a.out, "traces", "cold_test.pftrace"), perf_to=os.path.join(a.out, "traces", "cold_test_simpleperf"))
+
     sh("dumpsys meminfo %s > /sdcard/meminfo.txt" % PKG)
     adb("pull", "/sdcard/meminfo.txt", os.path.join(a.out, "meminfo.txt"))
 
@@ -512,7 +633,8 @@ def main():
 def summary(label, run):
     c = run.results.get("cold_start", {})
     lines = ["# Game Library frame timing %s" % label, "",
-             "Cold start (am start -W TotalTime): %s ms (median %s ms)" % (c.get("runs_ms"), c.get("median_ms")), "",
+             "Cold start (am start -W TotalTime): %s ms (median %s ms); fully drawn (Today has the library): %s (median %s ms)" % (
+                 c.get("runs_ms"), c.get("median_ms"), c.get("fully_drawn_ms"), c.get("fully_drawn_median_ms")), "",
              "| scenario | frames | janky % | p50 | p90 | p95 | p99 | framestats p50/p90/p99 (UI p90) | >16ms | >33ms |",
              "|---|---|---|---|---|---|---|---|---|---|"]
     if run.results.get("ab_settings"):
@@ -523,6 +645,11 @@ def summary(label, run):
         lines.append("| %s | %s | %s | %s | %s | %s | %s | %s/%s/%s (%s) | %s | %s |" % (
             n, r.get("frames"), r.get("janky_pct"), r.get("p50"), r.get("p90"), r.get("p95"), r.get("p99"),
             r.get("fs_p50"), r.get("fs_p90"), r.get("fs_p99"), r.get("fs_ui_p90"), r.get("fs_over_16"), r.get("fs_over_33")))
+    cc = run.results.get("cold_compare")
+    if cc:
+        lines += ["", "Cold start, side by side (5 each, after one traced start):", "", "| build | TotalTime runs | median | fully drawn runs | median |", "|---|---|---|---|---|"]
+        for tag, r in cc.items():
+            lines.append("| %s | %s | %s | %s | %s |" % (tag, r["runs_ms"], r["median_ms"], r["fully_drawn_ms"], r["fully_drawn_median_ms"]))
     return "\n".join(lines) + "\n"
 
 

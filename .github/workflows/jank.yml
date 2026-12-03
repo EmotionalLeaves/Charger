@@ -19,6 +19,13 @@ on:
       ab:
         description: "A/B passes: name:set=k=v:off=knob;... (see scripts/jank/run.py)"
         default: "calm:set=calm_visuals=true"
+      base_ref:
+        description: "Also build this ref (e.g. main) and compare cold starts side by side (traced)"
+        default: ""
+      visual:
+        description: "Screen recordings of trailers and screen changes (contact sheets)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,7 +37,7 @@ concurrency:
 jobs:
   jank:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +55,21 @@ jobs:
           ./gradlew --console=plain ":app:$TASK"
           cp "app/build/outputs/apk/$BT/app-$BT.apk" app-under-test.apk
           ls -la app-under-test.apk
+          mkdir -p jank-out
+          cp "app/build/outputs/mapping/$BT/mapping.txt" jank-out/mapping.txt 2>/dev/null || true
+          { unzip -l app-under-test.apk | grep -i -E 'baseline|dexopt' || true
+            find app/build/intermediates -ipath '*art_profile*' -type f -exec wc -c {} + 2>/dev/null || true
+            for f in $(find app/build/intermediates -ipath '*art_profile*' -name '*.txt' 2>/dev/null); do echo "== $f"; wc -l "$f"; grep -c 'gamelibrary' "$f"; head -5 "$f"; done
+          } > jank-out/profile_info.txt 2>&1
+
+      - name: Build base APK
+        if: ${{ inputs.base_ref != '' }}
+        run: |
+          git fetch --no-tags --depth 1 origin "${{ inputs.base_ref }}"
+          git worktree add ../base FETCH_HEAD
+          cd ../base
+          ./gradlew --console=plain :app:assembleBenchmark
+          cp app/build/outputs/apk/benchmark/app-benchmark.apk "$GITHUB_WORKSPACE/app-base.apk"
 
       - name: Enable KVM
         run: |
@@ -67,7 +89,7 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/jank/emulator_session.sh "${{ inputs.label || github.sha }}" "${{ inputs.trace || 'false' }}" "${{ inputs.ab || 'calm:set=calm_visuals=true' }}"
+          script: bash scripts/jank/emulator_session.sh "${{ inputs.label || github.sha }}" "${{ inputs.trace || 'false' }}" "${{ inputs.ab || 'calm:set=calm_visuals=true' }}" "${{ inputs.visual || 'false' }}"
 
       - name: Summary
         if: always()
