@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.83.0
+- New for you
+- ✨ New for you: after an update, swipeable cards show the features you haven't tried yet (most helpful first), each with a live mini-preview and a big Try it that takes you straight there. The full changelog is one tap away.
+- 💡 Gentle tips: the first time you reach a redesigned screen, one soft spotlight points at the real thing. At most one per visit and three a day, none in Low-energy mode, and "No more tips" turns them off.
+- 🧭 Discover features, in Settings and Explore: replay the showcase any time, with ✓ next to what you've already tried.
+
 ## 2.82.0
 - Ask
 - 💬 Ask: say or type what you're in the mood for ("something cozy for 30 minutes, not horror") and get one game with a one-line reason why it fits, a big Play button, Another, Not this one and two quiet alternates.
@@ -68,9 +74,3 @@
 - ☀️ Light mode and ⚫ Black (AMOLED) mode, or let the app follow your phone: Settings → Theme. Works with every colour theme and with each game page's own colours.
 - Light pages are soft and tinted by your theme, with readable text everywhere (every theme is contrast-checked). Stories, the night sky, the companion's room, the world map and mini-games stay dark on purpose. Black mode puts your colours on pure black, easy on OLED screens and battery.
 - Fixes: Search and the Library keep your query and scroll position when you come back; today's plan and Up next pins are never hidden by "How are you playing?"; Insights no longer counts a session as lasting until you checked in the next morning; typing a game note folds the art away so the keyboard doesn't cover it; the game page's colours settle once instead of flickering in.
-
-## 2.72.0
-- Motion
-- ✨ Tap a game's cover and it flies smoothly into its page, then back to where you tapped it when you leave (Library, Today, Search and the Similar row).
-- Screens glide gently in and out. On Android 14+ the page shrinks a little as you swipe back and settles if you let go early.
-- Cards squish softly when pressed, lists settle in gently, and the tab highlight glides between tabs. Calm visuals and Low-energy mode reduce all of this to plain fades, and the system's Remove animations setting turns it off.

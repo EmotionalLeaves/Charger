@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.spotlightTarget
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -258,7 +259,7 @@ internal fun SessionView(
                     showing?.let { CareCard(it, PlaySession.careCopy(it, g.name, nowS, clock), look, onSnooze) }
                 }
                 ThisSession(goal, ticked, look, still, onTick, onAddGoal = { t -> onJot(t, true) })
-                Jot(look, onJot)
+                Box(Modifier.spotlightTarget("session_jot")) { Jot(look, onJot) }
                 ButtonPair(
                     { m -> SoftButton("+${PlaySession.EXTEND_MIN} min", m, Icons.Rounded.Add, onClick = onExtend) },
                     { m -> PrimaryButton("I'm done", m, Icons.Rounded.Check, onClick = onDone) },

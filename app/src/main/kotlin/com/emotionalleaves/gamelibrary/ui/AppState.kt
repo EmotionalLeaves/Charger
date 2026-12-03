@@ -76,6 +76,12 @@ sealed interface Celebration {
     data class Message(val title: String, val text: String, val undo: Pair<String, () -> Unit>? = null) : Celebration
     data class WhatsNew(val entries: List<com.emotionalleaves.gamelibrary.domain.Changelog.Entry>, val lately: Boolean = false) : Celebration
     /**
+     * ✨ New for you: a full-screen card per feature ([ids], from NewFeatures). [replay]: opened from Discover features
+     * (starts on the list of everything, ✓ for what you've tried). [changes]: the release notes behind "See everything that changed".
+     */
+    data class Showcase(val ids: List<String>, val replay: Boolean = false,
+                        val changes: List<com.emotionalleaves.gamelibrary.domain.Changelog.Entry> = emptyList()) : Celebration
+    /**
      * [found]: it just found its [form]. [grew] false: only that (a companion that was already grown before forms existed).
      */
     data class PetGrew(val name: String, val hue: Float, val stage: Int, val level: Int, val form: String = "classic", val found: Boolean = false,
@@ -162,10 +168,14 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     val palette get() = THEMES.firstOrNull { it.name == themeName }
         ?: artTheme?.takeIf { it.name == themeName }?.let { ArtTheme.palette(it) } ?: THEMES[0]
 
+    /** Which new features you've opened (every push below tells it). */
+    val discovery = Discovery(repo.db, scope)
+
     fun push(s: Screen) = push(s, null)
     /** [origin]: the cover that opened it (see [openGame]); every push goes through here, so the flights stay in step. */
     internal fun push(s: Screen, origin: CoverOrigin?) {
         if (stack.lastOrNull() == s) return
+        discovery.visited(s)
         CoverFlight.entering(stack.size + 1, origin)
         stack += s
     }

@@ -1,6 +1,8 @@
 package com.emotionalleaves.gamelibrary
 
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
@@ -236,6 +238,8 @@ class ScreenTour {
         val now = ProgressStore.now()
         db.set("steam_key", "test"); db.set("steamid", "76561197960287930"); db.set("persona", "DaffyDerp")
         db.set("last_sync", now); db.set("auto_update", false); db.set("sound", false); db.set("onboarded", true)
+        // The tour's quiet default: no spotlight tips over the screens (newForYou turns them on).
+        db.set(com.emotionalleaves.gamelibrary.domain.NewFeatures.KEY_TIPS_OFF, true)
         System.getProperty("gl.brightness")?.takeIf { it.isNotBlank() }?.let { db.set(com.emotionalleaves.gamelibrary.ui.Brightness.SETTING, it) }
         // Some achievements, so the achievements screen and game pages have something to show.
         val det = (1..12).joinToString(",", "[", "]") { i -> "{\"name\":\"Trophy $i\",\"achieved\":${i <= 7},\"icon\":\"\",\"at\":${now - i * 3600},\"desc\":\"Do thing $i\",\"pct\":${(95 - i * 7).coerceAtLeast(1)},\"api\":\"T$i\"}" }
@@ -562,6 +566,43 @@ class ScreenTour {
                 rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
                 rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("gamer"); shot("22k_card_search")
             }
+        }
+    }
+
+    /**
+     * ✨ New for you: the showcase after an update (swiped, then "Try it"), one spotlight tip each on Today, the Library
+     * and a game page ("No more tips" on the last), and Discover features from Settings (the list, then a card).
+     */
+    @Test fun newForYou() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed()
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        val db = app.repo.db
+        db.set("seen_version", "2.60.0")
+        db.set(com.emotionalleaves.gamelibrary.domain.NewFeatures.KEY_TIPS_OFF, false)
+        fun swipe(left: Boolean) = runCatching {
+            rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { if (left) swipeLeft() else swipeRight() }
+            settle()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle()
+            runCatching { shot("23a_new_showcase") }
+            swipe(true); runCatching { shot("23b_new_showcase_2") }
+            swipe(true); swipe(true); runCatching { shot("23c_new_showcase_4") }
+            swipe(false); swipe(false); swipe(false)
+            runCatching { tap("Try it"); shot("23d_new_tried") }
+            runCatching { back(); dismissPopups(); settle(); shot("23e_tip_today"); tap("Got it") }
+            runCatching { tap("Library", last = true); settle(); shot("23f_tip_library"); tap("Got it") }
+            runCatching {
+                fun stardew() = rule.onAllNodes(hasText("Stardew Valley") and hasClickAction())
+                if (stardew().fetchSemanticsNodes().isEmpty()) runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Stardew Valley")); settle() }
+                stardew()[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                shot("23g_tip_game"); tap("No more tips"); back()
+            }
+            runCatching { tap("Settings", last = true); tap("Discover features"); shot("23h_discover_list") }
+            runCatching { tap("Smart collections"); shot("23i_discover_card"); tap("Close") }
         }
     }
 

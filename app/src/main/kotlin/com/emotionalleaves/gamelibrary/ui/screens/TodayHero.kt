@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.spotlightTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -246,7 +247,7 @@ private fun PickOnStage(state: AppState, g: GameView, reason: String, mood: Stri
         PickNextStep(state, g.appid, Modifier.padding(end = 0.dp).offset(x = (-14).dp))
     }
     Spacer(Modifier.height(2.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.spotlightTarget("today_play"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PlayPill("Play", "$minutes min", "Play ${g.name} for $minutes minutes", Modifier.weight(1f)) { state.push(Screen.Play(mood, g.appid, planned)) }
         SmokeButton("Spin the wheel", diameter = 56.dp, onClick = { state.push(Screen.Play(mood, null)) }) { Text("🎡", fontSize = 24.sp) }
     }

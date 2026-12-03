@@ -95,6 +95,7 @@ fun ToastHost(state: AppState) {
 fun CelebrationHost(state: AppState) {
     val c = state.celebrations.firstOrNull() ?: return
     if (c is Celebration.LevelUp) { LevelUpCinematic(state, c); return }
+    if (c is Celebration.Showcase) { com.emotionalleaves.gamelibrary.ui.screens.NewForYou(state, c); return }
     val p = LocalPalette.current
     val glow = when (c) { is Celebration.LevelUp -> Gold; is Celebration.Badge -> Color(c.badge.color); else -> p.accent2 }
     Dialog(onDismissRequest = { state.celebrations.removeAt(0) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
@@ -173,6 +174,7 @@ fun CelebrationHost(state: AppState) {
                         }
                     }
                 }
+                is Celebration.Showcase -> {}
                 is Celebration.PetGrew -> {
                     val P = com.emotionalleaves.gamelibrary.domain.Pet
                     val stageName = P.STAGES[c.stage]

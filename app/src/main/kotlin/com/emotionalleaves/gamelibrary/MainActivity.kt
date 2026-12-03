@@ -346,6 +346,7 @@ fun App(state: AppState, app: GameLibraryApp) {
             }
             Confetti(state.confetti)
             state.quickGame?.let { g -> com.emotionalleaves.gamelibrary.ui.screens.QuickActions(state, g) { state.quickGame = null } }
+            com.emotionalleaves.gamelibrary.ui.SpotlightHost(state)
             ToastHost(state)
             CelebrationHost(state)
         }

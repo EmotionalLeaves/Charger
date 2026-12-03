@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.spotlightTarget
 import com.emotionalleaves.gamelibrary.ui.OnGold
 import com.emotionalleaves.gamelibrary.ui.GoldFill
 import com.emotionalleaves.gamelibrary.ui.coverSource
@@ -524,7 +525,7 @@ private fun CloudPill(state: AppState, mode: String) {
 private fun SetupPill(setup: String, onOpen: () -> Unit, onSetup: (String) -> Unit) {
     val p = LocalPalette.current
     val m = Setup.mode(setup)
-    Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(p.accent.copy(alpha = 0.16f)),
+    Row(Modifier.spotlightTarget("today_setup").heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(p.accent.copy(alpha = 0.16f)),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).heightIn(min = 40.dp).semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable(onOpen)
             .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.Center) {
@@ -542,7 +543,7 @@ private fun SetupPill(setup: String, onOpen: () -> Unit, onSetup: (String) -> Un
 /** "How are you playing?": one compact row of setups, with a small label over it (so the chips get the whole width). */
 @Composable
 private fun SetupChips(setup: String, onSetup: (String) -> Unit, inset: androidx.compose.ui.unit.Dp = 0.dp) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.spotlightTarget("today_setup"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("How are you playing?", color = Muted, style = HomeType.meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = inset))
         Row(Modifier.fadingHScroll().padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Setup.MODES.forEach { m -> Chip(m.pill, setup == m.key) { onSetup(m.key) } }
