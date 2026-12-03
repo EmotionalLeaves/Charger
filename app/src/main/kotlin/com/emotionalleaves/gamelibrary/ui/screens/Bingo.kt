@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.runtime.setValue
@@ -81,15 +83,18 @@ fun BingoCard(state: AppState, st: ProgressStore.BingoState) {
     // Folded by default to keep Today calm: a tiny preview of the card, tap to open it.
     var open by remember { mutableStateOf(repo.db.bool("bingo_open")) }
     Glass(padding = 14.dp) {
-        Row(Modifier.fillMaxWidth().pressable { open = !open; state.scope.launch(Dispatchers.IO) { repo.db.set("bingo_open", open) } },
+        Row(Modifier.fillMaxWidth().semantics { stateDescription = if (open) "Open" else "Folded" }.pressable { open = !open; state.scope.launch(Dispatchers.IO) { repo.db.set("bingo_open", open) } },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!open) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (r in 0..2) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (c in 0..2) Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(if (done[r * 3 + c]) Gold else Color(0x33FFFFFF)))
                 }
             }
-            Text("🎯 Weekly Bingo", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f))
-            Text("${st.lines.size}/8 lines", color = Muted)
+            // The count sits under the title, so the title never gets squeezed onto three lines (narrow phone, large text).
+            Column(Modifier.weight(1f)) {
+                com.emotionalleaves.gamelibrary.ui.FitText("🎯 Weekly Bingo", style = MaterialTheme.typography.titleMedium, color = TextMain, minScale = 0.85f)
+                Text("${st.lines.size}/8 lines", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
             androidx.compose.material3.Icon(if (open) androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp else androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, null, tint = Muted, modifier = Modifier.size(20.dp))
         }
         if (open) Box(Modifier.fillMaxWidth().aspectRatio(1.35f)) {
@@ -114,12 +119,13 @@ fun BingoCard(state: AppState, st: ProgressStore.BingoState) {
                                 .padding(4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            // A square's words shrink to fit it with large text, rather than being cut off at the bottom.
+                            com.emotionalleaves.gamelibrary.ui.ScaleDownToFit { Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(if (ok && c.id != Bingo.FREE) "✓" else c.emoji, fontSize = 20.sp, color = if (ok) Color.White else TextMain)
                                 Text(c.text, color = if (ok) Color.White else Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
                                     maxLines = 2, lineHeight = 12.sp, fontSize = 10.sp)
                                 if (!ok && c.goal > 1 && st.have[i] > 0) Text("${st.have[i]}/${c.goal}", color = Gold, fontSize = 10.sp, lineHeight = 11.sp)
-                            }
+                            } }
                         }
                     }
                 }
@@ -145,7 +151,7 @@ fun BingoCard(state: AppState, st: ProgressStore.BingoState) {
                 st.lines.isNotEmpty() -> "Each line is a pack. Fill the whole card for 3 more."
                 else -> "A new card every Monday. Each line is a pack. Tap a square to see it."
             },
-            color = Soft, style = MaterialTheme.typography.bodySmall,
+            color = Muted, style = MaterialTheme.typography.bodySmall,
         )
     }
 }

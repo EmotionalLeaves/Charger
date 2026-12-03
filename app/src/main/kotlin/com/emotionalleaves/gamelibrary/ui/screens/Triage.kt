@@ -120,7 +120,7 @@ fun TriageScreen(state: AppState) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "Sort your backlog")
+        ScreenBar(state, "👆 Sort your backlog")
         Text("Right: want to play · Left: not for me · Up: maybe later", color = Muted, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
@@ -174,14 +174,15 @@ fun TriageScreen(state: AppState) {
             RoundAction("⏭️", "Later", p.cardHi) { decide("later") }
             RoundAction("💜", "Want", p.accent) { decide("want") }
         }
-        if (last != null) Text("Undo last", color = p.accent2, modifier = Modifier.align(Alignment.CenterHorizontally).pressable { undo() }.padding(bottom = 16.dp))
+        if (last != null) Text("↶ Undo last", color = p.accent2, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp).clip(RoundedCornerShape(20.dp)).pressable { undo() }.padding(horizontal = 16.dp, vertical = 12.dp))
     }
 }
 
 @Composable
 private fun RoundAction(emoji: String, label: String, color: Color, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(64.dp).clip(CircleShape).background(color).pressable(onClick), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 28.sp) }
+        com.emotionalleaves.gamelibrary.ui.IconTap(label, Modifier.background(color, CircleShape), size = 64.dp, onClick = onClick) { Text(emoji, fontSize = 28.sp) }
         Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
     }
 }

@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -84,7 +86,7 @@ fun EasyWinsScreen(state: AppState) {
                     Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         recent.forEach { w ->
                             Column(Modifier.width(92.dp).pressable { state.push(Screen.Game(w.game.appid)) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                AsyncImage(w.ach.icon, w.ach.name, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                                AchIcon(w.ach.icon, w.ach.name, 52.dp)
                                 Text(w.ach.name, color = TextMain, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(java.time.Instant.ofEpochSecond(w.ach.at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM")),
                                     color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -101,7 +103,7 @@ fun EasyWinsScreen(state: AppState) {
                             Column(Modifier.width(92.dp).pressable { state.push(Screen.Game(w.game.appid)) }, horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(Brush.radialGradient(listOf(Gold.copy(alpha = 0.5f), Color.Transparent))),
                                     contentAlignment = Alignment.Center) {
-                                    AsyncImage(w.ach.icon, w.ach.name, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                                    AchIcon(w.ach.icon, w.ach.name, 52.dp)
                                 }
                                 Text(w.ach.name, color = TextMain, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(if (w.ach.pct < 1f) "${"%.1f".format(w.ach.pct)}%" else "${w.ach.pct.toInt()}%", color = Gold, style = MaterialTheme.typography.labelSmall)
@@ -123,7 +125,7 @@ fun EasyWinsScreen(state: AppState) {
             when {
                 wins == null -> item { Glass { Text("Gathering your achievements…", color = Muted) } }
                 (sum?.total ?: 0) == 0 -> {}   // nothing synced yet: the card at the top already says so
-                shown.isEmpty() -> item { Glass { Text(if (wins!!.isEmpty()) "Nothing easy left. You're thorough! 🏆" else "None at this level. Try a wider band above.", color = Muted) } }
+                shown.isEmpty() -> item { com.emotionalleaves.gamelibrary.ui.EmptyNote(if (wins!!.isEmpty()) "🏆" else "🔭", if (wins!!.isEmpty()) "Nothing easy left. You're thorough!" else "None at this level. Try a wider band above.") }
                 else -> items(shown) { w -> WinRow(state, w) }
             }
         }
@@ -135,7 +137,7 @@ private fun WinRow(state: AppState, w: Repo.EasyWin) {
     Glass(padding = 10.dp, onClick = { state.push(Screen.Game(w.game.appid)) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box {
-                AsyncImage(w.ach.icon, w.ach.name, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                AchIcon(w.ach.icon, w.ach.name, 48.dp)
             }
             Column(Modifier.weight(1f)) {
                 Text(w.ach.name, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -150,5 +152,14 @@ private fun WinRow(state: AppState, w: Repo.EasyWin) {
                 Text("of players", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
+    }
+}
+
+/** An achievement's icon on a soft tile with a medal behind it, so a missing or still-loading icon isn't an empty hole. */
+@Composable
+private fun AchIcon(url: String, name: String, size: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(LocalPalette.current.cardHi), contentAlignment = Alignment.Center) {
+        Text("🏅", fontSize = (size.value * 0.42f).sp, modifier = Modifier.graphicsLayer { alpha = 0.45f })
+        if (url.isNotBlank()) AsyncImage(url, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }

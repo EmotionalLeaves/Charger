@@ -25,6 +25,7 @@ import com.emotionalleaves.gamelibrary.domain.Remind
 import com.emotionalleaves.gamelibrary.notify.Reminders
 import com.emotionalleaves.gamelibrary.ui.AppState
 import com.emotionalleaves.gamelibrary.ui.Chip
+import com.emotionalleaves.gamelibrary.ui.IconTap
 import com.emotionalleaves.gamelibrary.ui.LocalPalette
 import com.emotionalleaves.gamelibrary.ui.Muted
 import com.emotionalleaves.gamelibrary.ui.Soft
@@ -49,7 +50,7 @@ fun RemindToggle(state: AppState, startOpen: Boolean = false) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text("🔔 Remind me gently", color = TextMain, style = MaterialTheme.typography.titleSmall)
                 Text("One quiet nudge on a day you planned something, at its time. Never if you've played it already.",
                     color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -64,7 +65,7 @@ fun RemindToggle(state: AppState, startOpen: Boolean = false) {
         }
         if (on && !open) Text("⏰ " + listOf(times.morning, times.afternoon, times.evening).joinToString(" · ") { Remind.label(it) } +
             " · any time ${Remind.label(times.anyTime)}  ›", color = p.accent2, style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.pressable { open = true }.padding(vertical = 4.dp))
+            modifier = Modifier.pressable { open = true }.padding(vertical = 10.dp))
         if (on && open) {
             fun save(t: Remind.Times) { times = t; Reminders.saveTimes(repo.db, t); Reminders.kick(ctx) }
             TimeRow("🌅 Morning", times.morning) { save(times.copy(morning = it)) }
@@ -75,7 +76,7 @@ fun RemindToggle(state: AppState, startOpen: Boolean = false) {
             TimeRow("☀️ Afternoon", times.afternoon) { save(times.copy(afternoon = it)) }
             TimeRow("🌙 Evening", times.evening) { save(times.copy(evening = it)) }
             TimeRow("🎮 Any time", times.anyTime) { save(times.copy(anyTime = it)) }
-            Text("Quiet from 10 pm to 8 am, and never while you're already in the app.", color = Soft,
+            Text("Quiet from 10 pm to 8 am, and never while you're already in the app.", color = Muted,
                 style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -86,11 +87,9 @@ fun RemindToggle(state: AppState, startOpen: Boolean = false) {
 private fun TimeRow(label: String, minutes: Int, onChange: (Int) -> Unit) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = TextMain, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text("‹", color = p.accent2, style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.pressable { onChange(Remind.step(minutes, -1)) }.padding(horizontal = 14.dp, vertical = 4.dp))
-        Text(Remind.label(minutes), color = TextMain, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.width(72.dp))
-        Text("›", color = p.accent2, style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.pressable { onChange(Remind.step(minutes, 1)) }.padding(horizontal = 14.dp, vertical = 4.dp))
+        Text(label, color = TextMain, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        IconTap("$label earlier", onClick = { onChange(Remind.step(minutes, -1)) }) { Text("‹", color = p.accent2, style = MaterialTheme.typography.titleLarge) }
+        Text(Remind.label(minutes), color = TextMain, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(76.dp))
+        IconTap("$label later", onClick = { onChange(Remind.step(minutes, 1)) }) { Text("›", color = p.accent2, style = MaterialTheme.typography.titleLarge) }
     }
 }

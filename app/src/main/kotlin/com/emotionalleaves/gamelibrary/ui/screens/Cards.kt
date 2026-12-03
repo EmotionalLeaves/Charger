@@ -151,11 +151,12 @@ fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, 
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 Cover(g.appid, g.name, Modifier.fillMaxSize(), radius = 0.dp)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xCC110D28)))))
-                Text(rarity.label.uppercase(), fontSize = (width.value * 0.065f).sp, color = Color(0xFF1A1033), style = MaterialTheme.typography.labelSmall,
+                val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale   // badges are part of the card art: they scale with the card
+                Text(rarity.label.uppercase(), fontSize = (width.value * 0.065f / fs).sp, maxLines = 1, color = Color(0xFF1A1033), style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(width * 0.04f).clip(RoundedCornerShape(6.dp)).background(rc).padding(horizontal = 6.dp, vertical = 1.dp))
-                if (isNew) Text("NEW!", fontSize = (width.value * 0.07f).sp, color = Color.White, style = MaterialTheme.typography.labelSmall,
+                if (isNew) Text("NEW!", fontSize = (width.value * 0.07f / fs).sp, maxLines = 1, color = Color.White, style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.align(Alignment.TopEnd).padding(width * 0.04f).clip(RoundedCornerShape(6.dp)).background(Color(0xFFEF4444)).padding(horizontal = 6.dp, vertical = 1.dp))
-                if (foil) Text("FOIL", fontSize = (width.value * 0.06f).sp, color = Color.White, style = MaterialTheme.typography.labelSmall,
+                if (foil) Text("FOIL", fontSize = (width.value * 0.06f / fs).sp, maxLines = 1, color = Color.White, style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(width * 0.04f).clip(RoundedCornerShape(6.dp))
                         .background(Brush.horizontalGradient(listOf(Color(0xFFF472B6), Color(0xFF22D3EE)))).padding(horizontal = 6.dp, vertical = 1.dp))
             }
@@ -251,7 +252,7 @@ fun PacksScreen(state: AppState) {
     }) {
         LightRays(rayColor, Modifier.fillMaxSize(), intensity = rayPower)
         Column(Modifier.fillMaxSize()) {
-            ScreenBar(state, "Card packs") { Text("🃏 $packs", color = TextMain, modifier = Modifier.padding(end = 16.dp)) }
+            ScreenBar(state, "🃏 Card packs") { Text("$packs left", color = Muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 16.dp)) }
             Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                 when (stage) {
                     PackStage.SEALED, PackStage.TEARING -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -328,9 +329,10 @@ fun PacksScreen(state: AppState) {
                             }
                         }
                         if (flipped.size < pulls.size) SoftButton("Flip all", Modifier.fillMaxWidth()) { pulls.indices.forEach { if (it !in flipped) flipped += it }; state.confetti.burst(50) }
-                        else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (repo.progress.packsAvailable() > 0) PrimaryButton("Open another", Modifier.weight(1f)) { stage = PackStage.SEALED }
-                            SoftButton("Binder", Modifier.weight(1f)) { state.pop(); state.push(Screen.Binder) }
+                        else {
+                            val binder: @Composable (Modifier) -> Unit = { m -> SoftButton("Binder", m) { state.pop(); state.push(Screen.Binder) } }
+                            if (repo.progress.packsAvailable() > 0) com.emotionalleaves.gamelibrary.ui.ButtonPair({ m -> PrimaryButton("Open another", m) { stage = PackStage.SEALED } }, binder)
+                            else binder(Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -439,7 +441,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
         .filter { filter == null || Cards.rarity(it) == filter } }
 
     Column(Modifier.fillMaxSize()) {
-        if (!asTab) ScreenBar(state, "Your binder")
+        if (!asTab) ScreenBar(state, "📒 Your binder")
         LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -462,10 +464,10 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                                 if (withContext(Dispatchers.IO) { repo.tradeShardsForPack() }) { state.sfx.play("claim", 0.6f); state.toast("Traded! A fresh pack is waiting 🃏") }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PrimaryButton(if (packs > 0) "Open packs ($packs)" else "Get packs", Modifier.weight(1f)) { state.push(Screen.Packs) }
-                            SoftButton("⚔️ Duel", Modifier.weight(0.7f)) { state.push(Screen.Duel) }
-                        }
+                        // Side by side when there's room; stacked on a narrow phone or with large text, so neither gets cut off.
+                        com.emotionalleaves.gamelibrary.ui.ButtonPair(
+                            { m -> PrimaryButton(if (packs > 0) "Open packs ($packs)" else "Get packs", m) { state.push(Screen.Packs) } },
+                            { m -> SoftButton("⚔️ Duel", m) { state.push(Screen.Duel) } }, secondWeight = 0.7f)
                     }
                     CardBackPicker(state)
                     Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

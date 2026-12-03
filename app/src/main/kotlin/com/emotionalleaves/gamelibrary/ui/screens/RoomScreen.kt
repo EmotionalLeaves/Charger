@@ -152,7 +152,7 @@ fun RoomScreen(state: AppState) {
         // Top bar, floating over the scene.
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (decorating) decorating = false else state.pop() },
-                Modifier.padding(4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.28f)).size(40.dp)) {
+                Modifier.padding(2.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.28f)).size(44.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = TextMain)
             }
             Box(Modifier.weight(1f)) {
@@ -161,10 +161,10 @@ fun RoomScreen(state: AppState) {
                     modifier = Modifier.padding(start = 4.dp, end = 8.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.28f))
                         .padding(horizontal = 12.dp, vertical = 6.dp))
             }
-            if (!decorating) Box {
+            if (!decorating) Box(Modifier.padding(end = 8.dp)) {
                 Text("🎨 Decorate", color = TextMain, style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(p.accent.copy(alpha = 0.75f))
-                        .pressable { decorating = true; scope.launch(io) { store.markSeen() } }.padding(horizontal = 14.dp, vertical = 8.dp))
+                        .pressable { decorating = true; scope.launch(io) { store.markSeen() } }.padding(horizontal = 14.dp, vertical = 10.dp))
                 if (!v?.fresh.isNullOrEmpty()) Box(Modifier.align(Alignment.TopEnd).size(10.dp).clip(CircleShape).background(Gold))
             }
         }

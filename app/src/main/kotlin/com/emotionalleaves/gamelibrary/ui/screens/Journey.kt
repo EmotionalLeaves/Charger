@@ -97,14 +97,14 @@ fun JourneyCard(state: AppState, s: JourneyStore.State) {
                 Text(s.season.emoji, fontSize = 26.sp)
             }
             Column(Modifier.weight(1f)) {
-                Text(s.season.name, style = MaterialTheme.typography.titleMedium, color = TextMain, maxLines = 1)
+                com.emotionalleaves.gamelibrary.ui.FitText(s.season.name, style = MaterialTheme.typography.titleMedium, color = TextMain, maxLines = 2)
                 Text(
                     when {
                         ready > 0 -> "✨ $ready reward${if (ready > 1) "s" else ""} ready to claim"
                         s.finished -> "Season complete. Every reward is yours."
                         else -> "${s.needed - s.into} XP to the next reward"
                     },
-                    color = if (ready > 0) Gold else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (ready > 0) Gold else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -204,7 +204,7 @@ private fun JourneyHeader(s: JourneyStore.State, onClaimAll: () -> Unit) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.radialGradient(listOf(c, s.season.a()))).border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center) { Text(s.season.emoji, fontSize = 30.sp) }
             Column(Modifier.weight(1f)) {
-                Text(s.season.name, style = MaterialTheme.typography.titleLarge, color = TextMain, fontWeight = FontWeight.Bold, maxLines = 1)
+                com.emotionalleaves.gamelibrary.ui.FitText(s.season.name, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = TextMain, maxLines = 2)
                 Text("${s.month.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} season · ${s.daysLeft} day${if (s.daysLeft == 1) "" else "s"} left",
                     color = Muted, style = MaterialTheme.typography.bodySmall)
             }
@@ -218,7 +218,7 @@ private fun JourneyHeader(s: JourneyStore.State, onClaimAll: () -> Unit) {
         }
         SeasonBar(if (s.finished) 1f else s.into.toFloat() / s.needed, s.season, 10.dp)
         Text(if (s.finished) "Season complete ✨ What a journey." else "${s.into} / ${s.needed} XP to tier ${s.tier + 1} · any XP counts: play, quests, pats",
-            color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (s.claimable.isNotEmpty()) PrimaryButton(if (s.claimable.size == 1) "Claim your reward" else "Claim all ${s.claimable.size} rewards",
             Modifier.fillMaxWidth(), onClick = onClaimAll)
     }

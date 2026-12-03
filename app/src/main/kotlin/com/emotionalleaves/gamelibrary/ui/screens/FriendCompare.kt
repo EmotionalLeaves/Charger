@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,8 +61,14 @@ fun FriendsScreen(state: AppState) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val list = friends
             when {
-                list == null -> item { Text("Looking up your friends…", color = Muted) }
-                list.isEmpty() -> item { Glass { Text("Friends with public game libraries show up here (checked once a day). Needs Settings → Friends on, and your friends list visible on Steam.", color = Muted) } }
+                list == null -> item { Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Muted, strokeWidth = 2.dp)
+                    Text("Looking up your friends…", color = Muted)
+                } }
+                list.isEmpty() -> item {
+                    com.emotionalleaves.gamelibrary.ui.EmptyNote("👥", "Friends with public game libraries show up here (checked once a day). Needs Settings → Friends on, and your friends list visible on Steam.",
+                        action = "Open Settings") { state.stack.clear(); state.tab = 4 }
+                }
                 else -> items(list, key = { it.steamid }) { r ->
                     Glass(padding = 12.dp, onClick = { open = r }) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

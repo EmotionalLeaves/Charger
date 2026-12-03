@@ -1,5 +1,8 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -126,8 +129,8 @@ private fun Door(day: Int, open: Boolean, unlocked: Boolean, isToday: Boolean, o
     Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(shape)
         .background(Brush.radialGradient(listOf(Color(0xFFFDE68A).copy(alpha = 0.5f), Color(0xFF3B2A10))))
         .border(1.dp, Gold.copy(alpha = 0.4f), shape), contentAlignment = Alignment.Center) {
-        // Behind the door: the gift.
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Behind the door: the gift (hidden from screen readers too, until the door opens).
+        Column(if (open) Modifier else Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(when (gift) { is Advent.Gift.Packs -> "🃏"; is Advent.Gift.Shards -> "✨"; is Advent.Gift.Xp -> "⭐" }, fontSize = 24.sp)
             Text(Advent.label(gift), color = Color.White, fontSize = 10.sp, textAlign = TextAlign.Center, lineHeight = 11.sp)
         }
@@ -139,6 +142,7 @@ private fun Door(day: Int, open: Boolean, unlocked: Boolean, isToday: Boolean, o
             if (day % 3 == 0) listOf(Color(0xFFB91C1C), Color(0xFF7F1D1D)) else if (day % 3 == 1) listOf(Color(0xFF15803D), Color(0xFF14532D)) else listOf(Color(0xFF1D4ED8), Color(0xFF1E3A8A))))
             // Today's door and any missed ones still waiting get a gold edge, so it's clear they can be opened.
             .border(if (unlocked && !open) 2.dp else 1.dp, if (isToday && !open) Gold else if (unlocked && !open) Gold.copy(alpha = 0.6f) else Color(0x55FFFFFF), shape)
+            .semantics { stateDescription = when { open -> "opened"; unlocked -> "ready to open"; else -> "opens on December $day" } }
             .pressable { if (unlocked && !open) onOpen() },
             contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

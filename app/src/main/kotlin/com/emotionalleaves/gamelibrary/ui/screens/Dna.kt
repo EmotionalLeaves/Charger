@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.emotionalleaves.gamelibrary.ui.recordInto
 import androidx.compose.ui.text.drawText
 import androidx.compose.animation.core.Animatable
@@ -117,9 +118,10 @@ fun DnaScreen(state: AppState) {
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tile("${dna.hours} h", "played", Modifier.weight(1f)); Tile("${dna.playedShare}%", "of library tried", Modifier.weight(1f))
-                Tile("%.1f h".format(dna.avgHours), "per game played", Modifier.weight(1f))
+            // Equal heights, even when one label wraps (large text, small phone).
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Tile("${dna.hours} h", "played", Modifier.weight(1f).fillMaxHeight()); Tile("${dna.playedShare}%", "of library tried", Modifier.weight(1f).fillMaxHeight())
+                Tile("%.1f h".format(dna.avgHours), "per game played", Modifier.weight(1f).fillMaxHeight())
             }
             if (dna.axes.size >= 3) Glass {
                 SectionTitle("Your genre shape")
@@ -149,7 +151,7 @@ private fun Modifier.matchParentSizeSafe(): Modifier = this.then(Modifier.fillMa
 
 @Composable
 private fun Tile(v: String, k: String, modifier: Modifier) = Glass(modifier, padding = 12.dp) {
-    Text(v, color = Gold, style = MaterialTheme.typography.titleLarge); Text(k, color = Muted, style = MaterialTheme.typography.labelSmall)
+    com.emotionalleaves.gamelibrary.ui.FitText(v, color = Gold, style = MaterialTheme.typography.titleLarge); Text(k, color = Muted, style = MaterialTheme.typography.labelSmall)
 }
 
 /** A spider chart of where your hours go, drawing itself outward. */

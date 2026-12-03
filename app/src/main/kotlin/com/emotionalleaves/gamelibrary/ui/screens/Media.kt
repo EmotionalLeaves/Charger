@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -142,7 +143,9 @@ fun ScreenshotStrip(shots: List<Pair<String, String>>, modifier: Modifier = Modi
                             modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale; translationX = pan.x; translationY = pan.y })
                     }
                 }
-                Text("✕", color = Color.White, fontSize = 22.sp, modifier = Modifier.align(Alignment.TopEnd).padding(24.dp).pressable { open = null })
+                com.emotionalleaves.gamelibrary.ui.IconTap("Close", Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp), onClick = { open = null }) {
+                    Text("✕", color = Color.White, fontSize = 22.sp)
+                }
                 Text("${pager.currentPage + 1} / ${shots.size}", color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
             }
         }

@@ -121,7 +121,8 @@ val DURATIONS = listOf(5, 15, 30, 60)
 fun ScreenBar(state: AppState, title: String, onBack: () -> Unit = { state.pop() }, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = TextMain) }
-        Text(title, style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A long title (or large text) shrinks a little before it's cut short.
+        com.emotionalleaves.gamelibrary.ui.FitText(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = TextMain, minScale = 0.8f)
         trailing()
     }
 }
@@ -155,7 +156,7 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, when (phase) { Phase.WHEEL -> "Spin the wheel"; Phase.PICK -> "Let's play"; Phase.TIMER -> "Playing"; Phase.AFTER -> "Nice!" })
+        ScreenBar(state, when (phase) { Phase.WHEEL -> "🎡 Spin the wheel"; Phase.PICK -> "🎮 Let's play"; Phase.TIMER -> "⏱️ Playing"; Phase.AFTER -> "✨ Nice!" })
         AnimatedContent(phase, transitionSpec = { (fadeIn(tween(300)) + scaleIn(tween(300), 0.96f)) togetherWith fadeOut(tween(150)) }, label = "phase") { ph ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -324,7 +325,7 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     Text("${slices.size} games from your backlog are on the wheel. Pick a mood to change them.", color = Muted,
         style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     // Rather choose than leave it to chance?
-    TextButton({ state.push(com.emotionalleaves.gamelibrary.ui.Screen.Showdown) }) { Text("⚔️ Rather choose yourself? Try a Showdown", color = LocalPalette.current.accent2) }
+    TextButton({ state.push(com.emotionalleaves.gamelibrary.ui.Screen.Showdown) }) { Text("⚔️ Rather choose yourself? Try a Showdown", color = LocalPalette.current.accent2, textAlign = TextAlign.Center) }
 }
 
 @Composable

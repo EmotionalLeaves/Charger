@@ -200,7 +200,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(state.repo.persona.ifEmpty { "Player" }, style = MaterialTheme.typography.headlineSmall, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Level ${d.level.level} · ${d.level.title}", color = Gold, style = MaterialTheme.typography.titleSmall)
+                    FitText("Level\u00A0${d.level.level} · ${d.level.title}", color = Gold, style = MaterialTheme.typography.titleSmall, maxLines = 2)   // two lines at most, never a word split
                     Text("${d.level.into} / ${d.level.needed} XP to next level", color = Muted, style = MaterialTheme.typography.labelSmall)
                 }
             }
@@ -227,8 +227,9 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
         add(Triple("📤", "Share card") { shareCard(state, layer) })
     }
     tiles.chunked(3).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.forEach { (e, label, go) -> ActionTile(e, label, Modifier.weight(1f), go) }
+        // Tiles in a row share one height, so a label that wraps (large text) doesn't make a ragged grid.
+        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { (e, label, go) -> ActionTile(e, label, Modifier.weight(1f).fillMaxHeight(), go) }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
@@ -388,8 +389,8 @@ private fun ActionTile(emoji: String, label: String, modifier: Modifier, onClick
     val p = LocalPalette.current
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
         .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable(onClick).padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
         Text(emoji, fontSize = 26.sp)
-        FitText(label, Modifier.padding(horizontal = 4.dp), color = TextMain, style = MaterialTheme.typography.labelLarge)
+        FitText(label, Modifier.padding(horizontal = 4.dp), color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)
     }
 }

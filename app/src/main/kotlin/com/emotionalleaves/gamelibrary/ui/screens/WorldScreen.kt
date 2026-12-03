@@ -394,7 +394,7 @@ fun WorldScreen(state: AppState) {
             }
         }
         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(seaCols.first, Color.Transparent))).padding(bottom = 20.dp)) {
-            ScreenBar(state, "Your world")
+            ScreenBar(state, "🗺️ Your world")
             Text("$explored of ${map.islands.size} lands discovered · play a game to lift its fog", color = Muted, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp))
             // A one-tap expedition: a game from a land you haven't set foot on yet (or the foggiest one).
@@ -405,7 +405,8 @@ fun WorldScreen(state: AppState) {
             }
             target?.let { (isl, g) ->
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(isl.color).copy(alpha = 0.55f), Color(0x660D0A22))))
+                    // A nearly solid backing, so the islands underneath don't show through the words.
+                    .background(Color(0xE60D0A22)).background(Brush.horizontalGradient(listOf(Color(isl.color).copy(alpha = 0.5f), Color.Transparent)))
                     .pressable { state.push(Screen.Play(null, g.appid)) }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("🧭", fontSize = 18.sp)
