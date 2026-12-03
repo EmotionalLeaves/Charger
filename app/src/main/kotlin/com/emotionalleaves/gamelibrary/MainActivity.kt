@@ -114,9 +114,9 @@ class MainActivity : ComponentActivity() {
                     .setIcon(android.graphics.drawable.Icon.createWithResource(ctx, icon))
                     .setIntent(android.content.Intent(ctx, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra(EXTRA_OPEN, id)).build()
                 sm.dynamicShortcuts = listOf(
-                    sc("today", "Today's pick", R.drawable.sc_today), sc("spin", "Spin the wheel", R.drawable.sc_spin),
+                    sc("today", "Today's pick", R.drawable.sc_today), sc("search", "Search", R.drawable.sc_search), sc("spin", "Spin the wheel", R.drawable.sc_spin),
                     sc("showdown", "Showdown", R.drawable.sc_duel), sc("packs", com.emotionalleaves.gamelibrary.ui.screens.feature("packs").name, R.drawable.sc_packs),
-                )
+                ).take(sm.maxShortcutCountPerActivity.coerceAtLeast(4))
             }
         }
     }
@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
                     "journey" -> state.push(Screen.Journey)
                     "plan" -> state.push(Screen.Plan)
                     "sale" -> state.push(Screen.SalePlan)
+                    "search" -> state.push(Screen.Search())
                 }
                 shortcut.value = null
             }
@@ -227,6 +228,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.SalePlan -> com.emotionalleaves.gamelibrary.ui.screens.SalePlanScreen(state)
                     Screen.News -> com.emotionalleaves.gamelibrary.ui.screens.NewsScreen(state)
                     Screen.Insights -> com.emotionalleaves.gamelibrary.ui.screens.InsightsScreen(state)
+                    is Screen.Search -> com.emotionalleaves.gamelibrary.ui.screens.SearchEverythingScreen(state, screen.query)
                     Screen.StarCatch -> com.emotionalleaves.gamelibrary.ui.screens.StarCatchScreen(state)
                     Screen.Room -> com.emotionalleaves.gamelibrary.ui.screens.RoomScreen(state)
                     Screen.TrophyRoom -> com.emotionalleaves.gamelibrary.ui.screens.TrophyRoomScreen(state)

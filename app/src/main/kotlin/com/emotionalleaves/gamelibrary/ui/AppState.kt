@@ -52,6 +52,8 @@ sealed interface Screen {
     data object SalePlan : Screen
     data object News : Screen
     data object Insights : Screen
+    /** 🔎 Search everything, starting with [query] typed in. */
+    data class Search(val query: String = "") : Screen
 }
 
 /** Something to celebrate, shown one after another. */

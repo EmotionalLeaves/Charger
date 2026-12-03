@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -292,6 +293,29 @@ class ScreenTour {
             // Clear any welcome celebration.
             repeat(4) { runCatching { val n = rule.onAllNodes((hasText("Yay", substring = true) or hasText("Nice", substring = true) or hasText("Lovely", substring = true) or hasText("Got it", substring = true)) and hasClickAction()); if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performSemanticsAction(SemanticsActions.OnClick) }; settle() }
             shot("01_today")
+            // 🔎 Search everything: opened from Today's small icon; the start page, grouped results, a typo, an operator,
+            // then back clears the search before leaving.
+            runCatching {
+                val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+                app.repo.db.updateUserGame(1145360, notes = "Stuck on the Bone Hydra boss in Asphodel. Try the spear and keep the shield cast for the heads.")
+                app.repo.db.setStrs("search_recent", listOf("hollow", "notes: boss", "theme"))
+                app.repo.createCollection("Rainy day", 413150); app.repo.toggleInCollection("Rainy day", 504230)
+                app.repo.bump(); settle()
+                rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                settle(); shot("01s_search_start")
+                val field = rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0]
+                field.performTextReplacement("st"); shot("01t_search_st")
+                runCatching { tap("more games"); shot("01v_search_more") }
+                field.performTextReplacement("hades"); shot("01u_search_hades")
+                field.performTextReplacement("stardw"); shot("01w_search_typo")
+                field.performTextReplacement("notes: boss"); shot("01x_search_notes")
+                field.performTextReplacement("trophy"); shot("01y_search_ach")
+                field.performTextReplacement("rainy"); tap("Rainy day"); shot("01z_search_collection")
+                field.performTextReplacement("sound"); shot("01za_search_settings")
+                field.performTextReplacement("zzqx"); shot("01zb_search_none")
+                scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle(); shot("01zc_search_cleared")
+                back()
+            }
             // The little things waiting (draw, door, packs…) open in place under one card.
             runCatching { tap("little thing"); shot("01i_today_little")
                 runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Advent calendar")); tap("Advent calendar"); settle(); tap("1"); settle(); shot("01c_advent"); back() }
