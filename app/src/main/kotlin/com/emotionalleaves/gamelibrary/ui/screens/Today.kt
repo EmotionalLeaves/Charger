@@ -311,7 +311,7 @@ fun TodayScreen(state: AppState) {
             if (targetIdea != null) extra("x:targetidea")
             if (memory != null) extra("x:memory")
             if (s.treasureWaiting) extra("x:treasure")
-            if (LocalDate.now().monthValue == 12) extra("x:wrapped")
+            if (com.emotionalleaves.gamelibrary.domain.YearStory.teaserVisible(LocalDate.now())) extra("x:wrapped")
             if (d.packs > 0) item("packs")
             item("quests")
             if (s.bingo != null) item("bingo")
@@ -492,8 +492,8 @@ private fun WrappedTeaser(state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("🎁", fontSize = 30.sp)
             Column(Modifier.weight(1f)) {
-                Text("Your Game Library Wrapped", style = MaterialTheme.typography.titleMedium, color = TextMain)
-                Text("Your hours, top games and collection, in a few swipes.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Your ${com.emotionalleaves.gamelibrary.domain.YearStory.storyYear(LocalDate.now())} in games", style = MaterialTheme.typography.titleMedium, color = TextMain)
+                Text("Your game of the year, top games and busiest month, in a few taps.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
