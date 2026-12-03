@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.70.0
+- Search everything
+- 🔎 New: Search everything. One search finds your games, the app's features and settings, your notes, play journal, achievements, game news, collections, and your wishlist and suggestions, grouped by kind with matches highlighted. Small typos are forgiven.
+- Start a game, pin it to Up next or change its status right from the results, and flip switches like Low-energy mode or Calm visuals in place.
+- Type "notes:", "ach:" or "news:" to look in one place. Your last searches and a few ideas from your own library wait when the box is empty.
+- Open it from the 🔎 in the Library header, on Today's level card, or the new "Search" app shortcut.
+
 ## 2.69.0
 - Insights
 - 📊 New: Insights, a living dashboard of how you play (in Explore and on Progress). A play calendar of the last year (tap a day to see what you played), a genre river month by month, comings & goings (new arrivals, started, finished), a 24-hour "when you play" clock and your top games for 30 days, this year or all time.
@@ -79,9 +86,3 @@
 - App icons now switch when you leave the app, so the app no longer closes on you. If an icon ever goes missing, it repairs itself.
 - Price notes are calmer and clearer ("It's been cheaper: $X in March"), the wishlist loads faster, and price history stays small.
 - The Quick Settings tile and reminder notifications behave more reliably.
-
-## 2.60.0
-- Play tile, app icons, price history
-- New Quick Settings tile ▶ Play a game: one tap from your notification shade starts today's pick (it shows e.g. "Hollow Knight · 15 min"). Add it: swipe down twice → edit (✎) → drag "Play a game" up — or on Android 13+ tap "Add tile" in Settings.
-- Choose your app icon in Settings → App icon: Classic, Midnight, Sunrise, Pixel or Winter. Heads-up: with this update some phones drop the home-screen icon once — Game Library is still in your app list, just drag it back.
-- Price history: your wishlist and suggestions now remember prices and show a calm note ("Lowest we've seen", "A good price", "Often cheaper in sales"). Tap a wishlist game or a suggestion's price for a small chart.
