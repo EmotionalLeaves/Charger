@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.lerp
 
 import androidx.compose.ui.unit.dp
@@ -241,27 +242,33 @@ private class NebulaShader { val s = RuntimeShader(NEBULA_SRC) }
 
 /** Full-screen animated nebula behind everything (GPU shader on Android 13+, soft glowing orbs before that). */
 @Composable
-fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
+fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true, covered: Boolean = false) {
+    val hidden = covered && !PerfKnobs.off("fixes")
     val sh = remember { if (shaderOk) runCatching { NebulaShader() }.onFailure { android.util.Log.w("GL", "nebula shader", it) }.getOrNull() else null }
-    if (sh == null || Build.VERSION.SDK_INT < 33) { Aurora(modifier, animate); return }
-    val p = LocalPalette.current
-    // The clouds drift slowly, so 20 updates a second looks the same as 60 and costs a third. It stops entirely
-    // when something covers it or in calm mode.
-    val calm = LocalCalm.current
-    val timeAnim = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    androidx.compose.runtime.LaunchedEffect(animate, calm) {
-        if (!animate || calm) return@LaunchedEffect
-        // Frame-clock based (not delay()), so tests and the system see normal animation, but only every 50 ms is drawn.
-        var last = 0L
-        var startNs = -1L
-        val base = timeAnim.floatValue
-        while (true) {
-            androidx.compose.animation.core.withInfiniteAnimationFrameNanos { now ->
-                if (startNs < 0) startNs = now
-                if (now - last >= 80_000_000L) { last = now; timeAnim.floatValue = base + (now - startNs) / 1e9f }
-            }
+    // The clouds drift slowly: they follow the shared ambient clock (still while you scroll or change screens, see
+    // AmbientClock), redrawn at most every 80 ms, and not at all when something covers them or in calm mode.
+    // Paused, they keep their place and carry on from it.
+    val ambient = rememberAmbient()
+    val pausedAt = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val offset = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val live = remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(animate, hidden) {
+        val on = animate && !hidden
+        if (on && !live.value) { offset.floatValue += ambient.seconds.floatValue - pausedAt.floatValue; live.value = true }
+        if (!on && live.value) { pausedAt.floatValue = ambient.seconds.floatValue; live.value = false }
+    }
+    val timeAnim = remember(ambient) {
+        androidx.compose.runtime.derivedStateOf {
+            val t = (if (live.value) ambient.seconds.floatValue else pausedAt.floatValue) - offset.floatValue
+            kotlin.math.floor(t / 0.08f) * 0.08f
         }
     }
+    // Under a screen that paints its own opaque page (and no screen change showing it): nothing to draw at all.
+    // It used to be drawn (held still) under such pages anyway: a full-screen layer on every frame that nobody saw.
+    if (hidden) { androidx.compose.foundation.layout.Spacer(modifier.fillMaxSize()); return }
+    if (sh == null || Build.VERSION.SDK_INT < 33) { Aurora(modifier, animate); return }
+    if (PerfKnobs.off("nebula")) { val bg = LocalPalette.current.bg; androidx.compose.foundation.layout.Spacer(modifier.fillMaxSize().background(bg)); return }
+    val p = LocalPalette.current
     val brush = remember(sh) { ShaderBrush(sh.s) }   // one brush; each frame only updates the shader's values
     // Drawn at half resolution and scaled up: a quarter of the pixels to shade, and the soft clouds look the same.
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
@@ -273,7 +280,7 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     }) {
         if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) { drawRect(p.bg); return@Canvas }
         sh.s.setFloatUniform("size", size.width, size.height)
-        sh.s.setFloatUniform("time", timeAnim.floatValue)
+        sh.s.setFloatUniform("time", timeAnim.value)
         fun col(name: String, c: Color) { val a = c.toArgb(); sh.s.setFloatUniform(name, ((a shr 16) and 255) / 255f, ((a shr 8) and 255) / 255f, (a and 255) / 255f, 1f) }
         // Light: the same clouds in soft pastels. Black: only the stars, on pure black.
         when (p.mode) {

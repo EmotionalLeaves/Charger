@@ -180,12 +180,16 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
                 bounceKey: Int = 0,
                 /** Its look from Fluff on (Pet.FORMS id). */
                 form: String = Pet.CLASSIC) {
-    val clock = remember { mutableFloatStateOf(0f) }
     val calm = LocalCalm.current
+    // Idle motion (breathing, blinking) runs on the app's shared ambient clock: ~30 fps, in step with the rest of the
+    // idle decoration (one redraw for all of it), and still while you scroll. Calm visuals: its own ~12 fps.
+    val ambient = com.emotionalleaves.gamelibrary.ui.rememberAmbient()
+    val own = remember { mutableFloatStateOf(0f) }
+    val clock = if (calm) own else ambient.seconds
     LaunchedEffect(calm) {
-        // Idle motion (breathing, blinking) looks just as smooth at ~30 fps and costs half the battery of 60 fps,
-        // which matters because Today is the screen you sit on. Calm visuals: ~12 fps.
-        val step = if (calm) 80L else 30L
+        if (!calm || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("ambient")) return@LaunchedEffect
+        val step = 80L
+        val clock = own
         var last = -1000L
         val t0 = withInfiniteAnimationFrameMillis { it }
         while (true) withInfiniteAnimationFrameMillis { if (it - last >= step) { last = it; clock.floatValue = (it - t0) / 1000f } }
