@@ -120,7 +120,7 @@ fun TriageScreen(state: AppState) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "Sort your backlog")
+        ScreenBar(state, "👆 Sort your backlog")
         Text("Right: want to play · Left: not for me · Up: maybe later", color = Muted, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {

@@ -160,7 +160,7 @@ fun CelebrationHost(state: AppState) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         c.entries.forEach { e ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("${e.title}\u00A0 ·\u00A0${e.version}", color = p.accent2, style = MaterialTheme.typography.titleSmall)
+                                Text("${e.title}\u00A0\u00A0·\u00A0\u00A0${e.version}", color = p.accent2, style = MaterialTheme.typography.titleSmall)
                                 e.lines.filterNot { it.startsWith("Includes everything") }.forEach { l -> Text(l, color = Muted, style = MaterialTheme.typography.bodySmall) }
                                 // Jump straight to anything this update mentions.
                                 // Matched on the update's title, so a passing mention of another screen doesn't get a button.

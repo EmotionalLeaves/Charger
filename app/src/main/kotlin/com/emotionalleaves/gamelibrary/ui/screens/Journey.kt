@@ -204,7 +204,7 @@ private fun JourneyHeader(s: JourneyStore.State, onClaimAll: () -> Unit) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.radialGradient(listOf(c, s.season.a()))).border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center) { Text(s.season.emoji, fontSize = 30.sp) }
             Column(Modifier.weight(1f)) {
-                com.emotionalleaves.gamelibrary.ui.FitText(s.season.name, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = TextMain)
+                com.emotionalleaves.gamelibrary.ui.FitText(s.season.name, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = TextMain, maxLines = 2)
                 Text("${s.month.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} season · ${s.daysLeft} day${if (s.daysLeft == 1) "" else "s"} left",
                     color = Muted, style = MaterialTheme.typography.bodySmall)
             }

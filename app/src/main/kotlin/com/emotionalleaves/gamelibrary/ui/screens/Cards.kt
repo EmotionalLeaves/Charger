@@ -252,7 +252,7 @@ fun PacksScreen(state: AppState) {
     }) {
         LightRays(rayColor, Modifier.fillMaxSize(), intensity = rayPower)
         Column(Modifier.fillMaxSize()) {
-            ScreenBar(state, "Card packs") { Text("🃏 $packs", color = TextMain, modifier = Modifier.padding(end = 16.dp)) }
+            ScreenBar(state, "🃏 Card packs") { Text("$packs left", color = Muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 16.dp)) }
             Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                 when (stage) {
                     PackStage.SEALED, PackStage.TEARING -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -441,7 +441,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
         .filter { filter == null || Cards.rarity(it) == filter } }
 
     Column(Modifier.fillMaxSize()) {
-        if (!asTab) ScreenBar(state, "Your binder")
+        if (!asTab) ScreenBar(state, "📒 Your binder")
         LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {

@@ -449,7 +449,7 @@ fun SetupScreen(state: AppState, app: GameLibraryApp) {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (editing) ScreenBar(state, "Steam account")
+        if (editing) ScreenBar(state, "🎮 Steam account")
         else {
             Text("🎮", fontSize = 56.sp)
             Text("Let's find your games", style = MaterialTheme.typography.headlineLarge, color = TextMain)
