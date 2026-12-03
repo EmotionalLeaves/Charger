@@ -11,7 +11,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -52,14 +51,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -139,6 +136,8 @@ import com.emotionalleaves.gamelibrary.ui.THEMES
 import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.pressable
 import com.emotionalleaves.gamelibrary.ui.recordInto
+import com.emotionalleaves.gamelibrary.ui.AmbientClock
+import com.emotionalleaves.gamelibrary.ui.rememberAmbient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -374,12 +373,12 @@ private class Look(
 private fun GamerCardView(d: CardData, s: GamerCard.Settings, top: List<GameView>, shown: List<GamerCard.Shown>, sig: Color,
                           modifier: Modifier, shareLayer: GraphicsLayer? = null, live: Boolean = true) {
     val look = remember(s.style, sig) { Look.of(s.style, sig) }
-    val motion = rememberCardMotion(live, s.style == GamerCard.Style.Holo)
+    val motion = rememberCardMotion(live)
     val outer = LocalDensity.current
     BoxWithConstraints(modifier.aspectRatio(CARD_RATIO)
         .graphicsLayer {
             // The card leans a little with the phone, like holding a real one. Read here, so only the layer moves.
-            val t = motion.tilt.value
+            val t = motion.tilt()
             rotationY = t.x * 5f; rotationX = -t.y * 4f; cameraDistance = 16f * outer.density
         }
         .shadow(20.dp, RoundedCornerShape(26.dp), ambientColor = look.glow, spotColor = look.glow)
@@ -534,30 +533,42 @@ private fun CardAvatar(url: String, name: String, frac: Float, look: Look) {
 
 // ------------------------------------------------------------------ foil and tilt
 
-/** Tilt (x/y in -1..1) and a slow clock for the glitter, read only while drawing. */
+/**
+ * Tilt (x/y in -1..1) and a slow clock for the glitter. Both are read only while drawing (and in the card's lean),
+ * so moving them never recomposes anything.
+ */
 @Stable
-private class CardMotion(val tilt: State<Offset>, val time: FloatState)
+private class CardMotion(private val sensor: State<Offset>, private val sensing: State<Boolean>, private val ambient: AmbientClock, private val still: Boolean) {
+    /** Seconds on the app's shared ambient clock (it holds still while you scroll); 0 in Calm visuals. */
+    fun time(): Float = if (still) 0f else ambient.seconds.floatValue
+    fun tilt(): Offset = when {
+        still -> REST
+        sensing.value -> sensor.value
+        // No tilt sensor: a slow drift, so the foil still catches the light.
+        else -> time().let { t -> Offset(sin(t * 0.33f) * 0.5f, cos(t * 0.26f) * 0.32f) }
+    }
+}
 
 /** How the card rests when nothing moves it (Calm visuals): a flattering, still angle. */
 private val REST = Offset(0.22f, -0.12f)
 
 /**
  * The phone's tilt, from the accelerometer at a low rate, only while the card is on screen and the app is open. No
- * sensor: a slow drift instead. Calm visuals: perfectly still. [glitter]: the clock keeps ticking (slowly) for sparkles.
+ * sensor: a slow drift on the shared ambient clock instead. Calm visuals (or a still preview): perfectly still.
  */
 @Composable
-private fun rememberCardMotion(live: Boolean, glitter: Boolean): CardMotion {
-    val calm = LocalCalm.current || !live
+private fun rememberCardMotion(live: Boolean): CardMotion {
+    val still = LocalCalm.current || !live
     val ctx = LocalContext.current
+    val ambient = rememberAmbient()
     val tilt = remember { mutableStateOf(REST) }
-    val time = remember { mutableFloatStateOf(0f) }
-    var sensing by remember { mutableStateOf(false) }
-    DisposableEffect(calm) {
-        if (calm) { tilt.value = REST; sensing = false; return@DisposableEffect onDispose { } }
+    val sensing = remember { mutableStateOf(false) }
+    DisposableEffect(still) {
+        if (still) { sensing.value = false; return@DisposableEffect onDispose { } }
         val sm = ctx.getSystemService(android.content.Context.SENSOR_SERVICE) as? SensorManager
         val sensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        if (sm == null || sensor == null) { sensing = false; return@DisposableEffect onDispose { } }
-        sensing = true
+        if (sm == null || sensor == null) { sensing.value = false; return@DisposableEffect onDispose { } }
+        sensing.value = true
         var base: Offset? = null
         val listener = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
@@ -567,6 +578,7 @@ private fun rememberCardMotion(live: Boolean, glitter: Boolean): CardMotion {
                 val rel = Offset(((raw.x - b.x) * 2.4f).coerceIn(-1f, 1f), ((raw.y - b.y) * 2.4f).coerceIn(-1f, 1f)) + REST
                 val old = tilt.value
                 val next = Offset(old.x + (rel.x - old.x) * 0.3f, old.y + (rel.y - old.y) * 0.3f)
+                // Hand tremor alone doesn't redraw the card.
                 if (kotlin.math.abs(next.x - old.x) > 0.008f || kotlin.math.abs(next.y - old.y) > 0.008f) tilt.value = next
                 base = Offset(b.x + (raw.x - b.x) * 0.006f, b.y + (raw.y - b.y) * 0.006f)
             }
@@ -581,21 +593,7 @@ private fun rememberCardMotion(live: Boolean, glitter: Boolean): CardMotion {
         if (owner != null) owner.addObserver(obs) else sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         onDispose { owner?.removeObserver(obs); sm.unregisterListener(listener) }
     }
-    LaunchedEffect(calm, sensing, glitter) {
-        if (calm || (sensing && !glitter)) return@LaunchedEffect
-        // ~20 updates a second is plenty for a slow shimmer; frame-clock based, so it pauses when nothing is drawn.
-        var last = -1000L
-        val t0 = withInfiniteAnimationFrameMillis { it }
-        while (true) withInfiniteAnimationFrameMillis { now ->
-            if (now - last >= 50) {
-                last = now
-                val t = (now - t0) / 1000f
-                time.floatValue = t
-                if (!sensing) tilt.value = Offset(sin(t * 0.33f) * 0.5f, cos(t * 0.26f) * 0.32f)
-            }
-        }
-    }
-    return remember { CardMotion(tilt, time) }
+    return remember(still, ambient) { CardMotion(tilt, sensing, ambient, still) }
 }
 
 @androidx.annotation.RequiresApi(33)
@@ -629,7 +627,7 @@ private fun Modifier.cardSurface(look: Look, sig: Color, motion: CardMotion): Mo
             if (look.paper) drawCircle(dotColor.copy(alpha = 0.05f + r * 0.06f), 0.45.dp.toPx() + r * 0.5.dp.toPx(), o)
             else drawCircle(dotColor.copy(alpha = 0.15f + r * 0.45f), 0.4.dp.toPx() + r * 0.7.dp.toPx(), o)
         }
-        val t = motion.tilt.value
+        val t = motion.tilt()
         val hw = drawContext.canvas.nativeCanvas.isHardwareAccelerated
         val sh = if (hw && Build.VERSION.SDK_INT >= 33) foilShaders as? FoilShaders else null
         val c = (0.5f + t.x * 0.9f) * w   // where the light band crosses the card
@@ -639,7 +637,7 @@ private fun Modifier.cardSurface(look: Look, sig: Color, motion: CardMotion): Mo
                 if (sh != null && Build.VERSION.SDK_INT >= 33) {
                     sh.holo.setFloatUniform("size", w, h)
                     sh.holo.setFloatUniform("tilt", t.x, t.y)
-                    sh.holo.setFloatUniform("time", motion.time.floatValue)
+                    sh.holo.setFloatUniform("time", motion.time())
                     sh.holo.setFloatUniform("strength", 0.75f)
                     drawRect(ShaderBrush(sh.holo), blendMode = BlendMode.Plus)
                 } else {
