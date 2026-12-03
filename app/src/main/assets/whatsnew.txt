@@ -1,5 +1,4 @@
-2.80.1
-Tapping Done on the session notification always ends your session, even when Play is already open.
-Gentle check-ins arrive on time (they could be up to 45 minutes late before), and only skip the notification when you're actually looking at the session screen. No daily invitation while you're mid-session.
-Ending an old, forgotten session never silences the one you're playing now. The session screen and background are lighter on the battery.
-Restoring a backup never replaces a different goal you've written here.
+2.81.0
+🪪 Your gamer card: a trading-card style profile with your name, Steam avatar, level seal, your top 3 games fanned like a hand of cards, up to 4 stats, a vibe line (like "Cozy evening explorer"), your motto and your companion.
+Three styles (Holo, Paper, Midnight). The foil shimmers as you tilt your phone, and stays still in Calm visuals.
+Edit it with a live preview: pick your games, stats, a signature colour (or one from your favourite game's art) and a motto. Share it as a crisp picture or copy it as text. Open it by long-pressing your level on Today, from Progress, Explore or Search.
