@@ -294,7 +294,7 @@ private fun CheckCircle(done: Boolean, size: Dp, label: String, onLanded: () -> 
         if (done) landed()
     }
     val ring = p.textMuted
-    val fill = Green
+    val fill = com.emotionalleaves.gamelibrary.ui.GreenFill
     Box(Modifier.size(44.dp).clip(CircleShape).semantics { role = Role.Checkbox; contentDescription = label; stateDescription = if (done) "Done" else "Not done" }
         .pressable(onClick), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
