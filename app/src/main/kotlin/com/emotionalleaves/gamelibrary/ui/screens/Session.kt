@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.spotlightTarget
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -141,6 +142,11 @@ import kotlin.math.sin
 /** Hand-offs into the Play screen: the shade's "Done" (straight to the check-in) and the screen tour's night look. */
 internal object SessionNav {
     @Volatile var done = false
+    /** Bumped with each "Done" from the shade, so a Play screen already showing can act on it (pushing an equal screen changes nothing). */
+    var doneTick by androidx.compose.runtime.mutableIntStateOf(0)
+    fun requestDone() { done = true; doneTick++ }
+    /** The session view is on screen right now (its own card speaks, so no notification over it). */
+    @Volatile var visible = false
     /** Forces the night look on or off (the screen tour); null follows the clock. */
     @Volatile var night: Boolean? = null
     fun takeDone(): Boolean = done.also { done = false }
@@ -211,11 +217,16 @@ internal fun SessionView(
     var nowS by remember { mutableLongStateOf(ProgressStore.now()) }
     LaunchedEffect(still) {
         val t0 = withInfiniteAnimationFrameMillis { it }
-        while (true) withInfiniteAnimationFrameMillis { f ->
-            val ms = System.currentTimeMillis()
-            if (!still) { nowMs.longValue = ms; drift.floatValue = (f - t0) / 1000f }
-            val s = ms / 1000
-            if (s != nowS) { nowS = s; if (still) nowMs.longValue = ms }
+        var lastDraw = 0L
+        while (true) {
+            // Still: wake once a second for the text. Moving: the drift is ~100 s long, so ~15 fps looks the same and spares the blur.
+            if (still) kotlinx.coroutines.delay(1000 - System.currentTimeMillis() % 1000)
+            withInfiniteAnimationFrameMillis { f ->
+                val ms = System.currentTimeMillis()
+                if (!still && f - lastDraw >= 66) { lastDraw = f; nowMs.longValue = ms; drift.floatValue = (f - t0) / 1000f }
+                val s = ms / 1000
+                if (s != nowS) { nowS = s; if (still) nowMs.longValue = ms }
+            }
         }
     }
     val minute = nowS / 60
@@ -248,7 +259,7 @@ internal fun SessionView(
                     showing?.let { CareCard(it, PlaySession.careCopy(it, g.name, nowS, clock), look, onSnooze) }
                 }
                 ThisSession(goal, ticked, look, still, onTick, onAddGoal = { t -> onJot(t, true) })
-                Jot(look, onJot)
+                Box(Modifier.spotlightTarget("session_jot")) { Jot(look, onJot) }
                 ButtonPair(
                     { m -> SoftButton("+${PlaySession.EXTEND_MIN} min", m, Icons.Rounded.Add, onClick = onExtend) },
                     { m -> PrimaryButton("I'm done", m, Icons.Rounded.Check, onClick = onDone) },

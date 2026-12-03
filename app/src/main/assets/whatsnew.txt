@@ -1,5 +1,4 @@
-2.79.0
-⏱️ Session mode: when you start playing, Play becomes a calm full-screen companion: the game's art drifting in its colours, a big ring timer, "This session: <your next goal>" (tap to tick it), "💭 Jot something", and big I'm done / +15 min buttons. Optional Keep screen on, and a night look after 10 pm.
-A quiet timer sits in your notifications with +15 min and Done, so you can put the phone down and play.
-🌿 Gentle check-ins (on by default, switch in Settings → Notifications): one "time's up, finish your moment, then stretch?", and only if you're still going long past your plan, one "water and a stretch?". "I'm still happily playing" quiets the rest.
-The end-of-session check-in has the same look with a tiny summary, like "45 min of Hades · ticked 'Beat the Hydra' · +60 XP".
+2.83.0
+✨ New for you: after an update, swipeable cards show the features you haven't tried yet (most helpful first), each with a live mini-preview and a big Try it that takes you straight there. The full changelog is one tap away.
+💡 Gentle tips: the first time you reach a redesigned screen, one soft spotlight points at the real thing. At most one per visit and three a day, none in Low-energy mode, and "No more tips" turns them off.
+🧭 Discover features, in Settings and Explore: replay the showcase any time, with ✓ next to what you've already tried.

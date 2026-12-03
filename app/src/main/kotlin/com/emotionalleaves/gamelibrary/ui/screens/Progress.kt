@@ -3,7 +3,6 @@ package com.emotionalleaves.gamelibrary.ui.screens
 import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import com.emotionalleaves.gamelibrary.ui.recordInto
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -190,9 +189,9 @@ internal fun shareCard(state: AppState, layer: androidx.compose.ui.graphics.laye
 @Composable
 private fun ProfileCard(state: AppState, d: ProgressData) {
     val p = LocalPalette.current
-    val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Box(Modifier.fillMaxWidth().recordInto(layer)
+    // Sharing is your gamer card's job now (its tile is in the grid below, from Explore's "Look back").
+    Box(Modifier.fillMaxWidth()
         .clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(p.accentDeep, p.card, p.accent2.copy(alpha = 0.5f)))).holoFoil(d.level.level >= 10).padding(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -220,7 +219,6 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
         exploreGroup(LOOK_BACK).forEach { addF(it) }
         addF(feature("journey")); addF(feature("plan"))
         if (state.repo.db.bool("show_friends", true)) addF(feature("friends"))
-        add(Triple("📤", "Share card") { shareCard(state, layer) })
     }
     tiles.chunked(3).forEach { row ->
         // Tiles in a row share one height, so a label that wraps (large text) doesn't make a ragged grid.

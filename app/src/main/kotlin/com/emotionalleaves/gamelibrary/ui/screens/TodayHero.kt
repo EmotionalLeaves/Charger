@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.spotlightTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -201,18 +202,19 @@ private fun StageTopBar(state: AppState, level: Gamify.Level, simple: Boolean, o
         SmokeButton(LOW_ENERGY, Modifier.semantics { selected = simple }, selected = simple, onClick = { onSimple(simple) }) {
             Icon(Icons.Rounded.SelfImprovement, null, tint = if (simple) stage.ground else Color.White, modifier = Modifier.size(22.dp))
         }
+        SmokeButton("Ask for a game", onClick = { state.push(Screen.Ask()) }) { Text("💬", fontSize = 20.sp) }
         SmokeButton("Search everything", onClick = { state.push(Screen.Search("")) }) {
             Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
     }
 }
 
-/** Your level, slim: avatar in a thin gold ring of this level's XP, "Level 7", and a hairline bar. Opens Progress. */
+/** Your level, slim: avatar in a thin gold ring of this level's XP, "Level 7", and a hairline bar. Opens Progress (long-press: your gamer card). */
 @Composable
 private fun LevelChip(state: AppState, level: Gamify.Level, modifier: Modifier) {
     Row(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x66000000))
         .semantics(mergeDescendants = true) { contentDescription = "Level ${level.level}, ${level.into} of ${level.needed} XP. Open Progress"; role = Role.Button }
-        .pressable { state.tab = 3 }.padding(start = 4.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+        .pressable(onLongClick = { state.push(Screen.GamerCard) }) { state.tab = 3 }.padding(start = 4.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val f = level.frac.coerceIn(0.02f, 1f)
         Box(Modifier.size(38.dp).drawBehind {
@@ -248,7 +250,7 @@ private fun PickOnStage(state: AppState, g: GameView, reason: String, mood: Stri
         PickNextStep(state, g.appid, Modifier.padding(end = 0.dp).offset(x = (-14).dp))
     }
     Spacer(Modifier.height(2.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.spotlightTarget("today_play"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PlayPill("Play", "$minutes min", "Play ${g.name} for $minutes minutes", Modifier.weight(1f)) { state.push(Screen.Play(mood, g.appid, planned)) }
         SmokeButton("Spin the wheel", diameter = 56.dp, onClick = { state.push(Screen.Play(mood, null)) }) { Text("🎡", fontSize = 24.sp) }
     }

@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.spotlightTarget
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -206,7 +207,7 @@ internal fun GameHub(state: AppState, ctl: GameHubCtl, d: GameHubData, notes: St
                     HubHero(state, ctl, d, hub)
                     HubActions(state, ctl, d) { openTab(HubTab.Notes.ordinal) }
                 } },
-                { HubTabs(pager, tabs, hub, ::openTab) },
+                { Box(Modifier.spotlightTarget("game_tabs")) { HubTabs(pager, tabs, hub, ::openTab) } },
                 {
                     HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
                         when (tabs[page]) {

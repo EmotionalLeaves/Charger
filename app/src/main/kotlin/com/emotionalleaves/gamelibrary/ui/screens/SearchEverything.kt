@@ -200,7 +200,8 @@ fun SearchEverythingScreen(state: AppState, initial: String = "") {
                     leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
                     trailingIcon = { if (query.isNotEmpty()) IconTap("Clear search", onClick = { setQuery(""); runCatching { focus.requestFocus() } }) { Icon(Icons.Rounded.Close, null, tint = Muted) } },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { saveRecent(); keyboard?.hide() }),
+                    // "?cozy for 20 minutes": a question for 💬 Ask, not a search.
+                    keyboardActions = KeyboardActions(onSearch = { val a = askFromSearch(query); if (a != null) state.push(Screen.Ask(a)) else { saveRecent(); keyboard?.hide() } }),
                     shape = RoundedCornerShape(28.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain, focusedContainerColor = p.card,
                         unfocusedContainerColor = p.card, unfocusedBorderColor = p.line, focusedBorderColor = p.accent, cursorColor = p.accent2))
@@ -211,7 +212,9 @@ fun SearchEverythingScreen(state: AppState, initial: String = "") {
             LaunchedEffect(parsed) { if (list.firstVisibleItemIndex > 0) list.scrollToItem(0) }
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val ask = askFromSearch(query)
                 when {
+                    ask != null -> item(key = "ask") { AskRoute(ask) { state.push(Screen.Ask(ask)) } }
                     query.isBlank() -> item(key = "start") {
                         StartPage(recent, b?.index, onPick = { setQuery(it); saveRecent(it) }, onOp = { setQuery("${it.op}: ") },
                             onClear = { recent = emptyList(); state.scope.launch(Dispatchers.IO) { repo.db.setStrs(RECENT_KEY, emptyList()) } })
@@ -259,6 +262,23 @@ fun SearchEverythingScreen(state: AppState, initial: String = "") {
             }
         }
         sheet?.let { h -> PriceSheet(state, h) { sheet = null } }
+    }
+}
+
+/** A search starting with "?" is a question for 💬 Ask: one row that asks it. */
+@Composable
+private fun AskRoute(ask: String, onAsk: () -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.accent.copy(alpha = if (p.light) 0.12f else 0.22f))
+        .border(1.dp, p.accent.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+        .semantics(mergeDescendants = true) { role = androidx.compose.ui.semantics.Role.Button }.pressable(onAsk).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(feature("ask").emoji, fontSize = 26.sp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(if (ask.isBlank()) "Ask for a game" else "Ask: “$ask”", color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(if (ask.isBlank()) "Type what you're in the mood for after the ?" else "One game that fits, with why", color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        Text("›", color = Muted, fontSize = 22.sp)
     }
 }
 

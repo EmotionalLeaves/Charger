@@ -123,7 +123,9 @@ object PlaySessions {
     }
 
     /** The session ended (or was left behind): the shade and the alarm go quiet. */
-    fun end(ctx: Context, @Suppress("UNUSED_PARAMETER") sid: Long? = null) {
+    fun end(ctx: Context, sid: Long? = null) {
+        // Ending an old, forgotten session must not silence the one running now.
+        if (sid != null) { val now = runCatching { open((ctx.applicationContext as com.emotionalleaves.gamelibrary.GameLibraryApp).repo.db) }.getOrNull(); if (now != null && now.id != sid) return }
         runCatching { ctx.getSystemService(AlarmManager::class.java).cancel(wakeIntent(ctx)) }
         runCatching { NotificationManagerCompat.from(ctx).cancel(ID_ONGOING); NotificationManagerCompat.from(ctx).cancel(ID_CARE) }
         // Anything left from the old session timer, too.
@@ -143,7 +145,7 @@ object PlaySessions {
             st = PlaySession.given(k, live.clock, st)
             saveCare(repo.db, live.id, st)
             // Looking at the session already? Its own card says it; a notification over it would only startle.
-            if (!Reminders.inApp) postCare(ctx, repo, live, k, now)
+            if (!com.emotionalleaves.gamelibrary.ui.screens.SessionNav.visible) postCare(ctx, repo, live, k, now)
             repo.bump()
         }
         showOngoing(ctx, repo, live, now)
@@ -156,7 +158,9 @@ object PlaySessions {
     private fun schedule(ctx: Context, at: Long?) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         if (at == null) { am.cancel(wakeIntent(ctx)); return }
-        runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at * 1000, wakeIntent(ctx)) }
+        // Inexact alarms can land up to ~75% of their lead late, so look again at least every 10 minutes: a moment is never missed.
+        val soon = minOf(at, System.currentTimeMillis() / 1000 + 10 * 60)
+        runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, soon * 1000, wakeIntent(ctx)) }
     }
 
     // ------------------------------------------------------------------ notifications

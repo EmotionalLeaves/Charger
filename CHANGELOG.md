@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.83.0
+- New for you
+- ✨ New for you: after an update, swipeable cards show the features you haven't tried yet (most helpful first), each with a live mini-preview and a big Try it that takes you straight there. The full changelog is one tap away.
+- 💡 Gentle tips: the first time you reach a redesigned screen, one soft spotlight points at the real thing. At most one per visit and three a day, none in Low-energy mode, and "No more tips" turns them off.
+- 🧭 Discover features, in Settings and Explore: replay the showcase any time, with ✓ next to what you've already tried.
+
+## 2.82.0
+- Ask
+- 💬 Ask: say or type what you're in the mood for ("something cozy for 30 minutes, not horror") and get one game with a one-line reason why it fits, a big Play button, Another, Not this one and two quiet alternates.
+- What it understood shows as chips you can tap away (⏱ 30 min · 🛋 sofa · cozy · not horror). It understands time, mood, where you're sitting, who you're with, new or familiar, genres, "no …" and "like Hades".
+- Open it from 💬 on Today, the Library header, Explore, a long-press app shortcut, or type "?" in Search everything.
+
+## 2.81.0
+- Your gamer card
+- 🪪 Your gamer card: a trading-card style profile with your name, Steam avatar, level seal, your top 3 games fanned like a hand of cards, up to 4 stats, a vibe line (like "Cozy evening explorer"), your motto and your companion.
+- Three styles (Holo, Paper, Midnight). The foil shimmers as you tilt your phone, and stays still in Calm visuals.
+- Edit it with a live preview: pick your games, stats, a signature colour (or one from your favourite game's art) and a motto. Share it as a crisp picture or copy it as text. Open it by long-pressing your level on Today, from Progress, Explore or Search.
+
+## 2.80.1
+- Session fixes
+- Tapping Done on the session notification always ends your session, even when Play is already open.
+- Gentle check-ins arrive on time (they could be up to 45 minutes late before), and only skip the notification when you're actually looking at the session screen. No daily invitation while you're mid-session.
+- Ending an old, forgotten session never silences the one you're playing now. The session screen and background are lighter on the battery.
+- Restoring a backup never replaces a different goal you've written here.
+
+## 2.80.0
+- Smoother, measured on Android
+- Today and game pages scroll more smoothly: the background, companion and art motion now share one clock and pause while you scroll. Measured on a real Android runtime, Today's worst scroll hitches were cut roughly in half.
+- Trailers no longer cause hiccups when you scroll past them or come back to a game: players are reused instead of rebuilt, and trailers stream at the size your screen shows (lighter on phones with less memory).
+- Going back from a game is smoother: nothing is drawn behind the game's page anymore.
+
 ## 2.79.0
 - Session mode
 - ⏱️ Session mode: when you start playing, Play becomes a calm full-screen companion: the game's art drifting in its colours, a big ring timer, "This session: <your next goal>" (tap to tick it), "💭 Jot something", and big I'm done / +15 min buttons. Optional Keep screen on, and a night look after 10 pm.

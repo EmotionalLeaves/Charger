@@ -33,10 +33,10 @@ import com.emotionalleaves.gamelibrary.ui.*
 const val LOOK_BACK = "📖 Look back"
 
 val EXPLORE_GROUPS: List<Pair<String, List<String>>> = listOf(
-    "🎮 Help me pick a game" to listOf("wheel", "showdown", "plan", "goals", "triage", "smart", "discover", "sale"),
+    "🎮 Help me pick a game" to listOf("ask", "wheel", "showdown", "plan", "goals", "triage", "smart", "discover", "sale"),
     "🐾 Your companion" to listOf("room", "starcatch"),
     "🃏 Collect & play" to listOf("packs", "duel", "journey", "advent", "world"),
-    LOOK_BACK to listOf("insights", "week", "sky", "trophies", "achievements", "dna", "journal", "year"),
+    LOOK_BACK to listOf("card", "insights", "week", "sky", "trophies", "achievements", "dna", "journal", "year"),
     "👥 With friends" to listOf("friends"),
     "🗞️ From your games" to listOf("news"),
 )
@@ -56,6 +56,7 @@ fun ExploreScreen(state: AppState) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text("Everything in Game Library, in one place. Tip: Library search finds these too.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
+            item(span = { GridItemSpan(maxLineSpan) }, key = "discover-features") { DiscoverFeaturesRow(state) }
             EXPLORE_GROUPS.forEach { (title, names) ->
                 item(span = { GridItemSpan(maxLineSpan) }, key = "h:$title") {
                     Text(title, color = TextMain, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp).semantics { heading() })

@@ -95,7 +95,8 @@ object Notifier {
                 val planWillSpeak = repo.db.bool(Reminders.ON) && runCatching { repo.plans.openToday().isNotEmpty() }.getOrDefault(false)
                 // The sale-season heads-up has its morning to itself too.
                 fun saleDay() = SaleSeasonAlerts.pendingToday(ctx, repo, java.time.Instant.now(), java.time.ZoneId.systemDefault())
-                if (!Reminders.sentToday(repo.db) && !Reminders.here(repo.db) && !planWillSpeak && inviteCanShow(ctx) && !saleDay()) { show(ctx, ID_INVITE, CHANNEL_INVITE, title, text); Reminders.markNudged(repo.db) }
+                val playing = runCatching { PlaySessions.open(repo.db) != null }.getOrDefault(false)   // never "fancy a game?" mid-game
+                if (!playing && !Reminders.sentToday(repo.db) && !Reminders.here(repo.db) && !planWillSpeak && inviteCanShow(ctx) && !saleDay()) { show(ctx, ID_INVITE, CHANNEL_INVITE, title, text); Reminders.markNudged(repo.db) }
                 if (repo.db.bool("invite_on")) scheduleInvite(ctx, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
             }
         }

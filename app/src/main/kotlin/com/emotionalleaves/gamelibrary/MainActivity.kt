@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
             com.emotionalleaves.gamelibrary.notify.Reminders.dismissFor(this, (application as GameLibraryApp).repo.db, widgetPlay.intValue)
         }
     }
-    /** Set when a long-press app shortcut or a widget opened the app ("spin", "packs", "duel", "today", "advent", "journey", "plan"). */
+    /** Set when a long-press app shortcut or a widget opened the app ("spin", "packs", "duel", "today", "ask", "advent", "journey", "plan"). */
     private val shortcut = androidx.compose.runtime.mutableStateOf<String?>(null)
 
     private fun publishShortcuts() = publishShortcuts(this)
@@ -139,7 +139,9 @@ class MainActivity : ComponentActivity() {
                     .setIcon(android.graphics.drawable.Icon.createWithResource(ctx, icon))
                     .setIntent(android.content.Intent(ctx, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra(EXTRA_OPEN, id)).build()
                 sm.dynamicShortcuts = listOf(
-                    sc("today", "Today's pick", R.drawable.sc_today), sc("search", "Search", R.drawable.sc_search), sc("spin", "Spin the wheel", R.drawable.sc_spin),
+                    // Ask second: launchers that show only a few still show it.
+                    sc("today", "Today's pick", R.drawable.sc_today), sc("ask", "Ask", R.drawable.sc_ask), sc("search", "Search", R.drawable.sc_search),
+                    sc("spin", "Spin the wheel", R.drawable.sc_spin),
                     sc("showdown", "Showdown", R.drawable.sc_duel), sc("packs", com.emotionalleaves.gamelibrary.ui.screens.feature("packs").name, R.drawable.sc_packs),
                 ).take(sm.maxShortcutCountPerActivity.coerceAtLeast(4))
             }
@@ -185,10 +187,11 @@ class MainActivity : ComponentActivity() {
                     "plan" -> state.push(Screen.Plan)
                     "sale" -> state.push(Screen.SalePlan)
                     "search" -> state.push(Screen.Search())
+                    "ask" -> state.push(Screen.Ask())
                     // From the session's notification: back to it, or straight to its check-in ("Done").
                     com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN -> state.push(Screen.Play(null, null))
                     com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN_DONE -> {
-                        com.emotionalleaves.gamelibrary.ui.screens.SessionNav.done = true; state.push(Screen.Play(null, null))
+                        com.emotionalleaves.gamelibrary.ui.screens.SessionNav.requestDone(); state.push(Screen.Play(null, null))
                     }
                 }
                 shortcut.value = null
@@ -304,7 +307,7 @@ fun App(state: AppState, app: GameLibraryApp) {
             // Today paints its own page (in its pick's colours), so the background rests while it's showing.
             com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.celebrations.isEmpty() && state.quickGame == null && !(state.stack.isEmpty() && state.tab == 0) &&
                 state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs && it !is Screen.Advent &&
-                    it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Room && it !is Screen.TrophyRoom && it !is Screen.Week && it !is Screen.Journey && it !is Screen.Game },
+                    it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Room && it !is Screen.TrophyRoom && it !is Screen.Week && it !is Screen.Journey && it !is Screen.Game && it !is Screen.Play },
                 // A game's page paints its own opaque backdrop: once it has landed, the background isn't drawn under it at all.
                 covered = state.stack.lastOrNull() is Screen.Game && !ambient.holding)
             val top = state.stack.lastOrNull()
@@ -341,6 +344,7 @@ fun App(state: AppState, app: GameLibraryApp) {
             }
             Confetti(state.confetti)
             state.quickGame?.let { g -> com.emotionalleaves.gamelibrary.ui.screens.QuickActions(state, g) { state.quickGame = null } }
+            com.emotionalleaves.gamelibrary.ui.SpotlightHost(state)
             ToastHost(state)
             CelebrationHost(state)
         }
@@ -459,7 +463,9 @@ private fun NavScreen(state: AppState, app: GameLibraryApp, screen: Screen?) {
         Screen.News -> com.emotionalleaves.gamelibrary.ui.screens.NewsScreen(state)
         Screen.Insights -> com.emotionalleaves.gamelibrary.ui.screens.InsightsScreen(state)
         Screen.Goals -> com.emotionalleaves.gamelibrary.ui.screens.GoalsScreen(state)
+        Screen.GamerCard -> com.emotionalleaves.gamelibrary.ui.screens.GamerCardScreen(state)
         is Screen.Search -> com.emotionalleaves.gamelibrary.ui.screens.SearchEverythingScreen(state, screen.query)
+        is Screen.Ask -> com.emotionalleaves.gamelibrary.ui.screens.AskScreen(state, screen.query)
         Screen.SmartCollections -> com.emotionalleaves.gamelibrary.ui.screens.SmartCollectionsScreen(state)
         is Screen.SmartCollection -> com.emotionalleaves.gamelibrary.ui.screens.SmartCollectionScreen(state, screen.id)
         is Screen.SmartEdit -> com.emotionalleaves.gamelibrary.ui.screens.SmartEditScreen(state, screen.id)

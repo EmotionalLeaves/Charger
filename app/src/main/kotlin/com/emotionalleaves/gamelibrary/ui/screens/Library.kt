@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.spotlightTarget
 import com.emotionalleaves.gamelibrary.ui.GoldFill
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.ui.graphics.drawscope.scale
@@ -259,6 +260,7 @@ private fun LibraryTitle(state: AppState, shown: Int, all: Int, played: Int) {
     }, Modifier.padding(start = PAGE, end = 12.dp, top = 14.dp, bottom = 2.dp), stackBelow = 340.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchEverythingButton(state, Modifier.background(p.cardHi, CircleShape).then(ring))
+            HeaderButton("Ask for a game", feature("ask").emoji, Modifier.background(p.cardHi, CircleShape).then(ring)) { state.push(Screen.Ask()) }
             HeaderButton(feature("wheel").name, "🎲", Modifier.background(Brush.linearGradient(listOf(p.accent, p.accent2)), CircleShape)) { state.push(Screen.Play(null, null)) }
             PlacesMenu(state, Modifier.background(p.cardHi, CircleShape).then(ring))
         }
@@ -296,8 +298,8 @@ private fun LibraryBar(state: AppState, fold: HubScroll, query: String, onQuery:
     }.padding(horizontal = PAGE, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchPill(query, "Search", onQuery, Modifier.weight(1f))
-            if (query.isBlank()) ViewMenu(view, onView)
-            FiltersMenu(state)
+            if (query.isBlank()) Box(Modifier.spotlightTarget("library_view")) { ViewMenu(view, onView) }
+            Box(Modifier.spotlightTarget("library_filters")) { FiltersMenu(state) }
         }
         // Features match too, so everything in the app is one search away ("sky", "duel", "packs"…).
         val feats = remember(query) { if (query.isBlank()) emptyList() else FEATURES.filter { f -> f.matches(query) } }
@@ -887,6 +889,7 @@ class Feature(
 const val LOW_ENERGY = "Low-energy mode"
 
 val FEATURES = listOf(
+    Feature("ask", "💬", "Ask", "ask mood voice speak talk tell chat recommend suggestion suggest what should i play help me pick decide") { it.push(Screen.Ask()) },
     Feature("sky", "✨", "Your sky", "stars constellations sky space") { it.push(Screen.Sky) },
     Feature("showdown", "⚔️", "Showdown", "showdown bracket choose decide versus tournament") { it.push(Screen.Showdown) },
     Feature("starcatch", "🌟", "Star Catch", "star catch minigame game companion pet") { it.push(Screen.StarCatch) },
@@ -919,6 +922,7 @@ val FEATURES = listOf(
         "templates cozy short sofa unfinished", oldNames = listOf("Smart shelves")) { it.push(Screen.SmartCollections) },
     Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
     Feature("goals", "🎯", "Goals", "goals goal quest log todo to-do checklist next step steps remember objectives") { it.push(Screen.Goals) },
+    Feature("card", "🪪", "Your gamer card", "gamer card profile passport id player motto avatar share show off trading", oldNames = listOf("Profile card")) { it.push(Screen.GamerCard) },
 )
 
 private val FEATURE_BY_ID = FEATURES.associateBy { it.id }

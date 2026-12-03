@@ -54,6 +54,8 @@ sealed interface Screen {
     data object Insights : Screen
     /** 🎯 Every game's goals. */
     data object Goals : Screen
+    /** 🪪 Your gamer card and profile. */
+    data object GamerCard : Screen
     /** ✨ Smart collections: yours and the ready-made ones. */
     data object SmartCollections : Screen
     /** One ✨ smart collection's games. */
@@ -62,6 +64,8 @@ sealed interface Screen {
     data class SmartEdit(val id: String?) : Screen
     /** 🔎 Search everything, starting with [query] typed in. */
     data class Search(val query: String = "") : Screen
+    /** 💬 Ask for one game in your own words, starting with [query] asked (blank: the empty page). */
+    data class Ask(val query: String = "") : Screen
 }
 
 /** Something to celebrate, shown one after another. */
@@ -71,6 +75,12 @@ sealed interface Celebration {
     /** [undo]: a quiet second button under "Nice!" (its label, and what it does), for a celebration that can be taken back. */
     data class Message(val title: String, val text: String, val undo: Pair<String, () -> Unit>? = null) : Celebration
     data class WhatsNew(val entries: List<com.emotionalleaves.gamelibrary.domain.Changelog.Entry>, val lately: Boolean = false) : Celebration
+    /**
+     * ✨ New for you: a full-screen card per feature ([ids], from NewFeatures). [replay]: opened from Discover features
+     * (starts on the list of everything, ✓ for what you've tried). [changes]: the release notes behind "See everything that changed".
+     */
+    data class Showcase(val ids: List<String>, val replay: Boolean = false,
+                        val changes: List<com.emotionalleaves.gamelibrary.domain.Changelog.Entry> = emptyList()) : Celebration
     /**
      * [found]: it just found its [form]. [grew] false: only that (a companion that was already grown before forms existed).
      */
@@ -158,10 +168,14 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     val palette get() = THEMES.firstOrNull { it.name == themeName }
         ?: artTheme?.takeIf { it.name == themeName }?.let { ArtTheme.palette(it) } ?: THEMES[0]
 
+    /** Which new features you've opened (every push below tells it). */
+    val discovery = Discovery(repo.db, scope)
+
     fun push(s: Screen) = push(s, null)
     /** [origin]: the cover that opened it (see [openGame]); every push goes through here, so the flights stay in step. */
     internal fun push(s: Screen, origin: CoverOrigin?) {
         if (stack.lastOrNull() == s) return
+        discovery.visited(s)
         CoverFlight.entering(stack.size + 1, origin)
         stack += s
     }

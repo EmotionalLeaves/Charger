@@ -1,6 +1,9 @@
 package com.emotionalleaves.gamelibrary
 
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -235,6 +238,8 @@ class ScreenTour {
         val now = ProgressStore.now()
         db.set("steam_key", "test"); db.set("steamid", "76561197960287930"); db.set("persona", "DaffyDerp")
         db.set("last_sync", now); db.set("auto_update", false); db.set("sound", false); db.set("onboarded", true)
+        // The tour's quiet default: no spotlight tips over the screens (newForYou turns them on).
+        db.set(com.emotionalleaves.gamelibrary.domain.NewFeatures.KEY_TIPS_OFF, true)
         System.getProperty("gl.brightness")?.takeIf { it.isNotBlank() }?.let { db.set(com.emotionalleaves.gamelibrary.ui.Brightness.SETTING, it) }
         // Some achievements, so the achievements screen and game pages have something to show.
         val det = (1..12).joinToString(",", "[", "]") { i -> "{\"name\":\"Trophy $i\",\"achieved\":${i <= 7},\"icon\":\"\",\"at\":${now - i * 3600},\"desc\":\"Do thing $i\",\"pct\":${(95 - i * 7).coerceAtLeast(1)},\"api\":\"T$i\"}" }
@@ -478,6 +483,127 @@ class ScreenTour {
                 runCatching { tap("Collect", last = true); dismissPopups(); shot("21n_session_collected") }
             }
         } finally { com.emotionalleaves.gamelibrary.ui.screens.SessionNav.night = null }
+    }
+
+    /** 💬 Ask: the empty page (from Today's 💬), a typed question with its chips and the pick, Another, a chip taken away, and "?" in search. */
+    @Test fun ask() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle(); dismissPopups()
+            shot("23_ask_today_button")
+            runCatching { tapDesc("Ask for a game"); shot("23a_ask_empty") }.onFailure { it.printStackTrace() }
+            runCatching {
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("something cozy for 30 minutes on the sofa, not horror"); settle()
+                rule.onAllNodes(hasContentDescription("Ask") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                shot("23b_ask_result")
+            }.onFailure { it.printStackTrace() }
+            runCatching {
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Or maybe")); settle()
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.35f) }
+                shot("23c_ask_alternates")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0); settle()
+            }.onFailure { it.printStackTrace() }
+            runCatching { tap("Another"); shot("23d_ask_another") }.onFailure { it.printStackTrace() }
+            runCatching { tapDesc("🛋 sofa. Tap to remove"); shot("23e_ask_chip_removed") }.onFailure { it.printStackTrace() }
+            runCatching {
+                back()
+                rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("?quick roguelike run"); shot("23f_ask_from_search")
+                tap("Ask: ")
+                shot("23g_ask_roguelike")
+            }.onFailure { it.printStackTrace() }
+            runCatching { back(); back(); tap("Library", last = true); shot("23h_ask_library_header") }.onFailure { it.printStackTrace() }
+        }
+    }
+
+    /** 🪪 Your gamer card: opened with a long-press on Today's level, each card style, the editor, Progress and search. */
+    @Test fun gamerCard() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed()
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        app.repo.db.exec("UPDATE achievements SET detail=? WHERE appid=?", (1..12).joinToString(",", "[", "]") { i ->
+            "{\"name\":\"${if (i == 1) "Escaped the Underworld" else "Trophy $i"}\",\"achieved\":${i <= 7},\"icon\":\"\",\"at\":${ProgressStore.now() - i * 3600},\"desc\":\"\",\"pct\":${if (i == 1) 0.8 else 90.0 - i},\"api\":\"T$i\"}"
+        }, 1145360)
+        app.repo.bump()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle(); dismissPopups()
+            runCatching {
+                rule.onAllNodes(hasContentDescription("Open Progress", substring = true))[0].performSemanticsAction(SemanticsActions.OnLongClick)
+                settle()
+            }
+            if (rule.onAllNodes(hasText("Copy text")).fetchSemanticsNodes().isEmpty()) runCatching { tap("Progress", last = true); tap("Your gamer card") }
+            shot("22a_card_holo")
+            // The shared picture (1080 × 1500). Robolectric can't render a layer snapshot (it falls back to sharing text), so this
+            // saves it only where that works.
+            runCatching {
+                if (out != null) { captureHardware("22y_card_gpu"); tap("Share", last = false)
+                    val png = File(app.cacheDir, "share/gamer-card.png")
+                    repeat(20) { if (!png.exists()) { Thread.sleep(150); settle() } }
+                    png.takeIf { it.exists() }?.copyTo(File(out, "22z_card_share.png"), overwrite = true) }
+            }
+            runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; shot("22b_card_profile_more") }
+            runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeDown(startY = bottom * 0.2f, endY = bottom * 0.9f) }; settle() }
+            runCatching { tap("Paper"); shot("22c_card_paper") }
+            runCatching { tap("Midnight"); shot("22d_card_midnight") }
+            runCatching { tap("Holo") }
+            runCatching {
+                tap("Edit card"); shot("22e_card_editor")
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("Cozy games and big bosses"); settle()
+                tapDesc("Sakura"); tap("Cards collected")
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("22f_card_editor_more")
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("22g_card_editor_bottom")
+                tapDesc("Game 1:"); shot("22h_card_game_picker"); tap("Hades", last = true)
+                tap("Done"); shot("22i_card_edited")
+            }
+            runCatching { back(); tap("Progress", last = true); shot("22j_card_progress_tile") }
+            runCatching {
+                rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction()).let { n -> if (n.fetchSemanticsNodes().isEmpty()) { tap("Today", last = true) } }
+                rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("gamer"); shot("22k_card_search")
+            }
+        }
+    }
+
+    /**
+     * ✨ New for you: the showcase after an update (swiped, then "Try it"), one spotlight tip each on Today, the Library
+     * and a game page ("No more tips" on the last), and Discover features from Settings (the list, then a card).
+     */
+    @Test fun newForYou() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed()
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        val db = app.repo.db
+        db.set("seen_version", "2.60.0")
+        db.set(com.emotionalleaves.gamelibrary.domain.NewFeatures.KEY_TIPS_OFF, false)
+        fun swipe(left: Boolean) = runCatching {
+            rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { if (left) swipeLeft() else swipeRight() }
+            settle()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle()
+            runCatching { shot("23a_new_showcase") }
+            swipe(true); runCatching { shot("23b_new_showcase_2") }
+            swipe(true); swipe(true); runCatching { shot("23c_new_showcase_4") }
+            swipe(false); swipe(false); swipe(false)
+            runCatching { tap("Try it"); shot("23d_new_tried") }
+            runCatching { back(); dismissPopups(); settle(); shot("23e_tip_today"); tap("Got it") }
+            runCatching { tap("Library", last = true); settle(); shot("23f_tip_library"); tap("Got it") }
+            runCatching {
+                fun stardew() = rule.onAllNodes(hasText("Stardew Valley") and hasClickAction())
+                if (stardew().fetchSemanticsNodes().isEmpty()) runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Stardew Valley")); settle() }
+                stardew()[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                shot("23g_tip_game"); tap("No more tips"); back()
+            }
+            runCatching { tap("Settings", last = true); tap("Discover features"); shot("23h_discover_list") }
+            runCatching { tap("Smart collections"); shot("23i_discover_card"); tap("Close") }
+        }
     }
 
     @Test fun tour() {
