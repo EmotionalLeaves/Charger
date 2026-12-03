@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.62.0
+- Polish everywhere
+- Works much better on small phones and with large text: titles, buttons, trophy names, duel stats, plan rows and Your week now fit instead of being cut off.
+- Pop-ups always keep their buttons on screen: celebrations, What's new, the trophy spotlight and the invite card scroll or shrink to fit.
+- Small buttons are easier to tap and screen readers can name them. Switches and chips say whether they're on.
+- Empty screens now show a friendly line and a next step, and the journal shows placeholders while it loads.
+- Invite cards are captured reliably before the dialog closes.
+
 ## 2.61.0
 - Invite a friend + polish
 - Invite someone: from a game's page or a planned session, make a little card and share it with a friend ("💌 Invite someone").
@@ -59,9 +67,3 @@
 - Smoother scrolling
 - Card grids in your binder draw lighter shadows, so scrolling through lots of cards is smoother.
 - On Today, the pick's art holds still while its trailer plays behind it, instead of animating twice.
-
-## 2.53.1
-- Snappier Today
-- Today does far less work each time something changes: the XP total is shared between cards, the achievement idea is only worked out when your library changes, and update downloads no longer rebuild the whole screen.
-- Fewer endless animations on Today (XP bars no longer shimmer forever), lighter pack banner drawing, faster Library grid and game pages, and new database indexes for the busiest questions.
-- Fixed: trophies were checked up to three times after every reward even when nothing new was earned.
