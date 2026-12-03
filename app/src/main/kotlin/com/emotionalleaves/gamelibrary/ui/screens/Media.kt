@@ -93,7 +93,7 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
             // drawing every frame of that cost the most of anything on Today in the emulator measurements. Capped to
             // what the card needs; smaller still on phones with little memory (see TrailerQuality).
             val q = TrailerQuality.of(ctx)
-            trackSelectionParameters = trackSelectionParameters.buildUpon()
+            if (!com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("fixes")) trackSelectionParameters = trackSelectionParameters.buildUpon()
                 .setMaxVideoSize(q.maxWidth, q.maxHeight).setMaxVideoFrameRate(30).build()
             // No audio focus while muted, so a silent trailer never pauses your music or podcast.
             setAudioAttributes(TRAILER_AUDIO, false)
@@ -172,11 +172,13 @@ internal object TrailerPool {
     private val expiry = HashMap<String, Runnable>()
 
     fun take(url: String): ExoPlayer? {
+        if (com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("fixes")) return null
         expiry.remove(url)?.let(handler::removeCallbacks)
         return parked.remove(url)
     }
 
     fun park(url: String, p: ExoPlayer) {
+        if (com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("fixes")) { p.release(); return }   // measuring the old way
         p.pause(); p.clearVideoSurface()
         parked.remove(url)?.takeIf { it !== p }?.let(::releaseWhenIdle)
         parked[url] = p

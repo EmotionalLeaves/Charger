@@ -110,7 +110,8 @@ fun JourneyCard(state: AppState, s: JourneyStore.State) {
             }
             // No "0/10": a count only once a tier is reached, and then just what's done.
             if (s.tier > 0) Column(horizontalAlignment = Alignment.End) {
-                Text("${s.tier} ✓", color = c, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                // The season's colour as ink: deepened on a light page (pale ice blue on white was hard to read).
+                Text("${s.tier} ✓", color = com.emotionalleaves.gamelibrary.ui.readable(c), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(if (s.tier == 1) "tier done" else "tiers done", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }

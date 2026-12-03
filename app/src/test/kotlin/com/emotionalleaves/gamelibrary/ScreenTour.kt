@@ -157,6 +157,16 @@ class ScreenTour {
         settle()
     }
 
+    /** Taps the control a screen reader calls [desc] (round picture buttons). */
+    private fun tapDesc(desc: String) {
+        settle()
+        rule.onAllNodes(hasContentDescription(desc, substring = true) and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+    }
+
+    /** The Library's View menu: Shelves, Grid, Cases or Map. */
+    private fun libView(name: String) { tapDesc("View:"); tap(name, last = true) }
+
     private fun back() {
         val n = rule.onAllNodes(hasContentDescription("Back"))
         if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performClick() else scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -362,6 +372,62 @@ class ScreenTour {
         back()
     }
 
+    /** Seeds a few goals: Hades with a starred goal that has steps, one done; Hollow Knight (Up next, so Today's pick) with one. */
+    private fun seedGoals() {
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        val s = app.repo.goals
+        s.add(1145360, "Beat the Bone Hydra")
+        val key = s.add(1145360, "Find the 3rd key in Elysium", next = true)!!
+        s.add(1145360, "Get the map from the Wretched Shade", parentId = key.id)
+        s.add(1145360, "Open the vault behind the waterfall", parentId = key.id)
+        s.add(1145360, "Try the bow")
+        val done = s.add(1145360, "Escape Tartarus")!!
+        s.complete(done.id, app.repo.gameMap())
+        s.add(367520, "Find the Mantis Lords", next = true)
+        s.add(413150, "Finish the community center bundles")
+        // A session that ended a little while ago, so Today asks how it went (with "Anything to remember for next time?").
+        val now = ProgressStore.now()
+        app.repo.db.exec("INSERT INTO sessions(appid,started_at,planned_min) VALUES(?,?,?)", 413150, now - 3600, 15)
+        app.repo.bump()
+    }
+
+    /** 🎯 Goals: Today's pick and check-in, the Goals screen, a game's goals (folded and open, the menu, a tick), Overview and search. */
+    @Test fun goals() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed(); seedGoals()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle(); dismissPopups()
+            shot("20a_goals_today_pick")
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Your next step", substring = true))
+                rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.4f) }; shot("20b_goals_today_next") }
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0) }
+            runCatching { tap("Progress", last = true); tap("Explore all"); shot("20c_goals_explore"); tap("Goals"); shot("20d_goals_screen") }
+            runCatching { tap("Hades"); shot("20e_goals_game_tab") }
+            runCatching { tap("Try the bow"); shot("20g_goals_menu"); tap("Add a step"); shot("20h_goals_add_step")
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("Pick it up in the armory"); settle()
+                rule.onAllNodes(hasContentDescription("Add step") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); shot("20i_goals_step_added") }
+            runCatching {
+                rule.onAllNodes(hasContentDescription("Beat the Bone Hydra") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                shot("20j_goals_ticked"); dismissPopups()
+            }
+            // Further down: the step field, the add field, ideas from achievements, and what's done (folded, then open).
+            runCatching {
+                repeat(2) { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; settle() }
+                shot("20m_goals_bottom")
+                tap("Done ("); shot("20f_goals_done_open")
+            }
+            runCatching {
+                rule.onAllNodes(hasText("Overview") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                shot("20k_goals_overview")
+            }
+            runCatching { back(); back(); back(); tap("Today", last = true)
+                rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("key"); shot("20l_goals_search") }
+        }
+    }
+
     @Test fun tour() {
         System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
         System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
@@ -372,6 +438,10 @@ class ScreenTour {
             // Clear any welcome celebration.
             repeat(4) { runCatching { val n = rule.onAllNodes((hasText("Yay", substring = true) or hasText("Nice", substring = true) or hasText("Lovely", substring = true) or hasText("Got it", substring = true)) and hasClickAction()); if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performSemanticsAction(SemanticsActions.OnClick) }; settle() }
             shot("01_today")
+            // Below the pick: the greeting, moods, Up next and today's few cards.
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.3f) }; shot("01_today_2")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.3f) }; shot("01_today_3")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0) }
             // 🔎 Search everything: opened from Today's small icon; the start page, grouped results, a typo, an operator,
             // then back clears the search before leaving.
             runCatching {
@@ -397,8 +467,8 @@ class ScreenTour {
             }
             // The little things waiting (draw, door, packs…) open in place under one card.
             runCatching { tap("little thing"); shot("01i_today_little")
-                runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Advent calendar")); tap("Advent calendar"); settle(); tap("1"); settle(); shot("01c_advent"); back() }
-                runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
+                runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Advent calendar")); tap("Advent calendar"); settle(); tap("1"); settle(); shot("01c_advent"); back() }
+                runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0) }
                 tap("little thing") }
             // Long-press a card: "Hide this card", then undo it from the toast.
             runCatching {
@@ -408,30 +478,30 @@ class ScreenTour {
             // Everything else waits behind "More for today".
             runCatching { tap("More for today"); shot("01m_today_more") }
             // Game news: one quiet card under "More for today" for a big update to a game you're playing.
-            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("big update", substring = true)); shot("01n_today_news")
-                rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("big update", substring = true)); shot("01n_today_news")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0) }
             // Sale season's card only shows from two weeks before a big Steam sale until it ends.
-            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(" Sale", substring = true)); shot("01h_today_sale")
-                rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
-            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("tap for a pat", substring = true)); shot("01a_pet") }
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText(" Sale", substring = true)); shot("01h_today_sale")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0) }
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("tap for a pat", substring = true)); shot("01a_pet") }
             runCatching { tap("Star Catch"); shot("01d_starcatch"); tap("Start"); settle(); settle(); shot("01e_starcatch_play"); back() }
             runCatching {
-                rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Their room", substring = true))
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Their room", substring = true))
                 tap("Their room"); shot("01f_room")
                 tap("Decorate"); shot("01g_room_decorate")
                 tap("Done"); back()
             }
-            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Weekly Bingo", substring = true)) }
-            runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.35f) } }
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Weekly Bingo", substring = true)) }
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.35f) } }
             shot("01b_today_bingo")
-            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0) }
             // "How are you playing?": a setup narrows the pick, folds into a quiet pill, and says so kindly when nothing fits.
             runCatching {
                 shot("01s_today_setup_row")
                 tap("🛋️ Sofa"); shot("01t_today_sofa")
                 tap("🛋️ Sofa"); shot("01u_today_setup_open")
                 tap("📱 Phone"); shot("01v_today_phone")
-                runCatching { tap("Low-energy"); shot("01w_today_phone_low_energy"); tap("Low-energy") }
+                runCatching { tapDesc("Low-energy"); shot("01w_today_phone_low_energy"); tapDesc("Low-energy") }
                 tap("📱 Phone"); tap("👥 Together"); shot("01x_today_together")
                 val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
                 app.repo.db.exec("UPDATE appdetails SET ok=1, categories='[]'"); runBlocking { app.repo.reload() }; settle()
@@ -442,22 +512,27 @@ class ScreenTour {
                 shot("01z_today_setup_cleared")
             }
             tap("Library", last = true); shot("02_library_shelf")
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("02_library_shelf_2")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("02_library_shelf_3")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0) }
             runCatching {
-                tap("Any setup"); shot("02t_library_setup_menu")
-                tap("Sofa + controller"); tap("Grid"); shot("02u_library_sofa")
-                tap("Sofa ▾"); tap("At my desk"); tap("Shelf")
+                tapDesc("Filters"); shot("02t_library_setup_menu")
+                tap("Sofa + controller"); libView("Grid"); shot("02u_library_sofa")
+                tapDesc("Filters"); tap("At my desk"); libView("Shelves")
             }
-            runCatching { tap("⚔️"); shot("02s_showdown"); back() }
-            tap("Map"); shot("03_library_map")
-            tap("Grid"); shot("04_library_grid")
+            runCatching { tapDesc("More places"); shot("02r_library_places"); tap("Showdown"); shot("02s_showdown"); back() }
+            libView("Map"); shot("03_library_map")
+            libView("Grid"); shot("04_library_grid")
+            // The wall scrolled: the big title folds away, search and filters stay.
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f) }; shot("04a_library_grid_scrolled") }
             // Cases: the games as boxes on shelves; take one out, then go back to the usual shelf view.
             runCatching {
-                tap("Cases"); shot("04b_library_cases")
+                libView("Cases"); shot("04b_library_cases")
                 runCatching { tap("Status"); tap("Wood"); shot("04d_cases_glass_status"); tap("Glass"); tap("Genre") }
                 rule.onAllNodes(hasContentDescription(" case", substring = true) and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
                 settle(); shot("04c_case_open")
             }
-            tap("Shelf")
+            libView("Shelves")
             tap("Cards", last = true); shot("05_binder")
             tap("Sets"); shot("05b_sets"); tap("All")
             runCatching { tap("🤺 Duel"); settle(); shot("05c_duel_lobby"); tap("🤺 Quick duel"); settle(); shot("05c_duel"); runCatching { tap("⚡ Power") }; settle(); shot("05d_duel_reveal"); back(); back() }
@@ -497,7 +572,7 @@ class ScreenTour {
                 store.budgetCents = 4000
                 app.repo.bump(); settle()
                 shot("06u_sale_plan")
-                runCatching { tap("Add from suggestions"); rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Brotato")); shot("06v_sale_plan_suggestions") }
+                runCatching { tap("Add from suggestions"); rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Brotato")); shot("06v_sale_plan_suggestions") }
                 back(); back()
                 store.clear(); db.remove("wishlist_items"); app.repo.bump()
             }
@@ -521,9 +596,9 @@ class ScreenTour {
                 val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
                 app.repo.db.setStrs("journey_stamps", listOf("2026-11")); app.repo.progress.log("showdown", 1145360); app.repo.bump()
                 tap("Trophy room"); shot("06p_trophy_room")
-                runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) } }
+                runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) } }
                 shot("06q_trophy_room_2")
-                rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("The Witcher 3: Wild Hunt exhibit"))
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasContentDescription("The Witcher 3: Wild Hunt exhibit"))
                 rule.onAllNodes(hasContentDescription("The Witcher 3: Wild Hunt exhibit") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
                 shot("06r_trophy_spotlight")
                 runCatching { tap("Close", last = true) }
@@ -531,19 +606,19 @@ class ScreenTour {
             }
             runCatching { tap("Play plan"); shot("06l_plan"); tap("Plan my week for me"); shot("06m_plan_filled"); back()
                 runCatching { tap("Today", last = true); shot("06n_today_planned")
-                    rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Winter Journey", substring = true))
-                    runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.45f) } }; shot("06o_today_plan_card")
-                    rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0); tap("Progress", last = true) } }
+                    rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Winter Journey", substring = true))
+                    runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.45f) } }; shot("06o_today_plan_card")
+                    rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0); tap("Progress", last = true) } }
             runCatching { tap("Journal"); shot("06c_journal"); back() }
             runCatching { tap("Achievements"); shot("06d_achievements"); back() }
             runCatching { insights() }
             tap("Settings", last = true); shot("07_settings")
             runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performScrollToNode(hasText("Sale-season heads-up")); shot("07d_settings_notifications") }
             runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performScrollToNode(hasText("Restore")); tap("Restore"); shot("07e_restore_confirm"); tap("Not now") }
-            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Choose Today", substring = true)) }
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Choose Today", substring = true)) }
             runCatching { tap("Choose Today"); shot("07b_today_cards"); tap("Done") }
             runCatching { tap("What's new lately"); shot("07c_whatsnew"); tap("Nice") }
-            tap("Library", last = true); tap("Shelf")
+            tap("Library", last = true); libView("Shelves")
             tap("Stardew Valley"); shot("08_game")
             // The game hub: swipeable tabs under a hero that folds away as you scroll.
             fun hubTab(label: String) = rule.onAllNodes(hasText(label) and hasClickAction() and
@@ -555,7 +630,7 @@ class ScreenTour {
                 shot("08h_game_scrolled")
             }
             runCatching { hubTab("News"); shot("08f_game_news") }
-            runCatching { hubTab("Notes"); shot("08i_game_notes") }
+            runCatching { hubTab("Goals & notes"); shot("08i_game_notes") }
             runCatching { hubTab("Achievements"); shot("08j_game_achievements_none") }
             runCatching { hubTab("Overview"); hubTab("Overview"); settle() }
             runCatching { tap("Invite someone"); shot("08e_invite"); tap("Not now") }
@@ -583,10 +658,10 @@ class ScreenTour {
             runCatching { tap("Flip all") }; shot("11_pack_flipped")
             back()
             tap("Library", last = true)
-            runCatching { rule.onAllNodes(hasText("🗺️"))[0].performClick() }
+            runCatching { tapDesc("More places"); tap("Your world") }
             settle(); shot("12_world")
             back()
-            runCatching { rule.onAllNodes(hasText("🛒"))[0].performClick() }
+            runCatching { tapDesc("More places"); tap("Games you might like") }
             settle(); dismissPopups(); shot("14_discover")
             runCatching { tap("A good price"); dismissPopups(); shot("14b_price_sheet"); tap("Close", last = true) }
             runCatching {
@@ -602,7 +677,7 @@ class ScreenTour {
                 app.repo.db.remove("wishlist_items"); app.repo.bump(); settle()
             }
             back()
-            runCatching { rule.onAllNodes(hasText("GeForce NOW"))[0].performClick() }
+            runCatching { tapDesc("Filters"); tap("GeForce NOW") }
             settle(); shot("15_library_gfn")
             runCatching { rule.onAllNodes(hasText("🎲"))[0].performClick() }
             settle(); shot("13_wheel")

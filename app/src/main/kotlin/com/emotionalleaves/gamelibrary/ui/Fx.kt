@@ -243,6 +243,7 @@ private class NebulaShader { val s = RuntimeShader(NEBULA_SRC) }
 /** Full-screen animated nebula behind everything (GPU shader on Android 13+, soft glowing orbs before that). */
 @Composable
 fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true, covered: Boolean = false) {
+    val hidden = covered && !PerfKnobs.off("fixes")
     val sh = remember { if (shaderOk) runCatching { NebulaShader() }.onFailure { android.util.Log.w("GL", "nebula shader", it) }.getOrNull() else null }
     // The clouds drift slowly: they follow the shared ambient clock (still while you scroll or change screens, see
     // AmbientClock), redrawn at most every 80 ms, and not at all when something covers them or in calm mode.
@@ -251,8 +252,8 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true, covered: Bool
     val pausedAt = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val offset = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val live = remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(animate, covered) {
-        val on = animate && !covered
+    androidx.compose.runtime.LaunchedEffect(animate, hidden) {
+        val on = animate && !hidden
         if (on && !live.value) { offset.floatValue += ambient.seconds.floatValue - pausedAt.floatValue; live.value = true }
         if (!on && live.value) { pausedAt.floatValue = ambient.seconds.floatValue; live.value = false }
     }
@@ -264,7 +265,7 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true, covered: Bool
     }
     // Under a screen that paints its own opaque page (and no screen change showing it): nothing to draw at all.
     // It used to be drawn (held still) under such pages anyway: a full-screen layer on every frame that nobody saw.
-    if (covered) { androidx.compose.foundation.layout.Spacer(modifier.fillMaxSize()); return }
+    if (hidden) { androidx.compose.foundation.layout.Spacer(modifier.fillMaxSize()); return }
     if (sh == null || Build.VERSION.SDK_INT < 33) { Aurora(modifier, animate); return }
     if (PerfKnobs.off("nebula")) { val bg = LocalPalette.current.bg; androidx.compose.foundation.layout.Spacer(modifier.fillMaxSize().background(bg)); return }
     val p = LocalPalette.current

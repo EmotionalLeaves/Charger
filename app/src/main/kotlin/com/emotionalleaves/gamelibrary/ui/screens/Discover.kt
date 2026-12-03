@@ -215,7 +215,8 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier, lookUpLength: B
                 media?.trailers?.firstOrNull()?.let { TrailerLayer(it.third, Modifier.fillMaxSize()) }
             } else Text("▶", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.Center).semantics { contentDescription = "Play the trailer" }.clip(androidx.compose.foundation.shape.CircleShape)
                 .background(Color(0x88000000)).padding(horizontal = 16.dp, vertical = 6.dp))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xCC0D0A22)))))
+            // The art melts into the card below it (in every theme and mode, not into a fixed navy band).
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, p.card.copy(alpha = 0.85f)))))
             if (r.hit.discount > 0) Text("-${r.hit.discount}%", color = OnGold, style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(8.dp)).background(Green).padding(horizontal = 8.dp, vertical = 2.dp))
             CloudBadges(state, r.hit.appid, Modifier.align(Alignment.TopStart).padding(10.dp))

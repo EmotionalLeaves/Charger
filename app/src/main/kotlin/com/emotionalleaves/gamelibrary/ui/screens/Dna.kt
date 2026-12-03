@@ -159,6 +159,8 @@ private fun Tile(v: String, k: String, modifier: Modifier) = Glass(modifier, pad
 private fun Radar(axes: List<Pair<String, Float>>, growOf: () -> Float, color: Color, modifier: Modifier) {
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = TextMain)
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    // White points vanish on a white card: the light mode rings them in the line's colour.
+    val light = com.emotionalleaves.gamelibrary.ui.IsLight
     Canvas(modifier) {
         val grow = growOf()   // read while drawing, so the growth animation only redraws this canvas
         val c = Offset(size.width / 2, size.height / 2)
@@ -176,7 +178,9 @@ private fun Radar(axes: List<Pair<String, Float>>, growOf: () -> Float, color: C
         drawPath(shape, Brush.radialGradient(listOf(color.copy(alpha = 0.55f), color.copy(alpha = 0.15f)), c, r))
         drawPath(shape, color, style = Stroke(2.5f.dp.toPx()))
         axes.forEachIndexed { i, (name, v) ->
-            drawCircle(Color.White, 3.5f.dp.toPx(), pt(i, (0.12f + 0.88f * v) * grow))
+            val at = pt(i, (0.12f + 0.88f * v) * grow)
+            if (light) drawCircle(color, 4.5f.dp.toPx(), at)
+            drawCircle(Color.White, (if (light) 2.2f else 3.5f).dp.toPx(), at)
             val layout = measurer.measure(name.substringBefore(" &").let { if (it.length > 16) it.take(15) + "…" else it }, labelStyle)
             val q = pt(i, 1.22f)
             drawText(layout, topLeft = Offset(q.x - layout.size.width / 2f, q.y - layout.size.height / 2f))

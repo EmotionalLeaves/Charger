@@ -292,7 +292,8 @@ fun App(state: AppState, app: GameLibraryApp) {
         }
         Box(Modifier.fillMaxSize().nestedScroll(ambient.scrollWatcher)) {
             // The background pauses on screens that cover it and under pop-ups (no point animating what you can't see).
-            com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.celebrations.isEmpty() && state.quickGame == null &&
+            // Today paints its own page (in its pick's colours), so the background rests while it's showing.
+            com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.celebrations.isEmpty() && state.quickGame == null && !(state.stack.isEmpty() && state.tab == 0) &&
                 state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs && it !is Screen.Advent &&
                     it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Room && it !is Screen.TrophyRoom && it !is Screen.Week && it !is Screen.Journey && it !is Screen.Game },
                 // A game's page paints its own opaque backdrop: once it has landed, the background isn't drawn under it at all.
@@ -341,19 +342,22 @@ fun App(state: AppState, app: GameLibraryApp) {
 @Composable
 private fun Tabs(state: AppState, app: GameLibraryApp) {
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).statusBarsPadding()) {
+        Box(Modifier.weight(1f)) {
             // Switching tabs stays a simple cross-fade (none with animations off).
             val motion = LocalMotion.current
             AnimatedContent(state.tab, transitionSpec = {
                 if (motion == MotionLevel.Off) EnterTransition.None togetherWith ExitTransition.None else fadeIn(tween(220)) togetherWith fadeOut(tween(150))
             }, label = "tab") { t ->
                 com.emotionalleaves.gamelibrary.ui.LocalAmbient.current?.let { com.emotionalleaves.gamelibrary.ui.AmbientHoldWhile(it, transition.currentState != transition.targetState) }
-                when (t) {
-                    0 -> TodayScreen(state)
-                    1 -> LibraryScreen(state)
-                    2 -> BinderScreen(state, asTab = true)
-                    3 -> ProgressScreen(state)
-                    else -> SettingsScreen(state, app)
+                // Today runs its pick's art up under the status bar; the other tabs start below it.
+                if (t == 0) TodayScreen(state)
+                else Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                    when (t) {
+                        1 -> LibraryScreen(state)
+                        2 -> BinderScreen(state, asTab = true)
+                        3 -> ProgressScreen(state)
+                        else -> SettingsScreen(state, app)
+                    }
                 }
             }
         }
@@ -445,6 +449,7 @@ private fun NavScreen(state: AppState, app: GameLibraryApp, screen: Screen?) {
         Screen.SalePlan -> com.emotionalleaves.gamelibrary.ui.screens.SalePlanScreen(state)
         Screen.News -> com.emotionalleaves.gamelibrary.ui.screens.NewsScreen(state)
         Screen.Insights -> com.emotionalleaves.gamelibrary.ui.screens.InsightsScreen(state)
+        Screen.Goals -> com.emotionalleaves.gamelibrary.ui.screens.GoalsScreen(state)
         is Screen.Search -> com.emotionalleaves.gamelibrary.ui.screens.SearchEverythingScreen(state, screen.query)
         Screen.StarCatch -> com.emotionalleaves.gamelibrary.ui.screens.StarCatchScreen(state)
         Screen.Room -> com.emotionalleaves.gamelibrary.ui.screens.RoomScreen(state)

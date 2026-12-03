@@ -33,7 +33,7 @@ import com.emotionalleaves.gamelibrary.ui.*
 const val LOOK_BACK = "📖 Look back"
 
 val EXPLORE_GROUPS: List<Pair<String, List<String>>> = listOf(
-    "🎮 Help me pick a game" to listOf("wheel", "showdown", "plan", "triage", "discover", "sale"),
+    "🎮 Help me pick a game" to listOf("wheel", "showdown", "plan", "goals", "triage", "discover", "sale"),
     "🐾 Your companion" to listOf("room", "starcatch"),
     "🃏 Collect & play" to listOf("packs", "duel", "journey", "advent", "world"),
     LOOK_BACK to listOf("insights", "week", "sky", "trophies", "achievements", "dna", "journal", "year"),
@@ -62,7 +62,8 @@ fun ExploreScreen(state: AppState) {
                 }
                 items(names.map { feature(it) }, key = { "f:" + it.id }) { f ->
                     Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
-                        .border(1.dp, TextMain.copy(alpha = 0.06f), RoundedCornerShape(18.dp))
+                        // Light: the theme's hairline (a 6% ink edge left white tiles floating on the pale page).
+                        .border(1.dp, if (p.light) p.line.copy(alpha = 0.55f) else TextMain.copy(alpha = 0.06f), RoundedCornerShape(18.dp))
                         .semantics(mergeDescendants = true) { role = androidx.compose.ui.semantics.Role.Button }.pressable { f.open(state) }
                         .heightIn(min = 112.dp).padding(vertical = 12.dp, horizontal = 6.dp).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {

@@ -1,4 +1,5 @@
-2.74.0
-Scrolling and moving between screens are smoother: every screen used to be laid out twice on every frame, now once. Covers still fly into the game page, now visibly travelling the whole way.
-Search everything no longer rebuilds when you pin a game or read news, and updates faster after editing a note.
-In Light mode the app opens light with no dark flash, switching dark mode no longer sends you back to Today, and home-screen widgets follow your Light/Dark/Like my phone setting.
+2.77.0
+🌅 Today opens on your pick, edge to edge: its art and trailer on a dark stage, its logo, one big Play button, and "Something else" or "Not this week" beside it. The whole page takes on the colours of the game's art.
+Below: a greeting, your moods and "How are you playing?", an Up next poster row, then at most three cards for today. Low-energy mode still shows just the pick.
+📚 The Library is a wall of big posters, with a Continue playing row of large landscape cards on top. Search stays at the top while you scroll.
+Views (Shelves, Grid, Cases, Map) live behind one button and filters behind another, with active filters shown as pills you can tap to clear. Collections and Picked for you shelves have their own look. Nothing was removed.

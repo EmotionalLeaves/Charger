@@ -45,7 +45,7 @@ class AmbientClock {
     fun hold() { held.intValue++ }
     fun release() { held.intValue = (held.intValue - 1).coerceAtLeast(0); nudge() }
 
-    fun busy(now: Long = System.nanoTime()): Boolean = held.intValue > 0 || now < busyUntil
+    fun busy(now: Long = System.nanoTime()): Boolean = (held.intValue > 0 || now < busyUntil) && !PerfKnobs.off("fixes")
 
     /** Feeds scrolls and flings anywhere below it into [nudge]. */
     val scrollWatcher: NestedScrollConnection = object : NestedScrollConnection {

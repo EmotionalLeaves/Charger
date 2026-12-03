@@ -3,7 +3,7 @@ package com.emotionalleaves.gamelibrary.domain
 import androidx.compose.runtime.Immutable
 
 /**
- * "Search everything": one search over the whole app (games, features, your notes, journal entries, achievements,
+ * "Search everything": one search over the whole app (games, features, your notes and goals, journal entries, achievements,
  * game news, collections, wishlist and suggestions, settings). Pure logic only: folding, ranking, operators, grouping,
  * highlighting. The index is built from the database in data/SearchIndex; the screen is ui/screens/SearchEverything.
  *
@@ -28,6 +28,7 @@ object Everything {
         FEATURE("In the app", "✨", listOf("app", "feature", "features")),
         SETTING("Settings", "⚙️", listOf("settings", "setting")),
         NOTE("Your notes", "📝", listOf("notes", "note")),
+        GOAL("Goals", "🎯", listOf("goals", "goal", "todo")),
         JOURNAL("Play journal", "📔", listOf("journal", "diary", "session", "sessions")),
         ACH("Achievements", "🏅", listOf("ach", "achievement", "achievements")),
         NEWS("Game news", "📰", listOf("news")),

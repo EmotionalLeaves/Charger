@@ -133,7 +133,7 @@ internal class GameHubCtl {
     var achTick by mutableIntStateOf(0)
 }
 
-internal enum class HubTab(val label: String) { Overview("Overview"), Achievements("Achievements"), News("News"), Notes("Notes") }
+internal enum class HubTab(val label: String) { Overview("Overview"), Achievements("Achievements"), News("News"), Notes("Goals & notes") }
 
 /**
  * How far the hero has folded away: 0 (open) to -[range] (folded under the top bar). Lists inside report their scrolls
@@ -171,7 +171,7 @@ internal fun GameHub(state: AppState, ctl: GameHubCtl, d: GameHubData, notes: St
     val p = LocalPalette.current
     val hub = remember(g.appid) { HubScroll() }
     val tabs = HubTab.entries
-    val pager = rememberPagerState { tabs.size }
+    val pager = rememberPagerState(initialPage = if (GoalNav.take(g.appid)) HubTab.Notes.ordinal else 0) { tabs.size }
     // Each tab keeps its own place.
     val lists = tabs.map { rememberLazyListState() }
     val scope = rememberCoroutineScope()
@@ -203,13 +203,13 @@ internal fun GameHub(state: AppState, ctl: GameHubCtl, d: GameHubData, notes: St
             contents = listOf(
                 { Column(Modifier.scrollable(headerDrag, Orientation.Vertical)) {
                     HubHero(state, ctl, d, hub)
-                    HubActions(state, ctl, d)
+                    HubActions(state, ctl, d) { openTab(HubTab.Notes.ordinal) }
                 } },
                 { HubTabs(pager, tabs, hub, ::openTab) },
                 {
                     HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
                         when (tabs[page]) {
-                            HubTab.Overview -> OverviewTab(state, ctl, d, lists[page]) { openTab(HubTab.Achievements.ordinal) }
+                            HubTab.Overview -> OverviewTab(state, ctl, d, lists[page], onGoals = { openTab(HubTab.Notes.ordinal) }) { openTab(HubTab.Achievements.ordinal) }
                             HubTab.Achievements -> AchievementsTab(state, ctl, d, lists[page])
                             HubTab.News -> NewsTab(state, g, lists[page])
                             HubTab.Notes -> NotesTab(state, g, lists[page], notes, notesReady, onNotes) {
@@ -292,7 +292,7 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
                 HeroPill(if (g.playtime > 0) "${Logic.fmtHours(g.playtime)} played" else "Not played yet", Color.White)
                 d.reviews?.takeIf { it.reviews > 0 }?.let { HeroPill("👍 ${it.reviewPct}%", Color.White) }
                 // Not on Wi-Fi (or low-energy): the trailer waits for a tap.
-                d.media?.trailers?.firstOrNull()?.let { if (!d.autoplay && !calm) HeroPill("▶ Trailer", if (p.light) Color.White else p.accent2) { ctl.playTrailer = true } }
+                d.media?.trailers?.firstOrNull()?.let { if (!d.autoplay && !calm) HeroPill("▶ Trailer", p.accent2) { ctl.playTrailer = true } }
             }
         }
     }
@@ -300,21 +300,27 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
 
 @Composable
 private fun HeroPill(text: String, color: Color, onClick: (() -> Unit)? = null) {
-    Text(text, color = color, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x73000000)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+    // The facts sit where the art has melted into the page: smoky glass on a dark page, frosted white on a light one
+    // (smoke over a pale page turned grey, with gold and white text on it hard to read).
+    val p = LocalPalette.current
+    val ink = if (!p.light) color else if (color == Color.White) TextMain else com.emotionalleaves.gamelibrary.ui.readable(color)
+    Text(text, color = ink, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (p.light) p.card.copy(alpha = 0.88f) else Color(0x73000000))
+            .border(1.dp, if (p.light) p.line.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
             .then(if (onClick != null) Modifier.semantics { role = Role.Button }.pressable(onClick).heightIn(min = 32.dp) else Modifier)
             .padding(horizontal = 9.dp, vertical = 5.dp))
 }
 
 /** The one obvious next step, then everything else in a calm sideways row. */
 @Composable
-private fun HubActions(state: AppState, ctl: GameHubCtl, d: GameHubData) {
+private fun HubActions(state: AppState, ctl: GameHubCtl, d: GameHubData, onGoals: () -> Unit) {
     val appid = d.g.appid
     val pinned = appid in state.repo.db.intList("up_next")
     Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PrimaryButton("Play for ${state.repo.db.int("session_minutes", DURATION_DEFAULT)} minutes", Modifier.fillMaxWidth().padding(horizontal = 16.dp), Icons.Rounded.PlayArrow) {
             state.push(Screen.Play(null, appid))
         }
+        NextStepLine(state, appid, Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 0.dp), onGoals)
         Row(Modifier.fillMaxWidth().fadingHScroll().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HubAction("Open in Steam", Icons.Rounded.SportsEsports) { state.launchGame(appid) }
             if (appid in state.gfn) HubAction("GeForce NOW", emoji = "☁️") { state.openUrl(CloudParse.gfnPlayUrl(state.gfn[appid] ?: 0)) }
@@ -449,7 +455,7 @@ internal fun GameMood(state: AppState, g: GameView, content: @Composable () -> U
     }
 }
 
-private fun moodPalette(base: Palette, from: ArtPalette.Colors, to: ArtPalette.Colors, k: Float): Palette {
+internal fun moodPalette(base: Palette, from: ArtPalette.Colors, to: ArtPalette.Colors, k: Float): Palette {
     fun c(a: Int, b: Int) = lerp(Color(a), Color(b), k)
     // The art's colours are made for the dark look: turned into the current mode (light, black) the same way as any theme.
     val art = com.emotionalleaves.gamelibrary.ui.Shades.of(Palette(base.name, base.level,

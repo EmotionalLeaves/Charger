@@ -86,7 +86,7 @@ fun PriceSheet(state: AppState, hit: StoreHit, onClose: () -> Unit) {
     val history by rememberIO(hit.appid, null as List<Prices.Point>?) { state.repo.priceHistory(hit.appid) }
     val now = remember(hit.appid) { ProgressStore.now() }
     val shown = remember { MutableTransitionState(calm).apply { targetState = true } }
-    Box(Modifier.fillMaxSize().background(Color(0xA6000000)).clickable(remember { MutableInteractionSource() }, null) { onClose() }) {
+    Box(Modifier.fillMaxSize().background(p.scrim).clickable(remember { MutableInteractionSource() }, null) { onClose() }) {
         AnimatedVisibility(shown, Modifier.align(Alignment.BottomCenter),
             enter = if (calm) EnterTransition.None else slideInVertically { it / 3 } + fadeIn()) {
             Column(
@@ -140,7 +140,10 @@ private fun PriceDetails(h: List<Prices.Point>, hit: StoreHit, now: Long) {
 /** Step line of the price (each price holds until the next), soft fill, and a dashed line at the lowest. Built once per size. */
 @Composable
 private fun PriceChart(h: List<Prices.Point>, now: Long, modifier: Modifier) {
-    val line = LocalPalette.current.accent2
+    val p = LocalPalette.current
+    val line = p.accent2
+    // The "lowest" guide: bright gold vanished on the white sheet, so the light mode deepens it.
+    val low = chartInk(GoldFill, p)
     val steps = remember(h, now) { Prices.steps(h, now) }
     Spacer(modifier.drawWithCache {
         val pad = 8.dp.toPx()
@@ -158,7 +161,7 @@ private fun PriceChart(h: List<Prices.Point>, now: Long, modifier: Modifier) {
         onDrawBehind {
             if (steps.isEmpty()) return@onDrawBehind
             drawPath(fill, brush)
-            drawLine(GoldFill.copy(alpha = 0.75f), Offset(0f, lowY), Offset(w, lowY), hair, pathEffect = dash)
+            drawLine(low.copy(alpha = 0.75f), Offset(0f, lowY), Offset(w, lowY), hair, pathEffect = dash)
             drawPath(path, line, style = stroke)
             end?.let { drawCircle(line, dot, Offset(minOf(it.x, w - dot), it.y)) }
         }

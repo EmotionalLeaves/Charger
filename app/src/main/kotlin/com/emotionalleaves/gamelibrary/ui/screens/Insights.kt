@@ -201,15 +201,33 @@ internal fun seriesColors(p: Palette): List<Color> {
         if (out.none { o -> val oh = hsv(o)[0]; minOf(kotlin.math.abs(oh - h[0]), 360f - kotlin.math.abs(oh - h[0])) < 26f }) out += c
         if (out.size == 5) break
     }
-    return out
+    return out.map { chartInk(it, p) }
 }
+
+/**
+ * A colour for chart marks (bands, bars, dots): unchanged on dark pages; in the light mode deepened (same hue) until it
+ * stands out from the white cards at 3:1, so bright gold, mint or peach don't fade into the page.
+ */
+internal fun chartInk(c: Color, p: Palette): Color =
+    // Gold starts from a deeper amber (darkening bright gold itself turns it olive), as the light theme's own gold does.
+    if (p.light) com.emotionalleaves.gamelibrary.ui.Shades.readable(if (c == GoldFill) Color(0xFFD97706) else c, listOf(p.card, p.bg),
+        com.emotionalleaves.gamelibrary.ui.Shades.MIN_SOFT) else c
 
 /** A pill of options, the chosen one lit with the theme's accent. */
 @Composable
 internal fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     val calm = LocalCalm.current
-    Row(modifier.clip(RoundedCornerShape(16.dp)).background(p.card.copy(alpha = 0.8f)).border(1.dp, p.line.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(4.dp),
+    // All the labels share one size: on a narrow phone with large text they step down together (each fitting on its
+    // own left "This year" smaller than "All time" beside it).
+    val style = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val natural = remember(options, style, measurer) { options.map { measurer.measure(it, style, maxLines = 1).size.width.toFloat() } }
+    BoxWithConstraints(modifier) {
+    val density = LocalDensity.current
+    val room = with(density) { (maxWidth - 8.dp - 4.dp * (options.size - 1)).toPx() / options.size.coerceAtLeast(1) - 12.dp.toPx() }
+    val scale = (natural.filter { it > 0f }.minOfOrNull { room / it } ?: 1f).coerceIn(0.7f, 1f)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.card.copy(alpha = 0.8f)).border(1.dp, p.line.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEachIndexed { i, o ->
             val on = i == selected
@@ -218,9 +236,11 @@ internal fun Segmented(options: List<String>, selected: Int, modifier: Modifier 
                 .then(if (on) Modifier.border(1.dp, p.accent, RoundedCornerShape(12.dp)) else Modifier)
                 .semantics { this.selected = on; role = Role.Tab }.pressable { onSelect(i) }.padding(horizontal = 6.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center) {
-                FitText(o, color = if (on) TextMain else Muted, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1)
+                Text(o, color = if (on) TextMain else Muted, style = style, fontSize = style.fontSize * scale, textAlign = TextAlign.Center, maxLines = 1,
+                    softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
     }
 }
 
@@ -349,6 +369,7 @@ private fun PlayCalendar(cal: Insights.Calendar, selected: LocalDate?, grow: () 
                             if (x >= lastRight + 4f) { months += x to l; lastRight = x + l.size.width }
                         }
                         val ring = Stroke(1.5.dp.toPx())
+                        val todayRing = chartInk(GoldFill, p)
                         onDrawBehind {
                             val g = grow()
                             months.forEach { (x, l) -> drawText(l, topLeft = Offset(x, 0f)) }
@@ -366,7 +387,7 @@ private fun PlayCalendar(cal: Insights.Calendar, selected: LocalDate?, grow: () 
                                     else -> colors[cal.level(m)]
                                 }
                                 drawRoundRect(col.copy(alpha = col.alpha * t), Offset(x, y), Size(cell * s, cell * s), corner)
-                                if (day == cal.today) drawRoundRect(GoldFill.copy(alpha = 0.9f * t), Offset(x, y), Size(cell * s, cell * s), corner, style = ring)
+                                if (day == cal.today) drawRoundRect(todayRing.copy(alpha = 0.9f * t), Offset(x, y), Size(cell * s, cell * s), corner, style = ring)
                                 if (day == selected) drawRoundRect(p.text, Offset(x - 1f, y - 1f), Size(cell * s + 2f, cell * s + 2f), corner, style = ring)
                             }
                         }
@@ -386,7 +407,7 @@ private fun DaySheet(state: AppState, day: Insights.Day?, onClose: () -> Unit) {
     if (day != null) last = day
     androidx.activity.compose.BackHandler(enabled = day != null, onBack = onClose)
     AnimatedVisibility(day != null, enter = if (calm) EnterTransition.None else fadeIn(tween(200)), exit = if (calm) ExitTransition.None else fadeOut(tween(200))) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).pointerInput(Unit) { detectTapGestures { onClose() } }
+        Box(Modifier.fillMaxSize().background(p.scrim).pointerInput(Unit) { detectTapGestures { onClose() } }
             .semantics { contentDescription = "Close the day" })
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -669,7 +690,7 @@ private fun ClockCard(d: Insights.Dashboard, grow: Animatable<Float, *>) {
                         val outer = minOf(size.width / 2 - lw - 8f, size.height / 2 - lh - 6f)
                         val inner = outer * 0.42f
                         val max = clock.hours.maxOrNull()?.coerceAtLeast(1) ?: 1
-                        val cols = (0 until 24).map { hourColor(it, p) }
+                        val cols = (0 until 24).map { chartInk(hourColor(it, p), p) }
                         val gapDeg = 1.8f
                         onDrawBehind {
                             val g = grow.value
@@ -726,7 +747,7 @@ private fun WeekdayStrip(clock: Insights.Clock, grow: Animatable<Float, *>) {
             val on = dow == fav
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Spacer(Modifier.fillMaxWidth().height(40.dp).drawWithCache {
-                    val col = if (on) GoldFill else p.accent
+                    val col = if (on) chartInk(GoldFill, p) else p.accent
                     onDrawBehind {
                         val h = size.height * (0.08f + 0.92f * clock.weekdays[i] / max) * grow.value
                         val w = minOf(size.width * 0.6f, 18.dp.toPx())
@@ -774,7 +795,8 @@ private fun TopCard(state: AppState, top: Map<Insights.TopSpan, List<Pair<GameVi
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Spacer(Modifier.weight(1f).height(7.dp).drawWithCache {
                             val bg = p.text.copy(alpha = 0.06f)
-                            val fill = Brush.horizontalGradient(if (i == 0) listOf(GoldFill.copy(alpha = 0.7f), GoldFill) else listOf(p.accent, p.accent2))
+                            val gold = chartInk(GoldFill, p)
+                            val fill = Brush.horizontalGradient(if (i == 0) listOf(gold.copy(alpha = 0.7f), gold) else listOf(p.accent, p.accent2))
                             onDrawBehind {
                                 val t = (grow.value * 1.4f - i * 0.08f).coerceIn(0f, 1f)
                                 drawRoundRect(bg, cornerRadius = CornerRadius(size.height / 2))

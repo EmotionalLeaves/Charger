@@ -367,10 +367,25 @@ def main():
 
     main_pass()
 
+    def set_view(names):
+        """The Library's view: a chip (older layout) or the View menu (newer)."""
+        for n in names:
+            p = dev.find(text=n, exact=True)
+            if p:
+                dev.tap(*p); return True
+        if dev.tap_text(desc="View:"):
+            time.sleep(1.2)
+            for n in names:
+                p = dev.find(text=n, exact=True)
+                if p:
+                    dev.tap(*p); return True
+            dev.back()
+        dev.save_dump("library_no_view_%s" % names[0])
+        return False
+
     def grid_setup():
         to_library()
-        if not dev.tap_text(text="Grid", exact=True):
-            dev.save_dump("library_no_grid")
+        set_view(["Grid"])
         time.sleep(2.5)
     run.scenario("library_grid_fling", lambda: (dev.fling_up(8), dev.fling_down(8)), setup=grid_setup)
     run.results["library_grid_fling"]["note"] = "grid view"
@@ -381,7 +396,7 @@ def main():
         time.sleep(3)
     def back_to_shelf():
         # The Library remembers its view: back to the shelves for every later pass (after the game page has been measured).
-        to_library(); dev.tap_text(text="Shelf", exact=True); time.sleep(1)
+        to_library(); set_view(["Shelves", "Shelf"]); time.sleep(1)
     run.scenario("game_open", open_game, setup=lambda: (dev.fling_down(4, pause=0.3), time.sleep(1)), settle=0.5)
 
     def game_scroll():
