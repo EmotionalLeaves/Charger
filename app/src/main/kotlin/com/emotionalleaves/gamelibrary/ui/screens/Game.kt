@@ -19,6 +19,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -135,7 +140,8 @@ fun GameScreen(state: AppState, appid: Int) {
     val autoplay = autoplayOk || playTrailer
 
     LaunchedEffect(appid) { if (repo.fillDlcNames(appid)) dlcTick++ }
-    if (g == null) { Column { ScreenBar(state, "Game"); Text("This game isn't in your library any more.", color = Muted, modifier = Modifier.padding(20.dp)) }; return }
+    if (g == null) { Column { ScreenBar(state, "Game")
+        com.emotionalleaves.gamelibrary.ui.EmptyNote("🫥", "This game isn't in your library any more.", Modifier.padding(16.dp), "Back to your library") { state.pop() } }; return }
     val p = LocalPalette.current
     val color = Color(Genres.color(g.group))
     val status = ex?.ug?.status ?: "Backlog"
@@ -165,14 +171,17 @@ fun GameScreen(state: AppState, appid: Int) {
                 // A wash of the game's own colours rising from the bottom of the art.
                 val glowC by androidx.compose.animation.animateColorAsState((artGlow ?: Color.Transparent).copy(alpha = if (artGlow != null) 0.35f else 0f), androidx.compose.animation.core.tween(900), label = "wash")
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, glowC))))
-                Row(Modifier.statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x88000000)).pressable { state.pop() }, contentAlignment = Alignment.Center) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0x88000000)).pressable { state.pop() }, contentAlignment = Alignment.Center) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = TextMain)
                     }
-                    Spacer(Modifier.weight(1f))
-                    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x99000000)).pressable { picker = true }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    Spacer(Modifier.width(8.dp))
+                    Row(Modifier.weight(1f, fill = false).heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x99000000))
+                        .semantics { contentDescription = "Group: ${g.group}. Tap to move it" }.pressable { picker = true }.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Dot(color, 8.dp); Text(g.group, color = TextMain, style = MaterialTheme.typography.labelMedium); Text("✎", color = Muted)
+                        Dot(color, 8.dp)
+                        Text(g.group, color = TextMain, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text("✎", color = Muted)
                     }
                 }
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp, vertical = 6.dp)) {
@@ -184,8 +193,10 @@ fun GameScreen(state: AppState, appid: Int) {
         }
         item(key = "main") {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ex?.lastNote?.let { n -> Glass(padding = 12.dp) { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Text("📌"); Text("Last time: $n", color = Muted) } } }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ex?.lastNote?.let { n -> Glass(Modifier.fillMaxWidth(), padding = 14.dp) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Text("📌"); Text("Last time: $n", color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f)) }
+                } }
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("Played", if (g.playtime > 0) Logic.fmtHours(g.playtime) else "Not yet", Modifier.weight(1f))
                     Stat("Last played", if (g.lastPlayed > 0) DateTimeFormatter.ofPattern(if (Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault()).year == java.time.LocalDate.now().year) "d MMM" else "MMM yyyy").format(Instant.ofEpochSecond(g.lastPlayed).atZone(ZoneId.systemDefault())) else "—", Modifier.weight(1f))
                     val a = ach
@@ -209,11 +220,12 @@ fun GameScreen(state: AppState, appid: Int) {
                 var colls by remember { mutableStateOf(false) }
                 if (colls) CollectionsDialog(state, appid) { colls = false }
                 // Everything else in one calm row of round buttons, so Play stays the one big thing.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ActionIcon(Icons.Rounded.SportsEsports, "Steam") { state.launchGame(appid) }
-                    ActionIcon(Icons.Rounded.Storefront, "Store") { state.openUrl(SteamUrls.store(appid)) }
-                    ActionIcon(null, "Collection", emoji = "📁") { colls = true }
-                    ActionIcon(if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin, if (pinned) "Pinned" else "Up next", on = pinned) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val w = Modifier.weight(1f)
+                    ActionIcon(Icons.Rounded.SportsEsports, "Steam", w) { state.launchGame(appid) }
+                    ActionIcon(Icons.Rounded.Storefront, "Store", w) { state.openUrl(SteamUrls.store(appid)) }
+                    ActionIcon(null, "Collection", w, emoji = "📁") { colls = true }
+                    ActionIcon(if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin, if (pinned) "Pinned" else "Up next", w, on = pinned) {
                         val lst = repo.db.intList("up_next").toMutableList()
                         if (appid in lst) { lst.remove(appid); state.toast("Unpinned from Up next.") } else { lst.add(0, appid); state.toast("Pinned to Up next. It'll be your pick on Today.") }
                         // Saved off the main thread; the bump afterwards refreshes the page (as before).
@@ -223,11 +235,11 @@ fun GameScreen(state: AppState, appid: Int) {
                 }
                 var artPreview by remember { mutableStateOf(false) }
                 var invite by remember { mutableStateOf(false) }
-                Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("🎨 Theme from this game", color = Muted, style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable { artPreview = true }.padding(horizontal = 10.dp, vertical = 6.dp))
-                    Text("💌 Invite someone", color = Muted, style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable { invite = true }.padding(horizontal = 10.dp, vertical = 6.dp))
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+                    Text("🎨 Theme from this game", color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable { artPreview = true }.padding(horizontal = 10.dp, vertical = 14.dp))
+                    Text("💌 Invite someone", color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable { invite = true }.padding(horizontal = 10.dp, vertical = 14.dp))
                 }
                 if (invite) InviteDialog(state, g, null) { invite = false }
                 if (artPreview) com.emotionalleaves.gamelibrary.ui.ArtThemePreview(state, g) { artPreview = false }
@@ -235,7 +247,7 @@ fun GameScreen(state: AppState, appid: Int) {
         }
         item(key = "status") {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionTitle("Where is it for you?") { Text("Finished = +100 XP", color = Muted, style = MaterialTheme.typography.labelSmall) }
+                SectionTitle("Where is it for you?") { Text("Finished = +100 XP", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Logic.STATUSES.forEach { s -> Chip(s, s == status) { if (s != status) setStatus(s) } }
                 }
@@ -244,7 +256,7 @@ fun GameScreen(state: AppState, appid: Int) {
                     Logic.MOOD_FACES.forEachIndexed { i, f ->
                         val on = ex?.ug?.feel == i + 1
                         Text(f, fontSize = 30.sp, modifier = Modifier.clip(CircleShape).background(if (on) p.accent.copy(alpha = 0.35f) else Color.Transparent)
-                            .pressable {
+                            .semantics { contentDescription = "Felt ${MOOD_WORDS[i]}"; selected = on }.pressable {
                                 state.scope.launch {
                                     withContext(Dispatchers.IO) { repo.db.updateUserGame(appid, feel = if (on) null else i + 1, feelSet = true) }
                                     state.record("organize", appid, "feel:$appid", label = "Rated how a game felt")
@@ -314,9 +326,9 @@ fun GameScreen(state: AppState, appid: Int) {
 
 @Composable
 private fun Stat(k: String, v: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(LocalPalette.current.card).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(k, color = Muted, style = MaterialTheme.typography.labelSmall)
-        Text(v, color = TextMain, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(LocalPalette.current.card).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+        com.emotionalleaves.gamelibrary.ui.FitText(k, color = Muted, style = MaterialTheme.typography.labelSmall)
+        com.emotionalleaves.gamelibrary.ui.FitText(v, color = TextMain, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -329,8 +341,9 @@ private fun Achievements(ach: Repo.AchState?, modifier: Modifier, state: AppStat
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Achievements")
         when {
-            ach == null -> Text("Checking achievements…", color = Muted)
-            ach.total == 0 -> Text("No achievements to show for this one.", color = Muted)
+            // Roughly the height of what's coming, so the page doesn't jump when it arrives.
+            ach == null -> { com.emotionalleaves.gamelibrary.ui.Placeholder(14.dp, radius = 7.dp); com.emotionalleaves.gamelibrary.ui.Placeholder(46.dp, Modifier.fillMaxWidth(0.7f), radius = 10.dp) }
+            ach.total == 0 -> Text("No achievements to show for this one. Just play it your way.", color = Muted, style = MaterialTheme.typography.bodyMedium)
             else -> {
                 val pct = ach.achieved.toFloat() / ach.total
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -353,15 +366,19 @@ private fun Achievements(ach: Repo.AchState?, modifier: Modifier, state: AppStat
                     Text("Tap one to make it your 🎯 target.", color = Muted, style = MaterialTheme.typography.labelSmall)
                 }
                 var all by remember { mutableStateOf(false) }
-                Text("See all ${ach.total} ›", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge, modifier = Modifier.pressable { all = true })
+                Text("See all ${ach.total} ›", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable { all = true }.padding(vertical = 12.dp, horizontal = 4.dp))
                 if (all) Dialog({ all = false }) {
                     Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).padding(16.dp).heightIn(max = 600.dp)) {
                         Text("Achievements · ${ach.achieved}/${ach.total}", style = MaterialTheme.typography.titleLarge, color = TextMain)
                         Spacer(Modifier.height(8.dp))
                         val sorted = remember(ach.items) { ach.items.sortedWith(compareBy({ !it.achieved }, { -it.at }, { -it.pct })) }
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Takes what's left, so "Done" always stays on screen.
+                        LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(sorted) { a -> AchRow(a, state, appid, isT(a)) { tick++ } }
                         }
+                        Spacer(Modifier.height(8.dp))
+                        SoftButton("Done", Modifier.fillMaxWidth()) { all = false }
                     }
                 }
             }
@@ -404,10 +421,11 @@ private fun DlcSection(state: AppState, dlc: List<Repo.Dlc>, modifier: Modifier)
                 com.emotionalleaves.gamelibrary.ui.Cover(d.appid, d.name ?: "", Modifier.size(84.dp, 32.dp).alpha(if (d.owned == false) 0.5f else 1f), wide = true, small = true, radius = 6.dp)
                 Text(d.name ?: "DLC ${d.appid}", color = if (d.owned == false) Muted else TextMain, style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (d.owned == true) Text("✓ Owned", color = Green, style = MaterialTheme.typography.labelMedium)
+                if (d.owned == true) Text("✓ Owned", color = Green, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
         }
-        if (dlc.size > 8 && !all) Text("Show all ${dlc.size}", color = LocalPalette.current.accent2, modifier = Modifier.pressable { all = true }.padding(4.dp))
+        if (dlc.size > 8 && !all) Text("Show all ${dlc.size} ›", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable { all = true }.padding(vertical = 12.dp, horizontal = 4.dp))
     }
 }
 
@@ -416,7 +434,7 @@ private fun GroupPicker(g: GameView, onDismiss: () -> Unit, onPick: (String?) ->
     val p = LocalPalette.current
     Dialog(onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp).heightIn(max = 520.dp)) {
-            Text("Move ${g.name} to…", style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Move ${g.name} to…", style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(8.dp))
             LazyColumn {
                 item { PickRow("Automatic", null) { onPick(null) } }
@@ -444,7 +462,7 @@ private fun AchRow(a: com.emotionalleaves.gamelibrary.data.Achievement, state: A
             val on = withContext(Dispatchers.IO) { state.repo.toggleTarget(appid, a) }; onTarget()
             state.toast(if (on) "🎯 Target set: ${a.name}. It's on Today, with +$TARGET_XP XP and a pack when you get it." else "Target cleared.")
         }
-    } else Modifier).then(if (isTarget) Modifier.clip(RoundedCornerShape(10.dp)).background(Gold.copy(alpha = 0.14f)) else Modifier),
+    } else Modifier).then(if (isTarget) Modifier.clip(RoundedCornerShape(10.dp)).background(Gold.copy(alpha = 0.14f)) else Modifier).padding(vertical = 4.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         AsyncImage(a.icon, a.name, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).alpha(if (a.achieved) 1f else 0.5f), contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f)) {
@@ -452,7 +470,7 @@ private fun AchRow(a: com.emotionalleaves.gamelibrary.data.Achievement, state: A
             if (a.desc.isNotEmpty()) Text(a.desc, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (isTarget) Text("🎯", fontSize = 18.sp)
-        if (a.pct >= 0f) Text(if (a.pct < 5f) "💎 ${"%.1f".format(a.pct)}%" else "${a.pct.toInt()}%", color = if (a.pct < 5f) Gold else Muted, style = MaterialTheme.typography.labelMedium)
+        if (a.pct >= 0f) Text(if (a.pct < 5f) "💎 ${"%.1f".format(a.pct)}%" else "${a.pct.toInt()}%", color = if (a.pct < 5f) Gold else Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 
@@ -539,27 +557,26 @@ internal fun CollectionsDialog(state: AppState, appid: Int, onClose: () -> Unit)
                     state.scope.launch { withContext(Dispatchers.IO) { state.repo.toggleInCollection(n, appid) }; tick++ }
                 }.padding(vertical = 8.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (inIt) "☑" else "☐", color = if (inIt) LocalPalette.current.accent2 else Muted, style = MaterialTheme.typography.titleMedium)
-                    Text("  $n", color = TextMain, modifier = Modifier.weight(1f))
+                    Text("  $n", color = TextMain, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${ids.size}", color = Muted, style = MaterialTheme.typography.labelSmall)
-                    Text("  🗑", modifier = Modifier.pressable {
+                    com.emotionalleaves.gamelibrary.ui.IconTap("Delete the $n collection", onClick = {
                         state.scope.launch {
                             val ids = withContext(Dispatchers.IO) { state.repo.deleteCollection(n) }; tick++
                             state.toast("Deleted the $n collection (the games are untouched).") {
                                 state.scope.launch { withContext(Dispatchers.IO) { state.repo.restoreCollection(n, ids) }; tick++ }
                             }
                         }
-                    })
+                    }) { Text("🗑") }
                 }
             }
             androidx.compose.material3.OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("New collection…") },
                 shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SoftButton("Done", Modifier.weight(1f)) { onClose() }
-                PrimaryButton("Create & add", Modifier.weight(1f), enabled = name.isNotBlank()) {
+            com.emotionalleaves.gamelibrary.ui.ButtonPair({ m -> SoftButton("Done", m) { onClose() } }, { m ->
+                PrimaryButton("Create & add", m, enabled = name.isNotBlank()) {
                     val n = name.trim().take(40); name = ""
                     state.scope.launch { withContext(Dispatchers.IO) { state.repo.createCollection(n, appid) }; tick++; state.toast("Added to $n.") }
                 }
-            }
+            })
         }
     }
 }
@@ -597,14 +614,14 @@ fun setGameStatus(state: AppState, g: GameView, s: String) {
 
 
 @Composable
-private fun ActionIcon(icon: androidx.compose.ui.graphics.vector.ImageVector?, label: String, on: Boolean = false, emoji: String? = null, onClick: () -> Unit) {
+private fun ActionIcon(icon: androidx.compose.ui.graphics.vector.ImageVector?, label: String, modifier: Modifier = Modifier, on: Boolean = false, emoji: String? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Column(Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).pressable(onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(modifier.clip(RoundedCornerShape(16.dp)).semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable(onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.size(52.dp).clip(CircleShape).background(if (on) p.accent.copy(alpha = 0.45f) else p.cardHi), contentAlignment = Alignment.Center) {
-            if (icon != null) Icon(icon, label, tint = if (on) TextMain else p.accent2, modifier = Modifier.size(24.dp)) else Text(emoji ?: "", fontSize = 22.sp)
+            if (icon != null) Icon(icon, null, tint = if (on) TextMain else p.accent2, modifier = Modifier.size(24.dp)) else Text(emoji ?: "", fontSize = 22.sp)
         }
-        Text(label, color = if (on) TextMain else Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        com.emotionalleaves.gamelibrary.ui.FitText(label, color = if (on) TextMain else Muted, style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -615,8 +632,8 @@ private fun AchRingStat(got: Int, total: Int, modifier: Modifier) {
     val frac = got.toFloat() / total
     val grow = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(frac) { grow.animateTo(frac, androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-    Row(modifier.clip(RoundedCornerShape(16.dp)).background(p.card).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        androidx.compose.foundation.Canvas(Modifier.size(34.dp)) {
+    Row(modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(p.card).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(30.dp)) {
             val sw = 4.dp.toPx()
             drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
                 size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
@@ -625,8 +642,8 @@ private fun AchRingStat(got: Int, total: Int, modifier: Modifier) {
                 style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
         Column {
-            Text("Achievements", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (frac >= 1f) "100% 🏆" else "${(frac * 100).toInt()}%", color = TextMain, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            com.emotionalleaves.gamelibrary.ui.FitText("Achievements", color = Muted, style = MaterialTheme.typography.labelSmall)
+            com.emotionalleaves.gamelibrary.ui.FitText(if (frac >= 1f) "100% 🏆" else "${(frac * 100).toInt()}%", color = TextMain, style = MaterialTheme.typography.titleMedium)
         }
     }
 }

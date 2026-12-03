@@ -423,8 +423,8 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, onClick: () -> 
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name.ifEmpty { "Player" }, style = MaterialTheme.typography.headlineSmall, color = TextMain, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    // Steps down a little before it ever cuts the name off (narrow phones, large text).
+                    FitText(name.ifEmpty { "Player" }, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = TextMain)
                     Text("LV ${lvl.level}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1A1033),
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Gold).padding(horizontal = 7.dp, vertical = 2.dp))
                 }
@@ -509,6 +509,33 @@ fun EmptyNote(emoji: String, text: String, modifier: Modifier = Modifier, action
             Text(emoji, fontSize = 34.sp)
             Text(text, color = Muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             if (action != null && onAction != null) SoftButton(action, Modifier.fillMaxWidth(), onClick = onAction)
+        }
+    }
+}
+
+/**
+ * A still, soft block the size of what's loading (a card, a row, a line), so the screen doesn't jump when the real
+ * thing arrives. No animation: lists of these cost nothing while they wait.
+ */
+@Composable
+fun Placeholder(height: Dp, modifier: Modifier = Modifier, radius: Dp = 22.dp) {
+    Shimmer(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(radius)).semantics { contentDescription = "Loading" })
+}
+
+/**
+ * A row that keeps its controls on the same line as [title] when there's room, and puts them on a line of their own
+ * under it on a narrow phone or with large text (instead of squeezing the title into three lines).
+ * [stackBelow] is the width, at normal text size, under which they stack.
+ */
+@Composable
+fun TitleWithControls(title: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier, stackBelow: Dp = 340.dp,
+                      controls: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val roomy = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale >= stackBelow
+        if (roomy) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { title(Modifier.weight(1f)); controls() }
+        else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            title(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), content = controls)
         }
     }
 }

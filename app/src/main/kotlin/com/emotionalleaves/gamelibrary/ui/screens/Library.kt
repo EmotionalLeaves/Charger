@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -131,7 +135,7 @@ fun SearchField(query: String, placeholder: String, onChange: (String) -> Unit) 
     val p = LocalPalette.current
     OutlinedTextField(query, onChange, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(placeholder, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
-        trailingIcon = { if (query.isNotEmpty()) Icon(Icons.Rounded.Close, "Clear", tint = Muted, modifier = Modifier.pressable { onChange("") }) },
+        trailingIcon = { if (query.isNotEmpty()) com.emotionalleaves.gamelibrary.ui.IconTap("Clear search", onClick = { onChange("") }) { Icon(Icons.Rounded.Close, null, tint = Muted) } },
         shape = RoundedCornerShape(28.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain, focusedContainerColor = p.card,
             unfocusedContainerColor = p.card, unfocusedBorderColor = p.line, focusedBorderColor = p.accent, cursorColor = p.accent2))
@@ -152,28 +156,25 @@ fun LibraryScreen(state: AppState) {
     var view by rememberSaveable { mutableStateOf(state.repo.db.str("library_view", "shelf").ifEmpty { "shelf" }) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Library", style = MaterialTheme.typography.headlineLarge, color = TextMain)
+            val hi = LocalPalette.current.cardHi
+            val spin = Brush.linearGradient(listOf(LocalPalette.current.accent, LocalPalette.current.accent2))
+            com.emotionalleaves.gamelibrary.ui.TitleWithControls({ m ->
+                Column(m) {
+                    com.emotionalleaves.gamelibrary.ui.FitText("Library", style = MaterialTheme.typography.headlineLarge, color = TextMain)
                     Text(if (state.cloudMode.isEmpty()) "${games.size} games · ${games.count { it.playtime > 0 }} played"
                         else "${games.size} of ${allGames.size} on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}",
                         color = if (state.cloudMode.isEmpty()) Muted else LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Box(Modifier.size(48.dp).clip(CircleShape).background(LocalPalette.current.cardHi).pressable { state.push(Screen.Discover) }, contentAlignment = Alignment.Center) {
-                    Text("🛒", fontSize = 22.sp)
-                }
+            }, stackBelow = 370.dp) {
+                // Each round button says what it opens (they're only pictures).
+                HeaderButton(feature("discover").name, "🛒", Modifier.background(hi, CircleShape)) { state.push(Screen.Discover) }
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(48.dp).clip(CircleShape).background(LocalPalette.current.cardHi).pressable { state.push(Screen.World) }, contentAlignment = Alignment.Center) {
-                    Text("🗺️", fontSize = 22.sp)
-                }
+                HeaderButton(feature("world").name, "🗺️", Modifier.background(hi, CircleShape)) { state.push(Screen.World) }
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(48.dp).clip(CircleShape).background(LocalPalette.current.cardHi).pressable { state.push(Screen.Showdown) }, contentAlignment = Alignment.Center) {
-                    Text("⚔️", fontSize = 22.sp)
-                }
+                HeaderButton(feature("showdown").name, "⚔️", Modifier.background(hi, CircleShape)) { state.push(Screen.Showdown) }
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(LocalPalette.current.accent, LocalPalette.current.accent2)))
-                    .pressable { state.push(Screen.Play(null, null)) }, contentAlignment = Alignment.Center) { Text("🎲", fontSize = 22.sp) }
+                HeaderButton(feature("wheel").name, "🎲", Modifier.background(spin, CircleShape)) { state.push(Screen.Play(null, null)) }
             }
             SearchField(query, "Go to a game… or a feature") { query = it }
             // Features match too, so everything in the app is one search away ("sky", "duel", "packs"…).
@@ -181,7 +182,7 @@ fun LibraryScreen(state: AppState) {
             if (feats.isNotEmpty()) Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 feats.forEach { f -> Chip("${f.emoji} ${f.name} ›", true) { query = ""; f.open(state) } }
             }
-            if (query.isBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (query.isBlank()) Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("shelf" to "Shelf", "cases" to "Cases", "map" to "Map", "all" to "Grid").forEach { (k, v) ->
                     Chip(v, view == k) { view = k; state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { state.repo.db.set("library_view", k) } }
                 }
@@ -190,10 +191,13 @@ fun LibraryScreen(state: AppState) {
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             when {
-                query.isNotBlank() -> GameGrid(state, searchHits, if (searchDone) "Nothing called \"$query\". Try fewer letters." else "Searching…")
+                query.isNotBlank() -> if (searchDone) GameGrid(state, searchHits, "Nothing called \"$query\". Try fewer letters.", onEmpty = "Clear search" to { query = "" })
+                    else GameGrid(state, searchHits, "Searching…", emptyEmoji = null)
                 // The cloud lists are read just after launch; until then there's nothing to say yet.
-                games.isEmpty() && state.cloudMode.isNotEmpty() -> if (state.cloudLoaded) Text("None of your games are on that service's list yet (lists refresh weekly).", color = Muted, modifier = Modifier.padding(20.dp))
-                games.isEmpty() -> Text("Your games will show up here after the first sync.", color = Muted, modifier = Modifier.padding(20.dp))
+                games.isEmpty() && state.cloudMode.isNotEmpty() -> if (state.cloudLoaded) com.emotionalleaves.gamelibrary.ui.EmptyNote("☁️",
+                    "None of your games are on that service's list yet (lists refresh weekly).", Modifier.padding(16.dp), "Show all games") { state.setCloud("") }
+                games.isEmpty() -> com.emotionalleaves.gamelibrary.ui.EmptyNote("🎮", "Your games will show up here after the first sync. Pull down on Today to sync now.",
+                    Modifier.padding(16.dp), "Go to Today") { state.go(0) }
                 view == "map" -> MapView(state, games)
                 view == "cases" -> CasesView(state, games)
                 view == "all" -> GameGrid(state, remember(games) { sortGamesFast(games, "name") }, "")
@@ -204,11 +208,16 @@ fun LibraryScreen(state: AppState) {
 }
 
 @Composable
-fun GameGrid(state: AppState, games: List<GameView>, empty: String, header: (@Composable () -> Unit)? = null) {
+fun GameGrid(state: AppState, games: List<GameView>, empty: String, emptyEmoji: String? = "🔍", onEmpty: Pair<String, () -> Unit>? = null,
+             header: (@Composable () -> Unit)? = null) {
     LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
-        if (games.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text(empty, color = Muted, modifier = Modifier.padding(vertical = 20.dp)) }
+        // Nothing to show: a friendly card (or just a quiet line while it's still looking).
+        if (games.isEmpty() && empty.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            if (emptyEmoji == null) Text(empty, color = Muted, modifier = Modifier.padding(vertical = 20.dp))
+            else com.emotionalleaves.gamelibrary.ui.EmptyNote(emptyEmoji, empty, Modifier.padding(top = 4.dp), onEmpty?.first, onEmpty?.second)
+        }
         items(games, key = { it.appid }) { g -> CoverTile(state, g, Dp.Unspecified, Modifier.fillMaxWidth()) }
     }
 }
@@ -247,7 +256,7 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     }
     // Every item has a stable key (shelves that load a moment later, like Up next, don't shift the others onto the wrong
     // composition and scroll position) and a content type, so rows recycle into rows and headers into headers.
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         if (playing.isNotEmpty()) item(key = "playing", contentType = SHELF_ROW) { ShelfRow(state, "▶ Continue", null, playing) }
         if (pinned.isNotEmpty()) item(key = "pinned", contentType = SHELF_ROW) { ShelfRow(state, "📌 Up next", null, pinned) }
         if (newlyAdded.isNotEmpty()) item(key = "new", contentType = SHELF_ROW) { ShelfRow(state, "🆕 New in your library", null, newlyAdded) }
@@ -275,8 +284,8 @@ private fun Shelf(state: AppState, games: List<GameView>) {
             item(key = "root:$root", contentType = "root") {
                 Row(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Dot(Color(Genres.color(root)), 12.dp)
-                    Text(root, style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
-                    Text("${groups.sumOf { it.second.size }}", color = Muted)
+                    Text(root, style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${groups.sumOf { it.second.size }}", color = Muted, maxLines = 1)
                 }
             }
             groups.forEach { (group, items) ->
@@ -289,14 +298,15 @@ private fun Shelf(state: AppState, games: List<GameView>) {
 @Composable
 private fun ShelfRow(state: AppState, title: String, more: Screen?, games: List<GameView>, total: Int = games.size, color: Color? = null, spin: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(if (more != null) Modifier.pressable { state.push(more) } else Modifier),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 32.dp).then(if (more != null) Modifier.pressable { state.push(more) } else Modifier),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (color != null) Dot(color)
             Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (more != null) Text("$total  ›", color = Muted, style = MaterialTheme.typography.labelLarge)
+            if (more != null) Text("$total  ›", color = Muted, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             // Let the wheel choose from just this shelf.
-            if (spin != null && games.size >= 2) Text("🎡 Spin", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.pressable { state.push(Screen.Play(spin, null)) })
+            if (spin != null && games.size >= 2) Text("🎡 Spin", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).semantics { role = androidx.compose.ui.semantics.Role.Button }
+                    .pressable { state.push(Screen.Play(spin, null)) }.padding(horizontal = 8.dp, vertical = 10.dp))
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(games, key = { it.appid }) { g -> CoverTile(state, g, 108.dp) }
@@ -382,8 +392,8 @@ private fun MapView(state: AppState, games: List<GameView>) {
                 layout.nodes.forEach { n -> MapNode(state, n, n.id in expanded) { toggle(n.id) } }
             }
             Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (expanded.isNotEmpty()) MapButton(Icons.Rounded.UnfoldLess) { expanded = emptySet(); state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { state.repo.db.setStrs("map_expanded", emptyList()) } }
-                MapButton(Icons.Rounded.ZoomOutMap) { scope.launch { scale.animateTo(fit, tween(300)) }; pan.value = home }
+                if (expanded.isNotEmpty()) MapButton(Icons.Rounded.UnfoldLess, "Fold every genre") { expanded = emptySet(); state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { state.repo.db.setStrs("map_expanded", emptyList()) } }
+                MapButton(Icons.Rounded.ZoomOutMap, "Fit the map to the screen") { scope.launch { scale.animateTo(fit, tween(300)) }; pan.value = home }
             }
             Text("Tap a genre to open it · pinch to zoom", color = Muted, style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(10.dp)).background(p.surface.copy(alpha = 0.8f)).padding(horizontal = 8.dp, vertical = 4.dp))
@@ -392,11 +402,17 @@ private fun MapView(state: AppState, games: List<GameView>) {
 }
 
 @Composable
-private fun MapButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun MapButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Box(Modifier.size(46.dp).shadow(10.dp, CircleShape).clip(CircleShape).background(p.cardHi).pressable(onClick), contentAlignment = Alignment.Center) {
+    com.emotionalleaves.gamelibrary.ui.IconTap(label, Modifier.shadow(10.dp, CircleShape).background(p.cardHi, CircleShape), onClick = onClick) {
         Icon(icon, null, tint = TextMain)
     }
+}
+
+/** One of the Library header's round picture buttons: 48dp, with a name for screen readers. */
+@Composable
+private fun HeaderButton(label: String, emoji: String, modifier: Modifier, onClick: () -> Unit) {
+    com.emotionalleaves.gamelibrary.ui.IconTap(label, modifier, onClick = onClick) { Text(emoji, fontSize = 22.sp) }
 }
 
 @Composable
@@ -457,7 +473,9 @@ fun GroupScreen(state: AppState, root: String?, group: String?) {
                         val pool = base.filter(Logic::eligible)
                         if (pool.isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(20.dp)).background(color.copy(alpha = 0.3f)).pressable {
                             Logic.pick(pool, null)?.let { state.push(Screen.Play(null, it.appid)) }
-                        }.padding(horizontal = 14.dp, vertical = 8.dp)) { Text("🎲 Pick one", color = TextMain, style = MaterialTheme.typography.labelLarge) }
+                        }.heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text("🎲 Pick one", color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
                     }
                 }
                 Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -481,7 +499,8 @@ internal fun QuickActions(state: AppState, g: GameView, onClose: () -> Unit) {
     if (colls) { CollectionsDialog(state, g.appid) { colls = false; onClose() }; return }
     val pinned by rememberIO(g.appid, false) { g.appid in repo.db.intList("up_next") }
     androidx.compose.ui.window.Dialog(onClose) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(g.name, style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
             PrimaryButton("▶ Play now", Modifier.fillMaxWidth()) { onClose(); state.push(Screen.Play(null, g.appid)) }
             SoftButton(if (pinned) "Unpin from Up next" else "📌 Pin to Up next", Modifier.fillMaxWidth()) {

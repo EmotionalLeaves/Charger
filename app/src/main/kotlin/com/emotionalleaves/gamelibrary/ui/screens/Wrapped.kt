@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -190,8 +194,10 @@ fun WrappedScreen(state: AppState) {
                         else -> ScaleDownToFit { key(story.year, slide) { YearEnter(calm) { SlideBody(slide, story, pet) } } }
                     }
                 }
-                if (story != null && index == 0) Text("Tap to go on · swipe down to close", color = Color.White.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp))
+                // The hint only shows on the first slide, but its line is always kept, so the slides don't shift down a little after it.
+                if (story != null) FitText("Tap to go on · swipe down to close", Modifier.align(Alignment.CenterHorizontally).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                    .graphicsLayer { alpha = if (index == 0) 1f else 0f }.then(if (index == 0) Modifier else Modifier.clearAndSetSemantics {}),
+                    color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -206,7 +212,8 @@ private fun YearSwitch(year: Int, years: List<Int>, pick: (Int) -> Unit) {
         com.emotionalleaves.gamelibrary.ui.IconTap(if (prev != null) "Show $prev" else "No earlier year", size = 36.dp, onClick = { prev?.let(pick) }) {
             Text("‹", color = Color.White.copy(alpha = if (prev != null) 1f else 0.3f), style = MaterialTheme.typography.titleMedium)
         }
-        Text("$year", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text("$year", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.semantics { contentDescription = "Showing $year" })
         com.emotionalleaves.gamelibrary.ui.IconTap(if (next != null) "Show $next" else "No later year", size = 36.dp, onClick = { next?.let(pick) }) {
             Text("›", color = Color.White.copy(alpha = if (next != null) 1f else 0.3f), style = MaterialTheme.typography.titleMedium)
         }
@@ -226,7 +233,9 @@ private fun LoadFailed(retry: () -> Unit) {
 @Composable
 private fun YPill(text: String, onClick: () -> Unit) {
     Text(text, color = Color.White, style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.2f)).pressable(onClick).padding(horizontal = 24.dp, vertical = 12.dp))
+        textAlign = TextAlign.Center,
+        modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.2f))
+            .semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable(onClick).padding(horizontal = 24.dp, vertical = 13.dp))
 }
 
 @Composable
@@ -437,8 +446,8 @@ private fun PlayedSlide(s: YearStory.Story) {
 @Composable
 private fun CoverGrid(games: List<GameView>) {
     games.chunked(3).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { g -> Cover(g.appid, g.name, Modifier.size(92.dp, 43.dp), wide = true, small = true, radius = 8.dp) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            row.forEach { g -> Cover(g.appid, g.name, Modifier.weight(1f, fill = false).widthIn(max = 92.dp).aspectRatio(92f / 43f), wide = true, small = true, radius = 8.dp) }
         }
     }
 }
@@ -534,10 +543,10 @@ private fun RhythmSlide(s: YearStory.Story) {
     Text(s.timeOfDay?.emoji ?: "📅", fontSize = 88.sp)
     YHeadline(s.rhythmLine())
     s.weekday?.let { fav ->
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             java.time.DayOfWeek.entries.forEach { d ->
                 val on = d == fav
-                Box(Modifier.size(34.dp).clip(CircleShape).background(if (on) Gold else Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f, fill = false).widthIn(max = 34.dp).aspectRatio(1f).clip(CircleShape).background(if (on) Gold else Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                     Text(d.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()), color = if (on) Color.Black else Color.White,
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 }
@@ -684,7 +693,8 @@ private fun PosterSlide(state: AppState, s: YearStory.Story, layer: androidx.com
         FitBox(POSTER_W, POSTER_H, Modifier.weight(1f).fillMaxWidth()) { Poster(s, name, layer) }
         YPill("📤  Share your year") { shareYear(state, layer, s.year) }
         Text("Done", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.clip(RoundedCornerShape(24.dp)).pressable(done).padding(horizontal = 24.dp, vertical = 8.dp))
+            modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).semantics { role = androidx.compose.ui.semantics.Role.Button }
+                .pressable(done).padding(horizontal = 28.dp, vertical = 14.dp))
     }
 }
 
@@ -730,11 +740,12 @@ private fun Poster(s: YearStory.Story, name: String, layer: androidx.compose.ui.
                     style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 2.sp))
                 Text("${s.year}", fontSize = 84.sp, lineHeight = 84.sp, fontWeight = FontWeight.Black, maxLines = 1,
                     style = TextStyle(brush = Brush.linearGradient(listOf(Color.White, Color(0xFFFDE68A), Gold))))
-                if (s.minutes > 0) Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (s.minutes > 0) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val hours = s.minutes >= 60
-                    Text(if (hours) "%,d".format(s.minutes / 60) else "${s.minutes}", color = Color.White, fontSize = 46.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                    Text(if (hours) "hours played" else "minutes played", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(bottom = 6.dp))
+                    Text(if (hours) "%,d".format(s.minutes / 60) else "${s.minutes}", color = Color.White, fontSize = 46.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, maxLines = 1,
+                        modifier = Modifier.alignByBaseline())
+                    Text(if (hours) "hours played" else "minutes played", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                        modifier = Modifier.alignByBaseline())
                 } else Text(if (s.fresh) "🌱 Just getting started" else if (s.quiet) "🌙 A restful year" else "🎮 A year of play", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 // The top three, as portrait covers.
                 val three = (s.top.map { it.first } + s.played).distinctBy { it.appid }.take(3)
