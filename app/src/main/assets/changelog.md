@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.77.0
+- A new Today and Library
+- 🌅 Today opens on your pick, edge to edge: its art and trailer on a dark stage, its logo, one big Play button, and "Something else" or "Not this week" beside it. The whole page takes on the colours of the game's art.
+- Below: a greeting, your moods and "How are you playing?", an Up next poster row, then at most three cards for today. Low-energy mode still shows just the pick.
+- 📚 The Library is a wall of big posters, with a Continue playing row of large landscape cards on top. Search stays at the top while you scroll.
+- Views (Shelves, Grid, Cases, Map) live behind one button and filters behind another, with active filters shown as pills you can tap to clear. Collections and Picked for you shelves have their own look. Nothing was removed.
+
 ## 2.76.0
 - Goals
 - 🎯 Goals: a short to-do list for each game ("Find the 3rd key"), with up to 5 steps per goal. Drag to reorder, star, edit or delete with Undo, and tick goals off with a calm check. Finished ones fold under Done.
@@ -68,10 +75,3 @@
 - Each game page has a small folded News section with the latest 3 posts; tap one to read it on Steam.
 - When a game you're playing gets a big update, or one you'd put down has had a big update since you last played (a good time to come back), one quiet card waits under "More for today". Hide it like any other card.
 - News checks only use Wi-Fi in the background, and never send your Steam key anywhere new.
-
-## 2.65.1
-- Calm pass fixes
-- A failed restore never replaces your undo point, and "Undo the last restore" now asks first. Undoing never brings back a reminder or sale alert you've already had.
-- If the sale-morning heads-up can't be shown (notifications off, or you're in the app), your plan reminders and evening invitation still come as usual. Sale alerts never pop up while you're in the app.
-- Undoing "Finished" also takes it out of your journal, your year and badge counts.
-- On Today, the daily draw no longer vanishes mid-reveal, a claimed quest stays where it was, hiding a card never flickers back, and the claim pulse is lighter on the battery.
