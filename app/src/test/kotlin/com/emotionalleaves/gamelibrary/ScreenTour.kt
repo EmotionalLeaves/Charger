@@ -429,6 +429,58 @@ class ScreenTour {
         }
     }
 
+    /** Moves the open session's start back to [minAgo] minutes ago (to show its later moments), and tells the screens. */
+    private fun sessionStartedAgo(minAgo: Int) {
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        app.repo.db.exec("UPDATE sessions SET started_at=? WHERE ended_at IS NULL", ProgressStore.now() - minAgo * 60L)
+        app.repo.bump(); settle()
+    }
+
+    /**
+     * ⏱️ Session mode: starting one (the kind notification question first), the full-screen session with its goal,
+     * jotting, +15 min, the gentle care moments (time's up, water and a stretch, "I'm still happily playing"), the night
+     * look and the end-of-session summary.
+     */
+    @Test fun session() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed()
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        app.repo.goals.add(1145360, "Beat the Bone Hydra", next = true)
+        app.repo.goals.add(1145360, "Try the bow")
+        app.repo.bump()
+        val intent = android.content.Intent(app, MainActivity::class.java)
+            .putExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 1145360)
+            .putExtra(com.emotionalleaves.gamelibrary.notify.EXTRA_PLAY_MINUTES, 45)
+        try {
+            ActivityScenario.launch<MainActivity>(intent).use {
+                scenario = it
+                settle(); dismissPopups()
+                runCatching { shot("21a_session_pick") }
+                // The first session asks, kindly, about notifications; "Skip for now" starts it all the same.
+                runCatching { tap("Play for 45"); shot("21b_session_ask"); tap("Skip for now") }
+                runCatching { sessionStartedAgo(12); shot("21c_session") }
+                runCatching { tap("Jot something"); shot("21d_session_jot")
+                    rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("The door behind the waterfall needs a key"); settle()
+                    tap("Save as note"); shot("21e_session_jotted") }
+                runCatching { rule.onAllNodes(hasContentDescription("This session:", substring = true) and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                    shot("21f_session_ticked") }
+                runCatching { tap("+15 min"); shot("21g_session_extended") }
+                // Its plan (now an hour) ended a few minutes ago: time's up, gently.
+                runCatching { sessionStartedAgo(64); shot("21h_session_timeup") }
+                // Still going long after: one water-and-stretch moment.
+                runCatching { sessionStartedAgo(150); shot("21i_session_stretch") }
+                runCatching { tap("I'm still happily playing"); shot("21j_session_snoozed") }
+                runCatching { com.emotionalleaves.gamelibrary.ui.screens.SessionNav.night = true; tap("Keep screen on"); shot("21k_session_night") }
+                runCatching { tap("I'm done"); shot("21l_session_summary")
+                    repeat(2) { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; settle() }
+                    shot("21m_session_summary_bottom") }
+                com.emotionalleaves.gamelibrary.ui.screens.SessionNav.night = null
+                runCatching { tap("Collect", last = true); dismissPopups(); shot("21n_session_collected") }
+            }
+        } finally { com.emotionalleaves.gamelibrary.ui.screens.SessionNav.night = null }
+    }
+
     /** 🪪 Your gamer card: opened with a long-press on Today's level, each card style, the editor, Progress and search. */
     @Test fun gamerCard() {
         System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
@@ -447,34 +499,34 @@ class ScreenTour {
                 settle()
             }
             if (rule.onAllNodes(hasText("Copy text")).fetchSemanticsNodes().isEmpty()) runCatching { tap("Progress", last = true); tap("Your gamer card") }
-            shot("21a_card_holo")
+            shot("22a_card_holo")
             // The shared picture (1080 × 1500). Robolectric can't render a layer snapshot (it falls back to sharing text), so this
             // saves it only where that works.
             runCatching {
-                if (out != null) { captureHardware("21y_card_gpu"); tap("Share", last = false)
+                if (out != null) { captureHardware("22y_card_gpu"); tap("Share", last = false)
                     val png = File(app.cacheDir, "share/gamer-card.png")
                     repeat(20) { if (!png.exists()) { Thread.sleep(150); settle() } }
-                    png.takeIf { it.exists() }?.copyTo(File(out, "21z_card_share.png"), overwrite = true) }
+                    png.takeIf { it.exists() }?.copyTo(File(out, "22z_card_share.png"), overwrite = true) }
             }
-            runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; shot("21b_card_profile_more") }
+            runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; shot("22b_card_profile_more") }
             runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeDown(startY = bottom * 0.2f, endY = bottom * 0.9f) }; settle() }
-            runCatching { tap("Paper"); shot("21c_card_paper") }
-            runCatching { tap("Midnight"); shot("21d_card_midnight") }
+            runCatching { tap("Paper"); shot("22c_card_paper") }
+            runCatching { tap("Midnight"); shot("22d_card_midnight") }
             runCatching { tap("Holo") }
             runCatching {
-                tap("Edit card"); shot("21e_card_editor")
+                tap("Edit card"); shot("22e_card_editor")
                 rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("Cozy games and big bosses"); settle()
                 tapDesc("Sakura"); tap("Cards collected")
-                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("21f_card_editor_more")
-                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("21g_card_editor_bottom")
-                tapDesc("Game 1:"); shot("21h_card_game_picker"); tap("Hades", last = true)
-                tap("Done"); shot("21i_card_edited")
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("22f_card_editor_more")
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("22g_card_editor_bottom")
+                tapDesc("Game 1:"); shot("22h_card_game_picker"); tap("Hades", last = true)
+                tap("Done"); shot("22i_card_edited")
             }
-            runCatching { back(); tap("Progress", last = true); shot("21j_card_progress_tile") }
+            runCatching { back(); tap("Progress", last = true); shot("22j_card_progress_tile") }
             runCatching {
                 rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction()).let { n -> if (n.fetchSemanticsNodes().isEmpty()) { tap("Today", last = true) } }
                 rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
-                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("gamer"); shot("21k_card_search")
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("gamer"); shot("22k_card_search")
             }
         }
     }

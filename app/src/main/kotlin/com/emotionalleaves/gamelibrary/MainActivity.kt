@@ -179,6 +179,11 @@ class MainActivity : ComponentActivity() {
                     "plan" -> state.push(Screen.Plan)
                     "sale" -> state.push(Screen.SalePlan)
                     "search" -> state.push(Screen.Search())
+                    // From the session's notification: back to it, or straight to its check-in ("Done").
+                    com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN -> state.push(Screen.Play(null, null))
+                    com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN_DONE -> {
+                        com.emotionalleaves.gamelibrary.ui.screens.SessionNav.done = true; state.push(Screen.Play(null, null))
+                    }
                 }
                 shortcut.value = null
             }

@@ -978,7 +978,7 @@ internal fun RunningPill(state: AppState, r: RunningSession) {
     ) {
         Text("⏱️", fontSize = 20.sp)
         Text("${g?.name ?: "Session"} · $left min left", color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("Back to timer", color = p.accent2, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Text("Back to session", color = p.accent2, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 
@@ -989,6 +989,7 @@ private fun FollowupCard(state: AppState, r: RunningSession) {
         state.scope.launch {
             withContext(Dispatchers.IO) {
                 state.repo.db.exec("UPDATE sessions SET mood_after=?, ended_at=? WHERE id=?", mood, ProgressStore.now(), r.id)
+                com.emotionalleaves.gamelibrary.notify.PlaySessions.end(state.context, r.id)
                 if (mood != null) { state.repo.progress.log("mood", r.appid); state.repo.progress.award("mood", "mood:${r.id}:after", appid = r.appid, label = "Mood check-in") }
             }
             state.confetti.burst(60)
