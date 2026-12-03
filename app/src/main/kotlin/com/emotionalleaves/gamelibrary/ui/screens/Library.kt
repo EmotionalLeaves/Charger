@@ -648,7 +648,8 @@ val FEATURES = listOf(
     // A filter rather than a place (it lives on Today and in the Library's filters), so not listed in Explore.
     Feature("setup", "🛋️", "How are you playing?", "controller gamepad couch sofa tv co-op coop multiplayer together split screen local friends " +
         "phone mobile touch steam link remote play setup", oldNames = listOf("Play setup"), inExplore = false) { it.go(0) },
-    Feature("smart", "✨", "Smart collections", "smart collections collection shelves shelf rules automatic auto filter lists playlists folders " +
+    // 🪄, not ✨: every feature has its own emoji and ✨ is Your sky's (the ✨ mark stays on the smart collections themselves).
+    Feature("smart", "🪄", "Smart collections", "smart collections collection shelves shelf rules automatic auto filter lists playlists folders " +
         "templates cozy short sofa unfinished", oldNames = listOf("Smart shelves")) { it.push(Screen.SmartCollections) },
     Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
     Feature("goals", "🎯", "Goals", "goals goal quest log todo to-do checklist next step steps remember objectives") { it.push(Screen.Goals) },
