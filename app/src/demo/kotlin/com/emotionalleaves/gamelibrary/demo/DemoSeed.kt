@@ -38,10 +38,27 @@ object DemoSeed {
         if (intent == null || !intent.getBooleanExtra(EXTRA, false)) return
         val app = activity.application as GameLibraryApp
         val reset = intent.getBooleanExtra(EXTRA_RESET, false)
-        if (app.repo.db.bool("demo_seeded") && !reset) return
-        val t0 = System.nanoTime()
-        seed(app, reset)
-        android.util.Log.i("GLDemo", "seeded demo library in ${(System.nanoTime() - t0) / 1_000_000} ms")
+        if (!app.repo.db.bool("demo_seeded") || reset) {
+            val t0 = System.nanoTime()
+            seed(app, reset)
+            android.util.Log.i("GLDemo", "seeded demo library in ${(System.nanoTime() - t0) / 1_000_000} ms")
+        }
+        // Settings for an A/B measurement, e.g. --es gl_set calm_visuals=true,simple_mode=false
+        intent.getStringExtra(EXTRA_SET)?.let { applySettings(app, it) }
+    }
+
+    const val EXTRA_SET = "gl_set"
+
+    fun applySettings(app: GameLibraryApp, spec: String) {
+        for (kv in spec.split(',').map { it.trim() }.filter { '=' in it }) {
+            val (k, v) = kv.split('=', limit = 2)
+            when {
+                v == "true" || v == "false" -> app.repo.db.set(k, v == "true")
+                v.toLongOrNull() != null -> app.repo.db.set(k, v.toLong())
+                else -> app.repo.db.set(k, v)
+            }
+            android.util.Log.i("GLDemo", "set $k=$v")
+        }
     }
 
     /** Public for the unit test. */

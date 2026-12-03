@@ -68,7 +68,7 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/jank/emulator_session.sh "${{ inputs.label || github.sha }}" "${{ github.event_name == 'push' || inputs.trace }}"
+          script: bash scripts/jank/emulator_session.sh "${{ inputs.label || github.sha }}" "${{ inputs.trace || 'false' }}"
 
       - name: Summary
         if: always()

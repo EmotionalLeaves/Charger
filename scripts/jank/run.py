@@ -86,7 +86,32 @@ class Device:
                 except ET.ParseError:
                     pass
             time.sleep(1)
+        print("  (uiautomator dump failed)", flush=True)
         return None
+
+    def first_tile(self, below=0.35):
+        """The top-left clickable tile in the lower part of the screen (a cover in a grid)."""
+        root = self.dump()
+        if root is None:
+            return None
+        best = None
+        for n in root.iter("node"):
+            if n.get("clickable") != "true":
+                continue
+            b = re.findall(r"\d+", n.get("bounds", ""))
+            if len(b) != 4:
+                continue
+            x1, y1, x2, y2 = map(int, b)
+            if y1 < self.h * below or y2 > self.h - self.dp(90) or (x2 - x1) > self.w // 2 or (y2 - y1) < self.dp(80):
+                continue
+            k = (y1 // 20, x1)
+            if best is None or k < best[0]:
+                best = (k, ((x1 + x2) // 2, (y1 + y2) // 2))
+        return best[1] if best else None
+
+    def focus(self):
+        o = sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2")
+        return " ".join(o.split())[:200]
 
     def find(self, text=None, desc=None, exact=False):
         root = self.dump()
@@ -229,6 +254,10 @@ class Run:
             r["fs_over_16"] = sum(1 for t in tot if t > 16.7)
             r["fs_over_33"] = sum(1 for t in tot if t > 33.4)
         r["seconds"] = round(time.time() - t0, 1)
+        f = self.dev.focus()
+        if PKG not in f:
+            r["focus_lost"] = f
+            print("  !! focus not on the app: %s" % f, flush=True)
         self.results[name] = r; self.order.append(name)
         self.dev.shot(name)
         print("   %s" % json.dumps(r), flush=True)
@@ -245,12 +274,22 @@ def main():
     ap.add_argument("--out", default="jank-out")
     ap.add_argument("--trace", action="store_true", help="also record a perfetto trace of the Library fling")
     ap.add_argument("--label", default="")
+    ap.add_argument("--size", default="720x1600", help="wm size for the run ('' keeps the device's own)")
+    ap.add_argument("--density", default="280")
+    ap.add_argument("--ab", default="calm_visuals=true", help="settings for a second, shorter pass (A/B); '' to skip")
     a = ap.parse_args()
     for d in ("shots", "gfx", "traces"):
         os.makedirs(os.path.join(a.out, d), exist_ok=True)
-    dev = Device(a.out)
+    # The system finishes its own start-up work first (a busy system shows "isn't responding" dialogs that eat taps).
+    sh("settings put global hide_error_dialogs 1")
     sh("settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1")
     sh("svc power stayon true; input keyevent 224; wm dismiss-keyguard")
+    if a.size:
+        sh("wm size %s; wm density %s" % (a.size, a.density))
+    print("letting the system settle...", flush=True)
+    time.sleep(60)
+    sh("input keyevent 3")
+    dev = Device(a.out)
     sh("pm grant %s android.permission.POST_NOTIFICATIONS" % PKG)
 
     # 1. Seed the demo library (debug/benchmark builds only), let the first launch settle its one-time work.
@@ -304,11 +343,10 @@ def main():
 
     def open_game():
         # The first cover in the grid: under the header, chips and field.
-        p = dev.find(text="Counter-Strike", exact=False) or dev.find(text="Dota 2", exact=True)
+        p = dev.first_tile()
         dev.tap(*(p or (dev.dp(16 + 52), int(dev.h * 0.45))))
         time.sleep(3)
-    if not dev.find(text="Dota 2", exact=True):
-        dev.fling_down(4, pause=0.3)
+    dev.fling_down(4, pause=0.3)
     run.scenario("game_open", open_game, settle=0.5)
 
     def game_scroll():
@@ -342,6 +380,40 @@ def main():
         dev.fling_up(2); dev.fling_down(2)
     run.scenario("search_type", search)
 
+    # Control: the same kind of fling in the system Settings app, so the emulator's own speed is on record.
+    def control():
+        sh("am start -W -a android.settings.SETTINGS", timeout=60); time.sleep(3)
+        sh("dumpsys gfxinfo com.android.settings reset")
+        dev.fling_up(4); dev.fling_down(4)
+        time.sleep(1)
+        g = sh("dumpsys gfxinfo com.android.settings")
+        with open(os.path.join(a.out, "gfx", "control_settings.txt"), "w") as f:
+            f.write(g)
+        r = parse_gfx(g); r["control"] = True
+        run.results["control_settings_fling"] = r; run.order.append("control_settings_fling")
+        dev.shot("control_settings")
+        print("== control_settings_fling\n   %s" % json.dumps(r), flush=True)
+        sh("input keyevent 3"); time.sleep(1)
+    control()
+
+    # A/B: the same Today and Library scenarios with other settings (default: Calm visuals, which holds the background still).
+    if a.ab:
+        sh("am force-stop %s" % PKG)
+        adb("shell", "am start -W -n %s --ez gl_demo true --es gl_set %s" % (ACT, a.ab), timeout=90)
+        time.sleep(4); sh("am force-stop %s" % PKG); time.sleep(1)
+        launch(); time.sleep(5)
+        tag = "ab_"
+        run.scenario(tag + "today_idle", lambda: time.sleep(5))
+        run.scenario(tag + "today_scroll", lambda: (dev.fling_up(5), dev.fling_down(5), dev.drag_up(3), dev.fling_down(2)))
+        dev.nav_tab(1); time.sleep(2.5)
+        run.scenario(tag + "library_shelf_fling", shelf)
+        # Settings back as they were.
+        undo = ",".join(kv.split("=")[0] + "=false" for kv in a.ab.split(",") if kv.endswith("=true"))
+        if undo:
+            sh("am force-stop %s" % PKG)
+            adb("shell", "am start -W -n %s --ez gl_demo true --es gl_set %s" % (ACT, undo), timeout=90)
+        run.results["ab_settings"] = a.ab
+
     if a.trace:
         # A perfetto trace of a Library fling, with the app's own trace sections.
         dev.back(); time.sleep(1); dev.back(); time.sleep(1)
@@ -370,6 +442,9 @@ def summary(label, run):
              "Cold start (am start -W TotalTime): %s ms (median %s ms)" % (c.get("runs_ms"), c.get("median_ms")), "",
              "| scenario | frames | janky % | p50 | p90 | p95 | p99 | framestats p50/p90/p99 (UI p90) | >16ms | >33ms |",
              "|---|---|---|---|---|---|---|---|---|---|"]
+    if run.results.get("ab_settings"):
+        lines.insert(3, "A/B rows (ab_*) ran with: %s" % run.results["ab_settings"])
+        lines.insert(4, "")
     for n in run.order:
         r = run.results[n]
         lines.append("| %s | %s | %s | %s | %s | %s | %s | %s/%s/%s (%s) | %s | %s |" % (
