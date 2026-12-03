@@ -295,7 +295,7 @@ private fun LibraryBar(state: AppState, fold: HubScroll, query: String, onQuery:
         }
     }.padding(horizontal = PAGE, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SearchPill(query, "Find a game or a feature", onQuery, Modifier.weight(1f))
+            SearchPill(query, "Search", onQuery, Modifier.weight(1f))
             if (query.isBlank()) ViewMenu(view, onView)
             FiltersMenu(state)
         }

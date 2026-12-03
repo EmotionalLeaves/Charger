@@ -998,9 +998,11 @@ private fun FollowupCard(state: AppState, r: RunningSession) {
     Glass(glow = Gold, color = LocalPalette.current.cardHi) {
         Text("Session complete${g?.let { ": ${it.name}" } ?: ""} ✨", style = MaterialTheme.typography.titleLarge, color = TextMain)
         Text("Tap how you feel to collect your XP and card pack. Or just collect.", color = Muted)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Logic.MOOD_FACES.forEachIndexed { i, f -> Text(f, fontSize = 30.sp, modifier = Modifier.clip(CircleShape)
-                .semantics { contentDescription = "Felt ${MOOD_WORDS[i]}" }.pressable { finish(i + 1) }.padding(8.dp)) }
+        // Five equal places, so all five faces fit on a narrow phone or with large text.
+        Row(Modifier.fillMaxWidth()) {
+            Logic.MOOD_FACES.forEachIndexed { i, f -> Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
+                .semantics { contentDescription = "Felt ${MOOD_WORDS[i]}" }.pressable { finish(i + 1) }, contentAlignment = Alignment.Center) {
+                Text(f, fontSize = 28.sp, maxLines = 1, softWrap = false) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             XpPill(Gamify.XP.getValue("session_done")); Spacer(Modifier.width(6.dp)); Text("+🃏", color = TextMain)

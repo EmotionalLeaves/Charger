@@ -193,8 +193,8 @@ private fun StageGlow(modifier: Modifier) {
 private fun StageTopBar(state: AppState, level: Gamify.Level, simple: Boolean, onSimple: (Boolean) -> Unit) {
     val stage = LocalStage.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        LevelChip(state, level, Modifier.weight(1f, fill = false))
-        Spacer(Modifier.weight(1f))
+        // The chip takes what room it needs; the two buttons keep theirs at the end.
+        Box(Modifier.weight(1f)) { LevelChip(state, level, Modifier) }
         SmokeButton(LOW_ENERGY, Modifier.semantics { selected = simple }, selected = simple, onClick = { onSimple(simple) }) {
             Icon(Icons.Rounded.SelfImprovement, null, tint = if (simple) stage.ground else Color.White, modifier = Modifier.size(22.dp))
         }
