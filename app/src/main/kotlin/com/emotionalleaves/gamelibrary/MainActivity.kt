@@ -303,6 +303,7 @@ private fun NavItem(icon: ImageVector, label: String, selected: Boolean, badge: 
                 modifier = Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp).clip(CircleShape).background(com.emotionalleaves.gamelibrary.ui.Gold).padding(horizontal = 5.dp))
         }
         Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) Color.White else Muted)
+        // Shrinks a little on narrow phones with large text instead of running into the next tab's label.
+        com.emotionalleaves.gamelibrary.ui.FitText(label, style = MaterialTheme.typography.labelSmall, color = if (selected) Color.White else Muted, minScale = 0.6f)
     }
 }
