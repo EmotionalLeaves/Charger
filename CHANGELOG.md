@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.71.0
+- A new game page + Instant Gaming
+- 🎬 Every game page is new: the game's art fills the screen with a slow drift (and the muted trailer on Wi-Fi), then folds into a slim bar with a Play button as you scroll. The page takes its colours from the game's own art.
+- One big Play button, every other action in a calm row, and four swipeable tabs: Overview, Achievements (a progress ring, easiest next by how many players have it, hidden ones blurred until you peek), News and Notes (your notes, sessions and how they felt).
+- 🔑 Instant Gaming prices: your wishlist, price sheets and Sale plan shortlist quietly show the Instant Gaming price for the Steam key ("saves $5.78", out of stock, or when Steam is cheaper). Tap to open it. Only US-usable Steam keys are matched, prices are checked only while you're looking, and you can turn it off in Settings.
+
 ## 2.70.0
 - Search everything
 - 🔎 New: Search everything. One search finds your games, the app's features and settings, your notes, play journal, achievements, game news, collections, and your wishlist and suggestions, grouped by kind with matches highlighted. Small typos are forgiven.
