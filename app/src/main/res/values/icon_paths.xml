@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared shapes for the alternative launcher icons and the Quick Settings tile (24-unit controller, scaled per icon). -->
+<resources>
+    <string name="path_pad_body" translatable="false">M7,6H17C20.3,6 22,8.5 22,12V15.5C22,17.5 20.8,19 19.2,19C17.9,19 17.1,18.2 16.4,17L15.6,15.6C15.3,15.1 14.9,15 14.4,15H9.6C9.1,15 8.7,15.1 8.4,15.6L7.6,17C6.9,18.2 6.1,19 4.8,19C3.2,19 2,17.5 2,15.5V12C2,8.5 3.7,6 7,6Z</string>
+    <string name="path_pad_dpad" translatable="false">M6.25,8.5h1.5v1.25h1.25v1.5h-1.25v1.25h-1.5v-1.25h-1.25v-1.5h1.25z</string>
+    <string name="path_pad_buttons" translatable="false">M15.7,8.9a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM15.7,12.1a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM14.1,10.5a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM17.3,10.5a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0z</string>
+    <!-- Body with the d-pad and buttons punched out (fillType evenOdd): for one-colour uses (tile, themed icons). -->
+    <string name="path_pad_cut" translatable="false">M7,6H17C20.3,6 22,8.5 22,12V15.5C22,17.5 20.8,19 19.2,19C17.9,19 17.1,18.2 16.4,17L15.6,15.6C15.3,15.1 14.9,15 14.4,15H9.6C9.1,15 8.7,15.1 8.4,15.6L7.6,17C6.9,18.2 6.1,19 4.8,19C3.2,19 2,17.5 2,15.5V12C2,8.5 3.7,6 7,6ZM6.25,8.5h1.5v1.25h1.25v1.5h-1.25v1.25h-1.5v-1.25h-1.25v-1.5h1.25zM15.7,8.9a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM15.7,12.1a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM14.1,10.5a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM17.3,10.5a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0z</string>
+    <string name="path_pixel_pad" translatable="false">M36,40h36v4h-36zM32,44h44v4h-44zM28,48h12v4h-12zM44,48h20v4h-20zM68,48h12v4h-12zM28,52h8v4h-8zM48,52h20v4h-20zM72,52h8v4h-8zM28,56h12v4h-12zM44,56h36v4h-36zM28,60h52v4h-52zM28,64h16v4h-16zM64,64h16v4h-16zM28,68h12v4h-12zM68,68h12v4h-12z</string>
+    <string name="tile_play_label">Play a game</string>
+</resources>

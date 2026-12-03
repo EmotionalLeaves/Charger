@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Snowflake -->
+    <path android:strokeColor="#FFBAE6FD" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M74,24V34M69.7,26.5L78.3,31.5M69.7,31.5L78.3,26.5" />
+    <group android:scaleX="2.2" android:scaleY="2.2" android:translateX="27.6" android:translateY="26.5">
+        <path android:fillColor="#FFF5FBFF" android:pathData="@string/path_pad_body" />
+        <path android:fillColor="#FF1D4E89" android:pathData="@string/path_pad_dpad" />
+        <path android:fillColor="#FF38BDF8" android:pathData="@string/path_pad_buttons" />
+    </group>
+    <!-- Snow resting on top of the controller -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M41,41.5C41,37.5 44.5,36.5 47,38C49,35 53,35 55,37.5C57.5,35 61.5,35.5 63,38C65.5,36.8 68,38 67.5,41.5Z" />
+</vector>

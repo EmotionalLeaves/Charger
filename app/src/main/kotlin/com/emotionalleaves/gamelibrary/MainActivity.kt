@@ -100,17 +100,22 @@ class MainActivity : ComponentActivity() {
     /** Set when a long-press app shortcut or a widget opened the app ("spin", "packs", "duel", "today", "advent", "journey", "plan"). */
     private val shortcut = androidx.compose.runtime.mutableStateOf<String?>(null)
 
-    private fun publishShortcuts() {
-        if (android.os.Build.VERSION.SDK_INT < 25) return
-        runCatching {
-            val sm = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
-            fun sc(id: String, label: String, icon: Int) = android.content.pm.ShortcutInfo.Builder(this, id).setShortLabel(label)
-                .setIcon(android.graphics.drawable.Icon.createWithResource(this, icon))
-                .setIntent(android.content.Intent(this, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra(EXTRA_OPEN, id)).build()
-            sm.dynamicShortcuts = listOf(
-                sc("today", "Today's pick", R.drawable.sc_today), sc("spin", "Spin the wheel", R.drawable.sc_spin),
-                sc("showdown", "Showdown", R.drawable.sc_duel), sc("packs", "Open packs", R.drawable.sc_packs),
-            )
+    private fun publishShortcuts() = publishShortcuts(this)
+
+    companion object {
+        /** Long-press shortcuts. Also called after the app icon changes, so they move to the new launcher entry. */
+        fun publishShortcuts(ctx: android.content.Context) {
+            if (android.os.Build.VERSION.SDK_INT < 25) return
+            runCatching {
+                val sm = ctx.getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
+                fun sc(id: String, label: String, icon: Int) = android.content.pm.ShortcutInfo.Builder(ctx, id).setShortLabel(label)
+                    .setIcon(android.graphics.drawable.Icon.createWithResource(ctx, icon))
+                    .setIntent(android.content.Intent(ctx, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra(EXTRA_OPEN, id)).build()
+                sm.dynamicShortcuts = listOf(
+                    sc("today", "Today's pick", R.drawable.sc_today), sc("spin", "Spin the wheel", R.drawable.sc_spin),
+                    sc("showdown", "Showdown", R.drawable.sc_duel), sc("packs", "Open packs", R.drawable.sc_packs),
+                )
+            }
         }
     }
 

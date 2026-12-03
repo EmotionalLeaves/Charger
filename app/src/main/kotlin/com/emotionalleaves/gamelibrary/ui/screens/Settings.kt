@@ -167,6 +167,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             }
         }
 
+        AppIconCard(state)
+
         Glass {
             SectionTitle("⏱️ Play")
             Text("Default session length", color = TextMain, style = MaterialTheme.typography.titleSmall)
@@ -223,6 +225,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             }
             RemindToggle(state, startOpen = true)
         }
+
+        QuickTileCard(state)
 
         Glass {
             SectionTitle("⬇️ Updates")
