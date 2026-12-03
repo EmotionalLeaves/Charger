@@ -89,6 +89,12 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
         // If you left the app during that pause, it starts paused (and plays when you're back).
         val started = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         player = (parked ?: ExoPlayer.Builder(ctx).build().apply {
+            // Steam's streams go up to 1080p (and some 60 fps): far more than a card shows. Decoding, uploading and
+            // drawing every frame of that cost the most of anything on Today in the emulator measurements. Capped to
+            // what the card needs; smaller still on phones with little memory (see TrailerQuality).
+            val q = TrailerQuality.of(ctx)
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setMaxVideoSize(q.maxWidth, q.maxHeight).setMaxVideoFrameRate(30).build()
             // No audio focus while muted, so a silent trailer never pauses your music or podcast.
             setAudioAttributes(TRAILER_AUDIO, false)
             setMediaItem(MediaItem.fromUri(url)); repeatMode = Player.REPEAT_MODE_ALL; volume = 0f
@@ -100,6 +106,18 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
         }
     }
     DisposableEffect(url) { onDispose { player?.let { it.removeListener(firstFrame); TrailerPool.park(url, it) }; player = null } }
+    // Lighter phones: the trailer holds still while you scroll (and carries on when you stop).
+    val ambient = com.emotionalleaves.gamelibrary.ui.LocalAmbient.current
+    if (ambient != null && (TrailerQuality.of(ctx).pauseWhileScrolling)) LaunchedEffect(player) {
+        val pl = player ?: return@LaunchedEffect
+        var held = false
+        while (true) {
+            delay(120)
+            val busy = ambient.busy()
+            if (busy && !held && pl.playWhenReady) { pl.pause(); held = true }
+            else if (!busy && held) { if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) pl.play(); held = false }
+        }
+    }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { player?.pause() }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { player?.play() }
     val pl = player
@@ -122,6 +140,21 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
         if (ready) Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(40.dp).clip(CircleShape).background(Color(0x99000000))
             .pressable { muted = !muted; pl?.volume = if (muted) 0f else 1f; pl?.setAudioAttributes(TRAILER_AUDIO, !muted) }, contentAlignment = Alignment.Center) {
             Text(if (muted) "🔇" else "🔊", fontSize = 18.sp)
+        }
+    }
+}
+
+/**
+ * How much trailer a phone gets: up to 720p normally; 480p, and still while you scroll, on phones with under 3 GB of
+ * memory (phones Android itself calls low-memory never autoplay: they're in calm visuals).
+ */
+internal class TrailerQuality(val maxWidth: Int, val maxHeight: Int, val pauseWhileScrolling: Boolean) {
+    companion object {
+        @Volatile private var cached: TrailerQuality? = null
+        fun of(ctx: Context): TrailerQuality = cached ?: run {
+            val mem = runCatching { android.app.ActivityManager.MemoryInfo().also { ctx.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.totalMem }.getOrDefault(Long.MAX_VALUE)
+            val light = mem < 3L * 1024 * 1024 * 1024 || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("fulltrailer")
+            (if (light) TrailerQuality(854, 480, true) else TrailerQuality(1280, 720, false)).also { cached = it }
         }
     }
 }
