@@ -52,6 +52,12 @@ sealed interface Screen {
     data object SalePlan : Screen
     data object News : Screen
     data object Insights : Screen
+    /** ✨ Smart collections: yours and the ready-made ones. */
+    data object SmartCollections : Screen
+    /** One ✨ smart collection's games. */
+    data class SmartCollection(val id: String) : Screen
+    /** The ✨ rule editor ([id] null: a new smart collection). */
+    data class SmartEdit(val id: String?) : Screen
     /** 🔎 Search everything, starting with [query] typed in. */
     data class Search(val query: String = "") : Screen
 }

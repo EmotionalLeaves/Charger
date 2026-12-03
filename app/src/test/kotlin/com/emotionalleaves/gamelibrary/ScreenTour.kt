@@ -442,6 +442,30 @@ class ScreenTour {
                 shot("01z_today_setup_cleared")
             }
             tap("Library", last = true); shot("02_library_shelf")
+            // ✨ Smart collections: the list with the ready-made ones, two added in a tap, the rule editor (a rule's sheet, the
+            // sentence with its live preview), the new collection's page, its Library shelf and its Search everything result.
+            runCatching {
+                tap("Smart collections"); shot("02w_smart_list")
+                tap("Cozy corner"); tap("Sofa night"); shot("02x_smart_added")
+                tap("Make your own"); shot("02y_smart_new")
+                tap("add a rule"); shot("02z_smart_rule_kinds")
+                tap("Store tag"); tap("Roguelike"); shot("02za_smart_rule_tag"); tap("Done")
+                tap("add a rule"); tap("Hours played"); tap("Done")
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("Roguelikes to try")
+                shot("02zb_smart_editor")
+                tap("Save"); shot("02zc_smart_page")
+                back(); back()
+                runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Cozy corner", substring = true)); settle() }
+                shot("02zd_library_smart_shelf")
+                runCatching {
+                    rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                    rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("cozy corner"); settle()
+                    tap("Smart collection ·"); shot("02ze_search_smart")
+                    scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle(); back()
+                }
+                runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0); settle() }
+            }
+            runCatching { tap("Library", last = true) }
             runCatching {
                 tap("Any setup"); shot("02t_library_setup_menu")
                 tap("Sofa + controller"); tap("Grid"); shot("02u_library_sofa")

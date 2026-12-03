@@ -279,6 +279,8 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     val version by state.repo.version.collectAsState()
     val nearly by rememberIO(version, emptyList<Triple<GameView, Int, Int>>()) { state.repo.nearlyThere() }
     val collections by rememberIO(version, LinkedHashMap<String, List<Int>>()) { state.repo.collections() }
+    // ✨ Smart collections, filled from their rules (off the main thread, from the games shown here).
+    val (smart, smartGames) = rememberSmart(state, games)
     // Games that arrived in the last 30 days (bought, gifted, claimed free). Not shown on the very first sync, when everything is "new".
     val newlyAdded = remember(games) {
         val now = com.emotionalleaves.gamelibrary.data.ProgressStore.now()
@@ -307,6 +309,22 @@ private fun Shelf(state: AppState, games: List<GameView>) {
         collections.forEach { (name, ids) ->
             val list = ids.mapNotNull { byId[it] }
             if (list.isNotEmpty()) item(key = "coll:$name", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "coll:$name"), state, "📁 $name", null, list, spin = "coll:$name") }
+        }
+        smart.forEach { sc ->
+            val list = smartGames[sc.id].orEmpty()
+            if (list.isNotEmpty()) item(key = "smart:${sc.id}", contentType = SHELF_ROW) {
+                ShelfRow(motionItem(entrance, "smart:${sc.id}"), state, sc.title, Screen.SmartCollection(sc.id), list.take(20), list.size, spin = "smart:${sc.id}", smart = true)
+            }
+        }
+        item(key = "smartEntry", contentType = "smartEntry") {
+            Row(motionItem(entrance, "smartEntry").fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp))
+                .semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable { state.push(Screen.SmartCollections) }
+                .heightIn(min = 44.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(feature("smart").title, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(if (smart.isEmpty()) "Shelves that fill themselves" else "${smart.size} · add or change", color = Muted, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("›", color = Muted, style = MaterialTheme.typography.titleLarge)
+            }
         }
         if (nearly.isNotEmpty()) item(key = "nearly", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "nearly"), state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
         if (fresh.isNotEmpty()) item(key = "triage", contentType = "triage") {
@@ -340,12 +358,15 @@ private fun Shelf(state: AppState, games: List<GameView>) {
 
 @Composable
 private fun ShelfRow(modifier: Modifier, state: AppState, title: String, more: Screen?, games: List<GameView>, total: Int = games.size, color: Color? = null,
-                     spin: String? = null) {
+                     spin: String? = null, smart: Boolean = false) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 32.dp).then(if (more != null) Modifier.pressable { state.push(more) } else Modifier),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (color != null) Dot(color)
-            Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f, fill = !smart), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (smart) SmartBadge()
+            }
             if (more != null) Text("$total  ›", color = Muted, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             // Let the wheel choose from just this shelf.
             if (spin != null && games.size >= 2) Text("🎡 Spin", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge, maxLines = 1,
@@ -626,6 +647,8 @@ val FEATURES = listOf(
     // A filter rather than a place (it lives on Today and in the Library's filters), so not listed in Explore.
     Feature("setup", "🛋️", "How are you playing?", "controller gamepad couch sofa tv co-op coop multiplayer together split screen local friends " +
         "phone mobile touch steam link remote play setup", oldNames = listOf("Play setup"), inExplore = false) { it.go(0) },
+    Feature("smart", "✨", "Smart collections", "smart collections collection shelves shelf rules automatic auto filter lists playlists folders " +
+        "templates cozy short sofa unfinished", oldNames = listOf("Smart shelves")) { it.push(Screen.SmartCollections) },
     Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
 )
 

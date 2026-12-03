@@ -399,7 +399,7 @@ private fun Thumb(d: Doc, name: String) {
     when {
         d.kind == Kind.FEATURE || d.kind == Kind.SETTING || d.kind == Kind.COLLECTION ->
             Box(Modifier.size(w).clip(CircleShape).background(Brush.linearGradient(listOf(p.cardHi, p.card))), contentAlignment = Alignment.Center) {
-                Text(if (d.kind == Kind.COLLECTION) "📁" else d.image, fontSize = 22.sp)
+                Text(if (d.kind == Kind.COLLECTION) d.image.ifEmpty { "📁" } else d.image, fontSize = 22.sp)
             }
         d.kind == Kind.ACH && d.image.isNotBlank() -> Box(Modifier.size(w).clip(RoundedCornerShape(10.dp)).background(p.cardHi)) {
             coil3.compose.AsyncImage(d.image, d.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -444,8 +444,13 @@ private fun Pill(text: String, bg: Brush, fg: Color, description: String? = null
 @Composable
 private fun CollectionPeek(state: AppState, name: String) {
     val games by state.repo.games.collectAsState()
-    val list by rememberIO(name to games, emptyList<GameView>()) { val byId = games.associateBy { it.appid }; state.repo.collections()[name].orEmpty().mapNotNull { byId[it] } }
-    if (list.isEmpty()) { Text("Nothing in it yet. Long-press any game → Add to a collection.", color = Muted, style = MaterialTheme.typography.bodySmall); return }
+    // A ✨ smart collection's ref is "smart:<id>": its games are worked out from its rules.
+    val smartId = name.removePrefix(com.emotionalleaves.gamelibrary.data.SearchIndex.SMART_REF).takeIf { it != name }
+    val list by rememberIO(name to games, emptyList<GameView>()) {
+        if (smartId != null) state.repo.smart.results(games, state.gfn, state.boost)[smartId].orEmpty()
+        else { val byId = games.associateBy { it.appid }; state.repo.collections()[name].orEmpty().mapNotNull { byId[it] } }
+    }
+    if (list.isEmpty()) { Text(if (smartId != null) "Nothing matches its rules right now." else "Nothing in it yet. Long-press any game → Add to a collection.", color = Muted, style = MaterialTheme.typography.bodySmall); return }
     androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.LocalCoverSlot provides "collection:$name") {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(list.take(20), key = { it.appid }) { g -> CoverTile(state, g, 84.dp) }
@@ -453,6 +458,7 @@ private fun CollectionPeek(state: AppState, name: String) {
     }
     if (list.size >= 2) Row {
         Spacer(Modifier.width(0.dp))
-        Chip("🎡 Spin this collection", true) { state.push(Screen.Play("coll:$name", null)) }
+        Chip("🎡 Spin this collection", true) { state.push(Screen.Play(if (smartId != null) "smart:$smartId" else "coll:$name", null)) }
+        if (smartId != null) { Spacer(Modifier.width(8.dp)); Chip("✨ Open ›", false) { state.push(Screen.SmartCollection(smartId)) } }
     }
 }

@@ -142,7 +142,7 @@ fun GameScreen(state: AppState, appid: Int) {
     val reviews by rememberIO(appid, null as com.emotionalleaves.gamelibrary.data.StoreHit?) { repo.storeHit(appid) }
     val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, appid) { value = repo.media(appid) }
     val target by rememberIO(ctl.achTick to appid, null as Repo.AchTarget?) { repo.target() }
-    val inColls by rememberIO(Triple(version, ctl.collTick, appid), emptyList<String>()) { repo.collections().filter { appid in it.value }.keys.toList() }
+    val inColls by rememberIO(Triple(version, ctl.collTick, appid), emptyList<String>()) { repo.collections().filter { appid in it.value }.keys.toList() + smartHolding(state, appid).map { "✨ ${it.name}" } }
     val autoplayOk = remember { trailerAutoplayOk(state.context) }
     // Low-energy mode (and calm visuals) hold the art still and leave the trailer for when you ask for it.
     val lowEnergy = repo.db.bool("simple_mode")
@@ -326,6 +326,14 @@ internal fun SimilarOnStore(state: AppState, appid: Int) {
 }
 
 
+/** The ✨ smart collections that hold [appid] right now (from the whole library). Reads the database: off the main thread. */
+internal fun smartHolding(state: AppState, appid: Int): List<com.emotionalleaves.gamelibrary.domain.SmartCollections.Smart> {
+    val smart = state.repo.smart
+    if (smart.all().isEmpty()) return emptyList()
+    val r = smart.results(state.repo.games.value, state.gfn, state.boost)
+    return smart.all().filter { s -> r[s.id].orEmpty().any { it.appid == appid } }
+}
+
 /** Tick the collections this game belongs to, or start a new one. */
 @Composable
 internal fun CollectionsDialog(state: AppState, appid: Int, onClose: () -> Unit) {
@@ -355,6 +363,18 @@ internal fun CollectionsDialog(state: AppState, appid: Int, onClose: () -> Unit)
                     }) { Text("🗑") }
                 }
             }
+            // ✨ Smart ones fill themselves, so they're shown, not ticked; they're changed from their own page.
+            val smartIn by rememberIO(tick, emptyList<com.emotionalleaves.gamelibrary.domain.SmartCollections.Smart>()) { smartHolding(state, appid) }
+            smartIn.forEach { s ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable { onClose(); state.push(com.emotionalleaves.gamelibrary.ui.Screen.SmartCollection(s.id)) }
+                    .padding(vertical = 8.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${s.emoji}  ${s.name}", color = TextMain, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    SmartBadge()
+                }
+            }
+            Text("✨ Smart collections ›", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable { onClose(); state.push(com.emotionalleaves.gamelibrary.ui.Screen.SmartCollections) }
+                    .padding(vertical = 10.dp, horizontal = 6.dp))
             androidx.compose.material3.OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("New collection…") },
                 shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain))
             com.emotionalleaves.gamelibrary.ui.ButtonPair({ m -> SoftButton("Done", m) { onClose() } }, { m ->
