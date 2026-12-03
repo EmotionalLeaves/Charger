@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.75.0
+- Polished in every mode
+- Light mode reads properly everywhere: the game page's facts, Insights charts, search highlights, Instant Gaming prices and price charts are all clear on white.
+- Narrow phones and large text: no more cut-off library buttons, clipped tiles or cover titles split mid-word.
+- Cards and tiles share the same edges, panels and dimmed backgrounds across old and new screens, in Dark, Light and Black.
+
 ## 2.74.0
 - Smoother + light widgets
 - Scrolling and moving between screens are smoother: every screen used to be laid out twice on every frame, now once. Covers still fly into the game page, now visibly travelling the whole way.
@@ -72,9 +78,3 @@
 - Every feature now has one name and emoji everywhere (Low-energy mode, Your year, Your world, Play journal, Card packs, 🤺 Card duel). Search still finds the old names.
 - Restoring a backup asks first and can be undone for a day. Marking a game Finished offers "Not yet? Undo" (the XP stays).
 - Waiting card packs are quieter: no shimmer and no header pill. The Cards tab badge still counts them.
-
-## 2.64.1
-- Your year, counted fairly
-- Your year in games counts play more fairly: hours are spread over the days between syncs, so a long gap over New Year splits properly between the two years. A new game, a switched Steam account or a playtime glitch no longer inflates your hours.
-- The story keeps showing last year until the end of February, and you can switch years with ‹ 2026 › at the top. A year that's only just begun says "Your year's just getting started 🌱".
-- If your year can't be put together you get a gentle note with Try again instead of a crash. ✕ and swipe-down work while it loads, and Done closes the story from the poster.
