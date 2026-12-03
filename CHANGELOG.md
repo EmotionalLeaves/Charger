@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.80.1
+- Session fixes
+- Tapping Done on the session notification always ends your session, even when Play is already open.
+- Gentle check-ins arrive on time (they could be up to 45 minutes late before), and only skip the notification when you're actually looking at the session screen. No daily invitation while you're mid-session.
+- Ending an old, forgotten session never silences the one you're playing now. The session screen and background are lighter on the battery.
+- Restoring a backup never replaces a different goal you've written here.
+
 ## 2.80.0
 - Smoother, measured on Android
 - Today and game pages scroll more smoothly: the background, companion and art motion now share one clock and pause while you scroll. Measured on a real Android runtime, Today's worst scroll hitches were cut roughly in half.
