@@ -612,6 +612,7 @@ val FEATURES = listOf(
     // A filter rather than a place (it lives on Today and in the Library's filters), so not listed in Explore.
     Feature("setup", "🛋️", "How are you playing?", "controller gamepad couch sofa tv co-op coop multiplayer together split screen local friends " +
         "phone mobile touch steam link remote play setup", oldNames = listOf("Play setup"), inExplore = false) { it.go(0) },
+    Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
 )
 
 private val FEATURE_BY_ID = FEATURES.associateBy { it.id }
