@@ -73,6 +73,8 @@ object News {
     // ------------------------------------------------------------------ what kind of post
 
     private val SMALL_FIX = Regex("\\b(hot\\s?fix(es)?|bug\\s?fix(es)?|small fix(es)?)\\b", RegexOption.IGNORE_CASE)
+    /** Newsletters and dev diaries talk about updates without being one ("Community Update #36"). */
+    private val NEWSLETTER = Regex("\\b(community update|newsletter|dev(eloper)? (diary|blog|update)|roadmap|weekly update|monthly update|q&a)\\b", RegexOption.IGNORE_CASE)
     private val BIG_WORDS = Regex("\\b(update|updates|patch|version|dlc|expansion|season|content|release|released)\\b", RegexOption.IGNORE_CASE)
     private val VERSION = Regex("(^|[^\\w.])v?\\d+\\.\\d+(\\.\\d+)*\\b", RegexOption.IGNORE_CASE)
     private val EVENT_WORDS = Regex("\\b(event|events|festival|anniversary|concert|live ?stream|stream|showcase|celebrat\\w*|tournament|contest|competition|" +
@@ -84,7 +86,7 @@ object News {
      * streams and the like.
      */
     fun classify(title: String, tags: List<String> = emptyList()): Kind {
-        if (SMALL_FIX.containsMatchIn(title)) return Kind.OTHER
+        if (SMALL_FIX.containsMatchIn(title) || NEWSLETTER.containsMatchIn(title)) return Kind.OTHER
         if ("patchnotes" in tags || BIG_WORDS.containsMatchIn(title) || VERSION.containsMatchIn(title)) return Kind.BIG
         if (EVENT_WORDS.containsMatchIn(title)) return Kind.EVENT
         return Kind.OTHER

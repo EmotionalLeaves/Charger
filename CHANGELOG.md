@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.66.0
+- Game news
+- 📰 Game news: short updates from the developers of the games you're playing, planning or taking a break from. At most one post per game, only from the last month, and never as a notification.
+- Each game page has a small folded News section with the latest 3 posts; tap one to read it on Steam.
+- When a game you're playing gets a big update, or one you'd put down has had a big update since you last played (a good time to come back), one quiet card waits under "More for today". Hide it like any other card.
+- News checks only use Wi-Fi in the background, and never send your Steam key anywhere new.
+
 ## 2.65.1
 - Calm pass fixes
 - A failed restore never replaces your undo point, and "Undo the last restore" now asks first. Undoing never brings back a reminder or sale alert you've already had.

@@ -69,6 +69,8 @@ class NewsTest {
         assertEquals(News.Kind.BIG, News.classify("The Winter Update is here"))
         assertEquals(News.Kind.BIG, News.classify("Version 1.7 out now"))
         assertEquals(News.Kind.BIG, News.classify("New DLC: Ashes of the Sea"))
+        assertEquals("newsletters aren't updates", News.Kind.OTHER, News.classify("Community Update #36"))
+        assertEquals(News.Kind.OTHER, News.classify("Dev Diary: the road to 1.0", listOf("patchnotes")))
         assertEquals(News.Kind.BIG, News.classify("Season 3 begins"))
         assertEquals(News.Kind.BIG, News.classify("Free content drop"))
         assertEquals(News.Kind.BIG, News.classify("A quiet note", listOf("patchnotes")))
