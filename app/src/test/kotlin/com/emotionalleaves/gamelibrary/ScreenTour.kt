@@ -372,6 +372,62 @@ class ScreenTour {
         back()
     }
 
+    /** Seeds a few goals: Hades with a starred goal that has steps, one done; Hollow Knight (Up next, so Today's pick) with one. */
+    private fun seedGoals() {
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        val s = app.repo.goals
+        s.add(1145360, "Beat the Bone Hydra")
+        val key = s.add(1145360, "Find the 3rd key in Elysium", next = true)!!
+        s.add(1145360, "Get the map from the Wretched Shade", parentId = key.id)
+        s.add(1145360, "Open the vault behind the waterfall", parentId = key.id)
+        s.add(1145360, "Try the bow")
+        val done = s.add(1145360, "Escape Tartarus")!!
+        s.complete(done.id, app.repo.gameMap())
+        s.add(367520, "Find the Mantis Lords", next = true)
+        s.add(413150, "Finish the community center bundles")
+        // A session that ended a little while ago, so Today asks how it went (with "Anything to remember for next time?").
+        val now = ProgressStore.now()
+        app.repo.db.exec("INSERT INTO sessions(appid,started_at,planned_min) VALUES(?,?,?)", 413150, now - 3600, 15)
+        app.repo.bump()
+    }
+
+    /** 🎯 Goals: Today's pick and check-in, the Goals screen, a game's goals (folded and open, the menu, a tick), Overview and search. */
+    @Test fun goals() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed(); seedGoals()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle(); dismissPopups()
+            shot("20a_goals_today_pick")
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Your next step", substring = true))
+                rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.4f) }; shot("20b_goals_today_next") }
+            runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0) }
+            runCatching { tap("Progress", last = true); tap("Explore all"); shot("20c_goals_explore"); tap("Goals"); shot("20d_goals_screen") }
+            runCatching { tap("Hades"); shot("20e_goals_game_tab") }
+            runCatching { tap("Try the bow"); shot("20g_goals_menu"); tap("Add a step"); shot("20h_goals_add_step")
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("Pick it up in the armory"); settle()
+                rule.onAllNodes(hasContentDescription("Add step") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); shot("20i_goals_step_added") }
+            runCatching {
+                rule.onAllNodes(hasContentDescription("Beat the Bone Hydra") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                shot("20j_goals_ticked"); dismissPopups()
+            }
+            // Further down: the step field, the add field, ideas from achievements, and what's done (folded, then open).
+            runCatching {
+                repeat(2) { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; settle() }
+                shot("20m_goals_bottom")
+                tap("Done ("); shot("20f_goals_done_open")
+            }
+            runCatching {
+                rule.onAllNodes(hasText("Overview") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                shot("20k_goals_overview")
+            }
+            runCatching { back(); back(); back(); tap("Today", last = true)
+                rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("key"); shot("20l_goals_search") }
+        }
+    }
+
     @Test fun tour() {
         System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
         System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
@@ -574,7 +630,7 @@ class ScreenTour {
                 shot("08h_game_scrolled")
             }
             runCatching { hubTab("News"); shot("08f_game_news") }
-            runCatching { hubTab("Notes"); shot("08i_game_notes") }
+            runCatching { hubTab("Goals & notes"); shot("08i_game_notes") }
             runCatching { hubTab("Achievements"); shot("08j_game_achievements_none") }
             runCatching { hubTab("Overview"); hubTab("Overview"); settle() }
             runCatching { tap("Invite someone"); shot("08e_invite"); tap("Not now") }

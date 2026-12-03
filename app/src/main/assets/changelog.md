@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.76.0
+- Goals
+- 🎯 Goals: a short to-do list for each game ("Find the 3rd key"), with up to 5 steps per goal. Drag to reorder, star, edit or delete with Undo, and tick goals off with a calm check. Finished ones fold under Done.
+- Your ★ Next up goal shows under Play on the game page and as "Your next step" on Today's pick, so you always know where you left off. After a session, "Anything to remember for next time?" turns your answer into the next step in one tap.
+- Finishing a goal gives a little XP (once only). A new Goals screen in Explore lists every game's next step, and Search everything finds goals (try "goals:").
+
 ## 2.75.0
 - Polished in every mode
 - Light mode reads properly everywhere: the game page's facts, Insights charts, search highlights, Instant Gaming prices and price charts are all clear on white.
@@ -69,12 +75,3 @@
 - If the sale-morning heads-up can't be shown (notifications off, or you're in the app), your plan reminders and evening invitation still come as usual. Sale alerts never pop up while you're in the app.
 - Undoing "Finished" also takes it out of your journal, your year and badge counts.
 - On Today, the daily draw no longer vanishes mid-reveal, a claimed quest stays where it was, hiding a card never flickers back, and the claim pulse is lighter on the battery.
-
-## 2.65.0
-- A calmer Today
-- Today is calmer: under your pick you'll see at most three cards (today's plan, your target, the sale or your-year card) plus one "🎁 little things waiting" card that holds the daily draw, advent doors, packs, quest claims, Journey rewards and the map treasure. Everything else is under "More for today".
-- Hold any Today card to hide it (with Undo). Quests, Bingo, Journey and Plan no longer show "0/3" counts: just "1 done ✓" once you've done something. Any one is plenty.
-- Settings has a 🧘 Calm & Today section at the top and one 🔔 Notifications section with every switch. You'll never get more than one nudge a day, and wishlist sales and free games arrive together in one note.
-- Every feature now has one name and emoji everywhere (Low-energy mode, Your year, Your world, Play journal, Card packs, 🤺 Card duel). Search still finds the old names.
-- Restoring a backup asks first and can be undone for a day. Marking a game Finished offers "Not yet? Undo" (the XP stays).
-- Waiting card packs are quieter: no shimmer and no header pill. The Cards tab badge still counts them.

@@ -1006,6 +1006,7 @@ private fun FollowupCard(state: AppState, r: RunningSession) {
             XpPill(Gamify.XP.getValue("session_done")); Spacer(Modifier.width(6.dp)); Text("+🃏", color = TextMain)
             Spacer(Modifier.weight(1f)); TextButton({ finish(null) }) { Text("Collect", color = Gold) }
         }
+        GoalCheckIn(state, r.appid)
     }
 }
 

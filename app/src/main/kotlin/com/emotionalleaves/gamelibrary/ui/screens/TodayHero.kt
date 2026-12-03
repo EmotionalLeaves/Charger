@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -238,6 +239,11 @@ private fun PickOnStage(state: AppState, g: GameView, reason: String, mood: Stri
     }
     com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth(), maxHeight = 92.dp, textStyle = HomeType.display)
     if (reason.isNotEmpty()) Text(reason, color = Color.White.copy(alpha = 0.78f), style = HomeType.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // Your next step in this game (Goals), if you've set one: in the art's own bright accent, which reads on the stage in every mode.
+    val p = LocalPalette.current
+    CompositionLocalProvider(LocalPalette provides p.copy(accent2 = LocalStage.current.glow2)) {
+        PickNextStep(state, g.appid, Modifier.padding(end = 0.dp).offset(x = (-14).dp))
+    }
     Spacer(Modifier.height(2.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PlayPill("Play", "$minutes min", "Play ${g.name} for $minutes minutes", Modifier.weight(1f)) { state.push(Screen.Play(mood, g.appid, planned)) }

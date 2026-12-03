@@ -200,7 +200,7 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
         private val WRITE_TARGET = Regex("^\\s*(?:INSERT(?:\\s+OR\\s+\\w+)?\\s+INTO|REPLACE\\s+INTO|UPDATE(?:\\s+OR\\s+\\w+)?|DELETE\\s+FROM)\\s+(\\w+)",
             RegexOption.IGNORE_CASE)
         /** Tables behind the search index (settings: only a restore writes those with SQL, and it may change anything). */
-        private val INDEXED_TABLES = setOf("games", "user_game", "sessions", "achievements", "news", "settings")
+        private val INDEXED_TABLES = setOf("games", "user_game", "sessions", "achievements", "news", "settings", "goals")
         /** Settings behind the search index. */
         private val INDEXED_SETTINGS = setOf("collections", "wishlist_items", "recs")
 
@@ -290,6 +290,13 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
             CREATE INDEX IF NOT EXISTS news_app_at ON news(appid, at);
             CREATE INDEX IF NOT EXISTS news_at ON news(at);
             CREATE TABLE IF NOT EXISTS news_checked (appid INTEGER PRIMARY KEY, checked_at INTEGER NOT NULL)
+            """,
+            // 15: 🎯 Goals, your own quest log per game (steps have a parent_id; one open goal per game can be "next").
+            // AUTOINCREMENT: an id is never reused, so a new goal can't collide with the XP ref of a deleted one.
+            """
+            CREATE TABLE IF NOT EXISTS goals (id INTEGER PRIMARY KEY AUTOINCREMENT, appid INTEGER NOT NULL, parent_id INTEGER, text TEXT NOT NULL,
+                pos INTEGER NOT NULL DEFAULT 0, done_at INTEGER, next INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS goals_app ON goals(appid, parent_id, pos)
             """,
         )
 

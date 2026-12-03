@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.76.0
+- Goals
+- 🎯 Goals: a short to-do list for each game ("Find the 3rd key"), with up to 5 steps per goal. Drag to reorder, star, edit or delete with Undo, and tick goals off with a calm check. Finished ones fold under Done.
+- Your ★ Next up goal shows under Play on the game page and as "Your next step" on Today's pick, so you always know where you left off. After a session, "Anything to remember for next time?" turns your answer into the next step in one tap.
+- Finishing a goal gives a little XP (once only). A new Goals screen in Explore lists every game's next step, and Search everything finds goals (try "goals:").
+
 ## 2.75.0
 - Polished in every mode
 - Light mode reads properly everywhere: the game page's facts, Insights charts, search highlights, Instant Gaming prices and price charts are all clear on white.

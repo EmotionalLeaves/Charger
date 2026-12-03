@@ -547,6 +547,7 @@ private fun AfterView(state: AppState, g: GameView, sid: Long) {
     }
     OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), placeholder = { Text("Where did you leave off? (optional)") }, singleLine = true,
         shape = RoundedCornerShape(14.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain))
+    GoalCheckIn(state, g.appid)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SoftButton("Keep playing", Modifier.weight(1f)) { complete(null) { state.launchGame(g.appid); state.pop() } }
         PrimaryButton("Collect", Modifier.weight(1f)) { complete(null) { state.pop() } }
