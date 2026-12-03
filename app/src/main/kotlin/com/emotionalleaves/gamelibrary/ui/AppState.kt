@@ -150,9 +150,17 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     val palette get() = THEMES.firstOrNull { it.name == themeName }
         ?: artTheme?.takeIf { it.name == themeName }?.let { ArtTheme.palette(it) } ?: THEMES[0]
 
-    fun push(s: Screen) { if (stack.lastOrNull() != s) stack += s }
-    fun pop(): Boolean = if (stack.isNotEmpty()) { stack.removeAt(stack.lastIndex); true } else false
-    fun go(tab: Int) { stack.clear(); this.tab = tab }
+    fun push(s: Screen) = push(s, null)
+    /** [origin]: the cover that opened it (see [openGame]); every push goes through here, so the flights stay in step. */
+    internal fun push(s: Screen, origin: CoverOrigin?) {
+        if (stack.lastOrNull() == s) return
+        CoverFlight.entering(stack.size + 1, origin)
+        stack += s
+    }
+    // The page being left keeps its entry (its hero flies back to the cover); anything deeper is forgotten.
+    fun pop(): Boolean = if (stack.isNotEmpty()) { CoverFlight.trimAbove(stack.size); stack.removeAt(stack.lastIndex); true } else false
+    /** Back to the tabs (on [tab]), nothing on top. No flight: none of the covers were tapped to get here. */
+    fun go(tab: Int) { stack.clear(); CoverFlight.trimAbove(0); this.tab = tab }
 
     fun toast(msg: String, undo: (() -> Unit)? = null) { toast = msg to undo }
 

@@ -527,7 +527,7 @@ fun SetupScreen(state: AppState, app: GameLibraryApp) {
                     repo.storeOwned(raw)
                 }
                 repo.reload()
-                state.stack.clear(); state.tab = 0
+                state.go(0)
                 state.toast("Found ${repo.games.value.size} games. Sorting them onto shelves now.")
                 withContext(Dispatchers.IO) { repo.starterPacks() }
                 state.reward(withContext(Dispatchers.IO) { repo.welcomeBonus() })

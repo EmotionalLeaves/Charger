@@ -59,13 +59,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
 
 /** "Theme from a game": the app takes on the colours of one of your games' art. */
 object ArtTheme {
     const val KEY = "art_theme"
     private const val SIDE = 48
-    private val cache = ConcurrentHashMap<Int, ArtPalette.Colors>()
+    /** Each game's colours, read from its art once (kept for the last few hundred games opened, not every one). */
+    private val cache: MutableMap<Int, ArtPalette.Colors> = java.util.Collections.synchronizedMap(object : LinkedHashMap<Int, ArtPalette.Colors>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, ArtPalette.Colors>?) = size > 300
+    })
 
     fun nameFor(game: String) = "From ${game.take(40)}"
     fun load(db: Db): ArtPalette.Saved? = ArtPalette.Saved.decode(db.str(KEY))

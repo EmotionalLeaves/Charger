@@ -44,19 +44,20 @@ class BingoWidget : GlanceAppWidget() {
             val gm = app.repo.games.value.ifEmpty { app.repo.loadGames() }.associateBy { it.appid }
             runCatching { app.repo.progress.bingo(gm) }.getOrNull()
         }
-        provideContent { Content(context, b) }
+        val look = withContext(Dispatchers.IO) { WidgetLook.of(app.repo.db) }
+        provideContent { Content(context, b, look) }
     }
 
     @androidx.compose.runtime.Composable
-    private fun Content(context: Context, b: ProgressStore.BingoState?) {
+    private fun Content(context: Context, b: ProgressStore.BingoState?, look: WidgetLook) {
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(Color(0xFF15112F)).padding(10.dp).clickable(actionStartActivity(open))) {
+        Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(look.bg).padding(10.dp).clickable(actionStartActivity(open))) {
             Row(GlanceModifier.fillMaxWidth()) {
-                Text("🎯 Weekly Bingo", style = TextStyle(color = ColorProvider(Color.White), fontSize = 13.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.defaultWeight())
-                if (b != null) Text("${b.lines.size}/8", style = TextStyle(color = ColorProvider(Color(0xFFFBBF24)), fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                Text("🎯 Weekly Bingo", style = TextStyle(color = look.text, fontSize = 13.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.defaultWeight())
+                if (b != null) Text("${b.lines.size}/8", style = TextStyle(color = look.gold, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             }
             Spacer(GlanceModifier.height(6.dp))
-            if (b == null) Text("Open Game Library to start this week's card.", style = TextStyle(color = ColorProvider(Color(0xFFB4ADD6)), fontSize = 12.sp))
+            if (b == null) Text("Open Game Library to start this week's card.", style = TextStyle(color = look.muted, fontSize = 12.sp))
             else {
                 val done = b.done
                 for (row in 0..2) {
@@ -65,7 +66,7 @@ class BingoWidget : GlanceAppWidget() {
                             val i = row * 3 + col
                             val c = b.cells[i]
                             Box(GlanceModifier.defaultWeight().fillMaxSize().padding(2.dp)) {
-                                Box(GlanceModifier.fillMaxSize().cornerRadius(10.dp).background(if (done[i]) Color(0xFF7C3AED) else Color(0xFF241D4F)),
+                                Box(GlanceModifier.fillMaxSize().cornerRadius(10.dp).background(if (done[i]) ColorProvider(Color(0xFF7C3AED)) else look.cell),
                                     contentAlignment = Alignment.Center) {
                                     Text(if (done[i] && c.id != "free") "✓" else c.emoji, style = TextStyle(fontSize = 18.sp, textAlign = TextAlign.Center,
                                         color = ColorProvider(Color.White)))

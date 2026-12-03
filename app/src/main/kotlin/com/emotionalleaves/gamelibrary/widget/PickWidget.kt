@@ -65,7 +65,8 @@ class PickWidget : GlanceAppWidget() {
                 t.dayOfMonth !in app.repo.progress.adventOpened(t.year)
         }
         val art = pick?.let { loadArt(context, it.appid) }
-        provideContent { Content(context, pick, art, packs, minutes, door) }
+        val look = withContext(Dispatchers.IO) { WidgetLook.of(app.repo.db) }
+        provideContent { Content(context, pick, art, packs, minutes, door, look) }
     }
 
     private suspend fun loadArt(context: Context, appid: Int): Bitmap? = runCatching {
@@ -74,10 +75,11 @@ class PickWidget : GlanceAppWidget() {
     }.getOrNull()
 
     @androidx.compose.runtime.Composable
-    private fun Content(context: Context, pick: GameView?, art: Bitmap?, packs: Int, minutes: Int, door: Boolean) {
+    private fun Content(context: Context, pick: GameView?, art: Bitmap?, packs: Int, minutes: Int, door: Boolean, look: WidgetLook) {
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val play = Intent(open).putExtra(EXTRA_PLAY_APPID, pick?.appid ?: 0)
-        Box(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(Color(0xFF15112F)).clickable(actionStartActivity(open))) {
+        // The card's own colour shows only where there's no art; the words sit on the dark scrim (over art), so they stay light.
+        Box(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(look.bg).clickable(actionStartActivity(open))) {
             if (art != null) Image(ImageProvider(art), contentDescription = pick?.name, modifier = GlanceModifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_scrim))) {}
             Column(GlanceModifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.Bottom) {

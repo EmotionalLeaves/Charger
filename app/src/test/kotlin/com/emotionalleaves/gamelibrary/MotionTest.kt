@@ -1,6 +1,7 @@
 package com.emotionalleaves.gamelibrary
 
 import com.emotionalleaves.gamelibrary.ui.CoverFlight
+import com.emotionalleaves.gamelibrary.ui.CoverOrigin
 import com.emotionalleaves.gamelibrary.ui.Motion
 import com.emotionalleaves.gamelibrary.ui.MotionLevel
 import org.junit.After
@@ -81,5 +82,22 @@ class MotionTest {
         assertFalse(CoverFlight.isSource(620, "similar", depth = 2))
         assertTrue(CoverFlight.isSource(413150, "shelf:▶ Continue", depth = 0))
         assertTrue(CoverFlight.isTarget(413150, depth = 1))
+    }
+
+    @Test fun theFlightMapFollowsTheStack() {
+        CoverFlight.byDepth.clear()
+        CoverFlight.entering(1, CoverOrigin(413150, "grid", 0))           // Library → a game (from its cover)
+        CoverFlight.entering(2, null)                                      // → Insights (no cover)
+        CoverFlight.entering(3, null)                                      // → a game pushed straight from a chart
+        assertFalse("no stale hero flight", CoverFlight.isTarget(413150, 3))
+        assertTrue(CoverFlight.isTarget(413150, 1))
+        // Back to depth 1 and then a different screen at depth 2: what was deeper is gone.
+        CoverFlight.entering(2, CoverOrigin(620, "similar", 1))
+        CoverFlight.trimAbove(2)
+        assertEquals(setOf(1, 2), CoverFlight.byDepth.keys.toSet())
+        CoverFlight.trimAbove(1)                                           // popped to depth 1: depth 1 still flies back
+        assertEquals(setOf(1), CoverFlight.byDepth.keys.toSet())
+        CoverFlight.trimAbove(0)                                           // stack cleared (a tab shortcut)
+        assertTrue(CoverFlight.byDepth.isEmpty())
     }
 }
