@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.67.0
+- Core screens polished
+- Today, Library and game pages now fit narrow phones and large text: no more broken words or a pick title spread over three lines.
+- Screens hold still while loading: Today's pick, achievements, News, Discover and Sale plan show placeholders of the right size, and nothing jumps.
+- Small buttons are easier to tap and have names for screen readers, and empty lists show a friendly line with one next step.
+- Game news: tapping its Today card counts as seeing it, a game you dropped is never invited back, and sale posts and countdowns don't count as news.
+
 ## 2.66.0
 - Game news
 - 📰 Game news: short updates from the developers of the games you're playing, planning or taking a break from. At most one post per game, only from the last month, and never as a notification.
@@ -75,8 +82,3 @@
 ## 2.58.1
 - Settings always stick
 - Fixed: tapping a toggle twice quickly (like Simple mode or a Library view) could leave the older choice saved. The newest tap always wins now.
-
-## 2.58.0
-- Snappier Today, take two
-- Today feels snappier: all its cards now load together in one quick pass and only redraw when something on them actually changes (about a dozen database reads per change became one).
-- Smoother everywhere: settings save in the background, trophy and quest totals are worked out once instead of several times, and Calm visuals now stills the remaining little animations (pack badge, daily draw, older phones' background).

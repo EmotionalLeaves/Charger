@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.67.0
+- Core screens polished
+- Today, Library and game pages now fit narrow phones and large text: no more broken words or a pick title spread over three lines.
+- Screens hold still while loading: Today's pick, achievements, News, Discover and Sale plan show placeholders of the right size, and nothing jumps.
+- Small buttons are easier to tap and have names for screen readers, and empty lists show a friendly line with one next step.
+- Game news: tapping its Today card counts as seeing it, a game you dropped is never invited back, and sale posts and countdowns don't count as news.
+
 ## 2.66.0
 - Game news
 - 📰 Game news: short updates from the developers of the games you're playing, planning or taking a break from. At most one post per game, only from the last month, and never as a notification.
