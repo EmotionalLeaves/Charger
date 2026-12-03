@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -184,7 +185,7 @@ fun SmartCollectionScreen(state: AppState, id: String) {
                         Text("${list.size} game${if (list.size == 1) "" else "s"}", color = TextMain, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         SmartBadge()
                     }
-                    Text(SmartCollections.sentence(s) + ". " + s.sort.label + (if (s.limit > 0) ", at most ${s.limit}." else "."), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(SmartCollections.sentence(s) + ". Order: " + s.sort.label.lowercase() + (if (s.limit > 0) ", at most ${s.limit}." else "."), color = Muted, style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (list.size >= 2) Chip("🎡 Spin these", true) { state.push(Screen.Play("smart:$id", null)) }
                         Chip("✏️ Edit rules", false) { state.push(Screen.SmartEdit(id)) }
@@ -338,8 +339,10 @@ private fun RuleDialog(start: Cond?, genres: List<String>, tags: List<String>, o
     val p = LocalPalette.current
     var c by remember { mutableStateOf(start) }
     var tagQuery by remember { mutableStateOf("") }
-    Dialog(onClose) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).verticalScroll(rememberScrollState()).padding(18.dp),
+    // Its own width (not the platform's dialog width): a sheet whose rows wrap can't make the window measure itself twice over.
+    Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 480.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.surface)
+            .verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val cur = c
             if (cur == null) {
