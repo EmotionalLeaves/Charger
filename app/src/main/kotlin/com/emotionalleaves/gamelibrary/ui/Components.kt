@@ -79,6 +79,8 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.semantics.selected
 import coil3.compose.SubcomposeAsyncImage
 import com.emotionalleaves.gamelibrary.data.SteamUrls
@@ -333,9 +335,7 @@ fun Cover(appid: Int, name: String, modifier: Modifier = Modifier, wide: Boolean
     var loaded by remember(appid) { mutableStateOf(false) }
     // Plain AsyncImage (not the subcomposing one): much cheaper in long scrolling grids.
     Box(modifier.clip(RoundedCornerShape(radius)).background(p.cardHi), contentAlignment = Alignment.Center) {
-        // The name in its place: on a narrow cover it steps down a little rather than splitting a word ("Stard / ew").
-        if (failed) FitText(name, Modifier.padding(4.dp), color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 4,
-            minScale = 0.55f)
+        if (failed) CoverName(name, Muted, Modifier.fillMaxSize().padding(4.dp))
         else {
             if (!loaded) Shimmer()
             coil3.compose.AsyncImage(
@@ -345,6 +345,34 @@ fun Cover(appid: Int, name: String, modifier: Modifier = Modifier, wide: Boolean
             )
         }
     }
+}
+
+/**
+ * A cover's name in its place when the picture can't load: on a narrow cover it steps down a little rather than splitting
+ * a word ("Stard / ew"). Worked out while drawing, for the size it's given, so nothing changes size and nothing re-measures
+ * (a shrink-to-fit text measured twice inside a dialog could go back and forth forever).
+ */
+@Composable
+private fun CoverName(name: String, color: Color, modifier: Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 8)
+    val style = MaterialTheme.typography.labelSmall.copy(color = color, textAlign = TextAlign.Center)
+    Spacer(modifier.semantics { this.text = androidx.compose.ui.text.AnnotatedString(name) }.drawWithCache {
+        val w = size.width.toInt().coerceAtLeast(1)
+        fun word(c: Char) = c.isLetterOrDigit() || c == '\'' || c == '’'
+        var best: androidx.compose.ui.text.TextLayoutResult? = null
+        var k = 1f
+        while (k >= 0.55f) {
+            val l = measurer.measure(name, style.copy(fontSize = style.fontSize * k, lineHeight = style.lineHeight * k), overflow = TextOverflow.Ellipsis,
+                maxLines = 4, constraints = androidx.compose.ui.unit.Constraints(maxWidth = w, maxHeight = size.height.toInt().coerceAtLeast(1)))
+            best = l
+            val broke = (1 until l.lineCount).any { i -> val at = l.getLineStart(i); at in 1..name.lastIndex && word(name[at - 1]) && word(name[at]) }
+            if (!l.hasVisualOverflow && !broke) break
+            k -= 0.08f
+        }
+        val l = best!!
+        val at = Offset((size.width - l.size.width) / 2f, (size.height - l.size.height) / 2f)
+        onDrawBehind { drawText(l, topLeft = at) }
+    })
 }
 
 @Composable

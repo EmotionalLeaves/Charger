@@ -209,7 +209,9 @@ internal fun seriesColors(p: Palette): List<Color> {
  * stands out from the white cards at 3:1, so bright gold, mint or peach don't fade into the page.
  */
 internal fun chartInk(c: Color, p: Palette): Color =
-    if (p.light) com.emotionalleaves.gamelibrary.ui.Shades.readable(c, listOf(p.card, p.bg), com.emotionalleaves.gamelibrary.ui.Shades.MIN_SOFT) else c
+    // Gold starts from a deeper amber (darkening bright gold itself turns it olive), as the light theme's own gold does.
+    if (p.light) com.emotionalleaves.gamelibrary.ui.Shades.readable(if (c == GoldFill) Color(0xFFD97706) else c, listOf(p.card, p.bg),
+        com.emotionalleaves.gamelibrary.ui.Shades.MIN_SOFT) else c
 
 /** A pill of options, the chosen one lit with the theme's accent. */
 @Composable
