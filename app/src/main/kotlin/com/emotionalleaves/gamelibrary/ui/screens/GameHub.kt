@@ -133,7 +133,7 @@ internal class GameHubCtl {
     var achTick by mutableIntStateOf(0)
 }
 
-internal enum class HubTab(val label: String) { Overview("Overview"), Achievements("Achievements"), News("News"), Notes("Notes") }
+internal enum class HubTab(val label: String) { Overview("Overview"), Achievements("Achievements"), News("News"), Notes("Goals & notes") }
 
 /**
  * How far the hero has folded away: 0 (open) to -[range] (folded under the top bar). Lists inside report their scrolls
@@ -171,7 +171,7 @@ internal fun GameHub(state: AppState, ctl: GameHubCtl, d: GameHubData, notes: St
     val p = LocalPalette.current
     val hub = remember(g.appid) { HubScroll() }
     val tabs = HubTab.entries
-    val pager = rememberPagerState { tabs.size }
+    val pager = rememberPagerState(initialPage = if (GoalNav.take(g.appid)) HubTab.Notes.ordinal else 0) { tabs.size }
     // Each tab keeps its own place.
     val lists = tabs.map { rememberLazyListState() }
     val scope = rememberCoroutineScope()
@@ -203,13 +203,13 @@ internal fun GameHub(state: AppState, ctl: GameHubCtl, d: GameHubData, notes: St
             contents = listOf(
                 { Column(Modifier.scrollable(headerDrag, Orientation.Vertical)) {
                     HubHero(state, ctl, d, hub)
-                    HubActions(state, ctl, d)
+                    HubActions(state, ctl, d) { openTab(HubTab.Notes.ordinal) }
                 } },
                 { HubTabs(pager, tabs, hub, ::openTab) },
                 {
                     HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
                         when (tabs[page]) {
-                            HubTab.Overview -> OverviewTab(state, ctl, d, lists[page]) { openTab(HubTab.Achievements.ordinal) }
+                            HubTab.Overview -> OverviewTab(state, ctl, d, lists[page], onGoals = { openTab(HubTab.Notes.ordinal) }) { openTab(HubTab.Achievements.ordinal) }
                             HubTab.Achievements -> AchievementsTab(state, ctl, d, lists[page])
                             HubTab.News -> NewsTab(state, g, lists[page])
                             HubTab.Notes -> NotesTab(state, g, lists[page], notes, notesReady, onNotes) {
@@ -308,13 +308,14 @@ private fun HeroPill(text: String, color: Color, onClick: (() -> Unit)? = null) 
 
 /** The one obvious next step, then everything else in a calm sideways row. */
 @Composable
-private fun HubActions(state: AppState, ctl: GameHubCtl, d: GameHubData) {
+private fun HubActions(state: AppState, ctl: GameHubCtl, d: GameHubData, onGoals: () -> Unit) {
     val appid = d.g.appid
     val pinned = appid in state.repo.db.intList("up_next")
     Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PrimaryButton("Play for ${state.repo.db.int("session_minutes", DURATION_DEFAULT)} minutes", Modifier.fillMaxWidth().padding(horizontal = 16.dp), Icons.Rounded.PlayArrow) {
             state.push(Screen.Play(null, appid))
         }
+        NextStepLine(state, appid, Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 0.dp), onGoals)
         Row(Modifier.fillMaxWidth().fadingHScroll().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HubAction("Open in Steam", Icons.Rounded.SportsEsports) { state.launchGame(appid) }
             if (appid in state.gfn) HubAction("GeForce NOW", emoji = "☁️") { state.openUrl(CloudParse.gfnPlayUrl(state.gfn[appid] ?: 0)) }

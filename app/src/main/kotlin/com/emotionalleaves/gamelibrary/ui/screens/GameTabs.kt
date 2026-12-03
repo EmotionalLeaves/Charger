@@ -110,7 +110,7 @@ private val H = Modifier.padding(horizontal = 16.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun OverviewTab(state: AppState, ctl: GameHubCtl, d: GameHubData, list: LazyListState, onAchievements: () -> Unit) {
+internal fun OverviewTab(state: AppState, ctl: GameHubCtl, d: GameHubData, list: LazyListState, onGoals: () -> Unit = {}, onAchievements: () -> Unit) {
     val g = d.g
     val ex = d.ex
     val p = LocalPalette.current
@@ -128,6 +128,7 @@ internal fun OverviewTab(state: AppState, ctl: GameHubCtl, d: GameHubData, list:
                 }
             }
         } }
+        item(key = "goals") { GoalsPeek(state, g.appid, H.padding(top = if (ex?.lastNote == null) 14.dp else 0.dp), onGoals) }
         item(key = "stats") {
             Column(H, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -475,6 +476,7 @@ internal fun NotesTab(state: AppState, g: GameView, list: LazyListState, notes: 
         }
     }
     TabList(list, gap = 10.dp) {
+        item(key = "goals") { GoalsSection(state, g.appid, H) }
         // The field is always the same item (and its text lives above the tabs), so nothing arriving later can reset it.
         item(key = "notes") {
             Column(H, verticalArrangement = Arrangement.spacedBy(8.dp)) {

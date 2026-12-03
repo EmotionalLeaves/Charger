@@ -860,6 +860,7 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
                 Text("🎡", fontSize = 26.sp)
             }
         }
+        PickNextStep(state, g.appid)
         // Not feeling it? Snooze it for a week, no guilt: it just won't be picked.
         Text("💤 Not this week", color = Muted, style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
@@ -1081,6 +1082,7 @@ private fun FollowupCard(state: AppState, r: RunningSession) {
             XpPill(Gamify.XP.getValue("session_done")); Spacer(Modifier.width(6.dp)); Text("+🃏", color = TextMain)
             Spacer(Modifier.weight(1f)); TextButton({ finish(null) }) { Text("Collect", color = Gold) }
         }
+        GoalCheckIn(state, r.appid)
     }
 }
 
