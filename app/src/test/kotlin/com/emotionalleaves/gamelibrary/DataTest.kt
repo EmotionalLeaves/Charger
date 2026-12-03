@@ -200,6 +200,37 @@ class DataTest {
         assertFalse("not watched long enough", r.isLowestSeen(hit(999, 50)))
     }
 
+    @Test fun priceHistoryRecordsChangesDailyAndPrunesOldPoints() {
+        val r = repo().withLibrary()
+        fun hit(id: Int, c: Int, d: Int) = com.emotionalleaves.gamelibrary.data.StoreHit(id, "X$id", emptyList(), 90, 1000, c, d, "$", "")
+        val day = 86400L
+        val t0 = com.emotionalleaves.gamelibrary.data.ProgressStore.now() - 40 * day
+        fun count(id: Int) = r.db.long("SELECT COUNT(*) FROM prices WHERE appid=?", id)
+        r.recordPrices(listOf(hit(7, 1999, 0), hit(8, 0, 0)), t0)
+        assertEquals(1L, count(7)); assertEquals("free games aren't kept", 0L, count(8))
+        r.recordPrices(listOf(hit(7, 1999, 0)), t0 + 3600)
+        assertEquals("same price the same day: nothing new", 1L, count(7))
+        r.recordPrices(listOf(hit(7, 999, 50)), t0 + 7200)
+        assertEquals("price changed", 2L, count(7))
+        r.recordPrices(listOf(hit(7, 999, 50)), t0 + 7200 + day)
+        assertEquals("a day later", 3L, count(7))
+        r.recordPrices(listOf(hit(7, 1999, 0)), t0 + 10 * day)
+        assertEquals(listOf(1999, 999, 999, 1999), r.priceHistory(7).map { it.cents })
+
+        // The history now feeds "lowest we've seen" (watched > 2 weeks) and the verdicts.
+        val now = t0 + 30 * day
+        assertTrue(r.isLowestSeen(hit(7, 899, 55), now))
+        assertFalse(r.isLowestSeen(hit(7, 1499, 25), now))
+        assertEquals(com.emotionalleaves.gamelibrary.domain.Prices.Kind.WAIT, r.priceVerdicts(listOf(hit(7, 1999, 0)), now)[7]?.kind)
+        assertTrue("unknown game: no verdict", r.priceVerdicts(listOf(hit(99, 1999, 0)), now).isEmpty())
+
+        // Points older than ~2 years are forgotten (checked at most once a day).
+        r.db.exec("INSERT INTO prices(appid, at, price, discount) VALUES(?,?,?,?)", 7, t0 - 800 * day, 499, 75)
+        r.db.set("prices_pruned_at", 0L)
+        r.recordPrices(listOf(hit(9, 2999, 0)), t0 + 31 * day)
+        assertEquals(4L, count(7)); assertEquals(1L, count(9))
+    }
+
     @Test fun inviteNamesSomethingReal() {
         val r = repo().withLibrary()
         val nov = java.time.LocalDate.of(2026, 11, 20)
