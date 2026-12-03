@@ -1,6 +1,7 @@
 package com.emotionalleaves.gamelibrary
 
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -224,6 +225,18 @@ class ScreenTour {
             // Clear any welcome celebration.
             repeat(4) { runCatching { val n = rule.onAllNodes((hasText("Yay", substring = true) or hasText("Nice", substring = true) or hasText("Lovely", substring = true) or hasText("Got it", substring = true)) and hasClickAction()); if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performSemanticsAction(SemanticsActions.OnClick) }; settle() }
             shot("01_today")
+            // The little things waiting (draw, door, packs…) open in place under one card.
+            runCatching { tap("little thing"); shot("01i_today_little")
+                runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Advent calendar")); tap("Advent calendar"); settle(); tap("1"); settle(); shot("01c_advent"); back() }
+                runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
+                tap("little thing") }
+            // Long-press a card: "Hide this card", then undo it from the toast.
+            runCatching {
+                rule.onAllNodes(hasText("little thing", substring = true))[0].performTouchInput { longClick() }; settle(); shot("01k_today_hide_menu")
+                tap("Hide this card"); shot("01l_today_hidden"); tap("Undo"); settle()
+            }
+            // Everything else waits behind "More for today".
+            runCatching { tap("More for today"); shot("01m_today_more") }
             // Sale season's card only shows from two weeks before a big Steam sale until it ends.
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(" Sale", substring = true)); shot("01h_today_sale")
                 rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
@@ -238,7 +251,6 @@ class ScreenTour {
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Weekly Bingo", substring = true)) }
             runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.35f) } }
             shot("01b_today_bingo")
-            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Advent calendar")); tap("Advent calendar"); settle(); tap("1"); settle(); shot("01c_advent"); back() }
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
             tap("Library", last = true); shot("02_library_shelf")
             runCatching { tap("⚔️"); shot("02s_showdown"); back() }
@@ -254,10 +266,10 @@ class ScreenTour {
             tap("Shelf")
             tap("Cards", last = true); shot("05_binder")
             tap("Sets"); shot("05b_sets"); tap("All")
-            runCatching { tap("⚔️ Duel"); settle(); shot("05c_duel_lobby"); tap("⚔️ Quick duel"); settle(); shot("05c_duel"); runCatching { tap("⚡ Power") }; settle(); shot("05d_duel_reveal"); back(); back() }
+            runCatching { tap("🤺 Duel"); settle(); shot("05c_duel_lobby"); tap("🤺 Quick duel"); settle(); shot("05c_duel"); runCatching { tap("⚡ Power") }; settle(); shot("05d_duel_reveal"); back(); back() }
             tap("Progress", last = true); shot("06_progress")
             runCatching {
-                tap("Wrapped"); shot("06b_wrapped")
+                tap("Your year"); shot("06b_wrapped")
                 // Tap through the story to the poster at the end.
                 for (k in 2..18) {
                     if (rule.onAllNodes(hasText("Share your year", substring = true)).fetchSemanticsNodes().isNotEmpty()) break
@@ -326,6 +338,8 @@ class ScreenTour {
             runCatching { tap("Journal"); shot("06c_journal"); back() }
             runCatching { tap("Achievements"); shot("06d_achievements"); back() }
             tap("Settings", last = true); shot("07_settings")
+            runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performScrollToNode(hasText("Sale-season heads-up")); shot("07d_settings_notifications") }
+            runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performScrollToNode(hasText("Restore")); tap("Restore"); shot("07e_restore_confirm"); tap("Not now") }
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Choose Today", substring = true)) }
             runCatching { tap("Choose Today"); shot("07b_today_cards"); tap("Done") }
             runCatching { tap("What's new lately"); shot("07c_whatsnew"); tap("Nice") }

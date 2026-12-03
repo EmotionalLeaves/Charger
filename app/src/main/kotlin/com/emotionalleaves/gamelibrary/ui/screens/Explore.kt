@@ -25,18 +25,23 @@ import com.emotionalleaves.gamelibrary.ui.*
  * Everything the app can do, on one calm page, grouped by what you're in the mood for. The app has grown a lot;
  * this is the map, so nothing good stays hidden (and nothing has to be remembered).
  */
+/** Explore's "look back" group; Progress shows the same tiles. */
+const val LOOK_BACK = "📖 Look back"
+
 val EXPLORE_GROUPS: List<Pair<String, List<String>>> = listOf(
-    "🎮 Help me pick a game" to listOf("Spin the wheel", "Showdown", "Play plan", "Sort your backlog", "Games you might like", "Sale plan"),
-    "🐾 Your companion" to listOf("Companion's room", "Star Catch"),
-    "🃏 Collect & play" to listOf("Open packs", "Card duel", "Journey", "Advent calendar", "World map"),
-    "📖 Look back" to listOf("Your week", "Your sky", "Trophy room", "Achievements", "Your DNA", "Journal", "Wrapped"),
-    "👥 Elsewhere" to listOf("Friends", "Settings"),
+    "🎮 Help me pick a game" to listOf("wheel", "showdown", "plan", "triage", "discover", "sale"),
+    "🐾 Your companion" to listOf("room", "starcatch"),
+    "🃏 Collect & play" to listOf("packs", "duel", "journey", "advent", "world"),
+    LOOK_BACK to listOf("week", "sky", "trophies", "achievements", "dna", "journal", "year"),
+    "👥 With friends" to listOf("friends"),
 )
+
+/** The features of one Explore group, in order. */
+fun exploreGroup(title: String): List<Feature> = EXPLORE_GROUPS.first { it.first == title }.second.map { feature(it) }
 
 @Composable
 fun ExploreScreen(state: AppState) {
     val p = LocalPalette.current
-    val byName = FEATURES.associateBy { it.name }
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, "🧭 Explore")
         LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp),
@@ -48,7 +53,7 @@ fun ExploreScreen(state: AppState) {
                 item(span = { GridItemSpan(3) }, key = "h:$title") {
                     Text(title, color = TextMain, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp))
                 }
-                items(names.mapNotNull { byName[it] }, key = { "f:" + it.name }) { f ->
+                items(names.map { feature(it) }, key = { "f:" + it.id }) { f ->
                     Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
                         .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable { f.open(state) }
                         .heightIn(min = 112.dp).padding(vertical = 12.dp, horizontal = 6.dp).fillMaxWidth(),

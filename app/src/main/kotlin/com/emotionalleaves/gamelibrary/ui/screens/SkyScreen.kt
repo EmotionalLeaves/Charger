@@ -73,7 +73,7 @@ fun SkyScreen(state: AppState) {
     val glowWhite = remember { Brush.radialGradient(listOf(Color(0x8CDDE6FF), Color.Transparent), Offset.Zero, 1f) }
     val glowGold = remember { Brush.radialGradient(listOf(Color(0x8CFFE08A), Color.Transparent), Offset.Zero, 1f) }
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "✨ Your sky")
+        ScreenBar(state, feature("sky").title)
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF05040F), Color(0xFF0E0B2A), Color(0xFF1A1240))))
                 .pointerInput(Unit) {

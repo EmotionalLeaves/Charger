@@ -93,7 +93,10 @@ fun BingoCard(state: AppState, st: ProgressStore.BingoState) {
             // The count sits under the title, so the title never gets squeezed onto three lines (narrow phone, large text).
             Column(Modifier.weight(1f)) {
                 com.emotionalleaves.gamelibrary.ui.FitText("🎯 Weekly Bingo", style = MaterialTheme.typography.titleMedium, color = TextMain, minScale = 0.85f)
-                Text("${st.lines.size}/8 lines", color = Muted, style = MaterialTheme.typography.bodySmall)
+                // No "0/8" to stare at: nothing until a line is done, then just what's done.
+                val n = st.lines.size
+                Text(if (n == 0) "Any one line is plenty." else "$n line${if (n == 1) "" else "s"} done ✓ · $ANY_ONE", color = if (n == 0) Muted else com.emotionalleaves.gamelibrary.ui.Green,
+                    style = MaterialTheme.typography.bodySmall)
             }
             androidx.compose.material3.Icon(if (open) androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp else androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, null, tint = Muted, modifier = Modifier.size(20.dp))
         }

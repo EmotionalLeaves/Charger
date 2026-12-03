@@ -240,8 +240,10 @@ class DataTest {
         r.db.set("today_pick", "$nov:$a")
         r.db.set("packs_available", 0)
         assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, nov).first.contains(r.gameMap()[a]!!.name))
+        // Waiting packs stay quiet here (the Cards tab counts them): the invitation still names the pick.
         r.db.set("packs_available", 2)
-        assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, nov).first.contains("2 card packs"))
+        assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, nov).first.contains(r.gameMap()[a]!!.name))
+        assertFalse(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, nov).toList().joinToString().contains("waiting"))
         val dec = java.time.LocalDate.of(2026, 12, 4)
         assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, dec).first.contains("Door 4"))
     }
@@ -376,6 +378,36 @@ class DataTest {
         assertEquals("", b.db.str("steam_key"))
         assertNull(Backup.import(b.db, "{\"hello\":1}"))
         assertNull(Backup.import(b.db, "not json"))
+    }
+
+    @Test fun restoreCanBeUndoneExactly() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val r = repo().withLibrary()
+        r.db.set("steam_key", "KEEPME")
+        r.db.updateUserGame(413150, status = "Playing", notes = "mine")
+        r.progress.award("session_done", "s:1")
+        val xp = r.progress.totalXp()
+        // A backup from somewhere else: a different note, another game, more XP.
+        val other = repo().withLibrary()
+        other.db.updateUserGame(413150, notes = "theirs"); other.db.updateUserGame(620, status = "Finished")
+        other.progress.award("finished", "f:1", amount = 500)
+        val file = Backup.export(other.db)
+        assertTrue(Backup.isBackup(file)); assertFalse(Backup.isBackup("{}")); assertFalse(Backup.isBackup("nope"))
+
+        Backup.saveBeforeRestore(ctx, r.db)
+        assertTrue(Backup.hasBeforeRestore(ctx))
+        Backup.import(r.db, file)
+        assertEquals("theirs", r.db.userGame(413150).notes)
+        assertEquals("Finished", r.db.userGame(620).status)
+
+        assertTrue(Backup.undoRestore(ctx, r.db))
+        assertEquals("mine", r.db.userGame(413150).notes)
+        assertEquals("Playing", r.db.userGame(413150).status)
+        assertNull("what only the backup had is gone again", r.db.userGame(620).status)
+        assertEquals(xp, r.progress.totalXp())
+        assertEquals("secrets are never touched", "KEEPME", r.db.str("steam_key"))
+        assertFalse("only once", Backup.hasBeforeRestore(ctx))
+        assertFalse(Backup.undoRestore(ctx, r.db))
     }
 
     @Test fun ownedDlcComesFromTheStoreList() {

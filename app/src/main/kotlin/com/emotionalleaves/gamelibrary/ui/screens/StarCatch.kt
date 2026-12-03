@@ -82,7 +82,7 @@ fun StarCatchScreen(state: AppState) {
         finished = true
     }
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "🌟 Star Catch")
+        ScreenBar(state, feature("starcatch").title)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0A0820), Color(0xFF1C1450), Color(0xFF2A1E63))))) {
             val running = round > 0 && !finished
             Canvas(Modifier.fillMaxSize().pointerInput(running) {

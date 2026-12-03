@@ -71,6 +71,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import coil3.compose.SubcomposeAsyncImage
 import com.emotionalleaves.gamelibrary.GameLibraryApp
 import com.emotionalleaves.gamelibrary.data.ProgressStore
@@ -258,8 +262,10 @@ fun TodayScreen(state: AppState) {
         if (repo.target() != null) null else repo.easyWins(minPct = 40f, perGame = 1).firstOrNull { Logic.eligible(it.game) || it.game.status == "Playing" }
     }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
-    // Cards you've chosen to hide in Settings → Today's cards simply don't appear (a cached setting, cheap to read).
-    val hiddenCards = remember(version) { repo.db.strList("today_hidden").toSet() }
+    var littleOpen by rememberSaveable { mutableStateOf(false) }
+    // Cards you've chosen to hide (Settings → Today's cards, or a long-press on the card) simply don't appear (a cached setting, cheap to read).
+    var hiddenCards by remember { mutableStateOf(repo.db.strList("today_hidden").toSet()) }
+    LaunchedEffect(version) { hiddenCards = repo.db.strList("today_hidden").toSet() }
     val keyProblem = remember(version) { repo.db.bool("key_problem") }
     val libraryHidden = remember(version) { repo.db.bool("library_hidden") }
     val reason = remember(pick, planOpen, mood, d?.lastNotes) {
@@ -272,16 +278,30 @@ fun TodayScreen(state: AppState) {
         { now: Boolean ->
             simple = !now
             state.scope.launch(Dispatchers.IO) { repo.db.set("simple_mode", !now); repo.bump() }
-            if (!now) state.toast("Low-energy mode: just one thing. Tap 🧘 again for everything.")
+            if (!now) state.toast("🧘 $LOW_ENERGY: just your pick. Tap 🧘 again to see everything.")
         }
     }
     val onAnother = remember(state) { { reroll++; val r = reroll; state.scope.launch(Dispatchers.IO) { repo.db.set("reroll", r) }; Unit } }
     val onMood = remember(state) { { k: String -> mood = if (mood == k) null else k; val m = mood ?: ""; state.scope.launch(Dispatchers.IO) { repo.db.set("last_mood", m) }; Unit } }
     val onMore = remember { { moreOpen = !moreOpen } }
+    val onLittle = remember { { littleOpen = !littleOpen } }
+    // Long-press any optional card → "Hide this card" (the same list as Settings → Choose Today's cards), with an undo.
+    val onHide = remember(state) {
+        { key: String ->
+            val group = todayCardGroup(key)
+            hiddenCards = hiddenCards + group
+            state.scope.launch(Dispatchers.IO) { repo.db.setStrs("today_hidden", (repo.db.strList("today_hidden") + group).distinct()); repo.bump() }
+            state.toast("Hidden. Bring it back any time in Settings → Choose Today's cards.") {
+                hiddenCards = hiddenCards - group.toSet()
+                state.scope.launch(Dispatchers.IO) { repo.db.setStrs("today_hidden", repo.db.strList("today_hidden") - group.toSet()); repo.bump() }
+            }
+        }
+    }
 
     // Stable keys (cards appearing above the pick, like a running session or a recap, mustn't rebuild the hero and its trailer),
     // and each card is its own small composable with plain values, so a reload that changes one card leaves the rest alone.
     var moreCount = 0
+    var little = emptyList<String>()
     val keys = buildList {
         fun item(key: String) { if (key !in hiddenCards) add(key) }
         item("level")
@@ -297,24 +317,38 @@ fun TodayScreen(state: AppState) {
         item("moods")
         val s = snap
         if (!simple && s != null && d != null) {
-            if (s.pet != null) item("pet")
-            item("journey")
-            item("plan")
-            if (saleCard != null) item("sale")
-            if (friendsPlaying.isNotEmpty()) item("friends")
-            if (target != null) item("target")
-            if (s.adventWaiting > 0) item("advent")
-            item("draw")
-            // Only a few things up front (it's easy to feel buried); the rest waits behind "More for today".
+            val today = LocalDate.now()
+            // The little things waiting to be collected, folded into one card (a door, a draw, packs, a claim…).
+            val questReady = quests.any { it.done && !it.claimed }
+            little = buildList {
+                fun l(key: String, on: Boolean) { if (on && key !in hiddenCards) add(key) }
+                l("advent", s.adventWaiting > 0); l("draw", s.drawReady); l("packs", d.packs > 0)
+                l("quests", questReady); l("journey", s.journey.claimable.isNotEmpty()); l("x:treasure", s.treasureWaiting)
+            }
+            // Up front: at most three cards after the moods, in this order. Everything else waits behind "More for today".
+            val front = mutableListOf<String>()
             val extras = mutableListOf<String>()   // named keys: a card coming or going doesn't reshuffle the rest
-            fun extra(key: String) { if (key !in hiddenCards) extras.add(key) }
+            fun front(key: String) { if (key in hiddenCards) return; if (front.size < MAX_UP_FRONT) front += key else extras += key }
+            fun extra(key: String) { if (key !in hiddenCards) extras += key }
+            val plannedToday = s.planView.openToday.isNotEmpty() || s.planView.todayItems.isNotEmpty()
+            if (plannedToday) front("plan")
+            if (target != null) front("target")
+            if (saleCard != null) front("sale")
+            else if (com.emotionalleaves.gamelibrary.domain.YearStory.teaserVisible(today)) front("x:wrapped")
+            val littleShown = little.isNotEmpty() && "little" !in hiddenCards
+            if (littleShown) { front("little"); if (littleOpen) { if ("little" in front) front.addAll(little) else extras.addAll(little) } }
+            addAll(front)
+            // The rest, quietly behind "More for today".
+            if (!plannedToday) extra("plan")
+            if (saleCard != null && com.emotionalleaves.gamelibrary.domain.YearStory.teaserVisible(today)) extra("x:wrapped")
+            if (!littleShown) little.forEach { extra(it) }   // the folding card is hidden: its things still live in More
+            if (s.journey.claimable.isEmpty()) extra("journey")
+            if (s.pet != null) extra("pet")
+            if (!questReady) extra("quests")
+            if (s.bingo != null) extra("bingo")
+            if (friendsPlaying.isNotEmpty()) extra("friends")
             if (targetIdea != null) extra("x:targetidea")
             if (memory != null) extra("x:memory")
-            if (s.treasureWaiting) extra("x:treasure")
-            if (com.emotionalleaves.gamelibrary.domain.YearStory.teaserVisible(LocalDate.now())) extra("x:wrapped")
-            if (d.packs > 0) item("packs")
-            item("quests")
-            if (s.bingo != null) item("bingo")
             if (games.size >= 4) extra("x:showdown")
             if (d.next != null) extra("x:trophy")
             if (d.rec != null) extra("x:rec")
@@ -322,9 +356,9 @@ fun TodayScreen(state: AppState) {
             if (sugg.isNotEmpty()) { extra("x:sugg_title"); extra("x:sugg") }
             if (d.insight != null) extra("x:insight")
             if (extras.isNotEmpty()) {
-                if (moreOpen) addAll(extras)
                 item("more")
-                moreCount = extras.size
+                if (moreOpen) addAll(extras)
+                moreCount = extras.count { it != "x:sugg_title" && !(littleShown && it in little) }
             }
         }
         if (simple) item("simple")
@@ -339,8 +373,9 @@ fun TodayScreen(state: AppState) {
             items(keys.size, key = { keys[it] }, contentType = { keys[it] }) { i ->
                 val key = keys[i]
                 StaggerIn(i) {
+                    HideableCard(key, onHide) {
                     when (key) {
-                        "level" -> TodayLevel(state, d?.level ?: Gamify.levelFor(0), d?.packs ?: 0)
+                        "level" -> TodayLevel(state, d?.level ?: Gamify.levelFor(0))
                         "update" -> upd?.let { UpdateBanner(state, app, it) }
                         "key" -> KeyProblemCard(state)
                         "hidden" -> LibraryHiddenCard()
@@ -351,6 +386,7 @@ fun TodayScreen(state: AppState) {
                         "cloud" -> CloudPill(state, state.cloudMode)
                         "hero" -> HeroSlot(state, pick, reason, mood)
                         "moods" -> MoodChips(mood, onMood)
+                        "little" -> LittleThingsCard(littleLabels(little, snap?.adventWaiting ?: 0, d?.packs ?: 0), littleOpen, onLittle)
                         "pet" -> snap?.pet?.let { PetCard(state, it) }
                         "journey" -> snap?.journey?.let { JourneyCard(state, it) }
                         "plan" -> snap?.planView?.let { PlanCard(state, it) }
@@ -376,6 +412,7 @@ fun TodayScreen(state: AppState) {
                         "more" -> MoreToggle(moreOpen, moreCount, onMore)
                         "simple" -> ShowEverything(onSimple)
                     }
+                    }
                 }
             }
         }
@@ -386,8 +423,9 @@ fun TodayScreen(state: AppState) {
 // Each is its own composable taking plain values, so Compose can skip the ones whose values didn't change.
 
 @Composable
-private fun TodayLevel(state: AppState, level: Gamify.Level, packs: Int) {
-    LevelHeader(state.repo.persona, state.repo.avatar, level, packs, onClick = { state.tab = 3 }, onPacks = { state.push(Screen.Packs) })
+private fun TodayLevel(state: AppState, level: Gamify.Level) {
+    // Waiting packs aren't announced here: the Cards tab's badge and Today's "little things" card are enough.
+    LevelHeader(state.repo.persona, state.repo.avatar, level, onClick = { state.tab = 3 })
 }
 
 @Composable
@@ -409,12 +447,11 @@ private fun PickHeader(simple: Boolean, onSimple: (Boolean) -> Unit, onAnother: 
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Your pick for today", style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
-        IconButton({ onSimple(simple) }) {
-            // A tiny label so it's clear what the icon does.
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Rounded.SelfImprovement, "Low-energy mode", tint = if (simple) p.accent2 else Muted, modifier = Modifier.size(20.dp))
-                Text("Simple", color = if (simple) p.accent2 else Muted, fontSize = 9.sp, lineHeight = 10.sp)
-            }
+        // A tiny label so it's clear what the icon does (the same name as in Settings).
+        Column(Modifier.clip(RoundedCornerShape(12.dp)).pressable { onSimple(simple) }.padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Rounded.SelfImprovement, LOW_ENERGY, tint = if (simple) p.accent2 else Muted, modifier = Modifier.size(20.dp))
+            Text("Low-energy", color = if (simple) p.accent2 else Muted, fontSize = 9.sp, lineHeight = 10.sp, maxLines = 1)
         }
         TextButton(onAnother) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
     }
@@ -477,9 +514,9 @@ private fun MemoryCard(state: AppState, label: String, g: GameView, mins: Int) {
 private fun TreasureCard(state: AppState) {
     Glass(padding = 14.dp, onClick = { state.push(Screen.World) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("🎁", fontSize = 28.sp)
+            Text(feature("world").emoji, fontSize = 28.sp)
             Column(Modifier.weight(1f)) {
-                Text("A treasure is on your map", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                Text("A treasure is in ${feature("world").name.lowercase()}", style = MaterialTheme.typography.titleSmall, color = TextMain)
                 Text("It's on a different land each day. Tap to go and find it.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -490,9 +527,9 @@ private fun TreasureCard(state: AppState) {
 private fun WrappedTeaser(state: AppState) {
     Glass(glow = Color(0xFFF472B6), padding = 14.dp, onClick = { state.push(Screen.Wrapped) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("🎁", fontSize = 30.sp)
+            Text(feature("year").emoji, fontSize = 30.sp)
             Column(Modifier.weight(1f)) {
-                Text("Your ${com.emotionalleaves.gamelibrary.domain.YearStory.storyYear(LocalDate.now())} in games", style = MaterialTheme.typography.titleMedium, color = TextMain)
+                Text("${feature("year").name}: ${com.emotionalleaves.gamelibrary.domain.YearStory.storyYear(LocalDate.now())} in games", style = MaterialTheme.typography.titleMedium, color = TextMain)
                 Text("Your game of the year, top games and busiest month, in a few taps.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -503,9 +540,9 @@ private fun WrappedTeaser(state: AppState) {
 private fun ShowdownTeaser(state: AppState) {
     Glass(padding = 12.dp, onClick = { state.push(Screen.Showdown) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("⚔️", fontSize = 26.sp)
+            Text(feature("showdown").emoji, fontSize = 26.sp)
             Column(Modifier.weight(1f)) {
-                Text("Can't decide? Showdown", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                Text("Can't decide? ${feature("showdown").name}", style = MaterialTheme.typography.titleSmall, color = TextMain)
                 Text("Eight games, this-or-that, one champion. Seven taps.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -563,6 +600,105 @@ private fun MoreToggle(open: Boolean, count: Int, onToggle: () -> Unit) {
 private fun ShowEverything(onSimple: (Boolean) -> Unit) {
     val p = LocalPalette.current
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButton({ onSimple(true) }) { Text("Show everything", color = p.accent2) } }
+}
+
+/** At most this many cards under the moods; the rest wait behind "More for today" (it's easy to feel buried). */
+const val MAX_UP_FRONT = 3
+
+/** The one line under counters on Today: any single thing is enough. */
+const val ANY_ONE = "Any one is plenty."
+
+/**
+ * Today's optional cards, as Settings → Choose Today's cards lists them (label to the keys it hides). Everything that
+ * isn't your pick can be hidden, here or with a long-press on the card itself (both write "today_hidden").
+ */
+internal val TODAY_CARDS: List<Pair<String, List<String>>> get() = listOf(
+    "🎁 Little things waiting" to listOf("little"),
+    "🗓️ Play plan" to listOf("plan"), "🏹 Achievement target" to listOf("target", "x:targetidea"), "🏷️ Sale season" to listOf("sale"),
+    "${feature("year").emoji} ${feature("year").name} (December)" to listOf("x:wrapped"),
+    "🎴 Daily draw" to listOf("draw"), "${feature("packs").emoji} Card packs waiting" to listOf("packs"), "📜 Quests" to listOf("quests"),
+    "🎯 Weekly Bingo" to listOf("bingo"), "${feature("advent").emoji} Advent calendar" to listOf("advent"),
+    "${feature("journey").emoji} Journey" to listOf("journey"), "${feature("world").emoji} Treasure on your map" to listOf("x:treasure"),
+    "🐾 Companion" to listOf("pet"), "👥 Friends playing now" to listOf("friends"), "📸 On this day" to listOf("x:memory"),
+    "🏆 Next trophy" to listOf("x:trophy"), "🏅 Nearly there" to listOf("x:nearly"),
+    "${feature("showdown").emoji} Showdown prompt" to listOf("x:showdown"), "🛒 Games you might like" to listOf("x:rec"),
+    "🌱 Mood insight" to listOf("x:insight"), "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"),
+)
+
+/** Everything one long-press hides along with [key] (a section title goes with its row). */
+internal fun todayCardGroup(key: String): List<String> = TODAY_CARDS.firstOrNull { key in it.second }?.second ?: listOf(key)
+
+/** Cards with their own long-press (the companion: rename and looks) keep it; they're hidden from Settings instead. */
+private val HIDEABLE_BY_HOLD: Set<String> by lazy { TODAY_CARDS.flatMap { it.second }.toSet() - "pet" - "x:sugg_title" }
+
+/**
+ * Lets a Today card be hidden with a long-press ("Hide this card"). Taps still reach the card: the hold is watched
+ * before the card sees the touch, and only a real long-press (no scrolling) opens the little menu.
+ */
+@Composable
+private fun HideableCard(key: String, onHide: (String) -> Unit, content: @Composable () -> Unit) {
+    if (key !in HIDEABLE_BY_HOLD) { content(); return }
+    var menu by remember { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Box(Modifier.pointerInput(key) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var held = true
+            val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val c = ev.changes.firstOrNull { it.id == down.id }
+                    if (c == null || !c.pressed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) { held = false; break }
+                }
+            }
+            if (ended == null && held) {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                menu = true
+                // The rest of this touch belongs to the long-press, so the card's own tap doesn't fire too.
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    ev.changes.forEach { it.consume() }
+                    if (ev.changes.none { it.pressed }) break
+                }
+            }
+        }
+    }) {
+        content()
+        androidx.compose.material3.DropdownMenu(menu, { menu = false }, containerColor = LocalPalette.current.surface) {
+            androidx.compose.material3.DropdownMenuItem(text = { Text("🙈 Hide this card", color = TextMain) }, onClick = { menu = false; onHide(key) })
+        }
+    }
+}
+
+/** Short names for what's inside the "little things" card, in its order. */
+internal fun littleLabels(keys: List<String>, advent: Int, packs: Int): List<String> = keys.map { k ->
+    when (k) {
+        "advent" -> if (advent == 1) "an advent door" else "$advent advent doors"
+        "draw" -> "a daily draw"
+        "packs" -> if (packs == 1) "a card pack" else "$packs card packs"
+        "quests" -> "a quest to claim"
+        "journey" -> "a Journey reward"
+        "x:treasure" -> "a treasure"
+        else -> k
+    }
+}
+
+/** "🎁 3 little things waiting": the small collectables folded into one calm card that opens in place. */
+@Composable
+private fun LittleThingsCard(labels: List<String>, open: Boolean, onToggle: () -> Unit) {
+    val p = LocalPalette.current
+    val n = labels.size
+    Glass(padding = 14.dp, onClick = onToggle) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("🎁", fontSize = 26.sp)
+            Column(Modifier.weight(1f)) {
+                Text(if (n == 1) "1 little thing waiting" else "$n little things waiting", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                Text(labels.joinToString(" · ").replaceFirstChar { it.uppercase() } + ". Whenever you like.", color = Muted,
+                    style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, if (open) "Fold" else "Open", tint = p.accent2, modifier = Modifier.size(22.dp))
+        }
+    }
 }
 
 /** Cards rise and fade in one after another the first time they appear. */
@@ -685,33 +821,16 @@ internal fun artColor(img: coil3.Image): Color? {
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
+/** Waiting card packs, said once and quietly (it used to shimmer forever; the Cards tab's badge also counts them). */
 @Composable
 private fun PackTeaser(state: AppState, n: Int) {
-    // Calm visuals hold the colours still.
-    val shiftAnim = if (com.emotionalleaves.gamelibrary.ui.LocalCalm.current) null
-        else rememberInfiniteTransition(label = "teaser").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "shift")
-    Row(
-        Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(22.dp), ambientColor = Color(0xFFF472B6), spotColor = Color(0xFFF472B6))
-            .clip(RoundedCornerShape(22.dp))
-            // Read the animation while drawing only, so the card doesn't recompose 60 times a second.
-            // One repeating gradient built once; each frame just slides it (no new objects per frame).
-            .drawWithCache {
-                val b = Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFFF472B6), Color(0xFF22D3EE), Color(0xFF8B5CF6)),
-                    start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(1000f, 400f), tileMode = androidx.compose.ui.graphics.TileMode.Repeated)
-                onDrawBehind {
-                    val tx = 1000f * (shiftAnim?.value ?: 0f) - 500f
-                    translate(tx, 0f) {
-                        drawRect(b, topLeft = androidx.compose.ui.geometry.Offset(-tx, 0f), size = size)
-                    }
-                }
+    Glass(padding = 14.dp, onClick = { state.push(Screen.Packs) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(feature("packs").emoji, fontSize = 28.sp)
+            Column(Modifier.weight(1f)) {
+                Text(if (n == 1) "A card pack is waiting" else "$n card packs are waiting", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                Text("Open one whenever you like.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
-            .pressable { state.push(Screen.Packs) }.padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("🃏", fontSize = 40.sp)
-        Column(Modifier.weight(1f)) {
-            Text(if (n == 1) "A card pack is waiting!" else "$n card packs are waiting!", style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text("Tap to open one", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -721,14 +840,16 @@ private fun QuestsCard(state: AppState, quests: List<QuestState>, canSwap: Boole
     val daily = quests.filter { !it.weekly }
     val weekly = quests.firstOrNull { it.weekly }
     Glass {
-        SectionTitle("Today's quests") { Text("${daily.count { it.claimed }}/${daily.size}", color = Muted) }
+        // No "0/3" staring back: a count only once something's done, and then just what you did.
+        val done = daily.count { it.done }
+        SectionTitle("Today's quests") { if (done > 0) Text("$done done ✓", color = Green, style = MaterialTheme.typography.labelLarge) }
         daily.forEach { QuestRow(state, it, canSwap) }
         weekly?.let {
             Box(Modifier.fillMaxWidth().height(1.dp).background(LocalPalette.current.line.copy(alpha = 0.4f)))
             Text("This week", color = Muted, style = MaterialTheme.typography.labelSmall)
             QuestRow(state, it, false)
         }
-        Text("Optional, always. New ones every day." + if (canSwap) " Swap one ⇄ per day." else "", color = Soft, style = MaterialTheme.typography.bodySmall)
+        Text(ANY_ONE + " New ones every day." + if (canSwap) " Swap one ⇄ per day." else "", color = Soft, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -765,8 +886,9 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
         }
         if (ready) {
             val pop = remember { androidx.compose.animation.core.Animatable(0f) }
-            val t = rememberInfiniteTransition(label = "claim")
-            val s by t.animateFloat(1f, 1.07f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "s")
+            // A gentle pulse says "ready"; calm visuals hold it still.
+            val calm = com.emotionalleaves.gamelibrary.ui.LocalCalm.current
+            val s = if (calm) 1f else rememberInfiniteTransition(label = "claim").animateFloat(1f, 1.07f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "s").value
             Text("Claim +${st.quest.xp}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF1A1033),
                 modifier = Modifier.drawBehind {
                     // A burst of golden sparks when you claim.
@@ -882,7 +1004,7 @@ private fun RecapCard(state: AppState, rc: Triple<Int, Int, Int>) {
                 repo.db.query("SELECT meta FROM activity WHERE kind='ach_unlock' AND at>=? AND at<?", s, e) {
                     Regex("\"n\":(\\d+)").find(it.getString(0) ?: "")?.groupValues?.get(1)?.toIntOrNull() ?: 1
                 }.sum().takeIf { it > 0 }?.let { "🏅" to "$it achievement${if (it == 1) "" else "s"}" },
-                ("⚔️" to "${n("duel_win")} duels won").takeIf { n("duel_win") > 0 },
+                ("🤺" to "${n("duel_win")} duels won").takeIf { n("duel_win") > 0 },
             )
         }
         more?.takeIf { it.isNotEmpty() }?.let { m ->

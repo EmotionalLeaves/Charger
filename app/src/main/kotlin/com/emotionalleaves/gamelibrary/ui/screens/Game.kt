@@ -572,7 +572,16 @@ fun setGameStatus(state: AppState, g: GameView, s: String) {
         repo.reload()
         if (s == "Finished" && before.status != "Finished") {
             state.record("finished", g.appid, "finished:${g.appid}", label = "Finished ${g.name}")
-            state.celebrations += Celebration.Message("You finished it! 🏁", "${g.name} is done. That's a really nice thing to have done. Its card just became Epic or better.")
+            // Tapped it by mistake, or not quite done? One tap puts it back. The XP stays yours: XP only goes up.
+            val undo = "Not yet? Undo" to {
+                state.scope.launch {
+                    withContext(Dispatchers.IO) { repo.db.updateUserGame(g.appid, status = before.status) }
+                    repo.reload()
+                    state.toast("Okay, ${g.name} isn't marked finished. The XP stays yours: XP only goes up.")
+                }
+                Unit
+            }
+            state.celebrations += Celebration.Message("You finished it! 🏁", "${g.name} is done. That's a really nice thing to have done. Its card just became Epic or better.", undo)
             state.sfx.play("legendary", 0.6f); com.emotionalleaves.gamelibrary.ui.Haptics.legendary(state.context); state.confetti.burst(140)
         } else {
             state.toast(STATUS_NOTES[s] ?: "Marked as $s.") { state.scope.launch { withContext(Dispatchers.IO) { repo.db.updateUserGame(g.appid, status = before.status) }; repo.reload() } }

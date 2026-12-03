@@ -99,7 +99,7 @@ fun PlanScreen(state: AppState) {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ScreenBar(state, "🗓️ Play plan")
+            ScreenBar(state, feature("plan").title)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item("head") { WeekHeader(view, weekOffset, today) { weekOffset = it } }
                 item("remind") { Glass(padding = 12.dp) { RemindToggle(state) } }
@@ -494,7 +494,8 @@ fun PlanCard(state: AppState, view: PlanStore.View) {
                     }
                 }
             }
-            if (w.total > 0) SoftRing(w.frac, 44.dp) { Text("${w.kept}/${w.total}", color = TextMain, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+            // Only what you kept, never "0/3".
+            if (w.kept > 0) SoftRing(w.frac, 44.dp) { Text("${w.kept} ✓", color = TextMain, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
         }
         if (view.items.isNotEmpty()) WeekStrip(view)
         view.line?.let { Text(it, color = Gold, style = MaterialTheme.typography.labelMedium) }

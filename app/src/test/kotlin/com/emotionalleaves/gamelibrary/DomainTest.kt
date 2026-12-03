@@ -414,7 +414,10 @@ class DomainTest {
         val F = com.emotionalleaves.gamelibrary.ui.screens.FEATURES
         fun hits(q: String) = F.filter { it.matches(q) }.map { it.name }
         assertTrue("Your sky" in hits("sky")); assertTrue("Your sky" in hits("Stars"))
-        assertTrue("Card duel" in hits("duel")); assertTrue("Open packs" in hits("pack"))
+        assertTrue("Card duel" in hits("duel")); assertTrue("Card packs" in hits("pack"))
+        // Old names still find things after a rename.
+        assertTrue("Card packs" in hits("open packs")); assertTrue("Your year" in hits("wrapped")); assertTrue("Your world" in hits("world map"))
+        assertTrue("Play journal" in hits("journal")); assertTrue("Settings" in hits("energy"))
         assertEquals(emptyList<String>(), hits("s"))   // one letter is too vague
         assertEquals(emptyList<String>(), hits("hollow knight"))
     }
@@ -790,10 +793,40 @@ class DomainTest {
     }
 
     @Test fun exploreListsEveryFeatureExactlyOnce() {
-        val names = com.emotionalleaves.gamelibrary.ui.screens.FEATURES.map { it.name }
+        val all = com.emotionalleaves.gamelibrary.ui.screens.FEATURES
+        val ids = all.filter { it.inExplore }.map { it.id }
         val listed = com.emotionalleaves.gamelibrary.ui.screens.EXPLORE_GROUPS.flatMap { it.second }
         assertEquals(listed.size, listed.toSet().size)
-        assertEquals(emptyList<String>(), listed.filter { it !in names })      // no typos
-        assertEquals(emptyList<String>(), names.filter { it !in listed })      // nothing forgotten
+        assertEquals(emptyList<String>(), listed.filter { it !in ids })      // no typos, and no tabs (Settings has its own)
+        assertEquals(emptyList<String>(), ids.filter { it !in listed })      // nothing forgotten
+        // One name and one emoji per feature.
+        assertEquals(all.size, all.map { it.name }.toSet().size)
+        assertEquals(all.size, all.map { it.id }.toSet().size)
+        assertEquals(all.size, all.map { it.emoji }.toSet().size)
+        // Journey's emoji follows the season: no month may borrow another feature's.
+        val others = all.filter { it.id != "journey" }.map { it.emoji }.toSet()
+        for (m in Journey.SEASONS) assertFalse(m.emoji, m.emoji in others)
+    }
+
+    @Test fun todayCardsCanAllBeHidden() {
+        val S = com.emotionalleaves.gamelibrary.ui.screens.TODAY_CARDS
+        val keys = S.flatMap { it.second }
+        assertEquals(keys.size, keys.toSet().size)
+        for (k in listOf("little", "x:wrapped", "x:treasure", "x:trophy", "x:nearly", "pet", "packs", "draw", "advent", "quests", "journey", "plan", "target", "sale"))
+            assertTrue(k, k in keys)
+        assertEquals(listOf("x:sugg", "x:sugg_title"), com.emotionalleaves.gamelibrary.ui.screens.todayCardGroup("x:sugg"))
+        assertEquals(listOf("x:showdown"), com.emotionalleaves.gamelibrary.ui.screens.todayCardGroup("x:showdown"))
+        assertEquals(listOf("an advent door", "3 card packs", "a quest to claim"),
+            com.emotionalleaves.gamelibrary.ui.screens.littleLabels(listOf("advent", "packs", "quests"), 1, 3))
+    }
+
+    @Test fun oneSaleNoteSaysBoth() {
+        val W = com.emotionalleaves.gamelibrary.notify.SaleWorker.Companion
+        val (t, x) = W.alertCopy(com.emotionalleaves.gamelibrary.notify.SaleWorker.Companion.Sale("Hades", 50, "$12.49", lowest = true), 2, listOf("Celeste"))
+        assertEquals("Hades is 50% off", t)
+        assertTrue(x, "lowest we've seen" in x && "1 more from your wishlist" in x && "Celeste is free to keep" in x)
+        val (t2, _) = W.alertCopy(null, 0, listOf("Celeste", "Portal", "Terraria"))
+        assertEquals("🎁 Celeste and 2 more are free to keep", t2)
+        for (s in listOf(t, x, t2)) for (bad in listOf("hurry", "last chance", "don't miss", "!")) assertFalse(s, s.lowercase().contains(bad))
     }
 }

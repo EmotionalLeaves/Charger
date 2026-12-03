@@ -67,6 +67,48 @@ object Backup {
         } } finally { db.clearSettingsCache() }
         return n
     }
+
+    /** True when [text] is a Game Library backup (checked before anything is changed or copied). */
+    fun isBackup(text: String): Boolean =
+        runCatching { Json.parseToJsonElement(text).jsonObject["format"]?.jsonPrimitive?.content == FORMAT }.getOrDefault(false)
+
+    /**
+     * Puts your own data back exactly as [text] had it (to undo a restore, which only ever adds): your rows are cleared
+     * first, then [text] goes in. Steam data, secrets and pack receipts are left alone. Null if [text] isn't a backup.
+     */
+    fun replaceWith(db: Db, text: String): Int? {
+        if (!isBackup(text)) return null
+        var n: Int? = null
+        try {
+            db.tx {
+                for (t in TABLES) db.exec("DELETE FROM $t")
+                db.exec("DELETE FROM settings WHERE key NOT IN (${SECRET_SETTINGS.joinToString(",") { "?" }}) AND key NOT LIKE 'packref:%'", *SECRET_SETTINGS.toTypedArray())
+                n = import(db, text) ?: error("not a backup")
+            }
+        } finally { db.clearSettingsCache() }
+        return n
+    }
+
+    /** The copy of how things were, saved on the phone just before a restore. */
+    const val BEFORE_RESTORE = "before-restore.json"
+    /** "Undo the last restore" is offered for this long. */
+    // A day: undoing puts back the exact earlier state, so play logged after the restore would go too. Keep that window short.
+    const val UNDO_RESTORE_SECONDS = 86400L
+
+    private fun beforeFile(ctx: android.content.Context) = java.io.File(ctx.filesDir, BEFORE_RESTORE)
+
+    fun saveBeforeRestore(ctx: android.content.Context, db: Db) = beforeFile(ctx).writeText(export(db))
+
+    fun hasBeforeRestore(ctx: android.content.Context): Boolean = beforeFile(ctx).let { it.exists() && System.currentTimeMillis() - it.lastModified() < UNDO_RESTORE_SECONDS * 1000 }
+
+    /** Back to just before the last restore. False when there's nothing to undo. */
+    fun undoRestore(ctx: android.content.Context, db: Db): Boolean {
+        val f = beforeFile(ctx)
+        if (!hasBeforeRestore(ctx)) return false
+        val ok = replaceWith(db, f.readText()) != null
+        if (ok) f.delete()
+        return ok
+    }
 }
 
 /**

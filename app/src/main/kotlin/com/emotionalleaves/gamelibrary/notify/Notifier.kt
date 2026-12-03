@@ -80,16 +80,14 @@ object Notifier {
         runCatching { NotificationManagerCompat.from(ctx).notify(id, n) }
     }
 
-    /** The daily invitation names something real: today's advent door, waiting packs, or the pick itself. */
+    /** The daily invitation names something real: today's advent door or the pick itself (waiting packs stay quiet: the Cards tab counts them). */
     internal fun inviteText(repo: com.emotionalleaves.gamelibrary.data.Repo, today: java.time.LocalDate = java.time.LocalDate.now()): Pair<String, String> {
         val pick = repo.db.str("today_pick").split(':').takeIf { it.size == 2 && it[0] == today.toString() }?.get(1)?.toIntOrNull()
             ?.let { a -> repo.db.one("SELECT name FROM games WHERE appid=?", a) { it.getString(0) } }
         val pickLine = pick?.let { "Your pick today is $it." } ?: "Your pick of the day is waiting."
-        val packs = repo.progress.packsAvailable()
         return when {
             com.emotionalleaves.gamelibrary.domain.Advent.unlocked(today.dayOfMonth, today) && today.dayOfMonth !in repo.progress.adventOpened(today.year) ->
                 "🎄 Door ${today.dayOfMonth} is waiting" to "Open today's advent door. $pickLine"
-            packs > 0 -> "🃏 ${if (packs == 1) "A card pack is" else "$packs card packs are"} waiting" to "Rip ${if (packs == 1) "it" else "them"} open whenever you like. $pickLine"
             pick != null -> "Fancy a little $pick?" to "No pressure. A short session earns a card pack."
             else -> "Fancy a little game?" to "No pressure. Your pick of the day is waiting, with a pack to earn."
         }
@@ -105,7 +103,9 @@ object Notifier {
                 // Skipped while you're in the app (or were just now); once shown, it counts as today's one nudge.
                 // And if a plan reminder is coming for today's plan, let that more personal one speak instead.
                 val planWillSpeak = repo.db.bool(Reminders.ON) && runCatching { repo.plans.openToday().isNotEmpty() }.getOrDefault(false)
-                if (!Reminders.sentToday(repo.db) && !Reminders.here(repo.db) && !planWillSpeak) { show(ctx, ID_INVITE, CHANNEL_INVITE, title, text); Reminders.markNudged(repo.db) }
+                // The sale-season heads-up has its morning to itself too.
+                val saleDay = SaleSeasonAlerts.pendingToday(repo, java.time.Instant.now(), java.time.ZoneId.systemDefault())
+                if (!Reminders.sentToday(repo.db) && !Reminders.here(repo.db) && !planWillSpeak && !saleDay) { show(ctx, ID_INVITE, CHANNEL_INVITE, title, text); Reminders.markNudged(repo.db) }
                 if (repo.db.bool("invite_on")) scheduleInvite(ctx, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
             }
         }

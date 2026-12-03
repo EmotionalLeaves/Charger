@@ -195,6 +195,9 @@ fun CelebrationHost(state: AppState) {
             }
             }
             PrimaryButton(if (c is Celebration.LevelUp) "Yay!" else "Nice!", Modifier.fillMaxWidth()) { state.celebrations.removeAt(0) }
+            (c as? Celebration.Message)?.undo?.let { (label, act) ->
+                androidx.compose.material3.TextButton({ state.celebrations.removeAt(0); act() }, Modifier.fillMaxWidth()) { Text(label, color = Muted) }
+            }
         }
         }
     }

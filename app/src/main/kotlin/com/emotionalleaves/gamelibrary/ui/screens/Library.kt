@@ -509,39 +509,60 @@ private class EdgeDraw(val path: Path, val pm: androidx.compose.ui.graphics.Path
 private const val MAX_SPARK_EDGES = 40
 
 
-/** Places in the app you can jump to from Library search. */
-class Feature(val emoji: String, val name: String, val words: String, val open: (AppState) -> Unit) {
+/**
+ * One place in the app, with its one name and emoji. Screen titles, Explore, Progress tiles and Library search all read
+ * from [FEATURES], so a feature is never called two different things. [id] is stable (used by [EXPLORE_GROUPS]);
+ * [oldNames] are what it used to be called, still found by search. [inExplore] false: a tab (it has its own button).
+ */
+class Feature(
+    val id: String, emoji: String, val name: String, val words: String, val oldNames: List<String> = emptyList(),
+    val inExplore: Boolean = true, private val emojiNow: (() -> String)? = null, val open: (AppState) -> Unit,
+) {
+    private val fixed = emoji
+    /** The emoji (Journey's changes with the season). */
+    val emoji: String get() = emojiNow?.invoke() ?: fixed
+    /** "🎡 Spin the wheel": how screen titles show it. */
+    val title: String get() = "$emoji $name"
     fun matches(q: String): Boolean {
         val t = q.trim().lowercase()
         if (t.length < 2) return false
-        return name.lowercase().contains(t) || words.split(' ').any { it.startsWith(t) }
+        return name.lowercase().contains(t) || words.split(' ').any { it.startsWith(t) } || oldNames.any { it.lowercase().contains(t) }
     }
 }
 
+/** The one name for the Today mode that shows just your pick (it used to be "Simple" in one place and "Low-energy" in another). */
+const val LOW_ENERGY = "Low-energy mode"
+
 val FEATURES = listOf(
-    Feature("✨", "Your sky", "stars constellations sky space", { it.push(Screen.Sky) }),
-    Feature("⚔️", "Showdown", "showdown bracket choose decide versus tournament", { it.push(Screen.Showdown) }),
-    Feature("🌟", "Star Catch", "star catch minigame game companion pet", { it.push(Screen.StarCatch) }),
-    Feature("🎡", "Spin the wheel", "wheel spin random roulette", { it.push(Screen.Play(null, null)) }),
-    Feature("🧬", "Your DNA", "dna profile personality archetype", { it.push(Screen.Dna) }),
-    Feature("❄️", "Journey", "journey season pass track rewards tiers", { it.push(Screen.Journey) }),
-    Feature("📅", "Your week", "week recap story weekly summary", { it.push(Screen.Week) }),
-    Feature("🎁", "Wrapped", "wrapped year review stats", { it.push(Screen.Wrapped) }),
-    Feature("📔", "Journal", "journal diary notes history", { it.push(Screen.Journal) }),
-    Feature("🏅", "Achievements", "achievements trophies easy wins", { it.push(Screen.EasyWins) }),
-    Feature("👥", "Friends", "friends compare social", { it.push(Screen.Friends) }),
-    Feature("🗺️", "World map", "world map treasure", { it.push(Screen.World) }),
-    Feature("🛒", "Games you might like", "store shop discover buy sale wishlist free", { it.push(Screen.Discover) }),
-    Feature("🏷️", "Sale plan", "sale season steam winter spring summer shortlist budget wishlist deals", { it.push(Screen.SalePlan) }),
-    Feature("🃏", "Open packs", "packs cards open", { it.push(Screen.Packs) }),
-    Feature("⚔️", "Card duel", "duel battle boss cards fight", { it.push(Screen.Duel) }),
-    Feature("🗓️", "Play plan", "plan planner schedule week calendar", { it.push(Screen.Plan) }),
-    Feature("🎄", "Advent calendar", "advent christmas december calendar doors", { it.push(Screen.Advent) }),
-    Feature("👆", "Sort your backlog", "sort swipe triage backlog tinder", { it.push(Screen.Triage) }),
-    Feature("🏠", "Companion's room", "room home house decorate pet companion", { it.push(Screen.Room) }),
-    Feature("⚙️", "Settings", "settings options theme key sound widget", { it.go(4) }),
-    Feature("🏛️", "Trophy room", "trophy trophies room museum badges hall", { it.push(Screen.TrophyRoom) }),
+    Feature("sky", "✨", "Your sky", "stars constellations sky space") { it.push(Screen.Sky) },
+    Feature("showdown", "⚔️", "Showdown", "showdown bracket choose decide versus tournament") { it.push(Screen.Showdown) },
+    Feature("starcatch", "🌟", "Star Catch", "star catch minigame game companion pet") { it.push(Screen.StarCatch) },
+    Feature("wheel", "🎡", "Spin the wheel", "wheel spin random roulette") { it.push(Screen.Play(null, null)) },
+    Feature("dna", "🧬", "Your DNA", "dna profile personality archetype", oldNames = listOf("Your gaming DNA")) { it.push(Screen.Dna) },
+    Feature("journey", "❄️", "Journey", "journey season pass track rewards tiers",
+        emojiNow = { com.emotionalleaves.gamelibrary.domain.Journey.season(java.time.LocalDate.now()).emoji }) { it.push(Screen.Journey) },
+    Feature("week", "🌙", "Your week", "week recap story weekly summary") { it.push(Screen.Week) },
+    Feature("year", "🎞️", "Your year", "year review stats story games", oldNames = listOf("Wrapped", "Your year in games")) { it.push(Screen.Wrapped) },
+    Feature("journal", "📔", "Play journal", "journal diary notes history", oldNames = listOf("Journal")) { it.push(Screen.Journal) },
+    Feature("achievements", "🏅", "Steam achievements", "achievements easy wins completion 100% steam", oldNames = listOf("Achievements")) { it.push(Screen.EasyWins) },
+    Feature("friends", "👥", "Friends", "friends compare social") { it.push(Screen.Friends) },
+    Feature("world", "🗺️", "Your world", "world map treasure islands", oldNames = listOf("World map")) { it.push(Screen.World) },
+    Feature("discover", "🛒", "Games you might like", "store shop discover buy sale wishlist free") { it.push(Screen.Discover) },
+    Feature("sale", "🏷️", "Sale plan", "sale season steam winter spring summer shortlist budget wishlist deals") { it.push(Screen.SalePlan) },
+    Feature("packs", "🃏", "Card packs", "packs cards open rip", oldNames = listOf("Open packs")) { it.push(Screen.Packs) },
+    Feature("duel", "🤺", "Card duel", "duel battle boss cards fight") { it.push(Screen.Duel) },
+    Feature("plan", "🗓️", "Play plan", "plan planner schedule week calendar") { it.push(Screen.Plan) },
+    Feature("advent", "🎄", "Advent calendar", "advent christmas december calendar doors") { it.push(Screen.Advent) },
+    Feature("triage", "👆", "Sort your backlog", "sort swipe triage backlog tinder") { it.push(Screen.Triage) },
+    Feature("room", "🏠", "Companion's room", "room home house decorate pet companion") { it.push(Screen.Room) },
+    Feature("settings", "⚙️", "Settings", "settings options theme key sound widget notifications calm low energy simple", inExplore = false) { it.go(4) },
+    Feature("trophies", "🏛️", "Trophy room", "trophy trophies room museum badges hall") { it.push(Screen.TrophyRoom) },
 )
+
+private val FEATURE_BY_ID = FEATURES.associateBy { it.id }
+
+/** The feature with this [id] (see [FEATURES]). */
+fun feature(id: String): Feature = FEATURE_BY_ID.getValue(id)
 
 
 private const val SHELF_ROW = "row"

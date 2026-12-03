@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
                     .setIntent(android.content.Intent(ctx, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra(EXTRA_OPEN, id)).build()
                 sm.dynamicShortcuts = listOf(
                     sc("today", "Today's pick", R.drawable.sc_today), sc("spin", "Spin the wheel", R.drawable.sc_spin),
-                    sc("showdown", "Showdown", R.drawable.sc_duel), sc("packs", "Open packs", R.drawable.sc_packs),
+                    sc("showdown", "Showdown", R.drawable.sc_duel), sc("packs", com.emotionalleaves.gamelibrary.ui.screens.feature("packs").name, R.drawable.sc_packs),
                 )
             }
         }

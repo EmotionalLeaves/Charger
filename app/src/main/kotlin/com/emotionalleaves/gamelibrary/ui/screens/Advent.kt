@@ -84,7 +84,7 @@ fun AdventScreen(state: AppState) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1E3A), Color(0xFF1B1036))))) {
         Snow(Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize()) {
-            ScreenBar(state, "🎄 Advent calendar")
+            ScreenBar(state, feature("advent").title)
             LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
