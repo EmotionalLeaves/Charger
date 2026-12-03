@@ -75,6 +75,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import coil3.compose.SubcomposeAsyncImage
 import com.emotionalleaves.gamelibrary.data.SteamUrls
 import com.emotionalleaves.gamelibrary.domain.Gamify
@@ -473,6 +476,48 @@ fun Confetti(state: ConfettiState, modifier: Modifier = Modifier) {
                     drawRect(pc.color.copy(alpha = (1f - t).coerceIn(0f, 1f)), Offset(x, y), Size(pc.w.dp.toPx() / 2, pc.h.dp.toPx() / 2))
                 }
             }
+        }
+    }
+}
+
+/**
+ * A small control that is only a symbol (✕, an arrow, an emoji): it gets the full 48dp touch area Android asks for,
+ * however small it looks, and [label] is what a screen reader says for it (give the symbol inside no description).
+ */
+@Composable
+fun IconTap(label: String, modifier: Modifier = Modifier, size: Dp = 48.dp, onClick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+    Box(modifier.size(size).clip(CircleShape).semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.pressable(onClick),
+        contentAlignment = Alignment.Center, content = content)
+}
+
+/**
+ * Two buttons side by side when their labels have room, stacked full width on a narrow phone or with large text
+ * (instead of both shrinking to "Open anot…"). [stackBelow] is the width, at normal text size, under which they stack.
+ */
+@Composable
+fun ButtonPair(first: @Composable (Modifier) -> Unit, second: (@Composable (Modifier) -> Unit)?, modifier: Modifier = Modifier,
+               firstWeight: Float = 1f, secondWeight: Float = 1f, stackBelow: Dp = 230.dp) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val roomy = second == null || maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale >= stackBelow
+        if (roomy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            first(Modifier.weight(firstWeight)); second?.invoke(Modifier.weight(secondWeight))
+        } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            first(Modifier.fillMaxWidth()); second?.invoke(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * A friendly "nothing here yet" card: an emoji, one calm line, and (optionally) the one obvious next step.
+ * For lists and screens that would otherwise just be blank.
+ */
+@Composable
+fun EmptyNote(emoji: String, text: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
+    Glass(modifier.fillMaxWidth(), padding = 20.dp) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(emoji, fontSize = 34.sp)
+            Text(text, color = Muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            if (action != null && onAction != null) SoftButton(action, Modifier.fillMaxWidth(), onClick = onAction)
         }
     }
 }

@@ -2,6 +2,7 @@ package com.emotionalleaves.gamelibrary.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +37,7 @@ fun InviteDialog(state: AppState, g: GameView, whenText: String?, onDismiss: () 
     AlertDialog(onDismiss, containerColor = p.surface,
         title = { Text("💌 Invite someone", color = TextMain) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The card itself: this exact picture is what gets shared.
                 Column(Modifier.fillMaxWidth().recordInto(layer).clip(RoundedCornerShape(22.dp))
                     .background(Brush.linearGradient(listOf(p.accentDeep, p.card, c.copy(alpha = 0.6f)))).padding(14.dp),

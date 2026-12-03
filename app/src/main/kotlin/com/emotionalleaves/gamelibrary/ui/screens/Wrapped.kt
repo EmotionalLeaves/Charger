@@ -133,14 +133,14 @@ fun WrappedScreen(state: AppState) {
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(SLIDE_COLORS[i % SLIDE_COLORS.size])).statusBarsPadding().navigationBarsPadding().padding(28.dp),
                 contentAlignment = Alignment.Center) {
                 RisingSparks(Modifier.fillMaxSize())
-                if (pager.currentPage == i) slides[i]()
+                if (pager.currentPage == i) com.emotionalleaves.gamelibrary.ui.ScaleDownToFit(Modifier.padding(top = 40.dp, bottom = 36.dp)) { slides[i]() }
             }
         }
         Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(slides.size) { k ->
                 Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = if (k <= pager.currentPage) 0.95f else 0.3f)))
             }
-            Box(Modifier.size(36.dp).clip(CircleShape).pressable { state.pop() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, "Back", tint = Color.White) }
+            com.emotionalleaves.gamelibrary.ui.IconTap("Back", onClick = { state.pop() }) { Icon(Icons.Rounded.Close, null, tint = Color.White) }
         }
         if (pager.currentPage < slides.size - 1) Text("Swipe →", color = Color.White.copy(alpha = 0.8f),
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp))

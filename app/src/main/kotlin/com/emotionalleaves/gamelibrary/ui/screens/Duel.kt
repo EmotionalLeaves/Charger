@@ -284,8 +284,9 @@ private fun DuelCard(f: Duel.Fighter, width: Dp, highlight: Duel.Stat?, win: Boo
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val compact = width < 200.dp
-                    Text("${s.emoji} ${s.label}", color = if (on) Gold else Muted, style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    // Shrinks a little rather than cutting the stat's name (large text, small cards).
+                    com.emotionalleaves.gamelibrary.ui.FitText("${s.emoji} ${s.label}", Modifier.weight(1f).padding(end = 6.dp), color = if (on) Gold else Muted,
+                        style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge, minScale = 0.8f)
                     Box(Modifier.width(width * if (compact) 0.14f else 0.28f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x22FFFFFF))) {
                         Box(Modifier.fillMaxWidth(f[s] / 100f).height(5.dp).background(if (on) Gold else rc))
                     }
@@ -317,9 +318,6 @@ private fun DuelResult(state: AppState, me: Int, them: Int, paid: Boolean?, onAg
             won -> "Counting your win…"
             else -> "No prize this time, and nothing lost. Playing your games powers up their cards."
         }, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SoftButton("Back", Modifier.weight(1f)) { state.pop() }
-            PrimaryButton("Duel again", Modifier.weight(1f)) { onAgain() }
-        }
+        com.emotionalleaves.gamelibrary.ui.ButtonPair({ m -> SoftButton("Back", m) { state.pop() } }, { m -> PrimaryButton("Duel again", m) { onAgain() } })
     }
 }

@@ -200,7 +200,7 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(state.repo.persona.ifEmpty { "Player" }, style = MaterialTheme.typography.headlineSmall, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Level ${d.level.level} · ${d.level.title}", color = Gold, style = MaterialTheme.typography.titleSmall)
+                    Text("Level\u00A0${d.level.level}\u00A0·\u00A0${d.level.title}", color = Gold, style = MaterialTheme.typography.titleSmall)   // "Level 4 ·" never ends a line on its own
                     Text("${d.level.into} / ${d.level.needed} XP to next level", color = Muted, style = MaterialTheme.typography.labelSmall)
                 }
             }

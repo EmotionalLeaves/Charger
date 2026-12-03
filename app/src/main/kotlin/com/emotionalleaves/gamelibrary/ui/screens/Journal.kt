@@ -1,5 +1,9 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,13 +58,23 @@ fun JournalScreen(state: AppState) {
         val list = entries
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
-                list == null -> item { Text("Opening your journal…", color = Muted) }
-                list.isEmpty() -> item { Glass { Text("Sessions you play from the app show up here, with how they felt and where you left off.", color = Muted) } }
+                // Placeholder rows the size of real ones, so the list doesn't jump when it arrives.
+                list == null -> items(3) { Glass(padding = 10.dp) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.emotionalleaves.gamelibrary.ui.Shimmer(Modifier.width(72.dp).height(34.dp).clip(RoundedCornerShape(6.dp)))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        com.emotionalleaves.gamelibrary.ui.Shimmer(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(RoundedCornerShape(4.dp)))
+                        com.emotionalleaves.gamelibrary.ui.Shimmer(Modifier.fillMaxWidth(0.3f).height(10.dp).clip(RoundedCornerShape(4.dp)))
+                    }
+                } } }
+                list.isEmpty() -> item {
+                    com.emotionalleaves.gamelibrary.ui.EmptyNote("📔", "Sessions you play from the app show up here, with how they felt and where you left off.",
+                        action = "🎡 Play something now") { state.push(Screen.Play(null, null)) }
+                }
                 else -> {
                     var lastDay = ""
                     list.forEach { e ->
                         val day = Instant.ofEpochSecond(e.at).atZone(zone).format(dayFmt)
-                        if (day != lastDay) { lastDay = day; item(key = "d:$day:${e.id}") { Text(day, color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.height(28.dp)) } }
+                        if (day != lastDay) { lastDay = day; item(key = "d:$day:${e.id}") { Text(day, color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)) } }
                         item(key = "s:${e.id}") {
                             Glass(padding = 10.dp, onClick = { state.push(Screen.Game(e.appid)) }) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

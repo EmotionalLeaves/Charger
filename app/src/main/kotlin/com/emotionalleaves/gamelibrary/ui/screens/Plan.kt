@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -129,7 +131,7 @@ fun PlanScreen(state: AppState) {
                                 else "Tap a plan to change its length, time or day. Hold one to move it.",
                                 color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                             )
-                            Text("Plans are just ideas. If one doesn't happen, it simply slides off. 🌿", color = Soft, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                            Text("Plans are just ideas. If one doesn't happen, it simply slides off. 🌿", color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                         }
                     }
                 }
@@ -257,20 +259,24 @@ private fun DayRow(d: LocalDate, today: LocalDate, items: List<Plan.Item>, gm: M
 @Composable
 private fun PlanEntry(i: Plan.Item, g: GameView, kept: Boolean, onClick: () -> Unit) {
     val time = Plan.Time.of(i.time)
+    // A smaller picture on a narrow phone or with large text, so the game's name still has room.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val small = maxWidth < 250.dp
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable(onLongClick = onClick, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box {
-            Cover(g.appid, g.name, Modifier.size(92.dp, 43.dp), wide = true, small = true, radius = 9.dp)
+            Cover(g.appid, g.name, if (small) Modifier.size(64.dp, 30.dp) else Modifier.size(92.dp, 43.dp), wide = true, small = true, radius = 9.dp)
             if (time != null) Box(Modifier.align(Alignment.BottomStart).offset((-4).dp, 4.dp).size(22.dp).clip(CircleShape).background(Color(0xE61A1433)),
                 contentAlignment = Alignment.Center) { Text(time.emoji, fontSize = 11.sp) }
         }
         Column(Modifier.weight(1f)) {
             Text(g.name, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text((time?.let { "${it.label} · " } ?: "Any time · ") + "${i.minutes} min", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            com.emotionalleaves.gamelibrary.ui.FitText((time?.let { "${it.label} · " } ?: "Any time · ") + "${i.minutes} min", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
-        if (kept) Box(Modifier.size(26.dp).clip(CircleShape).background(Green.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
+        if (kept) Box(Modifier.size(26.dp).clip(CircleShape).background(Green.copy(alpha = 0.9f)).semantics { contentDescription = "Played" }, contentAlignment = Alignment.Center) {
             Text("✓", color = Color(0xFF0B2A1E), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
+    }
     }
 }
 
@@ -280,8 +286,8 @@ private fun AddSlot(compact: Boolean, label: String?, onClick: () -> Unit) {
     if (compact) {
         // A second game is optional: just a small quiet pill, not another big empty box.
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            Text("+ another", color = Soft, style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.05f)).pressable(onClick).padding(horizontal = 12.dp, vertical = 5.dp))
+            Text("+ another", color = Muted, style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.05f)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp))
         }
         return
     }

@@ -123,7 +123,7 @@ fun EasyWinsScreen(state: AppState) {
             when {
                 wins == null -> item { Glass { Text("Gathering your achievements…", color = Muted) } }
                 (sum?.total ?: 0) == 0 -> {}   // nothing synced yet: the card at the top already says so
-                shown.isEmpty() -> item { Glass { Text(if (wins!!.isEmpty()) "Nothing easy left. You're thorough! 🏆" else "None at this level. Try a wider band above.", color = Muted) } }
+                shown.isEmpty() -> item { com.emotionalleaves.gamelibrary.ui.EmptyNote(if (wins!!.isEmpty()) "🏆" else "🔭", if (wins!!.isEmpty()) "Nothing easy left. You're thorough!" else "None at this level. Try a wider band above.") }
                 else -> items(shown) { w -> WinRow(state, w) }
             }
         }

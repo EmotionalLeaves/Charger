@@ -112,7 +112,8 @@ private fun slidesFor(w: WeekStory): List<WeekSlide> = buildList {
 private fun weekRange(w: WeekStory): String {
     val f = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
     val last = w.start.plusDays(6)
-    return if (w.start.month == last.month) "${w.start.format(f)} – ${last.dayOfMonth}" else "${w.start.format(f)} – ${last.format(f)}"
+    val r = if (w.start.month == last.month) "${w.start.format(f)} – ${last.dayOfMonth}" else "${w.start.format(f)} – ${last.format(f)}"
+    return r.replace(' ', '\u00A0')   // a date range never breaks across lines ("Nov 30 –" / "Dec 6")
 }
 
 /**
@@ -178,14 +179,21 @@ fun WeekScreen(state: AppState) {
                     })
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    FitText("Your week", color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                    FitText(if (w.current) "So far · ${weekRange(w)}" else weekRange(w), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                }
-                WhichWeek(current) { if (it != current) { fill.floatValue = 0f; showCurrent = it } }
-                Box(Modifier.size(40.dp).clip(CircleShape).pressable { state.pop() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, "Back", tint = Color.White)
+            // On a narrow phone (or with large text) the week switch gets its own line, so the title isn't squeezed to "Your …".
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val roomy = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale >= 360.dp
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            FitText("Your week", color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                            FitText(if (w.current) "So far · ${weekRange(w)}" else weekRange(w), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        }
+                        if (roomy) WhichWeek(current) { if (it != current) { fill.floatValue = 0f; showCurrent = it } }
+                        com.emotionalleaves.gamelibrary.ui.IconTap("Back", onClick = { state.pop() }) {
+                            Icon(Icons.Rounded.Close, null, tint = Color.White)
+                        }
+                    }
+                    if (!roomy) Box(Modifier.padding(start = 16.dp, top = 2.dp)) { WhichWeek(current) { if (it != current) { fill.floatValue = 0f; showCurrent = it } } }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 26.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
@@ -205,7 +213,7 @@ fun WeekScreen(state: AppState) {
                     }
                 } }
             }
-            if (slide != WeekSlide.Next && index == 0) Text(if (calm) "Tap to go on" else "Tap to go on · hold to pause", color = Color.White.copy(alpha = 0.6f),
+            if (slide != WeekSlide.Next && index == 0) Text(if (calm) "Tap to go on" else "Tap to go on · hold to pause", color = Color.White.copy(alpha = 0.85f),
                 style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp))
         }
     }
@@ -231,7 +239,7 @@ private fun WhichWeek(current: Boolean, onPick: (Boolean) -> Unit) {
         listOf(false to "Last week", true to "This week").forEach { (v, label) ->
             Text(label, color = if (v == current) Color.Black else Color.White, style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.clip(RoundedCornerShape(15.dp)).background(if (v == current) Color.White else Color.Transparent)
-                    .pressable { onPick(v) }.padding(horizontal = 10.dp, vertical = 5.dp))
+                    .pressable { onPick(v) }.padding(horizontal = 12.dp, vertical = 8.dp))
         }
     }
 }

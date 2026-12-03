@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -229,7 +231,8 @@ private fun HallHero(h: Trophies.Hall) {
         }
     }, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 56.dp)) {
-            Text("✦  WELCOME TO YOUR  ✦", color = Brass.copy(alpha = 0.8f), fontSize = 11.sp, letterSpacing = 3.sp)
+            com.emotionalleaves.gamelibrary.ui.FitText("✦  WELCOME TO YOUR  ✦", color = Brass.copy(alpha = 0.8f), fontSize = 11.sp,
+                style = androidx.compose.material3.LocalTextStyle.current.copy(letterSpacing = 3.sp), minScale = 0.6f)
             com.emotionalleaves.gamelibrary.ui.FitText("Trophy Room", color = Ivory, style = androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = Serif, fontSize = 36.sp, fontWeight = FontWeight.SemiBold)))
             Text("Everything you've earned, lit up and on display.", color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
@@ -402,8 +405,8 @@ private fun BadgeCell(s: Trophies.Slot, zone: ZoneId, modifier: Modifier, onClic
             Nameplate(s.badge.name)
             Text(Trophies.shortDay(s.earnedAt!!, zone), color = Brass.copy(alpha = 0.75f), fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
         } else {
-            Text(s.badge.name, color = Muted.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(Trophies.hint(s), color = Muted.copy(alpha = 0.6f), fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, maxLines = 2, minLines = 2,
+            com.emotionalleaves.gamelibrary.ui.FitText(s.badge.name, color = Muted.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium, minScale = 0.8f)
+            Text(Trophies.hint(s), color = Muted.copy(alpha = 0.75f), fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, maxLines = 3, minLines = 3,
                 overflow = TextOverflow.Ellipsis)
         }
     }
@@ -412,7 +415,8 @@ private fun BadgeCell(s: Trophies.Slot, zone: ZoneId, modifier: Modifier, onClic
 /** A little brass nameplate with the name engraved into it. */
 @Composable
 private fun Nameplate(text: String) {
-    Text(text, color = Engrave, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = Serif,
+    com.emotionalleaves.gamelibrary.ui.FitText(text, color = Engrave, fontSize = 11.sp, minScale = 0.8f,
+        style = androidx.compose.material3.LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold, fontFamily = Serif),
         modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Brush.verticalGradient(listOf(Color(0xFFF6DE9C), Brass, BrassDeep)))
             .border(0.5.dp, Color(0x66FFFFFF), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
 }
@@ -656,7 +660,8 @@ private fun Spotlight(state: AppState, e: Trophies.Exhibit, zone: ZoneId, onClos
     val layer = rememberGraphicsLayer()
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = enter.value }.background(Color(0xEE07040C)).pointerInput(Unit) { detectTapGestures { onClose() } },
         contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 420.dp).pointerInput(Unit) { detectTapGestures { } },
+        // Scrolls on a short phone or with large text, so the buttons never fall off the bottom.
+        Column(Modifier.widthIn(max = 468.dp).verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp).pointerInput(Unit) { detectTapGestures { } },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Everything in this card becomes the picture you share.
             Column(Modifier.fillMaxWidth().recordInto(layer).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(HallMid, HallBottom)))
@@ -687,10 +692,10 @@ private fun Spotlight(state: AppState, e: Trophies.Exhibit, zone: ZoneId, onClos
                 Text("GAME LIBRARY · TROPHY ROOM", color = Brass.copy(alpha = 0.5f), fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 8.dp))
             }
             if (e.earned) PrimaryButton("📤 Share", Modifier.fillMaxWidth()) { shareCard(state, layer) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                e.appid?.let { a -> SoftButton("Open game", Modifier.weight(1f)) { onClose(); state.push(Screen.Game(a)) } }
-                SoftButton("Close", Modifier.weight(1f), onClick = onClose)
-            }
+            val close: @Composable (Modifier) -> Unit = { m -> SoftButton("Close", m, onClick = onClose) }
+            val a = e.appid
+            if (a != null) com.emotionalleaves.gamelibrary.ui.ButtonPair({ m -> SoftButton("Open game", m) { onClose(); state.push(Screen.Game(a)) } }, close)
+            else close(Modifier.fillMaxWidth())
         }
     }
 }

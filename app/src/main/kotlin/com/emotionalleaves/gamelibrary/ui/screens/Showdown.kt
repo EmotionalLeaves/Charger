@@ -78,8 +78,8 @@ fun ShowdownScreen(state: AppState) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 4.dp, 16.dp, 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             when {
-                empty -> Glass { Text("You need at least four games to play with. Sync your library first, then come back.", color = Muted) }
-                bracket == null -> Box(Modifier.height(300.dp))
+                empty -> com.emotionalleaves.gamelibrary.ui.EmptyNote("⚔️", "Showdown needs at least four games to play with. Sync your library first, then come back.")
+                bracket == null -> Box(Modifier.height(300.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = p.accent2, strokeWidth = 3.dp) }
                 bracket.champion != null -> Champion(state, byId[bracket.champion!!], onAgain = ::restart)
                 else -> {
                     val m = bracket.match!!
@@ -89,9 +89,9 @@ fun ShowdownScreen(state: AppState) {
                     // Ignore a pick that lands after an undo or a new draw changed the bracket underneath it.
                     if (a != null && b != null) VersusRow(a, b) { winner -> if (history.lastOrNull() == bracket) history = history + bracket.pick(winner.appid) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Pick ${bracket.picksMade + 1} of ${bracket.picksTotal}", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        if (history.size > 1) TextButton({ history = history.dropLast(1) }) { Text("↶ Undo", color = p.accent2) }
-                        TextButton(::restart) { Text("New eight", color = Muted) }
+                        Text("Pick ${bracket.picksMade + 1} of ${bracket.picksTotal}", color = Muted, style = MaterialTheme.typography.labelLarge)
+                        if (history.size > 1) TextButton({ history = history.dropLast(1) }) { Text("↶ Undo", color = p.accent2, style = MaterialTheme.typography.labelLarge) }
+                        TextButton(::restart) { Text("🔀 New eight", color = Muted, style = MaterialTheme.typography.labelLarge) }
                     }
                 }
             }

@@ -27,9 +27,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
@@ -107,6 +109,9 @@ fun CelebrationHost(state: AppState) {
                 .border(1.5.dp, p.accent.copy(alpha = 0.6f), RoundedCornerShape(28.dp)).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // On a small phone or with large text the middle scrolls, so the button below is always on screen.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (c) {
                 is Celebration.LevelUp -> {
                     Text("LEVEL UP!", style = MaterialTheme.typography.headlineLarge, color = Gold)
@@ -150,13 +155,12 @@ fun CelebrationHost(state: AppState) {
                     Text(c.text, color = Muted, textAlign = TextAlign.Center)
                 }
                 is Celebration.WhatsNew -> {
-                    Text(if (c.lately) "What's new lately ✨" else if (c.entries.size > 1) "${c.entries.size} updates since you last looked ✨" else "What's new ✨",
+                    Text(if (c.lately) "What's new lately\u00A0✨" else if (c.entries.size > 1) "${c.entries.size} updates since you last looked\u00A0✨" else "What's new\u00A0✨",
                         style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
-                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(c.entries.size) { i ->
-                            val e = c.entries[i]
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        c.entries.forEach { e ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("${e.title}  ·  ${e.version}", color = p.accent2, style = MaterialTheme.typography.titleSmall)
+                                Text("${e.title}\u00A0 ·\u00A0${e.version}", color = p.accent2, style = MaterialTheme.typography.titleSmall)
                                 e.lines.filterNot { it.startsWith("Includes everything") }.forEach { l -> Text(l, color = Muted, style = MaterialTheme.typography.bodySmall) }
                                 // Jump straight to anything this update mentions.
                                 // Matched on the update's title, so a passing mention of another screen doesn't get a button.
@@ -188,6 +192,7 @@ fun CelebrationHost(state: AppState) {
                         else -> "${c.name} is now a $stageName."
                     }, color = Muted, textAlign = TextAlign.Center)
                 }
+            }
             }
             PrimaryButton(if (c is Celebration.LevelUp) "Yay!" else "Nice!", Modifier.fillMaxWidth()) { state.celebrations.removeAt(0) }
         }
@@ -258,6 +263,7 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
                     if (tk > 0f) drawCircle(Gold.copy(alpha = (1f - tk) * 0.8f), size.maxDimension * 0.7f * tk, center, style = androidx.compose.ui.graphics.drawscope.Stroke((22f - 18f * tk) * density))
                 }
             }
+            ScaleDownToFit(Modifier.systemBarsPadding()) {
             Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("LEVEL UP", style = MaterialTheme.typography.headlineLarge, color = Gold, modifier = Modifier.graphicsLayer {
                     alpha = medal.value.coerceIn(0f, 1f); translationY = (1f - medal.value) * -40.dp.toPx()
@@ -280,6 +286,7 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
                     }
                 }
                 PrimaryButton("Yay!", Modifier.fillMaxWidth().graphicsLayer { alpha = if (shown >= 1) 1f else 0f }, enabled = shown >= 1) { state.celebrations.removeAt(0) }
+            }
             }
         }
     }

@@ -88,7 +88,7 @@ import kotlinx.coroutines.withContext
 private fun SwitchRow(title: String, hint: String, value: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, color = TextMain, style = MaterialTheme.typography.titleSmall)
             if (hint.isNotEmpty()) Text(hint, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
@@ -214,7 +214,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             if (on) usual?.let { u -> val h = (u - 1 + 24) % 24
                 if (db().int("invite_hour", 19) != h) Text("⏰ You usually play around ${if (u % 12 == 0) 12 else u % 12} ${if (u < 12) "am" else "pm"}. Nudge at ${if (h % 12 == 0) 12 else h % 12} ${if (h < 12) "am" else "pm"}?",
                     color = LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.pressable { repo.db.set("invite_hour", h); repo.db.set("invite_minute", 0); Notifier.scheduleInvite(ctx, h, 0); tick++; state.toast("Done: your nudge comes an hour before you usually play.") })
+                    modifier = Modifier.pressable { repo.db.set("invite_hour", h); repo.db.set("invite_minute", 0); Notifier.scheduleInvite(ctx, h, 0); tick++; state.toast("Done: your nudge comes an hour before you usually play.") }.padding(vertical = 8.dp))
             }
             if (on) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(12, 17, 19, 21).forEach { h ->
@@ -251,8 +251,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                     }
                 }
             }
-            if (!app.updater.canInstall()) Text("One-time step for silent updates: allow Game Library to install apps.", color = Muted, style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.pressable { ctx.startActivity(app.updater.permissionIntent()) })
+            if (!app.updater.canInstall()) Text("One-time step for silent updates: allow Game Library to install apps ›", color = LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.pressable { ctx.startActivity(app.updater.permissionIntent()) }.padding(vertical = 8.dp))
         }
 
         Glass {

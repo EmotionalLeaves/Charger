@@ -324,7 +324,7 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
     Text("${slices.size} games from your backlog are on the wheel. Pick a mood to change them.", color = Muted,
         style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     // Rather choose than leave it to chance?
-    TextButton({ state.push(com.emotionalleaves.gamelibrary.ui.Screen.Showdown) }) { Text("⚔️ Rather choose yourself? Try a Showdown", color = LocalPalette.current.accent2) }
+    TextButton({ state.push(com.emotionalleaves.gamelibrary.ui.Screen.Showdown) }) { Text("⚔️ Rather choose yourself? Try a Showdown", color = LocalPalette.current.accent2, textAlign = TextAlign.Center) }
 }
 
 @Composable

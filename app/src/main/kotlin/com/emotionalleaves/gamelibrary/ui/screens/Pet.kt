@@ -1,5 +1,9 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
@@ -124,7 +128,8 @@ private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Pet.HUES.forEachIndexed { i, h ->
                         Box(Modifier.size(30.dp).clip(CircleShape).background(Color.hsv(h, 0.42f, 0.96f))
-                            .then(if (i == hue) Modifier.background(Color.White.copy(alpha = 0.25f)) else Modifier)
+                            .then(if (i == hue) Modifier.border(2.5.dp, Color.White, CircleShape) else Modifier)
+                            .semantics { contentDescription = "Colour ${i + 1}"; selected = i == hue }
                             .pressable { hue = i }, contentAlignment = Alignment.Center) { if (i == hue) Text("✓", color = Color.Black.copy(alpha = 0.6f)) }
                     }
                 }
