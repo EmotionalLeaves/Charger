@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.64.0
+- Your 2026 in games
+- 🎁 Wrapped is now "Your 2026 in games": a calm tap-through story (tap right or left, swipe down to close, no timers) with soft moving backgrounds.
+- It shows your hours, game of the year, top 5, a month-by-month chart, when you like to play, new games, a game you came back to, achievements (with your rarest), trophies, cards and your companion. Slides with nothing to show are skipped, and a quiet year gets a gentle short version.
+- It ends with a tall poster of your year (top numbers and top 3 covers) that you can share with anyone.
+- Today shows it from Dec 1 to Jan 15; in early January it looks back at the year that just ended.
+- Fixes: the sale-morning heads-up never counts games you already own and never pops up over the app; the shortlist can't get a duplicate; cloud filters on Today and Discover no longer act before their lists load.
+
 ## 2.63.0
 - Sale season + faster everywhere
 - 🏷️ Sale plan: a calm companion for Steam's big sales (Winter Sale: Dec 17 – Jan 4). A countdown in your time zone, a small shortlist from your wishlist or suggestions, price verdicts, and an optional budget that just adds things up.

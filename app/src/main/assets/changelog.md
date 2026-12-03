@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.64.0
+- Your 2026 in games
+- 🎁 Wrapped is now "Your 2026 in games": a calm tap-through story (tap right or left, swipe down to close, no timers) with soft moving backgrounds.
+- It shows your hours, game of the year, top 5, a month-by-month chart, when you like to play, new games, a game you came back to, achievements (with your rarest), trophies, cards and your companion. Slides with nothing to show are skipped, and a quiet year gets a gentle short version.
+- It ends with a tall poster of your year (top numbers and top 3 covers) that you can share with anyone.
+- Today shows it from Dec 1 to Jan 15; in early January it looks back at the year that just ended.
+- Fixes: the sale-morning heads-up never counts games you already own and never pops up over the app; the shortlist can't get a duplicate; cloud filters on Today and Discover no longer act before their lists load.
+
 ## 2.63.0
 - Sale season + faster everywhere
 - 🏷️ Sale plan: a calm companion for Steam's big sales (Winter Sale: Dec 17 – Jan 4). A countdown in your time zone, a small shortlist from your wishlist or suggestions, price verdicts, and an optional budget that just adds things up.
@@ -65,9 +73,3 @@
 - New: 🏛️ Trophy room. A museum hall of everything you've earned — medals on velvet, finished games as golden plaques, your rarest Steam achievements in glass cases, Journey season stars and Showdown champions.
 - Tap anything for a spotlight with the details and a share card. Open it from Progress (the new tile or the Trophies heading), or search "trophy".
 - Reminder fixes: never two nudges in one day (the daily invitation steps aside for a plan reminder), none while you're using the app, and if notifications are blocked the switch tells you instead of silently doing nothing.
-
-## 2.54.0
-- Gentle plan reminders
-- New, off unless you turn it on: 🔔 Remind me gently (on the Play plan and in Settings). At most one quiet nudge a day for a game you planned, at its time of day — afternoon 4:30, evening 7:30, "any time" 6, weekend mornings 10 (change each by half an hour).
-- ▶ Play opens the timer for that game at the planned length; "Not today" just lets it go. Never after 10 pm or before 8 am, never for a game you already played, and never while you're in the app.
-- Today's cards now reload once after a burst of changes (like a sync) instead of many times, and the low-energy toggle is labelled Simple so it isn't confused with Calm visuals.
