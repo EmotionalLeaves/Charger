@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.69.0
+- Insights
+- 📊 New: Insights, a living dashboard of how you play (in Explore and on Progress). A play calendar of the last year (tap a day to see what you played), a genre river month by month, comings & goings (new arrivals, started, finished), a 24-hour "when you play" clock and your top games for 30 days, this year or all time.
+- Switch between 3 months and 12 months. Charts grow in the first time you see them, you can tap them for detail, and they hold still in calm mode.
+- Always kind: no scores or streaks, honest about where your history starts, and fair estimates when you haven't opened the app for a while.
+
 ## 2.68.0
 - How are you playing?
 - 🛋️ New on Today: "How are you playing?" Choose 🖥️ Desk, 🛋️ Sofa, 📱 Phone or 👥 Together, and your pick and suggestions only show games that suit where you are (controller support, Remote Play on Phone, co-op). The app remembers your choice.
@@ -79,8 +85,3 @@
 - New Quick Settings tile ▶ Play a game: one tap from your notification shade starts today's pick (it shows e.g. "Hollow Knight · 15 min"). Add it: swipe down twice → edit (✎) → drag "Play a game" up — or on Android 13+ tap "Add tile" in Settings.
 - Choose your app icon in Settings → App icon: Classic, Midnight, Sunrise, Pixel or Winter. Heads-up: with this update some phones drop the home-screen icon once — Game Library is still in your app list, just drag it back.
 - Price history: your wishlist and suggestions now remember prices and show a calm note ("Lowest we've seen", "A good price", "Often cheaper in sales"). Tap a wishlist game or a suggestion's price for a small chart.
-
-## 2.59.0
-- Fits every screen
-- Small phones and large system text: buttons, tiles and labels now shrink or wrap to fit instead of being cut off, and nothing hides behind the bottom bar.
-- Screens that could run off a short screen (Card Duel, a case taken off the shelf, Your week, the game theme preview, the Trophy room entrance) now fit or scroll.

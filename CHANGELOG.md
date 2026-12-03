@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.69.0
+- Insights
+- 📊 New: Insights, a living dashboard of how you play (in Explore and on Progress). A play calendar of the last year (tap a day to see what you played), a genre river month by month, comings & goings (new arrivals, started, finished), a 24-hour "when you play" clock and your top games for 30 days, this year or all time.
+- Switch between 3 months and 12 months. Charts grow in the first time you see them, you can tap them for detail, and they hold still in calm mode.
+- Always kind: no scores or streaks, honest about where your history starts, and fair estimates when you haven't opened the app for a while.
+
 ## 2.68.0
 - How are you playing?
 - 🛋️ New on Today: "How are you playing?" Choose 🖥️ Desk, 🛋️ Sofa, 📱 Phone or 👥 Together, and your pick and suggestions only show games that suit where you are (controller support, Remote Play on Phone, co-op). The app remembers your choice.
