@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""
+Drives Game Library on a connected emulator/phone through adb and records real frame timing per scenario.
+
+  python3 scripts/jank/run.py --out jank-out [--trace]
+
+Needs the app installed (benchmark or debug build: those carry the demo library). For each scenario:
+`dumpsys gfxinfo <pkg> reset` before, `dumpsys gfxinfo <pkg>` + framestats after, and a screenshot. Writes
+<out>/results.json and <out>/summary.md (also printed). Cold start: `am start -W` TotalTime, 3 runs.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PKG = "com.emotionalleaves.gamelibrary"
+ACT = PKG + "/.MainActivity"
+
+
+def adb(*args, timeout=60, check=False, binary=False):
+    try:
+        r = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        print("adb timeout:", " ".join(args), flush=True)
+        return b"" if binary else ""
+    if check and r.returncode != 0:
+        raise RuntimeError("adb %s failed: %s" % (" ".join(args), r.stderr.decode(errors="replace")))
+    return r.stdout if binary else r.stdout.decode(errors="replace")
+
+
+def sh(cmd, timeout=60):
+    return adb("shell", cmd, timeout=timeout)
+
+
+class Device:
+    def __init__(self, out):
+        self.out = out
+        m = re.search(r"(\d+)x(\d+)", sh("wm size").split("Override size:")[-1])
+        self.w, self.h = int(m.group(1)), int(m.group(2))
+        dm = re.search(r"(\d+)", sh("wm density").split("Override density:")[-1])
+        self.density = int(dm.group(1)) / 160.0 if dm else 2.625
+        print("screen %dx%d density %.2f" % (self.w, self.h, self.density), flush=True)
+
+    def dp(self, v):
+        return int(v * self.density)
+
+    def tap(self, x, y):
+        sh("input tap %d %d" % (x, y))
+
+    def swipe(self, x1, y1, x2, y2, ms):
+        sh("input swipe %d %d %d %d %d" % (x1, y1, x2, y2, ms))
+
+    def fling_up(self, n=1, ms=120, pause=0.9):
+        for _ in range(n):
+            self.swipe(self.w // 2, int(self.h * 0.78), self.w // 2, int(self.h * 0.28), ms)
+            time.sleep(pause)
+
+    def fling_down(self, n=1, ms=120, pause=0.9):
+        for _ in range(n):
+            self.swipe(self.w // 2, int(self.h * 0.30), self.w // 2, int(self.h * 0.80), ms)
+            time.sleep(pause)
+
+    def drag_up(self, n=1, ms=600, pause=0.5):
+        """A slow finger drag (no fling): what reading a list looks like."""
+        for _ in range(n):
+            self.swipe(self.w // 2, int(self.h * 0.72), self.w // 2, int(self.h * 0.38), ms)
+            time.sleep(pause)
+
+    def nav_tab(self, i):
+        """The bottom bar: five equal tabs, just above the system navigation (gesture) bar."""
+        self.tap(int(self.w * (i + 0.5) / 5), self.h - self.dp(48) - self.dp(24))
+
+    def back(self):
+        sh("input keyevent 4")
+
+    def dump(self):
+        for _ in range(3):
+            o = sh("uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", timeout=40)
+            if "<hierarchy" in o:
+                try:
+                    return ET.fromstring(o[o.index("<?xml"):] if "<?xml" in o else o[o.index("<hierarchy"):])
+                except ET.ParseError:
+                    pass
+            time.sleep(1)
+        return None
+
+    def find(self, text=None, desc=None, exact=False):
+        root = self.dump()
+        if root is None:
+            return None
+        best = None
+        for n in root.iter("node"):
+            t = n.get("text") or ""; d = n.get("content-desc") or ""
+            ok = False
+            if text is not None:
+                ok = (t == text) if exact else (text.lower() in t.lower())
+            if desc is not None and not ok:
+                ok = (d == desc) if exact else (desc.lower() in d.lower())
+            if ok:
+                b = re.findall(r"\d+", n.get("bounds", ""))
+                if len(b) == 4:
+                    x1, y1, x2, y2 = map(int, b)
+                    if x2 > x1 and y2 > y1 and y1 < self.h - self.dp(70):
+                        best = ((x1 + x2) // 2, (y1 + y2) // 2)
+                        break
+        return best
+
+    def tap_text(self, text=None, desc=None, exact=False, scroll=0, fallback=None):
+        for i in range(scroll + 1):
+            p = self.find(text, desc, exact)
+            if p:
+                self.tap(*p)
+                return True
+            if i < scroll:
+                self.drag_up(1, ms=400, pause=0.8)
+        if fallback:
+            print("  (not found: %s / %s, tapping fallback %s)" % (text, desc, fallback), flush=True)
+            self.tap(*fallback)
+            return True
+        print("  (not found: %s / %s)" % (text, desc), flush=True)
+        return False
+
+    def shot(self, name):
+        data = adb("exec-out", "screencap -p", binary=True, timeout=30)
+        if data:
+            with open(os.path.join(self.out, "shots", name + ".png"), "wb") as f:
+                f.write(data)
+
+
+GFX_KEYS = {
+    "frames": r"Total frames rendered:\s*(\d+)",
+    "janky": r"Janky frames:\s*(\d+)",
+    "janky_pct": r"Janky frames:\s*\d+\s*\(([\d.]+)%\)",
+    "janky_legacy_pct": r"Janky frames \(legacy\):\s*\d+\s*\(([\d.]+)%\)",
+    "p50": r"^50th percentile:\s*(\d+)ms",
+    "p90": r"^90th percentile:\s*(\d+)ms",
+    "p95": r"^95th percentile:\s*(\d+)ms",
+    "p99": r"^99th percentile:\s*(\d+)ms",
+    "gpu_p50": r"50th gpu percentile:\s*(\d+)ms",
+    "gpu_p90": r"90th gpu percentile:\s*(\d+)ms",
+    "gpu_p99": r"99th gpu percentile:\s*(\d+)ms",
+    "missed_vsync": r"Number Missed Vsync:\s*(\d+)",
+    "slow_ui": r"Number Slow UI thread:\s*(\d+)",
+    "slow_bitmap": r"Number Slow bitmap uploads:\s*(\d+)",
+    "slow_draw": r"Number Slow issue draw commands:\s*(\d+)",
+    "deadline_missed": r"Number Frame deadline missed:\s*(\d+)",
+}
+
+
+def parse_gfx(text):
+    # Only the app's own process section (the first "Stats since" block).
+    out = {}
+    for k, pat in GFX_KEYS.items():
+        m = re.search(pat, text, re.M)
+        if m:
+            out[k] = float(m.group(1)) if "." in m.group(1) else int(m.group(1))
+    return out
+
+
+def parse_framestats(text):
+    """Per-frame durations (ms) from the PROFILEDATA blocks: FrameCompleted - IntendedVsync, and the UI thread part."""
+    frames = []
+    for block in re.findall(r"---PROFILEDATA---\n(.*?)---PROFILEDATA---", text, re.S):
+        lines = block.strip().splitlines()
+        if not lines:
+            continue
+        hdr = lines[0].rstrip(",").split(",")
+        try:
+            i_flags = hdr.index("Flags"); i_iv = hdr.index("IntendedVsync"); i_done = hdr.index("FrameCompleted")
+            i_hs = hdr.index("HandleInputStart"); i_dd = hdr.index("DrawStart") if "DrawStart" in hdr else None
+            i_sync = hdr.index("SyncStart")
+        except ValueError:
+            continue
+        for ln in lines[1:]:
+            c = ln.rstrip(",").split(",")
+            if len(c) < len(hdr):
+                continue
+            try:
+                if int(c[i_flags]) != 0:
+                    continue
+                iv = int(c[i_iv]); done = int(c[i_done])
+                total = (done - iv) / 1e6
+                ui = (int(c[i_sync]) - iv) / 1e6
+                if 0 < total < 5000:
+                    frames.append((total, ui))
+            except ValueError:
+                continue
+    return frames
+
+
+def pct(vals, p):
+    if not vals:
+        return None
+    s = sorted(vals)
+    k = min(len(s) - 1, max(0, int(round(p / 100.0 * (len(s) - 1)))))
+    return round(s[k], 1)
+
+
+class Run:
+    def __init__(self, dev, out):
+        self.dev = dev; self.out = out; self.results = {}; self.order = []
+
+    def scenario(self, name, fn, settle=1.2):
+        print("== %s" % name, flush=True)
+        sh("dumpsys gfxinfo %s reset" % PKG)
+        t0 = time.time()
+        try:
+            fn()
+        except Exception as e:  # keep going: a missing button shouldn't lose the other numbers
+            print("  scenario error: %r" % e, flush=True)
+        time.sleep(settle)
+        gfx = sh("dumpsys gfxinfo %s" % PKG)
+        fs = sh("dumpsys gfxinfo %s framestats" % PKG)
+        with open(os.path.join(self.out, "gfx", name + ".txt"), "w") as f:
+            f.write(gfx)
+        with open(os.path.join(self.out, "gfx", name + "_framestats.txt"), "w") as f:
+            f.write(fs)
+        r = parse_gfx(gfx)
+        fr = parse_framestats(fs)
+        if fr:
+            tot = [a for a, _ in fr]; ui = [b for _, b in fr]
+            r["fs_frames"] = len(fr)
+            r["fs_p50"] = pct(tot, 50); r["fs_p90"] = pct(tot, 90); r["fs_p99"] = pct(tot, 99)
+            r["fs_ui_p50"] = pct(ui, 50); r["fs_ui_p90"] = pct(ui, 90); r["fs_ui_p99"] = pct(ui, 99)
+            r["fs_over_16"] = sum(1 for t in tot if t > 16.7)
+            r["fs_over_33"] = sum(1 for t in tot if t > 33.4)
+        r["seconds"] = round(time.time() - t0, 1)
+        self.results[name] = r; self.order.append(name)
+        self.dev.shot(name)
+        print("   %s" % json.dumps(r), flush=True)
+
+
+def launch(wait=True):
+    o = adb("shell", "am start -W -n %s" % ACT, timeout=90)
+    m = re.search(r"TotalTime:\s*(\d+)", o)
+    return int(m.group(1)) if m else None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="jank-out")
+    ap.add_argument("--trace", action="store_true", help="also record a perfetto trace of the Library fling")
+    ap.add_argument("--label", default="")
+    a = ap.parse_args()
+    for d in ("shots", "gfx", "traces"):
+        os.makedirs(os.path.join(a.out, d), exist_ok=True)
+    dev = Device(a.out)
+    sh("settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1")
+    sh("svc power stayon true; input keyevent 224; wm dismiss-keyguard")
+    sh("pm grant %s android.permission.POST_NOTIFICATIONS" % PKG)
+
+    # 1. Seed the demo library (debug/benchmark builds only), let the first launch settle its one-time work.
+    sh("am force-stop %s" % PKG)
+    print("seeding:", adb("shell", "am start -W -n %s --ez gl_demo true" % ACT, timeout=180), flush=True)
+    time.sleep(12)
+    dev.shot("00_seeded")
+    # Release-like compile state: the baseline profile installed (as profileinstaller does) and compiled.
+    print(sh("am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE %s/androidx.profileinstaller.ProfileInstallReceiver" % PKG), flush=True)
+    time.sleep(3)
+    sh("am force-stop %s" % PKG)
+    print(sh("cmd package compile -f -m speed-profile %s" % PKG, timeout=300), flush=True)
+
+    # Warm the cover cache once (what a returning user has): scroll Today, the Library shelves and the grid.
+    launch(); time.sleep(6)
+    dev.fling_up(4, pause=1.2); dev.fling_down(4, pause=0.6)
+    dev.nav_tab(1); time.sleep(3)
+    dev.fling_up(8, pause=1.2); dev.fling_down(8, pause=0.4)
+    dev.tap_text(text="Grid", exact=True); time.sleep(2)
+    dev.fling_up(10, pause=1.2); dev.fling_down(10, pause=0.4)
+    dev.tap_text(text="Shelf", exact=True); time.sleep(1)
+    dev.nav_tab(0); time.sleep(1)
+
+    # 2. Cold start, 3 runs.
+    cold = []
+    for i in range(3):
+        sh("am force-stop %s" % PKG); time.sleep(2)
+        t = launch(); cold.append(t); print("cold start %d: %s ms" % (i + 1, t), flush=True)
+        time.sleep(5)
+    run = Run(dev, a.out)
+    run.results["cold_start"] = {"runs_ms": cold, "median_ms": sorted(x for x in cold if x)[len([x for x in cold if x]) // 2] if any(cold) else None}
+    dev.shot("01_cold_start")
+    time.sleep(3)
+
+    run.scenario("today_idle", lambda: time.sleep(5))
+    run.scenario("today_scroll", lambda: (dev.fling_up(5), dev.fling_down(5), dev.drag_up(3), dev.fling_down(2)))
+    run.scenario("library_open", lambda: (dev.nav_tab(1), time.sleep(2.5)))
+
+    def shelf():
+        dev.fling_up(6); dev.fling_down(6)
+        # Sideways through the first shelf row.
+        y = int(dev.h * 0.40)
+        for _ in range(3):
+            dev.swipe(int(dev.w * 0.85), y, int(dev.w * 0.15), y, 120); time.sleep(0.8)
+    run.scenario("library_shelf_fling", shelf)
+
+    def to_grid():
+        dev.tap_text(text="Grid", exact=True); time.sleep(2.5)
+    run.scenario("library_grid_switch", to_grid)
+    run.scenario("library_grid_fling", lambda: (dev.fling_up(8), dev.fling_down(8)))
+
+    def open_game():
+        # The first cover in the grid: under the header, chips and field.
+        p = dev.find(text="Counter-Strike", exact=False) or dev.find(text="Dota 2", exact=True)
+        dev.tap(*(p or (dev.dp(16 + 52), int(dev.h * 0.45))))
+        time.sleep(3)
+    if not dev.find(text="Dota 2", exact=True):
+        dev.fling_down(4, pause=0.3)
+    run.scenario("game_open", open_game, settle=0.5)
+
+    def game_scroll():
+        dev.fling_up(3); dev.fling_down(3)
+        for t in ("Achievements", "News", "Notes", "Overview"):
+            dev.tap_text(text=t, exact=True); time.sleep(1.2)
+        dev.fling_up(2); dev.fling_down(2)
+        # Swipe between tabs.
+        y = int(dev.h * 0.65)
+        for _ in range(2):
+            dev.swipe(int(dev.w * 0.85), y, int(dev.w * 0.15), y, 150); time.sleep(1.0)
+        for _ in range(2):
+            dev.swipe(int(dev.w * 0.15), y, int(dev.w * 0.85), y, 150); time.sleep(1.0)
+    run.scenario("game_tabs_scroll", game_scroll)
+    run.scenario("game_back", lambda: (dev.back(), time.sleep(2.5)))
+
+    def insights_open():
+        dev.nav_tab(3); time.sleep(2.5)
+        dev.tap_text(text="Insights", scroll=6); time.sleep(3)
+    run.scenario("insights_open", insights_open)
+    run.scenario("insights_scroll", lambda: (dev.fling_up(6), dev.fling_down(6)))
+
+    def search():
+        dev.back(); time.sleep(1.5)
+        dev.nav_tab(0); time.sleep(2)
+        dev.tap_text(desc="Search everything", fallback=(dev.w - dev.dp(40), dev.dp(80))); time.sleep(2.5)
+        sh("input text st"); time.sleep(1.5)
+        sh("input text ar"); time.sleep(1.5)
+        sh("input keyevent 67"); sh("input keyevent 67"); sh("input keyevent 67"); time.sleep(1)
+        sh("input text hades"); time.sleep(2)
+        dev.fling_up(2); dev.fling_down(2)
+    run.scenario("search_type", search)
+
+    if a.trace:
+        # A perfetto trace of a Library fling, with the app's own trace sections.
+        dev.back(); time.sleep(1); dev.back(); time.sleep(1)
+        dev.nav_tab(1); time.sleep(2)
+        sh("rm -f /data/misc/perfetto-traces/fling.pftrace")
+        p = subprocess.Popen(["adb", "shell", "perfetto -o /data/misc/perfetto-traces/fling.pftrace -t 14s -b 64mb sched freq gfx view am wm input dalvik --app %s" % PKG])
+        time.sleep(2)
+        dev.fling_up(5); dev.fling_down(5)
+        p.wait(timeout=60)
+        adb("pull", "/data/misc/perfetto-traces/fling.pftrace", os.path.join(a.out, "traces", "library_fling.pftrace"), timeout=120)
+
+    sh("dumpsys meminfo %s > /sdcard/meminfo.txt" % PKG)
+    adb("pull", "/sdcard/meminfo.txt", os.path.join(a.out, "meminfo.txt"))
+
+    with open(os.path.join(a.out, "results.json"), "w") as f:
+        json.dump({"label": a.label, "order": run.order, "results": run.results}, f, indent=1)
+    md = summary(a.label, run)
+    with open(os.path.join(a.out, "summary.md"), "w") as f:
+        f.write(md)
+    print(md, flush=True)
+
+
+def summary(label, run):
+    c = run.results.get("cold_start", {})
+    lines = ["# Game Library frame timing %s" % label, "",
+             "Cold start (am start -W TotalTime): %s ms (median %s ms)" % (c.get("runs_ms"), c.get("median_ms")), "",
+             "| scenario | frames | janky % | p50 | p90 | p95 | p99 | framestats p50/p90/p99 (UI p90) | >16ms | >33ms |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    for n in run.order:
+        r = run.results[n]
+        lines.append("| %s | %s | %s | %s | %s | %s | %s | %s/%s/%s (%s) | %s | %s |" % (
+            n, r.get("frames"), r.get("janky_pct"), r.get("p50"), r.get("p90"), r.get("p95"), r.get("p99"),
+            r.get("fs_p50"), r.get("fs_p90"), r.get("fs_p99"), r.get("fs_ui_p90"), r.get("fs_over_16"), r.get("fs_over_33")))
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    sys.exit(main())

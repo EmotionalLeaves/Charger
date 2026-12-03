@@ -150,6 +150,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as GameLibraryApp
         if (savedInstanceState == null) {
+            // Debug and benchmark builds only (a no-op in release): `--ez gl_demo true` fills in a demo library for measuring.
+            com.emotionalleaves.gamelibrary.demo.DemoSeed.handle(this, intent)
             readPlay(intent)
             shortcut.value = intent?.getStringExtra(EXTRA_OPEN)
         }
