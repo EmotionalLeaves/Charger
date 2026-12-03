@@ -1,4 +1,5 @@
-2.78.0
-✨ Smart collections: shelves that fill themselves. Combine rules like genre, store tag, status, hours played, last played, recently added, achievements, sofa/phone/together, cloud, Up next, notes or open goals.
-Seven ready-made ones in one tap: Short & sweet, Unfinished business, Cozy corner, Sofa night, Play together, Fresh arrivals and Almost there, each showing how many games it would hold.
-A friendly editor that reads like a sentence ("Games tagged Roguelike and never played"), with a live count and covers, a name, an emoji and an order (including shuffled daily). They sit in the Library with a ✨, show up in Search everything, can be spun on the wheel, and are kept in backups.
+2.79.0
+⏱️ Session mode: when you start playing, Play becomes a calm full-screen companion: the game's art drifting in its colours, a big ring timer, "This session: <your next goal>" (tap to tick it), "💭 Jot something", and big I'm done / +15 min buttons. Optional Keep screen on, and a night look after 10 pm.
+A quiet timer sits in your notifications with +15 min and Done, so you can put the phone down and play.
+🌿 Gentle check-ins (on by default, switch in Settings → Notifications): one "time's up, finish your moment, then stretch?", and only if you're still going long past your plan, one "water and a stretch?". "I'm still happily playing" quiets the rest.
+The end-of-session check-in has the same look with a tiny summary, like "45 min of Hades · ticked 'Beat the Hydra' · +60 XP".
