@@ -33,7 +33,7 @@ import com.emotionalleaves.gamelibrary.ui.*
 const val LOOK_BACK = "📖 Look back"
 
 val EXPLORE_GROUPS: List<Pair<String, List<String>>> = listOf(
-    "🎮 Help me pick a game" to listOf("wheel", "showdown", "plan", "goals", "triage", "smart", "discover", "sale"),
+    "🎮 Help me pick a game" to listOf("ask", "wheel", "showdown", "plan", "goals", "triage", "smart", "discover", "sale"),
     "🐾 Your companion" to listOf("room", "starcatch"),
     "🃏 Collect & play" to listOf("packs", "duel", "journey", "advent", "world"),
     LOOK_BACK to listOf("card", "insights", "week", "sky", "trophies", "achievements", "dna", "journal", "year"),

@@ -64,6 +64,8 @@ sealed interface Screen {
     data class SmartEdit(val id: String?) : Screen
     /** 🔎 Search everything, starting with [query] typed in. */
     data class Search(val query: String = "") : Screen
+    /** 💬 Ask for one game in your own words, starting with [query] asked (blank: the empty page). */
+    data class Ask(val query: String = "") : Screen
 }
 
 /** Something to celebrate, shown one after another. */
