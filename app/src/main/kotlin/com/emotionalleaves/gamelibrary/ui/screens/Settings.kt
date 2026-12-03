@@ -231,6 +231,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                 DURATIONS.forEach { m -> Chip("$m min", db().int("session_minutes", DURATION_DEFAULT) == m) { repo.db.set("session_minutes", m); tick++ } }
             }
             SwitchRow("Sound effects", "Spin ticks, chimes and a level-up fanfare.", db().bool("sound", true)) { repo.db.set("sound", it); state.sfx.enabled = it; tick++ }
+            SoftButton("✨ Discover features", Modifier.fillMaxWidth()) { openDiscoverFeatures(state) }
             SoftButton("📜 What's new lately", Modifier.fillMaxWidth()) {
                 state.scope.launch {
                     val log = withContext(Dispatchers.IO) { runCatching { state.context.assets.open("changelog.md").bufferedReader().readText() }.getOrDefault("") }

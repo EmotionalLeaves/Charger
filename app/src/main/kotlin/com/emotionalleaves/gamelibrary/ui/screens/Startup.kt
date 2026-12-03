@@ -36,13 +36,15 @@ suspend fun startupWork(state: AppState, app: GameLibraryApp) {
             // Everything new since you last opened the app (a few updates may have arrived at once).
             val log = withContext(Dispatchers.IO) { runCatching { state.context.assets.open("changelog.md").bufferedReader().readText() }.getOrDefault("") }
             val fresh = com.emotionalleaves.gamelibrary.domain.Changelog.since(com.emotionalleaves.gamelibrary.domain.Changelog.parse(log), seenVersion)
-            if (fresh.isNotEmpty()) state.celebrations += Celebration.WhatsNew(fresh)
+            // ✨ New for you (features you haven't tried, to see and try) takes the changelog's place; it links to it.
+            if (showcaseAfterUpdate(state, seenVersion, fresh)) { /* the showcase links to the changelog */ }
+            else if (fresh.isNotEmpty()) state.celebrations += Celebration.WhatsNew(fresh)
             else {
                 val notes = runCatching { state.context.assets.open("whatsnew.txt").bufferedReader().readLines() }.getOrDefault(emptyList())
                 if (notes.size > 1 && notes[0] == com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME)
                     state.celebrations += Celebration.Message("New in ${notes[0]} ✨", notes.drop(1).filter { it.isNotBlank() }.joinToString("\n\n"))
             }
-        }
+        } else withContext(Dispatchers.IO) { showcaseBaseline(state) }
         repo.db.set("seen_version", com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME)
     }
     if (repo.hasAccount) {

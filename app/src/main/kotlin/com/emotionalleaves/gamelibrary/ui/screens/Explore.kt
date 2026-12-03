@@ -56,6 +56,7 @@ fun ExploreScreen(state: AppState) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text("Everything in Game Library, in one place. Tip: Library search finds these too.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
+            item(span = { GridItemSpan(maxLineSpan) }, key = "discover-features") { DiscoverFeaturesRow(state) }
             EXPLORE_GROUPS.forEach { (title, names) ->
                 item(span = { GridItemSpan(maxLineSpan) }, key = "h:$title") {
                     Text(title, color = TextMain, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp).semantics { heading() })

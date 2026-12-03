@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.spotlightTarget
 import com.emotionalleaves.gamelibrary.ui.GoldFill
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.ui.graphics.drawscope.scale
@@ -296,8 +297,8 @@ private fun LibraryBar(state: AppState, fold: HubScroll, query: String, onQuery:
     }.padding(horizontal = PAGE, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchPill(query, "Search", onQuery, Modifier.weight(1f))
-            if (query.isBlank()) ViewMenu(view, onView)
-            FiltersMenu(state)
+            if (query.isBlank()) Box(Modifier.spotlightTarget("library_view")) { ViewMenu(view, onView) }
+            Box(Modifier.spotlightTarget("library_filters")) { FiltersMenu(state) }
         }
         // Features match too, so everything in the app is one search away ("sky", "duel", "packs"…).
         val feats = remember(query) { if (query.isBlank()) emptyList() else FEATURES.filter { f -> f.matches(query) } }
