@@ -153,16 +153,23 @@ private fun NewsRow(state: AppState, s: News.Surfaced, seen: Boolean, now: Long,
  * checks again if it's a day old. Nothing at all when the game has no posts.
  */
 @Composable
-fun GameNews(state: AppState, appid: Int, modifier: Modifier = Modifier) {
+fun GameNews(state: AppState, appid: Int, modifier: Modifier = Modifier, expanded: Boolean = false, empty: (@Composable () -> Unit)? = null) {
     val repo = state.repo
     val saved by rememberIO(appid, null as List<News.Item>?) { repo.news.forGame(appid) }
     var fresh by remember(appid) { mutableStateOf<List<News.Item>?>(null) }
-    LaunchedEffect(appid) { fresh = runCatching { repo.newsFor(appid) }.getOrNull() }
+    var checked by remember(appid) { mutableStateOf(false) }
+    LaunchedEffect(appid) { fresh = runCatching { repo.newsFor(appid) }.getOrNull(); checked = true }
     val items = fresh ?: saved
-    if (items.isNullOrEmpty()) return
+    if (items.isNullOrEmpty()) {
+        // [empty]: what a page of its own shows instead (a calm note once checked, a still placeholder until then).
+        if (empty != null) { if (checked || saved != null) empty() else com.emotionalleaves.gamelibrary.ui.Placeholder(96.dp, modifier) }
+        return
+    }
     var open by rememberSaveable(appid) { mutableStateOf(false) }
     val now = remember { ProgressStore.now() }
     val p = LocalPalette.current
+    // Expanded (the game page's News tab): every saved post, open from the start.
+    if (expanded) { Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) { items.forEach { item -> NewsPostCard(state, item, now) } }; return }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).pressable { open = !open }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -173,17 +180,22 @@ fun GameNews(state: AppState, appid: Int, modifier: Modifier = Modifier) {
             }
             Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, if (open) "Hide news" else "Show news", tint = p.accent2)
         }
-        if (open) items.take(News.PER_GAME).forEach { item ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.card).pressable { openPost(state, item) }.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KindPill(item.kind)
-                    Text(News.ago(item.at, now), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                }
-                Text(item.title, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (item.preview.isNotEmpty()) Text(item.preview, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
+        if (open) items.take(News.PER_GAME).forEach { item -> NewsPostCard(state, item, now) }
+    }
+}
+
+/** One developer post: its kind, how long ago, the title and a short preview. Tap to read it. */
+@Composable
+private fun NewsPostCard(state: AppState, item: News.Item, now: Long) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.card).pressable { openPost(state, item) }.padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KindPill(item.kind)
+            Text(News.ago(item.at, now), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
+        Text(item.title, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (item.preview.isNotEmpty()) Text(item.preview, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

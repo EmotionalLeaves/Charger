@@ -466,11 +466,19 @@ class ScreenTour {
             runCatching { tap("What's new lately"); shot("07c_whatsnew"); tap("Nice") }
             tap("Library", last = true); tap("Shelf")
             tap("Stardew Valley"); shot("08_game")
+            // The game hub: swipeable tabs under a hero that folds away as you scroll.
+            fun hubTab(label: String) = rule.onAllNodes(hasText(label) and hasClickAction() and
+                androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))[0]
+                .performSemanticsAction(SemanticsActions.OnClick)
             runCatching {
-                rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("📰 News", substring = true)); shot("08f_game_news")
-                tap("📰 News"); shot("08g_game_news_open")
-                rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0); settle()
+                // Scrolled: the art folds under a compact bar with the game's name and a small Play.
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.15f) }
+                shot("08h_game_scrolled")
             }
+            runCatching { hubTab("News"); shot("08f_game_news") }
+            runCatching { hubTab("Notes"); shot("08i_game_notes") }
+            runCatching { hubTab("Achievements"); shot("08j_game_achievements_none") }
+            runCatching { hubTab("Overview"); hubTab("Overview"); settle() }
             runCatching { tap("Invite someone"); shot("08e_invite"); tap("Not now") }
             // Theme from a game: preview (art never loads here, so it falls back to the genre colour), apply, then go back to Nebula.
             tap("Theme from this game"); shot("08b_theme_preview")
@@ -478,6 +486,15 @@ class ScreenTour {
             back()
             tap("Settings", last = true); shot("08d_settings_game_theme")
             tap("Nebula")
+            runCatching {
+                tap("Library", last = true); tap("Hades")
+                shot("08k_game_hades")
+                rule.onAllNodes(hasText("Achievements") and hasClickAction() and
+                    androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))[0]
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                shot("08l_game_achievements")
+                back()
+            }
             tap("Cards", last = true); tap("Open packs")
             shot("09_pack_sealed")
             tap("Tap the pack")
