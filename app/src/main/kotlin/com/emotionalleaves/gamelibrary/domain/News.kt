@@ -56,7 +56,8 @@ object News {
      * a web link.
      */
     fun parse(j: JsonElement?, appid: Int): List<Item> {
-        val list = ((j as? JsonObject)?.get("appnews") as? JsonObject)?.get("newsitems") as? JsonArray ?: return emptyList()
+        // An answer without a news list isn't "no news": it must not wipe what's saved (callers treat it as a failed try).
+        val list = ((j as? JsonObject)?.get("appnews") as? JsonObject)?.get("newsitems") as? JsonArray ?: throw IllegalStateException("no news list")
         return list.mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
             val official = o["feed_type"].lng() == 1L || o["feedname"].str() == OFFICIAL_FEED
@@ -74,6 +75,8 @@ object News {
 
     private val SMALL_FIX = Regex("\\b(hot\\s?fix(es)?|bug\\s?fix(es)?|small fix(es)?)\\b", RegexOption.IGNORE_CASE)
     /** Newsletters and dev diaries talk about updates without being one ("Community Update #36"). */
+    /** Sales and countdowns: discounts on games you own, or deadlines. Not news worth a nudge. */
+    private val SALEY = Regex("\\b(sale|sales|discount|free weekend|last chance|limited[- ]time|ends (soon|today|tomorrow|sunday|monday|tonight))\\b|\\d+\\s?% off", RegexOption.IGNORE_CASE)
     private val NEWSLETTER = Regex("\\b(community update|newsletter|dev(eloper)? (diary|blog|update)|roadmap|weekly update|monthly update|q&a)\\b", RegexOption.IGNORE_CASE)
     private val BIG_WORDS = Regex("\\b(update|updates|patch|version|dlc|expansion|season|content|release|released)\\b", RegexOption.IGNORE_CASE)
     private val VERSION = Regex("(^|[^\\w.])v?\\d+\\.\\d+(\\.\\d+)*\\b", RegexOption.IGNORE_CASE)
@@ -86,7 +89,7 @@ object News {
      * streams and the like.
      */
     fun classify(title: String, tags: List<String> = emptyList()): Kind {
-        if (SMALL_FIX.containsMatchIn(title) || NEWSLETTER.containsMatchIn(title)) return Kind.OTHER
+        if (SMALL_FIX.containsMatchIn(title) || NEWSLETTER.containsMatchIn(title) || SALEY.containsMatchIn(title)) return Kind.OTHER
         if ("patchnotes" in tags || BIG_WORDS.containsMatchIn(title) || VERSION.containsMatchIn(title)) return Kind.BIG
         if (EVENT_WORDS.containsMatchIn(title)) return Kind.EVENT
         return Kind.OTHER
@@ -173,8 +176,9 @@ object News {
         watch.map { it.appid }.filter { a -> now - (fetchedAt[a] ?: 0L) >= REFRESH_SECONDS }
 
     /** A big update since you last played a game you'd paused. */
+    // Not for a game you Dropped on purpose: its news is still listed, but nothing invites you back.
     fun comeBack(item: Item, g: GameView, now: Long): Boolean =
-        item.kind == Kind.BIG && paused(g, now) && g.lastPlayed > 0 && item.at > g.lastPlayed
+        item.kind == Kind.BIG && g.status != "Dropped" && paused(g, now) && g.lastPlayed > 0 && item.at > g.lastPlayed
 
     /**
      * The posts worth surfacing, newest first: big updates and events from the last month, for the games you watch,

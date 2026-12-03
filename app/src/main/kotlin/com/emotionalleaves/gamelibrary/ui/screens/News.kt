@@ -182,7 +182,11 @@ fun GameNews(state: AppState, appid: Int, modifier: Modifier = Modifier) {
 /** A big update for a game you're playing, or a good time to come back to one you'd paused. Tap for the News screen. */
 @Composable
 internal fun NewsTodayCard(state: AppState, s: News.Surfaced) {
-    Glass(padding = 12.dp, onClick = { state.push(Screen.News) }) {
+    // Tapping it counts as seeing it, so the card is done once you've looked.
+    Glass(padding = 12.dp, onClick = {
+        state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { state.repo.news.markSeen(listOf(s.item.gid)); state.repo.bump() }
+        state.push(Screen.News)
+    }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Cover(s.game.appid, s.game.name, Modifier.size(92.dp, 35.dp), wide = true, small = true, radius = 8.dp)
             Column(Modifier.weight(1f)) {

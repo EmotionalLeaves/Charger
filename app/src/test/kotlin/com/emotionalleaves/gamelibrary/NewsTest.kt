@@ -52,8 +52,8 @@ class NewsTest {
         assertEquals(items.sortedByDescending { it.at }, items)
         assertEquals(1795480920L, items[0].at)
         assertEquals(emptyList<News.Item>(), News.parse(SteamParse.parse(HADES), 1145350))
-        assertEquals(emptyList<News.Item>(), News.parse(SteamParse.parse("{}"), 1))
-        assertEquals(emptyList<News.Item>(), News.parse(null, 1))
+        assertTrue("no news list is a failed answer", runCatching { News.parse(SteamParse.parse("{}"), 1) }.isFailure)
+        assertTrue(runCatching { News.parse(null, 1) }.isFailure)
     }
 
     @Test fun sortsPostsIntoBigUpdatesEventsAndTheRest() {
@@ -71,6 +71,11 @@ class NewsTest {
         assertEquals(News.Kind.BIG, News.classify("New DLC: Ashes of the Sea"))
         assertEquals("newsletters aren't updates", News.Kind.OTHER, News.classify("Community Update #36"))
         assertEquals(News.Kind.OTHER, News.classify("Dev Diary: the road to 1.0", listOf("patchnotes")))
+        assertEquals(News.Kind.OTHER, News.classify("Anniversary Sale – 75% off!"))
+        assertEquals(News.Kind.OTHER, News.classify("Summer Sale + Update 1.2"))
+        assertEquals(News.Kind.OTHER, News.classify("Limited-time event ends Sunday!"))
+        val dropped = game(1, "D", "Dropped", lastPlayed = NOW - 60 * DAY)
+        assertFalse("a dropped game is never invited back", News.comeBack(item("d", 1, 1), dropped, NOW))
         assertEquals(News.Kind.BIG, News.classify("Season 3 begins"))
         assertEquals(News.Kind.BIG, News.classify("Free content drop"))
         assertEquals(News.Kind.BIG, News.classify("A quiet note", listOf("patchnotes")))
@@ -107,7 +112,7 @@ class NewsTest {
 
     @Test fun surfacesAFewRecentPostsAtMostOnePerGame() {
         val hades = game(1145360, "Hades", "Playing")
-        val valheim = game(892970, "Valheim", "Dropped", lastPlayed = NOW - 60 * DAY)
+        val valheim = game(892970, "Valheim", null, lastPlayed = NOW - 60 * DAY)
         val parsed = News.parse(SteamParse.parse(HADES), 1145360) + News.parse(SteamParse.parse(VALHEIM), 892970)
         val s = News.surface(parsed, listOf(hades, valheim), emptySet(), NOW)
         // Hades' recent post is only merchandise and its concert is months old; Valheim's patch is new.
@@ -212,7 +217,7 @@ class NewsTest {
         repo.storeOwned(SteamParse.parse(fixture("owned_games.json")))
         db.exec("INSERT INTO games(appid,name,playtime_forever,playtime_2weeks,rtime_last_played,has_stats,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?)",
             892970, "Valheim", 900, 0, NOW - 60 * DAY, 0, NOW - 400 * DAY, NOW)
-        db.updateUserGame(892970, status = "Dropped")
+        db.updateUserGame(892970, status = "Backlog")
         repo.reload()
         val watched = repo.news.watch(repo.games.value, repo.plans, NOW).size
         assertTrue(watched >= 1)

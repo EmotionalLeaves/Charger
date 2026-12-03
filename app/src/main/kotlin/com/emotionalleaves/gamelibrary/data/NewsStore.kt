@@ -41,6 +41,7 @@ class NewsStore(private val db: Db) {
 
     fun seen(): Set<String> = db.strList(SEEN).toSet()
 
+    @Synchronized   // one store per repo; two quick marks mustn't lose one
     fun markSeen(gids: Collection<String>) {
         if (gids.isEmpty()) return
         val old = db.strList(SEEN)
