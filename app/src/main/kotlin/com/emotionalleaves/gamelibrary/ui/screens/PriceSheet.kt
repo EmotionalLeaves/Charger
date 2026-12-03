@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GreenFill
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -61,8 +63,8 @@ import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.pressable
 
 private fun verdictColor(k: Prices.Kind, accent: Color) = when (k) {
-    Prices.Kind.LOWEST -> Gold
-    Prices.Kind.GOOD -> Green
+    Prices.Kind.LOWEST -> GoldFill
+    Prices.Kind.GOOD -> GreenFill
     Prices.Kind.WAIT -> accent
 }
 
@@ -156,7 +158,7 @@ private fun PriceChart(h: List<Prices.Point>, now: Long, modifier: Modifier) {
         onDrawBehind {
             if (steps.isEmpty()) return@onDrawBehind
             drawPath(fill, brush)
-            drawLine(Gold.copy(alpha = 0.75f), Offset(0f, lowY), Offset(w, lowY), hair, pathEffect = dash)
+            drawLine(GoldFill.copy(alpha = 0.75f), Offset(0f, lowY), Offset(w, lowY), hair, pathEffect = dash)
             drawPath(path, line, style = stroke)
             end?.let { drawCircle(line, dot, Offset(minOf(it.x, w - dot), it.y)) }
         }

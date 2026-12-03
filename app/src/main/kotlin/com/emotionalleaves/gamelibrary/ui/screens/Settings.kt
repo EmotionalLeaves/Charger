@@ -188,6 +188,20 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             SectionTitle("🎨 Theme")
             Text("New colours unlock as you level up. You're level $level." +
                 if (state.artTheme == null) " Any game's page can lend the app its colours too (🎨 Theme from this game)." else "", color = Muted, style = MaterialTheme.typography.bodySmall)
+            // Light or dark: one choice for every colour theme below.
+            Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.emotionalleaves.gamelibrary.ui.Brightness.entries.forEach { b ->
+                    Chip("${b.emoji} ${b.label}", state.brightness == b) {
+                        if (state.brightness != b) { state.brightness = b; repo.db.set(com.emotionalleaves.gamelibrary.ui.Brightness.SETTING, b.key) }
+                    }
+                }
+            }
+            Text(when (state.brightness) {
+                com.emotionalleaves.gamelibrary.ui.Brightness.DARK -> "Deep, glowing colours: the classic look."
+                com.emotionalleaves.gamelibrary.ui.Brightness.LIGHT -> "Soft, bright pages. Stories, the night sky and mini-games stay dark."
+                com.emotionalleaves.gamelibrary.ui.Brightness.BLACK -> "Pure black behind everything: easy on OLED screens and the battery."
+                com.emotionalleaves.gamelibrary.ui.Brightness.SYSTEM -> "Light by day, dark at night: follows your phone's dark theme."
+            }, color = Muted, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val month = java.time.LocalDate.now().monthValue
                 com.emotionalleaves.gamelibrary.ui.ArtThemeSwatch(state)
@@ -197,7 +211,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                         if (open) { if (state.themeName != t.name) { state.sfx.play("sparkle", 0.5f); state.confetti.burst(30) }; state.themeName = t.name; repo.db.set("theme", t.name) } else state.toast("${t.name} unlocks at level ${t.level}.")
                     }) {
                         Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(listOf(t.accent, t.accent2)))
-                            .border(3.dp, if (state.themeName == t.name) Color.White else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+                            .border(3.dp, if (state.themeName == t.name) TextMain else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
                             if (!open) Text("🔒", fontSize = 20.sp)
                         }
                         Text(t.name, color = if (open) TextMain else Muted, style = MaterialTheme.typography.labelSmall)

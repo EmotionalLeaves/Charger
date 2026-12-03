@@ -76,7 +76,11 @@ fun AdventTeaser(state: AppState, waiting: Int) {
 }
 
 @Composable
-fun AdventScreen(state: AppState) {
+fun AdventScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { AdventScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun AdventScreenBody(state: AppState) {
     val today = LocalDate.now()
     val version by state.repo.version.collectAsState()
     val opened by rememberIO(version, emptySet<Int>()) { state.repo.progress.adventOpened(today.year) }

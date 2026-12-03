@@ -92,6 +92,8 @@ tasks.withType<Test>().configureEach {
     // Optional ScreenTour configuration, e.g. -Pgl.qualifiers=w360dp-h640dp-xhdpi -Pgl.fontScale=1.3
     providers.gradleProperty("gl.qualifiers").orNull?.let { systemProperty("gl.qualifiers", it) }
     providers.gradleProperty("gl.fontScale").orNull?.let { systemProperty("gl.fontScale", it) }
+    // ScreenTour in another light setting: -Pgl.brightness=light (or amoled, system).
+    providers.gradleProperty("gl.brightness").orNull?.let { systemProperty("gl.brightness", it) }
     maxHeapSize = "2g"
 }
 

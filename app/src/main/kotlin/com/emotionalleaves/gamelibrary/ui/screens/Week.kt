@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -121,7 +122,11 @@ private fun weekRange(w: WeekStory): String {
  * hold to pause. Every number is framed kindly; a quiet week is a restful one.
  */
 @Composable
-fun WeekScreen(state: AppState) {
+fun WeekScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { WeekScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun WeekScreenBody(state: AppState) {
     val repo = state.repo
     val calm = LocalCalm.current
     val version by repo.version.collectAsState()
@@ -428,7 +433,7 @@ private fun XpSlide(w: WeekStory) {
             Text(lv.title, color = Gold, style = MaterialTheme.typography.titleSmall)
         }
         Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.2f)).drawBehind {
-            drawRoundRect(Brush.horizontalGradient(listOf(Gold, Color.White)), size = Size(size.width * bar.value, size.height), cornerRadius = CornerRadius(size.height / 2))
+            drawRoundRect(Brush.horizontalGradient(listOf(GoldFill, Color.White)), size = Size(size.width * bar.value, size.height), cornerRadius = CornerRadius(size.height / 2))
         })
         Text("${lv.into} / ${lv.needed} XP to level ${lv.level + 1}", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
     }

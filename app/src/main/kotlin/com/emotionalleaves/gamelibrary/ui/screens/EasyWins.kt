@@ -72,7 +72,7 @@ fun EasyWinsScreen(state: AppState) {
                     if (s == null || s.total == 0) Text("Achievements show up here once your games have synced (games you've played an hour or more).", color = Muted)
                     else {
                         Text("${s.got} of ${s.total} achievements", style = MaterialTheme.typography.titleLarge, color = TextMain)
-                        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x22FFFFFF))) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(TextMain.copy(alpha = 0.13f))) {
                             Box(Modifier.fillMaxWidth(s.got.toFloat() / s.total).height(8.dp).clip(RoundedCornerShape(4.dp))
                                 .background(Brush.horizontalGradient(listOf(p.accent, Gold))))
                         }

@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -114,7 +115,11 @@ import kotlin.math.sin
  * gentle version. No timer: every slide waits for you. Years with history can be switched at the top.
  */
 @Composable
-fun WrappedScreen(state: AppState) {
+fun WrappedScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { WrappedScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun WrappedScreenBody(state: AppState) {
     val repo = state.repo
     val calm = LocalCalm.current
     // null: the default year (the one that just ended, through February). The switch at the top picks another.
@@ -525,7 +530,7 @@ private fun MonthBars(months: List<Int>, faint: List<Boolean>, best: Int?, modif
                 val g = ((grow.value * 1.8f) - i * 0.07f).coerceIn(0f, 1f)
                 val h = if (m == 0) 4.dp.toPx() else (size.height * m / max).coerceAtLeast(6.dp.toPx()) * g
                 val x = slot * i + (slot - bw) / 2
-                val c = when { i == best -> Gold; faint[i] -> Color.White.copy(alpha = 0.18f); m == 0 -> Color.White.copy(alpha = 0.28f); else -> Color.White.copy(alpha = 0.9f) }
+                val c = when { i == best -> GoldFill; faint[i] -> Color.White.copy(alpha = 0.18f); m == 0 -> Color.White.copy(alpha = 0.28f); else -> Color.White.copy(alpha = 0.9f) }
                 drawRoundRect(c, Offset(x, size.height - h), Size(bw, h), r)
             }
         }
@@ -726,7 +731,7 @@ private fun Poster(s: YearStory.Story, name: String, layer: androidx.compose.ui.
         Box(Modifier.fillMaxSize().recordInto(layer).clip(shape).drawWithCache {
             val bg = Brush.linearGradient(listOf(Color(0xFF1E1B4B), Color(0xFF6D28D9), Color(0xFFDB2777)), Offset.Zero, Offset(size.width, size.height))
             val glowR = size.width * 0.7f
-            val glow = Brush.radialGradient(listOf(Gold.copy(alpha = 0.35f), Color.Transparent), Offset(size.width * 0.85f, size.height * 0.12f), glowR)
+            val glow = Brush.radialGradient(listOf(GoldFill.copy(alpha = 0.35f), Color.Transparent), Offset(size.width * 0.85f, size.height * 0.12f), glowR)
             val glow2 = Brush.radialGradient(listOf(Color(0xFF22D3EE).copy(alpha = 0.25f), Color.Transparent), Offset(0f, size.height * 0.95f), glowR)
             val stars = List(26) { Offset(size.width * (((it * 97) % 101) / 101f), size.height * (((it * 53 + 17) % 89) / 89f)) }
             val r = 1.4.dp.toPx()

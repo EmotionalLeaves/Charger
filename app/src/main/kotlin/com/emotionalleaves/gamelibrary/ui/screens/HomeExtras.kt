@@ -76,7 +76,7 @@ private fun IconPreview(res: Int, selected: Boolean) {
     val px = with(LocalDensity.current) { 54.dp.roundToPx() }
     val bmp = remember(res, px) { AppIcons.preview(ctx, res, px)?.asImageBitmap() }
     Box(Modifier.size(54.dp).clip(CircleShape).background(LocalPalette.current.cardHi)
-        .border(3.dp, if (selected) Color.White else Color.Transparent, CircleShape)) {
+        .border(3.dp, if (selected) TextMain else Color.Transparent, CircleShape)) {
         if (bmp != null) Image(bmp, contentDescription = null, modifier = Modifier.fillMaxSize())
     }
 }

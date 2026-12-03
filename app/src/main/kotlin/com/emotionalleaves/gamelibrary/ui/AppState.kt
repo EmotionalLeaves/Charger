@@ -141,6 +141,8 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     var quickGame by mutableStateOf<com.emotionalleaves.gamelibrary.domain.GameView?>(null)
     var cardSkin by mutableStateOf(repo.db.str("card_back", "classic").ifEmpty { "classic" })
     var themeName by mutableStateOf(repo.db.str("theme", "Nebula").ifEmpty { "Nebula" })
+    /** Dark, light, black (AMOLED) or like the phone: applies to every theme. */
+    var brightness by mutableStateOf(Brightness.of(repo.db.str(Brightness.SETTING)))
 
     /** Your "Theme from a game" palette, read with the theme name at start-up so there's no flash of the default. */
     var artTheme by mutableStateOf(ArtTheme.load(repo.db))

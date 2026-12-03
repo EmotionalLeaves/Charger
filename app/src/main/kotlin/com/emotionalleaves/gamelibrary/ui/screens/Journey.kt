@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -149,7 +150,11 @@ private val TOP = 84.dp
 private class Claimed(val tiers: List<Int>, val season: Journey.Season)
 
 @Composable
-fun JourneyScreen(state: AppState) {
+fun JourneyScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { JourneyScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun JourneyScreenBody(state: AppState) {
     val repo = state.repo
     val version by repo.version.collectAsState()
     val st by rememberIO(version, null as JourneyStore.State?) { repo.journey.state() }
@@ -287,7 +292,7 @@ private fun Track(state: AppState, s: JourneyStore.State, pet: Repo.PetState?, m
                     drawPath(road, Color.White.copy(alpha = 0.07f), style = Stroke(wide, cap = StrokeCap.Round))
                     drawPath(ahead, Color.White.copy(alpha = 0.35f), style = Stroke(thin, cap = StrokeCap.Round, pathEffect = dots))
                     drawPath(walked, b.copy(alpha = 0.35f), style = Stroke(wide + 8.dp.toPx(), cap = StrokeCap.Round))
-                    drawPath(walked, Brush.verticalGradient(listOf(Color.White, b, lerp(b, Gold, 0.5f))), style = Stroke(thin + 2.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(walked, Brush.verticalGradient(listOf(Color.White, b, lerp(b, GoldFill, 0.5f))), style = Stroke(thin + 2.dp.toPx(), cap = StrokeCap.Round))
                 }
             })
             // Start flag.
@@ -359,7 +364,7 @@ private fun BoxScope.TierNode(tier: Int, reward: Journey.Reward, s: Journey.Seas
         .then(if (reached) Modifier.shadow(if (ready) 16.dp else 8.dp, CircleShape, ambientColor = if (ready) Gold else b, spotColor = if (ready) Gold else b) else Modifier)
         .clip(CircleShape)
         .background(when {
-            big && reached -> Brush.radialGradient(listOf(Color(0xFFFFF3C4), Gold, Color(0xFFB45309)))
+            big && reached -> Brush.radialGradient(listOf(Color(0xFFFFF3C4), GoldFill, Color(0xFFB45309)))
             big -> Brush.radialGradient(listOf(lerp(b, Color.Black, 0.35f), lerp(a, Color.Black, 0.5f)))
             reached -> Brush.radialGradient(listOf(lerp(b, Color.White, 0.25f), b, a))
             else -> Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color(0xFF15122B).copy(alpha = 0.85f)))
@@ -464,7 +469,7 @@ private fun SeasonParticles(s: Journey.Season, modifier: Modifier) {
                     val tw = 0.5f + 0.5f * sin(time * (0.8f + (i % 5) * 0.3f) + i * 1.7f)
                     val c = Offset(sx * size.width, seed * size.height)
                     val r = (2f + (i % 3) * 1.5f) * density * (0.6f + tw * 0.6f)
-                    val col = (if (s.particle == P.Stars && i % 4 == 0) Gold else tint).copy(alpha = 0.15f + tw * 0.6f)
+                    val col = (if (s.particle == P.Stars && i % 4 == 0) GoldFill else tint).copy(alpha = 0.15f + tw * 0.6f)
                     drawLine(col, Offset(c.x - r, c.y), Offset(c.x + r, c.y), 1.2f * density, StrokeCap.Round)
                     drawLine(col, Offset(c.x, c.y - r), Offset(c.x, c.y + r), 1.2f * density, StrokeCap.Round)
                     drawCircle(col, r * 0.3f, c)
@@ -623,7 +628,7 @@ internal fun DrawScope.drawJourneyHat(hat: String, cx: Float, top: Float, bw: Fl
             for (side in SIDES) for (k in 0 until 5) {
                 val a = PI.toFloat() * (1.5f + side * (0.12f + k * 0.11f))
                 val c = Offset(cx + cos(a) * bw * 0.34f, top + bh * 0.1f + sin(a) * bh * 0.22f)
-                rotate((a * 180f / PI.toFloat()) + 90f, c) { drawOval(if (k % 2 == 0) Gold else Color(0xFFF59E0B), Offset(c.x - bw * 0.07f, c.y - bw * 0.03f), Size(bw * 0.14f, bw * 0.06f)) }
+                rotate((a * 180f / PI.toFloat()) + 90f, c) { drawOval(if (k % 2 == 0) GoldFill else Color(0xFFF59E0B), Offset(c.x - bw * 0.07f, c.y - bw * 0.03f), Size(bw * 0.14f, bw * 0.06f)) }
             }
             star(Offset(cx, top - bh * 0.14f), bw * 0.07f, Color(0xFFFFF7CC), sin(t) * 0.2f)
         }

@@ -286,7 +286,7 @@ fun Chip(text: String, selected: Boolean, color: Color = LocalPalette.current.ac
 @Composable
 fun XpPill(xp: Int, done: Boolean = false) {
     Text(
-        "+$xp XP", style = MaterialTheme.typography.labelSmall, color = if (done) Muted else Color(0xFF1A1033),
+        "+$xp XP", style = MaterialTheme.typography.labelSmall, color = if (done) Muted else OnGold,
         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (done) Soft.copy(alpha = 0.2f) else Gold).padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
@@ -358,7 +358,9 @@ fun Aurora(modifier: Modifier = Modifier, animate: Boolean = true) {
     }
     Spacer(modifier.fillMaxSize().drawWithCache {
         // Each glow is built once per size, centred on the origin; a frame only moves it (nothing new per frame).
-        fun glow(c: Color, r: Float) = Brush.radialGradient(listOf(c.copy(alpha = 0.42f), Color.Transparent), Offset.Zero, r)
+        // Light: softer glows on the pale page. Black: none (a pure black page).
+        val strength = when (p.mode) { Mode.LIGHT -> 0.2f; Mode.AMOLED -> 0f; Mode.DARK -> 0.42f }
+        fun glow(c: Color, r: Float) = Brush.radialGradient(listOf(c.copy(alpha = strength), Color.Transparent), Offset.Zero, r)
         val r1 = size.width * 0.75f; val r2 = size.width * 0.6f; val r3 = size.width * 0.5f
         val g1 = glow(p.accent, r1); val g2 = glow(p.accent2, r2); val g3 = glow(Color(0xFFF472B6), r3)
         onDrawBehind {
@@ -388,11 +390,12 @@ fun Avatar(url: String, size: Dp) {
 @Composable
 fun LevelRing(frac: Float, size: Dp, content: @Composable BoxScope.() -> Unit) {
     val f by animateFloatAsState(frac, tween(1100, easing = FastOutSlowInEasing), label = "ring")
+    val track = TextMain.copy(alpha = 0.15f)
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val sw = 5.dp.toPx()
-            drawArc(Color.White.copy(alpha = 0.15f), 0f, 360f, false, style = Stroke(sw), topLeft = Offset(sw / 2, sw / 2), size = Size(this.size.width - sw, this.size.height - sw))
-            drawArc(Gold, -90f, 360f * f.coerceAtLeast(0.02f), false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = Offset(sw / 2, sw / 2),
+            drawArc(track, 0f, 360f, false, style = Stroke(sw), topLeft = Offset(sw / 2, sw / 2), size = Size(this.size.width - sw, this.size.height - sw))
+            drawArc(GoldFill, -90f, 360f * f.coerceAtLeast(0.02f), false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = Offset(sw / 2, sw / 2),
                 size = Size(this.size.width - sw, this.size.height - sw))
         }
         content()
@@ -414,7 +417,7 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, onClick: () -> 
                 val ang by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "ang")
                 // Drawn once; only the layer turns (no redraw per frame).
                 Spacer(Modifier.size(86.dp).graphicsLayer { rotationZ = ang }.drawWithCache {
-                    val b = Brush.sweepGradient(listOf(Color.Transparent, p.accent2.copy(alpha = 0.55f), Color.Transparent, Gold.copy(alpha = 0.45f), Color.Transparent))
+                    val b = Brush.sweepGradient(listOf(Color.Transparent, p.accent2.copy(alpha = 0.55f), Color.Transparent, GoldFill.copy(alpha = 0.45f), Color.Transparent))
                     val st = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx())
                     onDrawBehind { drawCircle(b, size.minDimension / 2, style = st) }
                 })
@@ -425,7 +428,7 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, onClick: () -> 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Steps down a little before it ever cuts the name off (narrow phones, large text).
                     FitText(name.ifEmpty { "Player" }, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = TextMain)
-                    Text("LV ${lvl.level}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1A1033),
+                    Text("LV ${lvl.level}", style = MaterialTheme.typography.labelSmall, color = OnGold,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Gold).padding(horizontal = 7.dp, vertical = 2.dp))
                 }
                 Text(lvl.title, style = MaterialTheme.typography.labelMedium, color = p.accent2)
@@ -446,7 +449,7 @@ class ConfettiState {
     val bursts = mutableStateListOf<Pair<Long, List<Piece>>>()
     fun burst(count: Int = 60) {
         val r = Random(System.nanoTime())
-        val cols = listOf(Gold, Color(0xFFF472B6), Color(0xFF22D3EE), Color(0xFFA78BFA), Green, Color(0xFFFB923C), Color.White)
+        val cols = listOf(GoldFill, Color(0xFFF472B6), Color(0xFF22D3EE), Color(0xFFA78BFA), GreenFill, Color(0xFFFB923C), Color.White)
         bursts += System.currentTimeMillis() to List(count) {
             Piece(r.nextFloat(), (r.nextFloat() - 0.5f) * 0.9f, -0.6f - r.nextFloat() * 0.9f, r.nextFloat() * 360f, cols.random(r), 6f + r.nextFloat() * 6f, 8f + r.nextFloat() * 10f)
         }

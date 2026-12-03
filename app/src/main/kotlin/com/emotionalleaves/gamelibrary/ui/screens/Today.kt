@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.OnGold
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
@@ -941,7 +943,7 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val check = remember(st.ref, st.done) { androidx.compose.animation.core.Animatable(if (st.done) 0f else 1f) }
         LaunchedEffect(st.ref, st.done) { if (st.done) check.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
-        Box(Modifier.size(38.dp).clip(CircleShape).background(if (st.done) Green else Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(if (st.done) Green else p.text.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
             if (!st.done) Text(st.quest.emoji, fontSize = 17.sp, color = TextMain)
             else androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
                 // The tick draws itself.
@@ -975,14 +977,14 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
             val calm = com.emotionalleaves.gamelibrary.ui.LocalCalm.current
             // Read only while drawing, so the pulse never recomposes the row.
             val sState = if (calm) null else rememberInfiniteTransition(label = "claim").animateFloat(1f, 1.07f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "s")
-            Text("Claim +${st.quest.xp}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF1A1033),
+            Text("Claim +${st.quest.xp}", style = MaterialTheme.typography.labelMedium, color = OnGold,
                 modifier = Modifier.drawBehind {
                     // A burst of golden sparks when you claim.
                     val k = pop.value
                     if (k > 0f && k < 1f) for (i in 0 until 14) {
                         val ang = i / 14f * 6.283f
                         val dist = size.width * (0.4f + 1.1f * k)
-                        drawCircle(Gold.copy(alpha = 1f - k), (4f * (1f - k) + 1f).dp.toPx(), center + Offset(kotlin.math.cos(ang) * dist, kotlin.math.sin(ang) * dist * 0.7f))
+                        drawCircle(GoldFill.copy(alpha = 1f - k), (4f * (1f - k) + 1f).dp.toPx(), center + Offset(kotlin.math.cos(ang) * dist, kotlin.math.sin(ang) * dist * 0.7f))
                     }
                 }.graphicsLayer { val s = sState?.value ?: 1f; scaleX = s + pop.value * 0.3f; scaleY = s + pop.value * 0.3f }.shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = Gold, spotColor = Gold)
                     .clip(RoundedCornerShape(14.dp)).background(Gold).pressable {

@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -87,7 +88,7 @@ fun BingoCard(state: AppState, st: ProgressStore.BingoState) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!open) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (r in 0..2) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    for (c in 0..2) Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(if (done[r * 3 + c]) Gold else Color(0x33FFFFFF)))
+                    for (c in 0..2) Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(if (done[r * 3 + c]) Gold else TextMain.copy(alpha = 0.2f)))
                 }
             }
             // The count sits under the title, so the title never gets squeezed onto three lines (narrow phone, large text).
@@ -113,8 +114,8 @@ fun BingoCard(state: AppState, st: ProgressStore.BingoState) {
                             Modifier.weight(1f).fillMaxSize().graphicsLayer { scaleX = pop.value; scaleY = pop.value }
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (ok) Brush.linearGradient(listOf(p.accent.copy(alpha = 0.75f), p.accent2.copy(alpha = 0.55f)))
-                                    else Brush.linearGradient(listOf(Color(0x18FFFFFF), Color(0x0CFFFFFF))))
-                                .border(1.dp, if (ok) Gold.copy(alpha = 0.7f) else Color(0x22FFFFFF), RoundedCornerShape(12.dp))
+                                    else Brush.linearGradient(listOf(TextMain.copy(alpha = 0.09f), TextMain.copy(alpha = 0.05f))))
+                                .border(1.dp, if (ok) Gold.copy(alpha = 0.7f) else TextMain.copy(alpha = 0.13f), RoundedCornerShape(12.dp))
                                 .pressable {
                                     state.toast(if (c.id == Bingo.FREE) "Free space, on the house ✨"
                                         else "${c.emoji} ${c.text}" + if (ok) " ✓" else if (c.goal > 1) " (${st.have[i]}/${c.goal})" else "")
@@ -141,7 +142,7 @@ fun BingoCard(state: AppState, st: ProgressStore.BingoState) {
                     val (a, _, z) = Bingo.LINES[l]
                     val s = ctr(a); val e = ctr(z)
                     val k = drawn.value
-                    drawLine(Gold.copy(alpha = 0.85f), s, Offset(s.x + (e.x - s.x) * k, s.y + (e.y - s.y) * k), 5.dp.toPx(), StrokeCap.Round)
+                    drawLine(GoldFill.copy(alpha = 0.85f), s, Offset(s.x + (e.x - s.x) * k, s.y + (e.y - s.y) * k), 5.dp.toPx(), StrokeCap.Round)
                 }
             }
         }

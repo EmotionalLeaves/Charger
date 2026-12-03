@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.TextMain
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
@@ -86,7 +87,7 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
                 }
                 // Speech bubble.
                 Box(Modifier.clip(RoundedCornerShape(topStart = 4.dp, topEnd = 14.dp, bottomEnd = 14.dp, bottomStart = 14.dp))
-                    .background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    .background(TextMain.copy(alpha = 0.08f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                     androidx.compose.animation.AnimatedContent(said, label = "said") { Text(it, color = TextMain, style = MaterialTheme.typography.bodyMedium) }
                 }
                 val next = Pet.toNextStage(pet.level)
@@ -128,7 +129,7 @@ private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Pet.HUES.forEachIndexed { i, h ->
                         Box(Modifier.size(30.dp).clip(CircleShape).background(Color.hsv(h, 0.42f, 0.96f))
-                            .then(if (i == hue) Modifier.border(2.5.dp, Color.White, CircleShape) else Modifier)
+                            .then(if (i == hue) Modifier.border(2.5.dp, TextMain, CircleShape) else Modifier)
                             .semantics { contentDescription = "Colour ${i + 1}"; selected = i == hue }
                             .pressable { hue = i }, contentAlignment = Alignment.Center) { if (i == hue) Text("✓", color = Color.Black.copy(alpha = 0.6f)) }
                     }
@@ -141,7 +142,7 @@ private fun RenamePetDialog(pet: Repo.PetState, onDismiss: () -> Unit, onSave: (
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pet.HATS.filter { !it.journey || it.id in pet.ownedHats }.forEach { h ->
                             val open = Pet.hatUnlocked(h, pet.level, today, pet.ownedHats)
-                            Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if (h.id == hat) p.accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f))
+                            Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if (h.id == hat) p.accent.copy(alpha = 0.35f) else TextMain.copy(alpha = 0.06f))
                                 .then(if (open) Modifier.pressable { hat = h.id } else Modifier).padding(horizontal = 8.dp, vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(if (open) h.emoji else "🔒", fontSize = 20.sp)
@@ -453,7 +454,7 @@ internal fun FormPicker(earned: Set<String>, selected: String, onPick: (String) 
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pet.FORMS.forEach { f ->
                 val open = f.id in earned
-                Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if (f.id == selected) p.accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f))
+                Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if (f.id == selected) p.accent.copy(alpha = 0.35f) else TextMain.copy(alpha = 0.06f))
                     .then(if (open) Modifier.pressable { onPick(f.id) } else Modifier).padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(f.emoji, fontSize = 20.sp, modifier = if (open) Modifier else Modifier.graphicsLayerAlpha(0.35f))

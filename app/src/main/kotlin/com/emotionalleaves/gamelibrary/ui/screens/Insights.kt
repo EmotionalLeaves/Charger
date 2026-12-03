@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GreenFill
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -190,7 +192,7 @@ private fun reveal(shown: MutableSet<String>, key: String): Animatable<Float, an
 
 /** Up to five clearly different series colours from the theme (its accents first), so every theme's charts look its own. */
 internal fun seriesColors(p: Palette): List<Color> {
-    val cands = listOf(p.accent, p.accent2, Gold, Color(0xFFF472B6), Green, Color(0xFF60A5FA), Color(0xFFFB923C), Color(0xFFA78BFA), Color(0xFF2DD4BF))
+    val cands = listOf(p.accent, p.accent2, GoldFill, Color(0xFFF472B6), GreenFill, Color(0xFF60A5FA), Color(0xFFFB923C), Color(0xFFA78BFA), Color(0xFF2DD4BF))
     fun hsv(c: Color) = FloatArray(3).also { android.graphics.Color.colorToHSV(c.toArgb(), it) }
     val out = ArrayList<Color>()
     for (c in cands) {
@@ -269,7 +271,7 @@ private val MIN_PITCH = 11.dp
 @Composable
 private fun levelColors(): List<Color> {
     val p = LocalPalette.current
-    return listOf(Color.White.copy(alpha = 0.07f), p.accent.copy(alpha = 0.38f), p.accent.copy(alpha = 0.7f), lerp(p.accent, p.accent2, 0.55f), p.accent2)
+    return listOf(p.text.copy(alpha = 0.07f), p.accent.copy(alpha = 0.38f), p.accent.copy(alpha = 0.7f), lerp(p.accent, p.accent2, 0.55f), p.accent2)
 }
 
 @Composable
@@ -360,12 +362,12 @@ private fun PlayCalendar(cal: Insights.Calendar, selected: LocalDate?, grow: () 
                                 val x = c * pitchPx + cell * (1 - s) / 2; val y = topPx + r * pitchPx + cell * (1 - s) / 2
                                 val m = cal.minutes[k]
                                 val col = when {
-                                    !cal.tracked(day) -> Color.White.copy(alpha = 0.025f)
+                                    !cal.tracked(day) -> p.text.copy(alpha = 0.03f)
                                     else -> colors[cal.level(m)]
                                 }
                                 drawRoundRect(col.copy(alpha = col.alpha * t), Offset(x, y), Size(cell * s, cell * s), corner)
-                                if (day == cal.today) drawRoundRect(Gold.copy(alpha = 0.9f * t), Offset(x, y), Size(cell * s, cell * s), corner, style = ring)
-                                if (day == selected) drawRoundRect(Color.White, Offset(x - 1f, y - 1f), Size(cell * s + 2f, cell * s + 2f), corner, style = ring)
+                                if (day == cal.today) drawRoundRect(GoldFill.copy(alpha = 0.9f * t), Offset(x, y), Size(cell * s, cell * s), corner, style = ring)
+                                if (day == selected) drawRoundRect(p.text, Offset(x - 1f, y - 1f), Size(cell * s + 2f, cell * s + 2f), corner, style = ring)
                             }
                         }
                     })
@@ -410,7 +412,7 @@ private fun DaySheet(state: AppState, day: Insights.Day?, onClose: () -> Unit) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val most = dd.games.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
                     dd.games.forEach { (g, m) ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.04f))
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TextMain.copy(alpha = 0.05f))
                             .semantics(mergeDescendants = true) { role = Role.Button }
                             .pressable { onClose(); state.push(Screen.Game(g.appid)) }.padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -468,7 +470,7 @@ private fun Path.smooth(xs: FloatArray, ys: FloatArray, reverse: Boolean) {
 @Composable
 private fun RiverCard(river: Insights.River, range: Insights.Range, groupColors: Map<String, Color>, grow: Animatable<Float, *>) {
     val p = LocalPalette.current
-    fun colorOf(k: Int) = groupColors[river.groups[k]] ?: Soft
+    fun colorOf(k: Int) = groupColors[river.groups[k]] ?: p.textSoft
     var sel by remember(river) { mutableStateOf<Int?>(null) }
     val measurer = rememberTextMeasurer()
     val label = MaterialTheme.typography.labelSmall.copy(color = Soft)
@@ -526,12 +528,12 @@ private fun RiverCard(river: Insights.River, range: Insights.Range, groupColors:
                 val outline = Stroke(1.5.dp.toPx())
                 onDrawBehind {
                     val s = grow.value
-                    drawLine(Color.White.copy(alpha = 0.08f), Offset(0f, g.mid), Offset(size.width, g.mid), 1.dp.toPx())
+                    drawLine(p.text.copy(alpha = 0.08f), Offset(0f, g.mid), Offset(size.width, g.mid), 1.dp.toPx())
                     scale(1f, s.coerceAtLeast(0.001f), pivot = Offset(size.width / 2, g.mid)) {
                         paths.forEachIndexed { k, path ->
                             val a = if (sel == null || sel == k) 1f else 0.2f
                             drawPath(path, fills[k], alpha = a * 0.92f)
-                            if (sel == k) drawPath(path, Color.White.copy(alpha = 0.8f), style = outline)
+                            if (sel == k) drawPath(path, p.text.copy(alpha = 0.8f), style = outline)
                         }
                     }
                     ticks.forEach { (x, l) -> drawText(l, topLeft = Offset(x, plotH + 6f)) }
@@ -587,8 +589,8 @@ private fun FlowCard(flow: Insights.Flow, grow: Animatable<Float, *>) {
                 val base = top + plotH
                 onDrawBehind {
                     val g = grow.value
-                    sel?.let { drawRoundRect(Color.White.copy(alpha = 0.06f), Offset(it * gw + 2f, 0f), Size(gw - 4f, size.height), CornerRadius(8.dp.toPx())) }
-                    drawLine(Color.White.copy(alpha = 0.12f), Offset(0f, base), Offset(size.width, base), 1.dp.toPx())
+                    sel?.let { drawRoundRect(p.text.copy(alpha = 0.06f), Offset(it * gw + 2f, 0f), Size(gw - 4f, size.height), CornerRadius(8.dp.toPx())) }
+                    drawLine(p.text.copy(alpha = 0.12f), Offset(0f, base), Offset(size.width, base), 1.dp.toPx())
                     flow.months.forEachIndexed { i, m ->
                         val t = (g * 1.5f - i.toFloat() / n * 0.5f).coerceIn(0f, 1f)
                         val vs = listOf(m.added, m.started, m.finished)
@@ -619,7 +621,7 @@ private fun FlowCard(flow: Insights.Flow, grow: Animatable<Float, *>) {
 
 /** The sky's colour at each hour: deep night, peach dawn, gold noon, pink dusk. */
 private fun hourColor(h: Int, p: Palette): Color {
-    val stops = listOf(0f to lerp(p.accentDeep, p.accent, 0.4f), 6f to Color(0xFFFDBA74), 12f to Gold, 18f to Color(0xFFF472B6), 24f to lerp(p.accentDeep, p.accent, 0.4f))
+    val stops = listOf(0f to lerp(p.accentDeep, p.accent, 0.4f), 6f to Color(0xFFFDBA74), 12f to GoldFill, 18f to Color(0xFFF472B6), 24f to lerp(p.accentDeep, p.accent, 0.4f))
     val x = h + 0.5f
     val k = stops.indexOfLast { it.first <= x }.coerceIn(0, stops.size - 2)
     val (a, ca) = stops[k]; val (b, cb) = stops[k + 1]
@@ -678,7 +680,7 @@ private fun ClockCard(d: Insights.Dashboard, grow: Animatable<Float, *>) {
                                 val v = clock.hours[h]
                                 val start = -90f + h * 15f + gapDeg / 2; val sweep = 15f - gapDeg
                                 drawPath(Path().apply { arcTo(Rect(c, outer), start, sweep, true); arcTo(Rect(c, inner), start + sweep, -sweep, false); close() },
-                                    Color.White.copy(alpha = if (h % 6 == 0) 0.07f else 0.035f))
+                                    p.text.copy(alpha = if (h % 6 == 0) 0.07f else 0.035f))
                                 if (v == 0) continue
                                 val r = inner + (outer - inner) * (0.1f + 0.9f * v / max) * t
                                 if (r <= inner + 0.5f) continue
@@ -690,7 +692,7 @@ private fun ClockCard(d: Insights.Dashboard, grow: Animatable<Float, *>) {
                                 val a = if (sel == null || sel == h) 1f else 0.3f
                                 val col = cols[h]
                                 drawPath(path, Brush.radialGradient(listOf(col.copy(alpha = 0.35f), col), c, r.coerceAtLeast(1f)), alpha = a)
-                                if (sel == h) drawPath(path, Color.White, style = Stroke(1.5.dp.toPx()))
+                                if (sel == h) drawPath(path, p.text, style = Stroke(1.5.dp.toPx()))
                             }
                             // Midnight at the top, noon at the bottom.
                             drawText(names[0], topLeft = Offset(c.x - names[0].size.width / 2f, c.y - outer - names[0].size.height - 3f))
@@ -724,11 +726,11 @@ private fun WeekdayStrip(clock: Insights.Clock, grow: Animatable<Float, *>) {
             val on = dow == fav
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Spacer(Modifier.fillMaxWidth().height(40.dp).drawWithCache {
-                    val col = if (on) Gold else p.accent
+                    val col = if (on) GoldFill else p.accent
                     onDrawBehind {
                         val h = size.height * (0.08f + 0.92f * clock.weekdays[i] / max) * grow.value
                         val w = minOf(size.width * 0.6f, 18.dp.toPx())
-                        drawRoundRect(Color.White.copy(alpha = 0.05f), Offset((size.width - w) / 2, 0f), Size(w, size.height), CornerRadius(w / 2))
+                        drawRoundRect(p.text.copy(alpha = 0.05f), Offset((size.width - w) / 2, 0f), Size(w, size.height), CornerRadius(w / 2))
                         drawRoundRect(Brush.verticalGradient(listOf(col, col.copy(alpha = 0.5f))), Offset((size.width - w) / 2, size.height - h), Size(w, h), CornerRadius(w / 2),
                             alpha = if (clock.weekdays[i] == 0) 0.3f else 1f)
                     }
@@ -771,8 +773,8 @@ private fun TopCard(state: AppState, top: Map<Insights.TopSpan, List<Pair<GameVi
                         Text(g.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Spacer(Modifier.weight(1f).height(7.dp).drawWithCache {
-                            val bg = Color.White.copy(alpha = 0.06f)
-                            val fill = Brush.horizontalGradient(if (i == 0) listOf(Gold.copy(alpha = 0.7f), Gold) else listOf(p.accent, p.accent2))
+                            val bg = p.text.copy(alpha = 0.06f)
+                            val fill = Brush.horizontalGradient(if (i == 0) listOf(GoldFill.copy(alpha = 0.7f), GoldFill) else listOf(p.accent, p.accent2))
                             onDrawBehind {
                                 val t = (grow.value * 1.4f - i * 0.08f).coerceIn(0f, 1f)
                                 drawRoundRect(bg, cornerRadius = CornerRadius(size.height / 2))

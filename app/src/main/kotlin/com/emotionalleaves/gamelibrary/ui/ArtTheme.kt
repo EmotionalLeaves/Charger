@@ -141,7 +141,7 @@ fun ArtThemePreview(state: AppState, g: GameView, onClose: () -> Unit) {
     val shown = colors ?: fallback
     val target = if (settled) ArtTheme.palette(ArtTheme.nameFor(g.name), shown) else state.palette
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-        AppTheme(target, calm = state.calm) {
+        AppTheme(target, calm = state.calm, brightness = state.brightness) {
             val p = LocalPalette.current
             val shape = RoundedCornerShape(28.dp)
             Column(
@@ -211,7 +211,7 @@ fun ArtThemeSwatch(state: AppState) {
         state.themeName = s.name; state.repo.db.set("theme", s.name)
     }) {
         Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.sweepGradient(listOf(a, b, Color(s.colors.accentDeep), a)))
-            .border(3.dp, if (on) Color.White else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+            .border(3.dp, if (on) TextMain else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
             coil3.compose.AsyncImage(SteamUrls.capsule(s.appid), s.name, Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(a, Color(s.colors.accentDeep)))), contentScale = ContentScale.Crop)
         }
         Text(s.name.removePrefix("From "), color = TextMain, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

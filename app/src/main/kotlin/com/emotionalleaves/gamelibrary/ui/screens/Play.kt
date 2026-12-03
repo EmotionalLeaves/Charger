@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -280,11 +281,11 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
                     val a = (k * 15f) * PI.toFloat() / 180f
                     val on = (k + chase) % 3 == 0
                     val pos = Offset(c.x + cos(a) * (r - 1.dp.toPx()), c.y + sin(a) * (r - 1.dp.toPx()))
-                    if (on) drawCircle(Gold.copy(alpha = 0.35f), 8.dp.toPx(), pos)
+                    if (on) drawCircle(GoldFill.copy(alpha = 0.35f), 8.dp.toPx(), pos)
                     drawCircle(if (on) Color(0xFFFFF3C4) else Color(0xFF7D76A6), 3.5.dp.toPx(), pos)
                 }
                 drawCircle(Color(0xFF0D0A22), 30.dp.toPx(), c)
-                drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF7D6), Gold, Color(0xFFB45309)), c - Offset(6.dp.toPx(), 6.dp.toPx()), 30.dp.toPx()), 25.dp.toPx(), c)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF7D6), GoldFill, Color(0xFFB45309)), c - Offset(6.dp.toPx(), 6.dp.toPx()), 30.dp.toPx()), 25.dp.toPx(), c)
             }
             // Gloss that stays still while the wheel turns underneath, like light on glass.
             Canvas(Modifier.fillMaxSize()) {
@@ -298,7 +299,7 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
         }) {
             val path = Path().apply { moveTo(size.width / 2, size.height); lineTo(size.width * 0.08f, 0f); lineTo(size.width * 0.92f, 0f); close() }
             drawPath(path, Color(0x66000000), style = Stroke(6f))
-            drawPath(path, Brush.verticalGradient(listOf(Color(0xFFFFF3C4), Gold, Color(0xFFB45309))))
+            drawPath(path, Brush.verticalGradient(listOf(Color(0xFFFFF3C4), GoldFill, Color(0xFFB45309))))
             drawCircle(Color.White.copy(alpha = 0.8f), 3.dp.toPx(), Offset(size.width / 2, size.height * 0.22f))
         }
     }
@@ -430,13 +431,13 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
                 val ang = (-90f + i * 6f) * PI.toFloat() / 180f
                 val lit = i / ticks.toFloat() <= frac
                 val r1 = rr + sw * 0.9f; val r2 = r1 + (if (i % 5 == 0) 6.dp.toPx() else 3.dp.toPx())
-                drawLine(if (lit) tint.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.15f),
+                drawLine(if (lit) tint.copy(alpha = 0.9f) else p.text.copy(alpha = 0.15f),
                     Offset(center.x + cos(ang) * r1, center.y + sin(ang) * r1), Offset(center.x + cos(ang) * r2, center.y + sin(ang) * r2), 1.5.dp.toPx(), StrokeCap.Round)
             }
-            drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, style = Stroke(sw), topLeft = tl, size = sz)
+            drawArc(p.text.copy(alpha = 0.12f), 0f, 360f, false, style = Stroke(sw), topLeft = tl, size = sz)
             // Soft breathing halo behind the ring.
             drawCircle(Brush.radialGradient(listOf(Color.Transparent, tint.copy(alpha = glowA * 0.5f), Color.Transparent), center, rr * 1.3f), rr * 1.3f)
-            drawArc(Brush.sweepGradient(listOf(p.accent2, tint, Gold, p.accent2)), -90f, 360f * frac, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = tl, size = sz)
+            drawArc(Brush.sweepGradient(listOf(p.accent2, tint, GoldFill, p.accent2)), -90f, 360f * frac, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = tl, size = sz)
             // Quarter ripple.
             if (ripple.value < 1f) drawCircle(tint.copy(alpha = (1f - ripple.value) * 0.7f), rr * (1f + ripple.value * 0.6f), style = Stroke(3.dp.toPx() * (1f - ripple.value) + 0.5f))
             // A glowing comet head travels along the ring with a fading tail.
@@ -447,7 +448,7 @@ private fun TimerView(state: AppState, g: GameView, startedAt: Long, minutes: In
             }
             val head = (-90f + 360f * frac) * PI.toFloat() / 180f
             val hp = Offset(center.x + cos(head) * rr, center.y + sin(head) * rr)
-            drawCircle(Brush.radialGradient(listOf(Gold.copy(alpha = 0.8f), Color.Transparent), hp, sw * 2.2f), sw * 2.2f, hp)
+            drawCircle(Brush.radialGradient(listOf(GoldFill.copy(alpha = 0.8f), Color.Transparent), hp, sw * 2.2f), sw * 2.2f, hp)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("%02d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.displayLarge, color = TextMain, fontSize = 58.sp)

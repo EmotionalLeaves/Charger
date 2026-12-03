@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.ui.graphics.lerp
+
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -199,6 +201,7 @@ uniform half4 c2;
 uniform half4 c3;
 uniform half4 bg;
 uniform float2 tilt;
+uniform float light;
 
 float hash(float2 p) { return fract(sin(dot(p, float2(41.3, 289.1))) * 43758.5453); }
 float noise(float2 p) {
@@ -225,9 +228,10 @@ half4 main(float2 xy) {
     float2 cell = floor(xy);
     float s = hash(cell);
     float star = step(0.9965, s) * (0.6 + 0.4 * sin(time * 1.5 + s * 90.0));
-    col += half3(star * 0.8);
-    // Darken towards the bottom so text stays easy to read.
-    col *= half(1.0 - 0.35 * (xy.y / size.y));
+    col += half3(star * 0.8 * (1.0 - light));
+    // Darken towards the bottom so text stays easy to read (light mode: fade towards white instead).
+    col *= half(1.0 - 0.35 * (1.0 - light) * (xy.y / size.y));
+    col = mix(col, half3(1.0), half(light * 0.3 * (xy.y / size.y)));
     return half4(col, 1.0);
 }
 """
@@ -271,7 +275,14 @@ fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
         sh.s.setFloatUniform("size", size.width, size.height)
         sh.s.setFloatUniform("time", timeAnim.floatValue)
         fun col(name: String, c: Color) { val a = c.toArgb(); sh.s.setFloatUniform(name, ((a shr 16) and 255) / 255f, ((a shr 8) and 255) / 255f, (a and 255) / 255f, 1f) }
-        col("c1", p.accent); col("c2", p.accent2); col("c3", Color(0xFFF472B6)); col("bg", p.bg)
+        // Light: the same clouds in soft pastels. Black: only the stars, on pure black.
+        when (p.mode) {
+            Mode.LIGHT -> { col("c1", lerp(p.bg, p.accent, 0.42f)); col("c2", lerp(p.bg, p.accent2, 0.5f)); col("c3", lerp(p.bg, Color(0xFFF472B6), 0.4f)) }
+            Mode.AMOLED -> { col("c1", p.bg); col("c2", p.bg); col("c3", p.bg) }
+            Mode.DARK -> { col("c1", p.accent); col("c2", p.accent2); col("c3", Color(0xFFF472B6)) }
+        }
+        col("bg", p.bg)
+        sh.s.setFloatUniform("light", if (p.light) 1f else 0f)
         sh.s.setFloatUniform("tilt", 0f, 0f)   // tilt no longer redraws the whole background (it was most of the lag)
         drawRect(brush)
     }

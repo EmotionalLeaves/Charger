@@ -271,8 +271,8 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
             .semantics { contentDescription = "Group: ${g.group}. Tap to move it" }.pressable { ctl.picker = true }.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Dot(Color(Genres.color(g.group)), 8.dp)
-            Text(g.group, color = TextMain, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Text("✎", color = Muted)
+            Text(g.group, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text("✎", color = Color.White.copy(alpha = 0.7f))
         }
         // Logo and a few facts, fading and lifting a little as the art folds.
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 4.dp).graphicsLayer {
@@ -283,8 +283,8 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val r = Cards.rarity(g)
                 HeroPill("${"★".repeat(r.stars)} ${r.label}${if (d.ex?.card != null) " · in your binder" else ""}", Color(r.color))
-                HeroPill(if (g.playtime > 0) "${Logic.fmtHours(g.playtime)} played" else "Not played yet", TextMain)
-                d.reviews?.takeIf { it.reviews > 0 }?.let { HeroPill("👍 ${it.reviewPct}%", TextMain) }
+                HeroPill(if (g.playtime > 0) "${Logic.fmtHours(g.playtime)} played" else "Not played yet", Color.White)
+                d.reviews?.takeIf { it.reviews > 0 }?.let { HeroPill("👍 ${it.reviewPct}%", Color.White) }
                 // Not on Wi-Fi (or low-energy): the trailer waits for a tap.
                 d.media?.trailers?.firstOrNull()?.let { if (!d.autoplay && !calm) HeroPill("▶ Trailer", p.accent2) { ctl.playTrailer = true } }
             }
@@ -398,7 +398,7 @@ private fun HubTopBar(state: AppState, g: GameView, hub: HubScroll) {
         }
         Row(Modifier.fillMaxWidth().statusBarsPadding().height(BAR).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0x80000000)).semantics { role = Role.Button }.pressable { state.pop() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = TextMain)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
             }
             Spacer(Modifier.width(10.dp))
             FitText(g.name, Modifier.weight(1f).graphicsLayer { alpha = ((hub.progress - 0.45f) * 2.2f).coerceIn(0f, 1f) },
@@ -444,11 +444,15 @@ internal fun GameMood(state: AppState, g: GameView, content: @Composable () -> U
 
 private fun moodPalette(base: Palette, from: ArtPalette.Colors, to: ArtPalette.Colors, k: Float): Palette {
     fun c(a: Int, b: Int) = lerp(Color(a), Color(b), k)
+    // The art's colours are made for the dark look: turned into the current mode (light, black) the same way as any theme.
+    val art = com.emotionalleaves.gamelibrary.ui.Shades.of(Palette(base.name, base.level,
+        c(from.accent, to.accent), c(from.accentDeep, to.accentDeep), c(from.accent2, to.accent2), c(from.bg, to.bg),
+        c(from.surface, to.surface), c(from.card, to.card), c(from.cardHi, to.cardHi), c(from.line, to.line)), base.mode)
     val bgLean = 0.6f
-    return base.copy(
-        accent = c(from.accent, to.accent), accentDeep = c(from.accentDeep, to.accentDeep), accent2 = c(from.accent2, to.accent2),
-        bg = lerp(base.bg, c(from.bg, to.bg), bgLean), surface = lerp(base.surface, c(from.surface, to.surface), bgLean),
-        card = lerp(base.card, c(from.card, to.card), bgLean), cardHi = lerp(base.cardHi, c(from.cardHi, to.cardHi), bgLean),
-        line = lerp(base.line, c(from.line, to.line), bgLean),
+    return art.copy(
+        month = base.month,
+        bg = lerp(base.bg, art.bg, bgLean), surface = lerp(base.surface, art.surface, bgLean),
+        card = lerp(base.card, art.card, bgLean), cardHi = lerp(base.cardHi, art.cardHi, bgLean),
+        line = lerp(base.line, art.line, bgLean),
     )
 }

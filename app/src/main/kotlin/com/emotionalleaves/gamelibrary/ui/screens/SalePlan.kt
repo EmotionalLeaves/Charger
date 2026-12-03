@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.OnGold
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -232,7 +233,7 @@ private fun PickRow(h: StoreHit, picked: Boolean, onPrice: () -> Unit, onToggle:
 private fun CoverWithDiscount(h: StoreHit, modifier: Modifier) {
     Box(modifier) {
         Cover(h.appid, h.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true, small = true, radius = 8.dp)
-        if (h.discount > 0) Text("-${h.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelSmall,
+        if (h.discount > 0) Text("-${h.discount}%", color = OnGold, style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).clip(RoundedCornerShape(6.dp)).background(Green).padding(horizontal = 5.dp, vertical = 1.dp))
     }
 }

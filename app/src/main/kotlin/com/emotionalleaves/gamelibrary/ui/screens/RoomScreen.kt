@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.TextMain
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -79,7 +80,11 @@ internal enum class RoomAct { Idle, Wander, Sit, Play, Sleep, Window, Arcade }
  * you've unlocked around. Everything you change saves straight away.
  */
 @Composable
-fun RoomScreen(state: AppState) {
+fun RoomScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { RoomScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun RoomScreenBody(state: AppState) {
     val repo = state.repo
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()

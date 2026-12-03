@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -102,7 +103,7 @@ import com.emotionalleaves.gamelibrary.ui.pressable
 import com.emotionalleaves.gamelibrary.ui.holoFoil
 import kotlinx.coroutines.launch
 
-private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to Gold, "Dropped" to Color(0xFF94A3B8), "Not for me" to Color(0xFF64748B))
+private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to GoldFill, "Dropped" to Color(0xFF94A3B8), "Not for me" to Color(0xFF64748B))
 
 /** A cover with its name underneath, the building block of every grid and shelf. */
 @Composable

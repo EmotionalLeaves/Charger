@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.OnGold
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
@@ -215,7 +216,7 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier, lookUpLength: B
             } else Text("▶", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.Center).semantics { contentDescription = "Play the trailer" }.clip(androidx.compose.foundation.shape.CircleShape)
                 .background(Color(0x88000000)).padding(horizontal = 16.dp, vertical = 6.dp))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xCC0D0A22)))))
-            if (r.hit.discount > 0) Text("-${r.hit.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelLarge,
+            if (r.hit.discount > 0) Text("-${r.hit.discount}%", color = OnGold, style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(8.dp)).background(Green).padding(horizontal = 8.dp, vertical = 2.dp))
             CloudBadges(state, r.hit.appid, Modifier.align(Alignment.TopStart).padding(10.dp))
         }
@@ -253,7 +254,7 @@ private fun StoreRow(state: AppState, title: String, hits: List<com.emotionallea
                 Column(Modifier.width(150.dp).pressable { state.openUrl(SteamUrls.store(h.appid)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {
                         Cover(h.appid, h.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true, radius = 10.dp)
-                        if (h.discount > 0) Text("-${h.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelMedium,
+                        if (h.discount > 0) Text("-${h.discount}%", color = OnGold, style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).clip(RoundedCornerShape(6.dp)).background(Green).padding(horizontal = 6.dp, vertical = 1.dp))
                         CloudBadges(state, h.appid, Modifier.align(Alignment.BottomStart).padding(4.dp))
                     }
@@ -293,7 +294,7 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
                 Column(Modifier.width(150.dp).pressable { onOpen(h) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {
                         Cover(h.appid, h.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true, radius = 10.dp)
-                        if (h.discount > 0) Text("-${h.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelMedium,
+                        if (h.discount > 0) Text("-${h.discount}%", color = OnGold, style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).clip(RoundedCornerShape(6.dp)).background(Green).padding(horizontal = 6.dp, vertical = 1.dp))
                         CloudBadges(state, h.appid, Modifier.align(Alignment.BottomStart).padding(4.dp))
                     }

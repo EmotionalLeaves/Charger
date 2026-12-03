@@ -178,7 +178,7 @@ fun App(state: AppState, app: GameLibraryApp) {
         state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.emotionalleaves.gamelibrary.ui.AppIcons.applyPendingOrRepair(app, state.repo.db) } }
         com.emotionalleaves.gamelibrary.notify.Reminders.left(app)
     }
-    AppTheme(state.palette, state.calm) {
+    AppTheme(state.palette, state.calm, state.brightness, systemBars = true) {
     androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.screens.LocalCardSkin provides
         (com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS.firstOrNull { it.id == state.cardSkin } ?: com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS[0])) {
         BackHandler(enabled = state.stack.isNotEmpty() || state.tab != 0) { if (!state.pop()) state.tab = 0 }
@@ -285,7 +285,8 @@ private fun NavBar(state: AppState) {
         val yPx = with(androidx.compose.ui.platform.LocalDensity.current) { 2.dp.roundToPx() }
         Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((wPx * pos.value + (wPx - pillPx) / 2).toInt(), yPx) }.size(64.dp, 32.dp)
             .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = p.accent, spotColor = p.accent).clip(RoundedCornerShape(16.dp))
-            .background(Brush.horizontalGradient(listOf(p.accent.copy(alpha = 0.55f), p.accent2.copy(alpha = 0.45f)))))
+            .background(Brush.horizontalGradient(if (p.light) listOf(p.accent, p.accentDeep)   // solid on a light bar, so the white icon reads
+                else listOf(p.accent.copy(alpha = 0.55f), p.accent2.copy(alpha = 0.45f)))))
         Row(Modifier.fillMaxWidth()) {
             items.forEachIndexed { i, (icon, label) ->
                 NavItem(icon, label, state.tab == i, badge = if (i == 2 && packs > 0) packs else 0, modifier = Modifier.weight(1f)) { state.tab = i }
@@ -303,11 +304,11 @@ private fun NavItem(icon: ImageVector, label: String, selected: Boolean, badge: 
     Column(modifier.clip(RoundedCornerShape(16.dp)).pressable(onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
             Icon(icon, label, tint = if (selected) Color.White else Muted, modifier = Modifier.size(24.dp).graphicsLayer { scaleX = bounce.value; scaleY = bounce.value })
-            if (badge > 0) Text("$badge", color = Color(0xFF1A1033), fontSize = 10.sp, style = MaterialTheme.typography.labelSmall,
+            if (badge > 0) Text("$badge", color = com.emotionalleaves.gamelibrary.ui.OnGold, fontSize = 10.sp, style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp).clip(CircleShape).background(com.emotionalleaves.gamelibrary.ui.Gold).padding(horizontal = 5.dp))
         }
         Spacer(Modifier.height(2.dp))
         // Shrinks a little on narrow phones with large text instead of running into the next tab's label.
-        com.emotionalleaves.gamelibrary.ui.FitText(label, style = MaterialTheme.typography.labelSmall, color = if (selected) Color.White else Muted, minScale = 0.6f)
+        com.emotionalleaves.gamelibrary.ui.FitText(label, style = MaterialTheme.typography.labelSmall, color = if (selected) com.emotionalleaves.gamelibrary.ui.TextMain else Muted, minScale = 0.6f)
     }
 }
