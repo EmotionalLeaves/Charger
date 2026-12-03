@@ -899,7 +899,7 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
         }
         Column(Modifier.weight(1f)) {
             Text(st.quest.title, style = MaterialTheme.typography.titleSmall, color = if (st.claimed) Muted else TextMain,
-                textDecoration = if (st.claimed) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                textDecoration = if (st.claimed) TextDecoration.LineThrough else null, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (st.goal > 1 && !st.done) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 XpBar(st.have.toFloat() / st.goal, Modifier.weight(1f), 6.dp); Text("${st.have}/${st.goal}", color = Muted, style = MaterialTheme.typography.labelSmall)
             } else Text(if (st.claimed) "Collected!" else if (ready) "Done! Tap to claim" else st.quest.hint, color = if (ready) Gold else Muted, style = MaterialTheme.typography.bodySmall)
