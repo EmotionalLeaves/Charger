@@ -845,12 +845,12 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x330D0A22), Color(0xEE0D0A22)))))
             Row(Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x8C000000)).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Dot(color, 8.dp); Text(g.group, color = TextMain, style = MaterialTheme.typography.labelSmall)
+                Dot(color, 8.dp); Text(g.group, color = Color.White, style = MaterialTheme.typography.labelSmall)
             }
-            Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+            Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) { com.emotionalleaves.gamelibrary.ui.OverArt {
                 com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth())
                 Text((if (pinned) "📌 Up next · " else "") + reason, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+            } }
         }
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton("Play $minutes min", Modifier.weight(1f), Icons.Rounded.PlayArrow) { state.push(Screen.Play(mood, g.appid, planned)) }

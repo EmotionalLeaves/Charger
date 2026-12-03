@@ -384,7 +384,7 @@ private fun BadgeDialog(b: Gamify.Badge, earnedAt: Long?, totals: Gamify.Totals,
 private fun ActionTile(emoji: String, label: String, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
-        .border(1.dp, p.line.copy(alpha = 0.35f), RoundedCornerShape(18.dp)).pressable(onClick).padding(vertical = 12.dp),
+        .border(1.dp, p.text.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable(onClick).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
         Text(emoji, fontSize = 26.sp)
         FitText(label, Modifier.padding(horizontal = 4.dp), color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)

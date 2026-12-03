@@ -85,7 +85,7 @@ object Shades {
         val accent = readable(a, listOf(Color.White, bg), MIN_TEXT)
         val accentDeep = readable(p.accentDeep, listOf(Color.White), 6.0)
         val accent2 = readable(p.accent2, grounds, MIN_TEXT)
-        val gold = readable(DarkInk.gold, grounds, MIN_TEXT)
+        val gold = readable(Color(0xFFD97706), grounds, MIN_TEXT)   // from a deeper amber: darkened bright gold turns olive
         val green = readable(DarkInk.green, grounds, MIN_TEXT)
         return p.copy(
             mode = Mode.LIGHT, accent = accent, accentDeep = accentDeep, accent2 = accent2,

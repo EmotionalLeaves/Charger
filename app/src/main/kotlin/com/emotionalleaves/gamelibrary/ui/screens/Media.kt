@@ -126,7 +126,7 @@ fun ScreenshotStrip(shots: List<Pair<String, String>>, modifier: Modifier = Modi
     Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         shots.forEachIndexed { i, (thumb, _) ->
             AsyncImage(thumb, "Screenshot ${i + 1}", contentScale = ContentScale.Crop,
-                modifier = Modifier.height(120.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1E1844)).pressable { open = i })
+                modifier = Modifier.height(120.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(com.emotionalleaves.gamelibrary.ui.LocalPalette.current.cardHi).pressable { open = i })
         }
     }
     open?.let { start ->

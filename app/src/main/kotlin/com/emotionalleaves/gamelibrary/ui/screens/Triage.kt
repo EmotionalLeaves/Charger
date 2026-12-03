@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
+import com.emotionalleaves.gamelibrary.ui.GreenFill
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
@@ -161,7 +163,7 @@ fun TriageScreen(state: AppState) {
                         },
                 ) {
                     GameCard(top, width = 250.dp)
-                    val label = when { o.x > 80 -> "WANT" to Green; o.x < -80 -> "NOPE" to Color(0xFF94A3B8); o.y < -100 -> "LATER" to Gold; else -> null }
+                    val label = when { o.x > 80 -> "WANT" to GreenFill; o.x < -80 -> "NOPE" to Color(0xFF94A3B8); o.y < -100 -> "LATER" to GoldFill; else -> null }
                     label?.let { (t, c) ->
                         Text(t, color = c, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.align(Alignment.Center)
                             .clip(RoundedCornerShape(10.dp)).background(Color(0xCC0D0A22)).padding(horizontal = 14.dp, vertical = 6.dp))

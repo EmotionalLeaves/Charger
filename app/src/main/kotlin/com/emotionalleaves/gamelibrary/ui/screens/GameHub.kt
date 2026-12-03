@@ -286,7 +286,7 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
                 HeroPill(if (g.playtime > 0) "${Logic.fmtHours(g.playtime)} played" else "Not played yet", Color.White)
                 d.reviews?.takeIf { it.reviews > 0 }?.let { HeroPill("👍 ${it.reviewPct}%", Color.White) }
                 // Not on Wi-Fi (or low-energy): the trailer waits for a tap.
-                d.media?.trailers?.firstOrNull()?.let { if (!d.autoplay && !calm) HeroPill("▶ Trailer", p.accent2) { ctl.playTrailer = true } }
+                d.media?.trailers?.firstOrNull()?.let { if (!d.autoplay && !calm) HeroPill("▶ Trailer", if (p.light) Color.White else p.accent2) { ctl.playTrailer = true } }
             }
         }
     }

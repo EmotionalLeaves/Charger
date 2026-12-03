@@ -139,7 +139,7 @@ fun CelebrationHost(state: AppState) {
                     }
                 }
                 is Celebration.Badge -> {
-                    Text("NEW TROPHY", style = MaterialTheme.typography.labelLarge, color = Color(c.badge.color))
+                    Text("NEW TROPHY", style = MaterialTheme.typography.labelLarge, color = readable(Color(c.badge.color)))
                     Medal(c.badge, true, 110)
                     Text(c.badge.name, style = MaterialTheme.typography.headlineSmall, color = TextMain)
                     Text(c.badge.desc, color = Muted, textAlign = TextAlign.Center)

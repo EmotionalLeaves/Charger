@@ -71,7 +71,7 @@ private fun verdictColor(k: Prices.Kind, accent: Color) = when (k) {
 /** Small, quiet label for a card: "✨ Lowest we've seen", "👍 A good price" or "⏳ Has been cheaper". */
 @Composable
 fun PriceChip(v: Prices.Verdict, onClick: (() -> Unit)? = null) {
-    val c = verdictColor(v.kind, LocalPalette.current.accent2)
+    val c = com.emotionalleaves.gamelibrary.ui.readable(verdictColor(v.kind, LocalPalette.current.accent2))
     Text(v.chip, color = c, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(c.copy(alpha = 0.14f))
             .then(if (onClick != null) Modifier.pressable(onClick) else Modifier).padding(horizontal = 7.dp, vertical = 2.dp))
@@ -125,7 +125,7 @@ private fun PriceDetails(h: List<Prices.Point>, hit: StoreHit, now: Long) {
     val p = LocalPalette.current
     val stats = remember(h, now) { Prices.stats(h, now) } ?: return
     val verdict = remember(h, hit, now) { Prices.verdict(h, hit.priceCents, hit.discount, now) }
-    if (verdict != null) Text(verdict.text, color = verdictColor(verdict.kind, p.accent2), style = MaterialTheme.typography.titleSmall)
+    if (verdict != null) Text(verdict.text, color = com.emotionalleaves.gamelibrary.ui.readable(verdictColor(verdict.kind, p.accent2)), style = MaterialTheme.typography.titleSmall)
     else Text(if (stats.watchedDays < 14) "Still getting to know this price. I'll have something to say after a couple of weeks of watching."
         else "Nothing special about this price right now.", color = Muted, style = MaterialTheme.typography.bodyMedium)
     PriceChart(h, now, Modifier.fillMaxWidth().height(110.dp)

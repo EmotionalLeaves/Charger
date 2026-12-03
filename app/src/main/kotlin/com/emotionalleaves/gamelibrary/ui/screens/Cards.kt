@@ -129,7 +129,8 @@ private fun Modifier.staticFrame(c: Color): Modifier = this.drawWithCache {
 @Composable
 fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, copies: Int = 0, isNew: Boolean = false, width: Dp = 150.dp, tilt: Offset = Offset.Zero,
              /** Off in grids: no tilt, running frame or moving foil per card (dozens at once made scrolling stutter). */
-             lively: Boolean = true) {
+             lively: Boolean = true) {    com.emotionalleaves.gamelibrary.ui.OverArt {   // a dark card: light text in every mode
+
     val rarity = Cards.rarity(g)
     val rc = Color(rarity.color)
     val shiny = foil || rarity == Cards.Rarity.LEGENDARY
@@ -172,6 +173,7 @@ fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, 
         if (copies > 1) Text("×$copies", color = Color.White, fontSize = (width.value * 0.07f).sp, style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.BottomStart).offset(width * 0.02f).clip(RoundedCornerShape(6.dp)).background(Color(0xCC000000)).padding(horizontal = 5.dp))
         if (lively) Box(Modifier.fillMaxSize().holoFoil(shiny, Offset(tilt.x / 250f, tilt.y / 250f)))
+    }
     }
 }
 
@@ -574,7 +576,8 @@ private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onCl
 
 /** The back of a card: its stats, like a real trading card. */
 @Composable
-private fun CardStats(g: GameView, card: Repo.OwnedCard?, width: Dp) {
+private fun CardStats(g: GameView, card: Repo.OwnedCard?, width: Dp) {    com.emotionalleaves.gamelibrary.ui.OverArt {   // a dark card: light text in every mode
+
     val rarity = Cards.rarity(g)
     val rc = Color(rarity.color)
     val shape = RoundedCornerShape(width * 0.08f)
@@ -596,6 +599,7 @@ private fun CardStats(g: GameView, card: Repo.OwnedCard?, width: Dp) {
         Spacer(Modifier.weight(1f))
         Text(if (next != null && nextAt != null) "Evolves to ${next.label} at ${nextAt} h played." else "Maximum rarity reached ✨",
             color = Gold, style = MaterialTheme.typography.labelLarge)
+    }
     }
 }
 

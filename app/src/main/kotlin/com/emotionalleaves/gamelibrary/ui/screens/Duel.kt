@@ -256,7 +256,8 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
 }
 
 @Composable
-private fun DuelCard(f: Duel.Fighter, width: Dp, highlight: Duel.Stat?, win: Boolean, lose: Boolean, onStat: ((Duel.Stat) -> Unit)?) {
+private fun DuelCard(f: Duel.Fighter, width: Dp, highlight: Duel.Stat?, win: Boolean, lose: Boolean, onStat: ((Duel.Stat) -> Unit)?) {    com.emotionalleaves.gamelibrary.ui.OverArt {   // a dark card: light text in every mode
+
     val r = Cards.rarity(f.game)
     val rc = Color(r.color)
     val shape = RoundedCornerShape(width * 0.07f)
@@ -295,6 +296,7 @@ private fun DuelCard(f: Duel.Fighter, width: Dp, highlight: Duel.Stat?, win: Boo
                 }
             }
         }
+    }
     }
 }
 

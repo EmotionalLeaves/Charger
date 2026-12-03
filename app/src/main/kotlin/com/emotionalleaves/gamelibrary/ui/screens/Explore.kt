@@ -62,7 +62,7 @@ fun ExploreScreen(state: AppState) {
                 }
                 items(names.map { feature(it) }, key = { "f:" + it.id }) { f ->
                     Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
-                        .border(1.dp, LocalPalette.current.line.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                        .border(1.dp, TextMain.copy(alpha = 0.06f), RoundedCornerShape(18.dp))
                         .semantics(mergeDescendants = true) { role = androidx.compose.ui.semantics.Role.Button }.pressable { f.open(state) }
                         .heightIn(min = 112.dp).padding(vertical = 12.dp, horizontal = 6.dp).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {

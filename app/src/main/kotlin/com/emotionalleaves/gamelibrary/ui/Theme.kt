@@ -167,3 +167,23 @@ fun groupColor(c: Long) = Color(c)
 /** Gold and green for drawing (rings, glows, charts, confetti): the bright ones in every mode. Text uses [Gold] and [Green]. */
 val GoldFill = DarkInk.gold
 val GreenFill = DarkInk.green
+
+/**
+ * For text drawn over game art, trailers or a dark scrim: light text in every mode (the art doesn't turn light, so
+ * neither does what's written on it). Accents and surfaces stay as they are.
+ */
+@Composable
+fun OverArt(content: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    if (!p.light) { content(); return }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides p.copy(text = DarkInk.text, textMuted = DarkInk.muted,
+        textSoft = DarkInk.soft, gold = DarkInk.gold, green = DarkInk.green, onGold = DarkInk.onGold), content = content)
+}
+
+/** [c] for text on the page or a card: in the light mode deepened (same hue) until it reads at 4.5:1; unchanged otherwise. */
+@Composable
+@ReadOnlyComposable
+fun readable(c: Color): Color {
+    val p = LocalPalette.current
+    return if (p.light) Shades.readable(c, listOf(p.card, p.bg), Shades.MIN_TEXT) else c
+}

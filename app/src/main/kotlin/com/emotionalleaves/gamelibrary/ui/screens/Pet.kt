@@ -82,7 +82,7 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(pet.name, style = MaterialTheme.typography.titleMedium, color = TextMain, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Text(Pet.STAGES[pet.stage] + (if (pet.stage >= Pet.FORM_STAGE && pet.form != Pet.CLASSIC) " · ${Pet.form(pet.form).name}" else ""), color = color, style = MaterialTheme.typography.labelMedium,
+                    Text(Pet.STAGES[pet.stage] + (if (pet.stage >= Pet.FORM_STAGE && pet.form != Pet.CLASSIC) " · ${Pet.form(pet.form).name}" else ""), color = com.emotionalleaves.gamelibrary.ui.readable(color), style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 2.dp))
                 }
                 // Speech bubble.
