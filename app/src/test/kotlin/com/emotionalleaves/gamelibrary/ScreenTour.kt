@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.emotionalleaves.gamelibrary.data.ProgressStore
+import com.emotionalleaves.gamelibrary.domain.InstantGaming
 import com.emotionalleaves.gamelibrary.domain.News
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -222,6 +223,15 @@ class ScreenTour {
                 "reviews" to JsonPrimitive(80000), "cents" to JsonPrimitive(499), "discount" to JsonPrimitive(0), "price" to JsonPrimitive("$4.99"), "released" to JsonPrimitive("Jun 23, 2023"),
                 "score" to JsonPrimitive(2.1), "because" to JsonPrimitive("Bullet Heaven|Roguelite"))))))
         db.set("recs_at", now)
+        // Instant Gaming answers, already remembered (the tour never asks the site): Balatro and DAVE THE DIVER for less,
+        // Black Myth out of stock, Crusader Kings III not sold there.
+        com.emotionalleaves.gamelibrary.data.InstantGamingStore(db).apply {
+            fun found(id: Int, name: String, cents: Int, stock: Boolean = true) = save(id, InstantGaming.Result(InstantGaming.Status.FOUND,
+                InstantGaming.Offer(id, name, name.lowercase().replace(' ', '-') + "-pc-steam", cents, "$%d.%02d".format(cents / 100, cents % 100), "USD", stock), now))
+            found(2379780, "Balatro", 904); found(1868140, "DAVE THE DIVER", 1421); found(2358720, "Black Myth: Wukong", 3790, stock = false)
+            save(1158310, InstantGaming.Result(InstantGaming.Status.NOT_FOUND, null, now))
+            save(1942280, InstantGaming.Result(InstantGaming.Status.NOT_FOUND, null, now))
+        }
         // Price history for the suggestions: Balatro is on a good sale now, Brotato is usually cheaper in sales.
         listOf(2379780 to listOf(300 to (1499 to 0), 240 to (1199 to 20), 230 to (1499 to 0), 150 to (1049 to 30), 140 to (1499 to 0), 3 to (1199 to 20)),
             1942280 to listOf(280 to (499 to 0), 60 to (349 to 30), 50 to (499 to 0))).forEach { (a, pts) ->
@@ -509,6 +519,18 @@ class ScreenTour {
             runCatching { rule.onAllNodes(hasText("🛒"))[0].performClick() }
             settle(); dismissPopups(); shot("14_discover")
             runCatching { tap("A good price"); dismissPopups(); shot("14b_price_sheet"); tap("Close", last = true) }
+            runCatching {
+                // The wishlist row with Instant Gaming prices under Steam's, then one game's price sheet.
+                val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+                fun wish(id: Int, name: String, cents: Int, off: Int) = kotlinx.serialization.json.JsonObject(mapOf("appid" to JsonPrimitive(id), "name" to JsonPrimitive(name),
+                    "pct" to JsonPrimitive(95), "reviews" to JsonPrimitive(50000), "cents" to JsonPrimitive(cents), "discount" to JsonPrimitive(off), "price" to JsonPrimitive("$%d.%02d".format(cents / 100, cents % 100))))
+                app.repo.db.setJson("wishlist_items", JsonArray(listOf(wish(1868140, "DAVE THE DIVER", 1999, 0), wish(2358720, "Black Myth: Wukong", 4799, 20), wish(1158310, "Crusader Kings III", 4999, 0))))
+                app.repo.bump(); settle(); shot("14c_discover_wishlist_ig")
+                tap("DAVE THE DIVER"); shot("14d_price_sheet_ig")
+                runCatching { tap("Okay") }; shot("14e_price_sheet_ig_after")
+                tap("Close", last = true)
+                app.repo.db.remove("wishlist_items"); app.repo.bump(); settle()
+            }
             back()
             runCatching { rule.onAllNodes(hasText("GeForce NOW"))[0].performClick() }
             settle(); shot("15_library_gfn")

@@ -108,6 +108,7 @@ fun PriceSheet(state: AppState, hit: StoreHit, onClose: () -> Unit) {
                         color = Muted, style = MaterialTheme.typography.bodyMedium)
                     else -> PriceDetails(h, hit, now)
                 }
+                InstantGamingPrice(state, hit, IgStyle.ROW)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryButton("Store page", Modifier.weight(1f)) { state.openUrl(SteamUrls.store(hit.appid)) }
                     SoftButton("Close", Modifier.weight(1f)) { onClose() }
