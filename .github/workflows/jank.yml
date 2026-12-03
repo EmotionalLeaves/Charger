@@ -4,10 +4,6 @@ name: Jank (emulator frame timing)
 # library), runs it on an API 34 emulator and records real frame timing per scenario (dumpsys gfxinfo), cold start
 # (am start -W) and screenshots. Never publishes anything.
 on:
-  # Until this file is on main it can't be dispatched by name: a push to this work branch (only) runs it.
-  push:
-    branches: [feat-jank]
-    paths: [".github/workflows/jank.yml", "scripts/jank/**"]
   workflow_dispatch:
     inputs:
       build_type:

@@ -120,7 +120,7 @@ class Device:
         return best[1] if best else None
 
     def focus(self):
-        o = sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2")
+        o = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -2")
         return " ".join(o.split())[:200]
 
     def find(self, text=None, desc=None, exact=False):
