@@ -437,7 +437,10 @@ fun TodayScreen(state: AppState) {
 @Composable
 private fun TodayLevel(state: AppState, level: Gamify.Level) {
     // Waiting packs aren't announced here: the Cards tab's badge and Today's "little things" card are enough.
-    LevelHeader(state.repo.persona, state.repo.avatar, level, onClick = { state.tab = 3 })
+    Box {
+        LevelHeader(state.repo.persona, state.repo.avatar, level, onClick = { state.tab = 3 })
+        SearchEverythingButton(state, Modifier.align(Alignment.BottomEnd).padding(4.dp))
+    }
 }
 
 @Composable

@@ -168,6 +168,8 @@ fun LibraryScreen(state: AppState) {
                 }
             }, stackBelow = 370.dp) {
                 // Each round button says what it opens (they're only pictures).
+                SearchEverythingButton(state, Modifier.background(hi, CircleShape))
+                Spacer(Modifier.width(8.dp))
                 HeaderButton(feature("discover").name, "🛒", Modifier.background(hi, CircleShape)) { state.push(Screen.Discover) }
                 Spacer(Modifier.width(8.dp))
                 HeaderButton(feature("world").name, "🗺️", Modifier.background(hi, CircleShape)) { state.push(Screen.World) }
@@ -179,8 +181,9 @@ fun LibraryScreen(state: AppState) {
             SearchField(query, "Go to a game… or a feature") { query = it }
             // Features match too, so everything in the app is one search away ("sky", "duel", "packs"…).
             val feats = remember(query) { if (query.isBlank()) emptyList() else FEATURES.filter { f -> f.matches(query) } }
-            if (feats.isNotEmpty()) Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (query.isNotBlank()) Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 feats.forEach { f -> Chip("${f.emoji} ${f.name} ›", true) { query = ""; f.open(state) } }
+                Chip("🔎 Notes, achievements & more ›", false) { state.push(Screen.Search(query)) }
             }
             if (query.isBlank()) Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("shelf" to "Shelf", "cases" to "Cases", "map" to "Map", "all" to "Grid").forEach { (k, v) ->
