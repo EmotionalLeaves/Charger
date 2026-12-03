@@ -241,6 +241,17 @@ class GoalsTest {
         assertEquals(before, b.goals.all().sortedBy { it.id })
     }
 
+    @Test fun mergingABackupNeverReplacesADifferentGoal() {
+        val mine = repo(); mine.goals.add(1145360, "My goal")
+        val other = repo(); val g = other.goals.add(620, "Their goal")!!; other.goals.add(620, "Their step", parentId = g.id)
+        assertNotNull(Backup.import(mine.db, Backup.export(other.db)))
+        val all = mine.goals.all()
+        assertTrue(all.any { it.text == "My goal" && it.appid == 1145360 })
+        val theirs = all.first { it.text == "Their goal" }
+        assertEquals(theirs.id, all.first { it.text == "Their step" }.parentId)
+        assertEquals(3, all.size)
+    }
+
     @Test fun searchFindsGoals() {
         val r = repo(); val s = r.goals
         SearchIndex.clear()
