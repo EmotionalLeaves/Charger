@@ -31,6 +31,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -452,31 +457,42 @@ private fun LibraryHiddenCard() {
 @Composable
 private fun PickHeader(simple: Boolean, onSimple: (Boolean) -> Unit, onAnother: () -> Unit) {
     val p = LocalPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Your pick for today", style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f))
-        // A tiny label so it's clear what the icon does (the same name as in Settings).
-        Column(Modifier.clip(RoundedCornerShape(12.dp)).pressable { onSimple(simple) }.padding(horizontal = 6.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
+    // On a narrow phone or with large text the two buttons move under the title (it used to wrap onto three lines).
+    com.emotionalleaves.gamelibrary.ui.TitleWithControls({ m ->
+        com.emotionalleaves.gamelibrary.ui.FitText("Your pick for today", m, style = MaterialTheme.typography.titleLarge, color = TextMain)
+    }) {
+        // A tiny label so it's clear what the icon does (the same name as in Settings); a full 48dp to tap.
+        Column(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).semantics { selected = simple }.pressable { onSimple(simple) }
+            .padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(Icons.Rounded.SelfImprovement, LOW_ENERGY, tint = if (simple) p.accent2 else Muted, modifier = Modifier.size(20.dp))
-            Text("Low-energy", color = if (simple) p.accent2 else Muted, fontSize = 9.sp, lineHeight = 10.sp, maxLines = 1)
+            Text("Low-energy", color = if (simple) p.accent2 else Muted, fontSize = 10.sp, lineHeight = 11.sp, maxLines = 1)
         }
-        TextButton(onAnother) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2) }
+        TextButton(onAnother) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2, maxLines = 1) }
     }
 }
 
 @Composable
 private fun CloudPill(state: AppState, mode: String) {
     val p = LocalPalette.current
-    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(p.accent2.copy(alpha = 0.18f)).pressable { state.setCloud("") }.padding(horizontal = 12.dp, vertical = 6.dp),
+    Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(p.accent2.copy(alpha = 0.18f)).pressable { state.setCloud("") }.padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("☁️ Only games on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[mode]}", color = TextMain, style = MaterialTheme.typography.labelLarge)
-        Text("Show all ✕", color = Muted, style = MaterialTheme.typography.labelSmall)
+        Text("☁️ Only games on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[mode]}", color = TextMain, style = MaterialTheme.typography.labelLarge,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text("Show all ✕", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 
 @Composable
 private fun HeroSlot(state: AppState, pick: GameView?, reason: String?, mood: String?) {
-    if (pick == null) Glass { Text("Once your library syncs, your pick shows up here.", color = Muted) }
+    if (pick == null) Glass(padding = 0.dp) {
+        // Hero-shaped, so the cards below don't jump when the pick arrives.
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f), contentAlignment = Alignment.Center) {
+            Shimmer()
+            Text("🎮", fontSize = 40.sp)
+        }
+        Text("Once your library syncs, your pick shows up here.", color = Muted, style = MaterialTheme.typography.bodyMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 22.dp, top = 12.dp))
+    }
     else HeroCard(state, pick, reason.orEmpty(), mood)
 }
 
@@ -511,7 +527,7 @@ private fun MemoryCard(state: AppState, label: String, g: GameView, mins: Int) {
             com.emotionalleaves.gamelibrary.ui.Cover(g.appid, g.name, Modifier.width(92.dp).height(43.dp), wide = true, radius = 8.dp)
             Column(Modifier.weight(1f)) {
                 Text("📅 $label this week", color = Gold, style = MaterialTheme.typography.labelLarge)
-                Text("you were playing ${g.name} (${Logic.fmtHours(mins)}).", color = TextMain, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                Text("you were playing ${g.name} (${Logic.fmtHours(mins)}).", color = TextMain, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -589,7 +605,7 @@ private fun SuggestionRow(state: AppState, sugg: List<Pair<String, GameView>>) {
 
 @Composable
 private fun InsightCard(text: String) {
-    Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(text, color = Muted) } }
+    Glass(padding = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("🌱", fontSize = 22.sp); Text(text, color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f)) } }
 }
 
 @Composable
@@ -780,16 +796,17 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
         }
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton("Play $minutes min", Modifier.weight(1f), Icons.Rounded.PlayArrow) { state.push(Screen.Play(mood, g.appid, planned)) }
-            Box(Modifier.size(56.dp).clip(CircleShape).background(p.cardHi).pressable { state.push(Screen.Play(mood, null)) }, contentAlignment = Alignment.Center) {
+            com.emotionalleaves.gamelibrary.ui.IconTap("Spin the wheel", Modifier.background(p.cardHi, CircleShape), size = 56.dp, onClick = { state.push(Screen.Play(mood, null)) }) {
                 Text("🎡", fontSize = 26.sp)
             }
         }
         // Not feeling it? Snooze it for a week, no guilt: it just won't be picked.
         Text("💤 Not this week", color = Muted, style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).pressable {
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
+                .semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable {
                 state.scope.launch(Dispatchers.IO) { state.repo.snooze(g.appid) }
                 state.toast("Okay, ${g.name} rests for a week.") { state.scope.launch(Dispatchers.IO) { state.repo.unsnooze(g.appid) } }
-            }.padding(horizontal = 12.dp, vertical = 6.dp))
+            }.padding(horizontal = 14.dp, vertical = 12.dp))
     }
 }
 
@@ -882,16 +899,20 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
         }
         Column(Modifier.weight(1f)) {
             Text(st.quest.title, style = MaterialTheme.typography.titleSmall, color = if (st.claimed) Muted else TextMain,
-                textDecoration = if (st.claimed) TextDecoration.LineThrough else null)
+                textDecoration = if (st.claimed) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (st.goal > 1 && !st.done) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 XpBar(st.have.toFloat() / st.goal, Modifier.weight(1f), 6.dp); Text("${st.have}/${st.goal}", color = Muted, style = MaterialTheme.typography.labelSmall)
             } else Text(if (st.claimed) "Collected!" else if (ready) "Done! Tap to claim" else st.quest.hint, color = if (ready) Gold else Muted, style = MaterialTheme.typography.bodySmall)
         }
-        if (canSwap && !st.done && !st.weekly && st.quest.id != "any_session") {
-            IconButton({ state.scope.launch { withContext(Dispatchers.IO) { state.repo.progress.swapQuest(st.quest.id) }; state.repo.bump(); state.toast("Swapped. Here's a different one.") } }, Modifier.size(32.dp)) {
-                Icon(Icons.Rounded.SwapHoriz, "Swap", tint = Soft)
-            }
+        val swapOk = canSwap && !st.done && !st.weekly && st.quest.id != "any_session"
+        val swap = @Composable {
+            com.emotionalleaves.gamelibrary.ui.IconTap("Swap \"${st.quest.title}\" for another quest", size = 44.dp, onClick = {
+                state.scope.launch { withContext(Dispatchers.IO) { state.repo.progress.swapQuest(st.quest.id) }; state.repo.bump(); state.toast("Swapped. Here's a different one.") }
+            }) { Icon(Icons.Rounded.SwapHoriz, null, tint = Soft) }
         }
+        // On a narrow phone (or with large text) the swap button sits under the XP, so the quest's name keeps its room.
+        val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / androidx.compose.ui.platform.LocalDensity.current.fontScale < 360f
+        if (swapOk && !narrow) swap()
         if (ready) {
             val pop = remember { androidx.compose.animation.core.Animatable(0f) }
             // A gentle pulse says "ready"; calm visuals hold it still.
@@ -916,7 +937,8 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
                             state.confetti.burst(40); state.reward(r)
                         }
                     }.padding(horizontal = 12.dp, vertical = 8.dp))
-        } else XpPill(st.quest.xp, st.claimed)
+        } else if (swapOk && narrow) Column(horizontalAlignment = Alignment.CenterHorizontally) { XpPill(st.quest.xp, st.claimed); swap() }
+        else XpPill(st.quest.xp, st.claimed)
     }
 }
 
@@ -942,7 +964,7 @@ private fun Suggestion(state: AppState, kind: String, g: GameView, modifier: Mod
     Glass(modifier, padding = 10.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
         Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true)
         Text(g.name, style = MaterialTheme.typography.titleSmall, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        Text(label, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -958,7 +980,7 @@ private fun RunningPill(state: AppState, r: RunningSession) {
     ) {
         Text("⏱️", fontSize = 20.sp)
         Text("${g?.name ?: "Session"} · $left min left", color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("Back to timer", color = p.accent2, style = MaterialTheme.typography.labelMedium)
+        Text("Back to timer", color = p.accent2, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 
@@ -979,7 +1001,8 @@ private fun FollowupCard(state: AppState, r: RunningSession) {
         Text("Session complete${g?.let { ": ${it.name}" } ?: ""} ✨", style = MaterialTheme.typography.titleLarge, color = TextMain)
         Text("Tap how you feel to collect your XP and card pack. Or just collect.", color = Muted)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Logic.MOOD_FACES.forEachIndexed { i, f -> Text(f, fontSize = 30.sp, modifier = Modifier.clip(CircleShape).pressable { finish(i + 1) }.padding(6.dp)) }
+            Logic.MOOD_FACES.forEachIndexed { i, f -> Text(f, fontSize = 30.sp, modifier = Modifier.clip(CircleShape)
+                .semantics { contentDescription = "Felt ${MOOD_WORDS[i]}" }.pressable { finish(i + 1) }.padding(8.dp)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             XpPill(Gamify.XP.getValue("session_done")); Spacer(Modifier.width(6.dp)); Text("+🃏", color = TextMain)
@@ -1029,12 +1052,11 @@ private fun UpdateBanner(state: AppState, app: GameLibraryApp, ready: UpdateStat
     Glass(color = LocalPalette.current.cardHi) {
         Text("Version ${ready.release.version} is ready", style = MaterialTheme.typography.titleMedium, color = TextMain)
         if (ready.release.note.isNotEmpty()) Text(ready.release.note, color = Muted, style = MaterialTheme.typography.bodySmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton("Install now", Modifier.weight(1f)) {
+        com.emotionalleaves.gamelibrary.ui.ButtonPair({ m ->
+            PrimaryButton("Install now", m) {
                 if (app.updater.canInstall()) app.updater.install(ready.file) else { state.toast("One-time step: allow installs for Game Library, then tap Install again."); state.context.startActivity(app.updater.permissionIntent()) }
             }
-            SoftButton("Later") { app.updater.dismiss() }
-        }
+        }, { m -> SoftButton("Later", m) { app.updater.dismiss() } }, firstWeight = 2f)
         Text("Or just leave the app: it installs by itself and your data stays.", color = Soft, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -1050,15 +1072,17 @@ private fun TargetCard(state: AppState, t: com.emotionalleaves.gamelibrary.data.
             coil3.compose.AsyncImage(t.icon, t.name, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Column(Modifier.weight(1f)) {
                 Text("🎯 Your target", color = Gold, style = MaterialTheme.typography.labelLarge)
-                Text(t.name, color = TextMain, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(t.name, color = TextMain, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (t.desc.isNotEmpty()) Text(t.desc, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text("${g?.name ?: "Your game"}" + (if (t.pct >= 0f) " · ${t.pct.toInt()}% of players have it" else "") + " · +${com.emotionalleaves.gamelibrary.data.TARGET_XP} XP and a pack",
                     color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (g != null) PrimaryButton("Go for it", Modifier.weight(1f)) { state.push(Screen.Play(null, t.appid)) }
-            SoftButton("Clear", if (g != null) Modifier else Modifier.weight(1f)) { state.scope.launch(Dispatchers.IO) { state.repo.clearTarget() } }
-        }
+        val clear: @Composable (Modifier) -> Unit = { m -> SoftButton("Clear", m) { state.scope.launch(Dispatchers.IO) { state.repo.clearTarget() } } }
+        if (g != null) com.emotionalleaves.gamelibrary.ui.ButtonPair({ m -> PrimaryButton("Go for it", m) { state.push(Screen.Play(null, t.appid)) } }, clear, firstWeight = 2f)
+        else clear(Modifier.fillMaxWidth())
     }
 }
+
+/** What each of the five mood faces means, for screen readers (same order as [Logic.MOOD_FACES]). */
+internal val MOOD_WORDS = listOf("awful", "low", "okay", "good", "great")
