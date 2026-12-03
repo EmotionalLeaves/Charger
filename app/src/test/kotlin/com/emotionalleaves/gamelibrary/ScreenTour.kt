@@ -448,10 +448,13 @@ class ScreenTour {
             }
             if (rule.onAllNodes(hasText("Copy text")).fetchSemanticsNodes().isEmpty()) runCatching { tap("Progress", last = true); tap("Your gamer card") }
             shot("21a_card_holo")
-            // The shared picture (1080 × 1500), when this test run renders on the GPU path that records it.
+            // The shared picture (1080 × 1500). Robolectric can't render a layer snapshot (it falls back to sharing text), so this
+            // saves it only where that works.
             runCatching {
                 if (out != null) { captureHardware("21y_card_gpu"); tap("Share", last = false)
-                    File(app.cacheDir, "share/gamer-card.png").takeIf { it.exists() }?.copyTo(File(out, "21z_card_share.png"), overwrite = true) }
+                    val png = File(app.cacheDir, "share/gamer-card.png")
+                    repeat(20) { if (!png.exists()) { Thread.sleep(150); settle() } }
+                    png.takeIf { it.exists() }?.copyTo(File(out, "21z_card_share.png"), overwrite = true) }
             }
             runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; shot("21b_card_profile_more") }
             runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeDown(startY = bottom * 0.2f, endY = bottom * 0.9f) }; settle() }
