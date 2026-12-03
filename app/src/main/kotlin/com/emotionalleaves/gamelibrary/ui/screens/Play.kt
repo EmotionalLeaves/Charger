@@ -156,7 +156,7 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, when (phase) { Phase.WHEEL -> "🎡 Spin the wheel"; Phase.PICK -> "🎮 Let's play"; Phase.TIMER -> "⏱️ Playing"; Phase.AFTER -> "✨ Nice!" })
+        ScreenBar(state, when (phase) { Phase.WHEEL -> feature("wheel").title; Phase.PICK -> "🎮 Let's play"; Phase.TIMER -> "⏱️ Playing"; Phase.AFTER -> "✨ Nice!" })
         AnimatedContent(phase, transitionSpec = { (fadeIn(tween(300)) + scaleIn(tween(300), 0.96f)) togetherWith fadeOut(tween(150)) }, label = "phase") { ph ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {

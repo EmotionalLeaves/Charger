@@ -400,7 +400,7 @@ fun LevelRing(frac: Float, size: Dp, content: @Composable BoxScope.() -> Unit) {
 }
 
 @Composable
-fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, packs: Int, onClick: () -> Unit, onPacks: () -> Unit) {
+fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, onClick: () -> Unit) {
     val p = LocalPalette.current
     Glass(onClick = onClick, color = Color.Transparent, padding = 0.dp, glow = p.accent) {
         Row(
@@ -434,22 +434,10 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, packs: Int, onC
                     // The XP number counts up when it changes.
                     val shown by androidx.compose.animation.core.animateIntAsState(lvl.into, tween(900, easing = FastOutSlowInEasing), label = "xpCount")
                     Text("$shown / ${lvl.needed} XP", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f))
-                    if (packs > 0) PackBadge(packs, onPacks)
                 }
             }
         }
     }
-}
-
-@Composable
-fun PackBadge(n: Int, onClick: () -> Unit) {
-    // A gentle pulse, read while drawing (only the layer changes); calm visuals hold it still.
-    val s = if (LocalCalm.current) null else rememberInfiniteTransition(label = "pack").animateFloat(1f, 1.08f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "s")
-    Row(
-        Modifier.graphicsLayer { val k = s?.value ?: 1f; scaleX = k; scaleY = k }.clip(RoundedCornerShape(12.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFF472B6), Color(0xFF8B5CF6))))
-            .pressable(onClick).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) { Text("🃏 $n pack${if (n == 1) "" else "s"}", style = MaterialTheme.typography.labelSmall, color = Color.White) }
 }
 
 // ------------------------------------------------------------------ confetti

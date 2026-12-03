@@ -107,9 +107,10 @@ fun JourneyCard(state: AppState, s: JourneyStore.State) {
                     color = if (ready > 0) Gold else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("${s.tier}/${Journey.TIERS}", color = c, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("tier", color = Muted, style = MaterialTheme.typography.labelSmall)
+            // No "0/10": a count only once a tier is reached, and then just what's done.
+            if (s.tier > 0) Column(horizontalAlignment = Alignment.End) {
+                Text("${s.tier} ✓", color = c, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(if (s.tier == 1) "tier done" else "tiers done", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
         SeasonBar((s.tier + if (s.needed > 0) s.into.toFloat() / s.needed else 0f) / Journey.TIERS, s.season, 6.dp)
@@ -185,7 +186,7 @@ fun JourneyScreen(state: AppState) {
         })
         SeasonParticles(season, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize()) {
-            ScreenBar(state, "${season.emoji} Journey")
+            ScreenBar(state, "${season.emoji} ${feature("journey").name}")
             if (s0 == null) return@Column
             JourneyHeader(s0) { claim(null) }
             Track(state, s0, pet, Modifier.weight(1f)) { claim(it) }

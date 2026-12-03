@@ -394,7 +394,7 @@ fun WorldScreen(state: AppState) {
             }
         }
         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(seaCols.first, Color.Transparent))).padding(bottom = 20.dp)) {
-            ScreenBar(state, "🗺️ Your world")
+            ScreenBar(state, feature("world").title)
             Text("$explored of ${map.islands.size} lands discovered · play a game to lift its fog", color = Muted, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp))
             // A one-tap expedition: a game from a land you haven't set foot on yet (or the foggiest one).

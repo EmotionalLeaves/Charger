@@ -32,7 +32,7 @@ object Bingo {
         Cell("mood2", "🙂", "Check in with a face twice", 2),
         Cell("sort2", "🗂️", "Sort 2 games", 2),
         Cell("genres3", "🎨", "Play 3 different genres", 3),
-        Cell("duel", "⚔️", "Win a card duel"),
+        Cell("duel", "🤺", "Win a card duel"),
         Cell("ach", "🏅", "Earn a Steam achievement"),
         Cell("treasure2", "🎁", "Find 2 world treasures", 2),
     )

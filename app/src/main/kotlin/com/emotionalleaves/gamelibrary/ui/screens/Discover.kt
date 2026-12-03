@@ -129,7 +129,7 @@ fun DiscoverScreen(state: AppState) {
     }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "Games you might like")
+        ScreenBar(state, feature("discover").title)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -149,7 +149,7 @@ fun DiscoverScreen(state: AppState) {
                             on = !on; val v = on
                             repo.db.set("sale_alerts", v)   // before scheduling, so the first check sees it
                             com.emotionalleaves.gamelibrary.notify.SaleWorker.schedule(state.context, v)
-                            state.toast(if (v) "I'll tell you (at most twice a day) when a game is free to keep." else "Free game alerts off.")
+                            state.toast(if (v) "I'll tell you when a game is free to keep: one quiet note at most, on a day nothing else has nudged you. (Settings → Notifications has them all.)" else "Free game alerts off.")
                             if (v && android.os.Build.VERSION.SDK_INT >= 33) perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                         if (!repo.storeConnected) Text("💜 Connect the Steam store in Settings to see your wishlist here ›", color = LocalPalette.current.accent2,
@@ -271,7 +271,7 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
                 on = !on; state.repo.db.set("sale_alerts", on)
                 com.emotionalleaves.gamelibrary.notify.SaleWorker.schedule(state.context, on)
                 if (on && android.os.Build.VERSION.SDK_INT >= 33) perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                state.toast(if (on) "I'll tell you (at most twice a day) when something on your wishlist goes on sale, or a game is free to keep." else "Sale alerts off.")
+                state.toast(if (on) "I'll tell you when something on your wishlist goes on sale, or a game is free to keep, together in one quiet note. Never more than one nudge a day." else "Sale alerts off.")
             }
         }
         Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

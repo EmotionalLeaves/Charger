@@ -105,7 +105,7 @@ fun SalePlanScreen(state: AppState) {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ScreenBar(state, "🏷️ Sale plan")
+            ScreenBar(state, feature("sale").title)
             val d = data
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item(key = "head") { SaleHeader(sale, now, zone) }

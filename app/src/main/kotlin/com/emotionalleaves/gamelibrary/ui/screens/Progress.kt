@@ -212,18 +212,13 @@ private fun ProfileCard(state: AppState, d: ProgressData) {
         }
     }
     // Everything else about your progress, as a tidy grid of tiles (no squashed labels).
+    // Built from Explore's "Look back" group (plus a few more from FEATURES), so names and emoji always match Explore.
     val tiles = buildList<Triple<String, String, () -> Unit>> {
+        fun addF(f: Feature) = add(Triple(f.emoji, f.name) { f.open(state) })
         add(Triple("🧭", "Explore all") { state.push(Screen.Explore) })
-        add(Triple("🧬", "Your DNA") { state.push(Screen.Dna) })
-        add(Triple("🎁", "Wrapped") { state.push(Screen.Wrapped) })
-        add(Triple("✨", "Your sky") { state.push(Screen.Sky) })
-        add(Triple("📅", "Your week") { state.push(Screen.Week) })
-        add(Triple(com.emotionalleaves.gamelibrary.domain.Journey.season(LocalDate.now()).emoji, "Journey") { state.push(Screen.Journey) })
-        add(Triple("🗓️", "Play plan") { state.push(Screen.Plan) })
-        add(Triple("🏅", "Achievements") { state.push(Screen.EasyWins) })
-        add(Triple("🏛️", "Trophy room") { state.push(Screen.TrophyRoom) })
-        add(Triple("📔", "Journal") { state.push(Screen.Journal) })
-        if (state.repo.db.bool("show_friends", true)) add(Triple("👥", "Friends") { state.push(Screen.Friends) })
+        exploreGroup(LOOK_BACK).forEach { addF(it) }
+        addF(feature("journey")); addF(feature("plan"))
+        if (state.repo.db.bool("show_friends", true)) addF(feature("friends"))
         add(Triple("📤", "Share card") { shareCard(state, layer) })
     }
     tiles.chunked(3).forEach { row ->

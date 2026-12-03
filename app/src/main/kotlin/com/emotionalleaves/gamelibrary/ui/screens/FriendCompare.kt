@@ -56,7 +56,7 @@ fun FriendsScreen(state: AppState) {
     androidx.activity.compose.BackHandler(enabled = open != null) { open = null }
     val f = open
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, if (f == null) "👥 Friends" else "You & ${f.name}", onBack = { if (open != null) open = null else state.pop() })
+        ScreenBar(state, if (f == null) feature("friends").title else "You & ${f.name}", onBack = { if (open != null) open = null else state.pop() })
         if (f != null) { Compare(state, f); return@Column }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val list = friends
@@ -99,7 +99,7 @@ private fun Compare(state: AppState, f: Repo.FriendRow) {
             Glass {
                 Text("${list.size} games in common", style = MaterialTheme.typography.titleLarge, color = TextMain)
                 Text("In those: you ${Logic.fmtHours(you)} · ${f.name} ${Logic.fmtHours(them)}", color = Muted, style = MaterialTheme.typography.bodySmall)
-                if (list.size >= 10) com.emotionalleaves.gamelibrary.ui.SoftButton("⚔️ Card duel vs ${f.name}'s deck", Modifier.fillMaxWidth()) {
+                if (list.size >= 10) com.emotionalleaves.gamelibrary.ui.SoftButton("🤺 Card duel vs ${f.name}'s deck", Modifier.fillMaxWidth()) {
                     state.push(Screen.DuelFriend(f.steamid, f.name))
                 }
             }

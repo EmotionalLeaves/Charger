@@ -56,7 +56,8 @@ sealed interface Screen {
 sealed interface Celebration {
     data class LevelUp(val level: Gamify.Level, val unlockedThemes: List<String>, val packs: Int, val unlockedSkins: List<String> = emptyList()) : Celebration
     data class Badge(val badge: Gamify.Badge) : Celebration
-    data class Message(val title: String, val text: String) : Celebration
+    /** [undo]: a quiet second button under "Nice!" (its label, and what it does), for a celebration that can be taken back. */
+    data class Message(val title: String, val text: String, val undo: Pair<String, () -> Unit>? = null) : Celebration
     data class WhatsNew(val entries: List<com.emotionalleaves.gamelibrary.domain.Changelog.Entry>, val lately: Boolean = false) : Celebration
     /**
      * [found]: it just found its [form]. [grew] false: only that (a companion that was already grown before forms existed).

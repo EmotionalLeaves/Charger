@@ -57,7 +57,8 @@ class RemindWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             // Both the app's notifications and this channel must be allowed, or a reminder that can't show would count as sent.
             val nm = NotificationManagerCompat.from(applicationContext)
             val channelOk = nm.getNotificationChannel(Reminders.CHANNEL)?.importance != android.app.NotificationManager.IMPORTANCE_NONE
-            val canShow = nm.areNotificationsEnabled() && channelOk
+            // On the morning a big sale starts, its heads-up is the day's one nudge: plan reminders wait (nothing is recorded).
+            val canShow = nm.areNotificationsEnabled() && channelOk && !SaleSeasonAlerts.pendingToday(repo, now, ZoneId.systemDefault())
             val d = runCatching { Reminders.check(repo, now, ZoneId.systemDefault(), send = canShow) }.getOrNull()
             d?.next?.let { next = it }
             d?.item?.let { runCatching { Reminders.post(applicationContext, repo, it) } }
@@ -95,10 +96,13 @@ object Reminders {
     /** Remembers that you were in the app just now. */
     fun seen(db: Db, at: Long = ProgressStore.now()) = db.set(SEEN, at)
 
-    /** Today's reminder already went out (the daily invitation then stays quiet, so it's never two in a day). */
+    /**
+     * Today's one nudge already went out: a plan reminder, the daily invitation, a sale alert or the sale-season
+     * heads-up. Every notifier checks this, so it's never two in a day.
+     */
     fun sentToday(db: Db, today: LocalDate = LocalDate.now()) = db.str(DAY) == today.toString()
 
-    /** Another gentle nudge (the daily invitation) went out today, so no plan reminder follows it. */
+    /** Another gentle nudge (the daily invitation, a sale alert, the sale heads-up) went out today, so nothing else follows it. */
     fun markNudged(db: Db, today: LocalDate = LocalDate.now()) = db.set(DAY, today.toString())
 
     /** You're in the app, or were very recently: no nudges needed. */

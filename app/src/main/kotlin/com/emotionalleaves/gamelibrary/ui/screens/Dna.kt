@@ -100,7 +100,7 @@ fun DnaScreen(state: AppState) {
     val grow = remember { Animatable(0f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(1400, easing = FastOutSlowInEasing)) }
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "🧬 Your gaming DNA")
+        ScreenBar(state, feature("dna").title)
         val shot = androidx.compose.ui.graphics.rememberGraphicsLayer()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
           // Everything in this block becomes the shareable picture.

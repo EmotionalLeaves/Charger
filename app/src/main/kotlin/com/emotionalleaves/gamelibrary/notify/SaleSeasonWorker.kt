@@ -52,6 +52,9 @@ class SaleSeasonWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         if (Reminders.inApp) { store.markTold(sale.id); return }
         if (!SaleSeasonAlerts.canShow(ctx)) return   // can't show: don't count it as sent
         store.markTold(sale.id)                       // before showing, so a crash can never make it come twice
+        // It has priority on its day: it goes out even if another nudge came this morning, and it's the day's one nudge
+        // (the invitation, plan reminders and sale alerts stay quiet until tomorrow).
+        Reminders.markNudged(repo.db, now.atZone(zone).toLocalDate())
         val (title, text) = SaleSeason.morningCopy(sale, now, zone, count)
         Notifier.show(ctx, SaleSeasonAlerts.ID, Notifier.CHANNEL_SALES, title, text, open = "sale")
     }
@@ -60,6 +63,22 @@ class SaleSeasonWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
 object SaleSeasonAlerts {
     private const val NAME = "sale-season"
     const val ID = 3003
+
+    /**
+     * True on the day a sale starts while its heads-up is still to come (it's on, the shortlist has something you don't
+     * own, and it hasn't gone out). Other nudges stay quiet then, so the heads-up is the day's one nudge.
+     */
+    fun pendingToday(repo: Repo, now: Instant, zone: ZoneId): Boolean = runCatching {
+        val store = SaleStore(repo.db)
+        if (!store.notifyOn) return@runCatching false
+        val ids = store.ids()
+        if (ids.isEmpty()) return@runCatching false
+        val sale = SaleSeason.current(now) ?: return@runCatching false
+        if (sale.id in store.told() || sale.start.atZone(zone).toLocalDate() != now.atZone(zone).toLocalDate()) return@runCatching false
+        if (now >= SaleSeason.morningOf(sale, zone).plusSeconds((SaleSeason.LATEST_HOUR - SaleSeason.MORNING_HOUR) * 3600L)) return@runCatching false
+        val owned = repo.games.value.ifEmpty { repo.loadGames() }.map { it.appid }.toSet() + repo.ownedApps()
+        ids.any { it !in owned }
+    }.getOrDefault(false)
 
     /** Both the app's notifications and the sales channel must be allowed. */
     fun canShow(ctx: Context): Boolean {

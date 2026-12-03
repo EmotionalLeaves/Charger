@@ -54,7 +54,7 @@ fun JournalScreen(state: AppState) {
     val dayFmt = DateTimeFormatter.ofPattern("EEEE d MMMM")
     val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "📔 Play journal")
+        ScreenBar(state, feature("journal").title)
         val list = entries
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when {

@@ -101,17 +101,17 @@ fun DuelScreen(state: AppState, friend: com.emotionalleaves.gamelibrary.ui.Scree
     val beaten by rememberIO(game to mode, false) { repo.bossBeaten() }
     androidx.activity.compose.BackHandler(enabled = mode != null && friend == null) { mode = null }
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, when { friend != null -> "⚔️ vs ${friend.name}"; mode == "boss" -> "${boss.emoji} ${boss.name}"; else -> "⚔️ Card Duel" },
+        ScreenBar(state, when { friend != null -> "${feature("duel").emoji} vs ${friend.name}"; mode == "boss" -> "${boss.emoji} ${boss.name}"; else -> feature("duel").title },
             onBack = { if (mode != null && friend == null) mode = null else state.pop() })
         val d = dealt
         when {
             mode == null && ownedCount >= Duel.HAND -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
                     LightRays(Color(0xFFF87171), Modifier.fillMaxSize(), intensity = 0.5f)
-                    Text("⚔️", fontSize = 84.sp)
+                    Text(feature("duel").emoji, fontSize = 84.sp)
                 }
                 Glass(onClick = { mode = "quick"; game++ }) {
-                    Text("⚔️ Quick duel", style = MaterialTheme.typography.titleLarge, color = TextMain)
+                    Text("🤺 Quick duel", style = MaterialTheme.typography.titleLarge, color = TextMain)
                     Text("Five rounds against a rival deck matched to your hand. Wins: +${Duel.REWARD_XP} XP and ✨ ${Duel.REWARD_SHARDS} shards (first ${Duel.DAILY_REWARDS} a day).", color = Muted)
                     PrimaryButton("Start a quick duel", Modifier.fillMaxWidth()) { mode = "quick"; game++ }
                 }

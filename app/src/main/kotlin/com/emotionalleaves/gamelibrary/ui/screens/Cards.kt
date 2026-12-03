@@ -252,7 +252,7 @@ fun PacksScreen(state: AppState) {
     }) {
         LightRays(rayColor, Modifier.fillMaxSize(), intensity = rayPower)
         Column(Modifier.fillMaxSize()) {
-            ScreenBar(state, "🃏 Card packs") { Text("$packs left", color = Muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 16.dp)) }
+            ScreenBar(state, feature("packs").title) { Text("$packs left", color = Muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 16.dp)) }
             Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                 when (stage) {
                     PackStage.SEALED, PackStage.TEARING -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -467,7 +467,7 @@ fun BinderScreen(state: AppState, asTab: Boolean = false) {
                         // Side by side when there's room; stacked on a narrow phone or with large text, so neither gets cut off.
                         com.emotionalleaves.gamelibrary.ui.ButtonPair(
                             { m -> PrimaryButton(if (packs > 0) "Open packs ($packs)" else "Get packs", m) { state.push(Screen.Packs) } },
-                            { m -> SoftButton("⚔️ Duel", m) { state.push(Screen.Duel) } }, secondWeight = 0.7f)
+                            { m -> SoftButton("🤺 Duel", m) { state.push(Screen.Duel) } }, secondWeight = 0.7f)
                     }
                     CardBackPicker(state)
                     Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

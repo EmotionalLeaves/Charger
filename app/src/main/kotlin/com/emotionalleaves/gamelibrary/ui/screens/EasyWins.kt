@@ -64,7 +64,7 @@ fun EasyWinsScreen(state: AppState) {
     androidx.compose.runtime.LaunchedEffect(wins) { wins?.let { w -> band = listOf(50, 30, 20).firstOrNull { b -> w.any { it.ach.pct >= b } } ?: 50 } }
     val shown = wins.orEmpty().filter { it.ach.pct >= band }
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "🏅 Achievements")
+        ScreenBar(state, feature("achievements").title)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Glass(padding = 14.dp) {

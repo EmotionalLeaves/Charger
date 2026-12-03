@@ -74,7 +74,7 @@ fun ShowdownScreen(state: AppState) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        ScreenBar(state, "⚔️ Showdown")
+        ScreenBar(state, feature("showdown").title)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 4.dp, 16.dp, 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             when {

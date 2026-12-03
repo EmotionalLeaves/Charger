@@ -58,7 +58,7 @@ object Gamify {
         QuestDef("pick", "Play your pick of the day", "The big card on Today", 45, "⭐"),
         QuestDef("pack", "Open a card pack", "Packs come from playing", 20, "🃏"),
         QuestDef("draw", "Flip your daily card", "The free card on Today", 10, "🎴"),
-        QuestDef("duel", "Win a card duel", "Cards tab → ⚔️ Duel", 35, "⚔️"),
+        QuestDef("duel", "Win a card duel", "Cards tab → 🤺 Duel", 35, "🤺"),
         QuestDef("ach", "Earn a Steam achievement", "Any game; it's noticed when you come back", 40, "🏅"),
     )
     private val QUEST_SINCE = mapOf("duel" to LocalDate.of(2026, 12, 3), "ach" to LocalDate.of(2026, 12, 3))
@@ -152,7 +152,7 @@ object Gamify {
         Badge("shiny", "Shiny Collection", "Own 3 foil cards", "💫", 150, 0xFFF9A8D4),
         Badge("bingo", "Bingo!", "Finish a line on your weekly Bingo card", "🎯", 80, 0xFFFB7185),
         Badge("blackout", "Blackout", "Fill a whole weekly Bingo card", "🏆", 300, 0xFFFACC15),
-        Badge("duelist", "Duelist", "Win 5 card duels", "⚔️", 120, 0xFFF87171),
+        Badge("duelist", "Duelist", "Win 5 card duels", "🤺", 120, 0xFFF87171),
         Badge("champion", "Champion", "Win 25 card duels", "👑", 300, 0xFFFDE047),
         Badge("achiever", "Achiever", "Earn 10 Steam achievements while using the app", "🏅", 150, 0xFF60A5FA),
         Badge("trophy_case", "Trophy Case", "Earn 50 Steam achievements while using the app", "🗄️", 300, 0xFF818CF8),

@@ -106,7 +106,6 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
     var tick by remember { mutableStateOf(0) }
     fun db() = repo.db.also { tick }
     val ctx = state.context
-    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val csvDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         state.scope.launch {
@@ -121,16 +120,43 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             state.toast(if (ok) "Backup saved." else "Couldn't save the backup there. Try another folder.")
         }
     }
+    // Restoring is the one big change here, so: ask first, keep a copy of how things were, and offer an undo.
     val importDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         state.scope.launch {
-            val n = withContext(Dispatchers.IO) { runCatching { Backup.import(repo.db, ctx.contentResolver.openInputStream(uri)!!.bufferedReader().readText()) }.getOrNull() }
-            if (n == null) state.toast("That file isn't a Game Library backup.") else { repo.reload(); state.toast("Restored $n things from your backup.") }
+            val n = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = ctx.contentResolver.openInputStream(uri)!!.bufferedReader().readText()
+                    if (!Backup.isBackup(text)) null else { Backup.saveBeforeRestore(ctx, repo.db); Backup.import(repo.db, text) }
+                }.getOrNull()
+            }
+            if (n == null) state.toast("That file isn't a Game Library backup. Nothing changed.")
+            else { repo.reload(); tick++; state.toast("Restored $n things from your backup.") { undoRestore(state) { tick++ } } }
         }
     }
+    var confirmRestore by remember { mutableStateOf(false) }
+    if (confirmRestore) androidx.compose.material3.AlertDialog({ confirmRestore = false }, containerColor = p.surface,
+        title = { Text("Restore from a backup?", color = TextMain) },
+        text = { Text("What's in the file comes back on top of what's here now. A copy of how things are right now is saved first, so you can undo it.", color = Muted) },
+        confirmButton = { androidx.compose.material3.TextButton({ confirmRestore = false; importDoc.launch(arrayOf("application/json", "text/*", "*/*")) }) { Text("Choose the file", color = p.accent2) } },
+        dismissButton = { androidx.compose.material3.TextButton({ confirmRestore = false }) { Text("Not now", color = Muted) } })
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge, color = TextMain)
+
+        // Calm first: the things that make the app quieter, then every notification in one place.
+        Glass {
+            SectionTitle("🧘 Calm & Today")
+            SwitchRow("🧘 $LOW_ENERGY", "Today shows just your pick. The 🧘 on Today flips it too.", db().bool("simple_mode")) { repo.db.set("simple_mode", it); repo.bump(); tick++ }
+            SwitchRow("Calm visuals", "Fewer moving effects: smoother on older phones and easier on the battery. Turns on by itself in battery saver.",
+                state.calm) { repo.db.set("calm_visuals", it); state.calm = it; tick++ }
+            var cardsOpen by remember { mutableStateOf(false) }
+            SoftButton("🧩 Choose Today's cards", Modifier.fillMaxWidth()) { cardsOpen = true }
+            if (cardsOpen) TodayCardsDialog(state) { cardsOpen = false }
+            SwitchRow("Companion", "A little creature on Today that grows as you level up. Tap it for a pat; long-press to rename it.", !db().bool("pet_hidden")) { repo.db.set("pet_hidden", !it); repo.bump(); tick++ }
+        }
+
+        NotificationsCard(state)
 
         Glass {
             SectionTitle("🎮 Steam account")
@@ -176,9 +202,6 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                 DURATIONS.forEach { m -> Chip("$m min", db().int("session_minutes", DURATION_DEFAULT) == m) { repo.db.set("session_minutes", m); tick++ } }
             }
             SwitchRow("Sound effects", "Spin ticks, chimes and a level-up fanfare.", db().bool("sound", true)) { repo.db.set("sound", it); state.sfx.enabled = it; tick++ }
-            SwitchRow("Low-energy mode", "Today shows just one thing to do.", db().bool("simple_mode")) { repo.db.set("simple_mode", it); repo.bump(); tick++ }
-            SwitchRow("Calm visuals", "Fewer moving effects: smoother on older phones and easier on the battery. Turns on by itself in battery saver.",
-                state.calm) { repo.db.set("calm_visuals", it); state.calm = it; tick++ }
             SoftButton("📜 What's new lately", Modifier.fillMaxWidth()) {
                 state.scope.launch {
                     val log = withContext(Dispatchers.IO) { runCatching { state.context.assets.open("changelog.md").bufferedReader().readText() }.getOrDefault("") }
@@ -186,44 +209,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                     if (all.isNotEmpty()) state.celebrations += com.emotionalleaves.gamelibrary.ui.Celebration.WhatsNew(all, lately = true)
                 }
             }
-            var cardsOpen by remember { mutableStateOf(false) }
-            SoftButton("🧩 Choose Today's cards", Modifier.fillMaxWidth()) { cardsOpen = true }
-            if (cardsOpen) TodayCardsDialog(state) { cardsOpen = false }
-            SwitchRow("Companion", "A little creature on Today that grows as you level up. Tap it for a pat; long-press to rename it.", !db().bool("pet_hidden")) { repo.db.set("pet_hidden", !it); repo.bump(); tick++ }
             SwitchRow("Friends", "Who's playing now on Today, which friends own a game, and Popular with your friends in Discover. Needs your friends list to be visible on Steam. Turning it off forgets your friends' data.",
                 db().bool("show_friends", true)) { on -> repo.db.set("show_friends", on); if (!on) state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.clearFriends() }; repo.bump(); tick++ }
-        }
-
-        Glass {
-            val on = db().bool("invite_on")
-            SwitchRow("Daily invitation", "A gentle nudge, once a day. Off unless you turn it on.", on) { v ->
-                repo.db.set("invite_on", v)
-                if (v) {
-                    if (android.os.Build.VERSION.SDK_INT >= 33) notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                    repo.db.set("invite_since", com.emotionalleaves.gamelibrary.data.ProgressStore.now())
-                    Notifier.scheduleInvite(ctx, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
-                } else Notifier.cancelInvite(ctx)
-                tick++
-            }
-            // A time that suits you: an hour before you usually start playing (from your sessions).
-            val usual by rememberIO(Unit, null as Int?) {
-                repo.db.query("SELECT started_at FROM sessions ORDER BY started_at DESC LIMIT 60") { it.getLong(0) }
-                    .map { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).hour }
-                    .takeIf { it.size >= 5 }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key
-            }
-            if (on) usual?.let { u -> val h = (u - 1 + 24) % 24
-                if (db().int("invite_hour", 19) != h) Text("⏰ You usually play around ${if (u % 12 == 0) 12 else u % 12} ${if (u < 12) "am" else "pm"}. Nudge at ${if (h % 12 == 0) 12 else h % 12} ${if (h < 12) "am" else "pm"}?",
-                    color = LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.pressable { repo.db.set("invite_hour", h); repo.db.set("invite_minute", 0); Notifier.scheduleInvite(ctx, h, 0); tick++; state.toast("Done: your nudge comes an hour before you usually play.") }.padding(vertical = 8.dp))
-            }
-            if (on) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(12, 17, 19, 21).forEach { h ->
-                    Chip(if (h < 12) "$h am" else if (h == 12) "12 pm" else "${h - 12} pm", db().int("invite_hour", 19) == h) {
-                        repo.db.set("invite_hour", h); repo.db.set("invite_minute", 0); Notifier.scheduleInvite(ctx, h, 0); tick++
-                    }
-                }
-            }
-            RemindToggle(state, startOpen = true)
         }
 
         QuickTileCard(state)
@@ -264,8 +251,11 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SoftButton("Save backup", Modifier.weight(1f)) { exportDoc.launch("game-library-backup.json") }
-                SoftButton("Restore", Modifier.weight(1f)) { importDoc.launch(arrayOf("application/json", "text/*", "*/*")) }
+                SoftButton("Restore", Modifier.weight(1f)) { confirmRestore = true }
             }
+            val canUndo by rememberIO(tick to version, false) { Backup.hasBeforeRestore(ctx) }
+            if (canUndo) Text("↩️ Undo the last restore", color = p.accent2, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.pressable { undoRestore(state) { tick++ } }.padding(vertical = 8.dp))
             SoftButton("📊 Export library as a spreadsheet (CSV)", Modifier.fillMaxWidth()) { csvDoc.launch("game-library.csv") }
         }
 
@@ -292,6 +282,78 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                 db().bool("game_lengths", true)) { repo.db.set("game_lengths", it); tick++ }
         }
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+/** Back to just before the last restore (the copy saved when it started). */
+internal fun undoRestore(state: AppState, after: () -> Unit = {}) {
+    state.scope.launch {
+        val ok = withContext(Dispatchers.IO) { runCatching { Backup.undoRestore(state.context, state.repo.db) }.getOrDefault(false) }
+        if (ok) { state.repo.reload(); after(); state.toast("Undone. Everything is as it was before the restore.") }
+        else state.toast("There's no restore to undo.")
+    }
+}
+
+// ------------------------------------------------------------------ notifications, all in one place
+/**
+ * Every notification switch in one card. Discover and Sale plan keep their own in-place toggles; they write the same
+ * settings. Whatever is on, at most one nudge comes a day (see Reminders.sentToday).
+ */
+@Composable
+private fun NotificationsCard(state: AppState) {
+    val repo = state.repo
+    val ctx = state.context
+    var tick by remember { mutableStateOf(0) }
+    val version by repo.version.collectAsState()
+    fun db() = repo.db.also { tick; version }
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun ask() { if (android.os.Build.VERSION.SDK_INT >= 33) notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+    val store = remember { com.emotionalleaves.gamelibrary.data.SaleStore(repo.db) }
+    Glass {
+        SectionTitle("🔔 Notifications")
+        Text("Each one is optional. Even with several on, at most one gentle nudge comes a day: the one that matters most.",
+            color = Muted, style = MaterialTheme.typography.bodySmall)
+        val on = db().bool("invite_on")
+        SwitchRow("Daily invitation", "A gentle nudge, once a day, at a time you choose.", on) { v ->
+            repo.db.set("invite_on", v)
+            if (v) {
+                ask()
+                repo.db.set("invite_since", com.emotionalleaves.gamelibrary.data.ProgressStore.now())
+                Notifier.scheduleInvite(ctx, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
+            } else Notifier.cancelInvite(ctx)
+            tick++
+        }
+        // A time that suits you: an hour before you usually start playing (from your sessions).
+        val usual by rememberIO(Unit, null as Int?) {
+            repo.db.query("SELECT started_at FROM sessions ORDER BY started_at DESC LIMIT 60") { it.getLong(0) }
+                .map { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).hour }
+                .takeIf { it.size >= 5 }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key
+        }
+        if (on) usual?.let { u -> val h = (u - 1 + 24) % 24
+            if (db().int("invite_hour", 19) != h) Text("⏰ You usually play around ${if (u % 12 == 0) 12 else u % 12} ${if (u < 12) "am" else "pm"}. Nudge at ${if (h % 12 == 0) 12 else h % 12} ${if (h < 12) "am" else "pm"}?",
+                color = LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.pressable { repo.db.set("invite_hour", h); repo.db.set("invite_minute", 0); Notifier.scheduleInvite(ctx, h, 0); tick++; state.toast("Done: your nudge comes an hour before you usually play.") }.padding(vertical = 8.dp))
+        }
+        if (on) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(12, 17, 19, 21).forEach { h ->
+                Chip(if (h < 12) "$h am" else if (h == 12) "12 pm" else "${h - 12} pm", db().int("invite_hour", 19) == h) {
+                    repo.db.set("invite_hour", h); repo.db.set("invite_minute", 0); Notifier.scheduleInvite(ctx, h, 0); tick++
+                }
+            }
+        }
+        RemindToggle(state)
+        SwitchRow("Wishlist sale alerts", "When something on your wishlist goes on sale or a game is free to keep, told together in one note. Also in Games you might like.",
+            db().bool("sale_alerts")) { v ->
+            repo.db.set("sale_alerts", v)   // before scheduling, so the first check sees it
+            com.emotionalleaves.gamelibrary.notify.SaleWorker.schedule(ctx, v)
+            if (v) ask()
+            tick++
+        }
+        SwitchRow("Sale-season heads-up", "One note the morning a big Steam sale starts, if your Sale plan shortlist has something on it. On that day it's the only nudge.",
+            store.notifyOn.also { tick; version }) { v ->
+            state.scope.launch { withContext(Dispatchers.IO) { store.notifyOn = v; com.emotionalleaves.gamelibrary.notify.SaleSeasonAlerts.schedule(ctx, repo) }; tick++ }
+            if (v) ask()
+        }
     }
 }
 
@@ -479,15 +541,6 @@ fun SetupScreen(state: AppState, app: GameLibraryApp) {
 }
 
 
-/** Which optional cards show on Today. Fewer cards = a calmer screen; nothing is lost by hiding one. */
-private val TODAY_CARDS = listOf(
-    "🎴 Daily draw" to listOf("draw"), "🃏 Pack reminder" to listOf("packs"), "📜 Quests" to listOf("quests"),
-    "🎯 Weekly Bingo" to listOf("bingo"), "🎄 Advent calendar" to listOf("advent"), "🏹 Achievement target" to listOf("target", "x:targetidea"),
-    "👥 Friends playing now" to listOf("friends"), "❄️ Journey" to listOf("journey"), "🗓️ Play plan" to listOf("plan"), "📸 On this day" to listOf("x:memory"),
-    "⚔️ Showdown prompt" to listOf("x:showdown"), "🛒 Games you might like" to listOf("x:rec"), "🌱 Mood insight" to listOf("x:insight"),
-    "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"), "🏷️ Sale season" to listOf("sale"),
-)
-
 @Composable
 private fun TodayCardsDialog(state: AppState, onDismiss: () -> Unit) {
     val repo = state.repo
@@ -497,7 +550,7 @@ private fun TodayCardsDialog(state: AppState, onDismiss: () -> Unit) {
         title = { Text("Today's cards", color = TextMain) },
         text = {
             Column(Modifier.sizeIn(maxHeight = 460.dp).verticalScroll(rememberScrollState())) {
-                Text("Turn off anything you don't want to see. Your pick for today always stays.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Turn off anything you don't want to see. Your pick for today always stays. Tip: long-press a card on Today to hide it.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 TODAY_CARDS.forEach { (label, keys) ->
                     val on = keys.none { it in hidden }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).pressable {
