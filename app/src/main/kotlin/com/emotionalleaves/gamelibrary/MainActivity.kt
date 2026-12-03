@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
                     "advent" -> state.push(Screen.Advent)
                     "journey" -> state.push(Screen.Journey)
                     "plan" -> state.push(Screen.Plan)
+                    "sale" -> state.push(Screen.SalePlan)
                 }
                 shortcut.value = null
             }
@@ -222,6 +223,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.Week -> com.emotionalleaves.gamelibrary.ui.screens.WeekScreen(state)
                     Screen.Journey -> com.emotionalleaves.gamelibrary.ui.screens.JourneyScreen(state)
                     Screen.Plan -> com.emotionalleaves.gamelibrary.ui.screens.PlanScreen(state)
+                    Screen.SalePlan -> com.emotionalleaves.gamelibrary.ui.screens.SalePlanScreen(state)
                     Screen.StarCatch -> com.emotionalleaves.gamelibrary.ui.screens.StarCatchScreen(state)
                     Screen.Room -> com.emotionalleaves.gamelibrary.ui.screens.RoomScreen(state)
                     Screen.TrophyRoom -> com.emotionalleaves.gamelibrary.ui.screens.TrophyRoomScreen(state)

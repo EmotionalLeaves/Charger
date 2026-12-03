@@ -485,7 +485,7 @@ private val TODAY_CARDS = listOf(
     "🎯 Weekly Bingo" to listOf("bingo"), "🎄 Advent calendar" to listOf("advent"), "🏹 Achievement target" to listOf("target", "x:targetidea"),
     "👥 Friends playing now" to listOf("friends"), "❄️ Journey" to listOf("journey"), "🗓️ Play plan" to listOf("plan"), "📸 On this day" to listOf("x:memory"),
     "⚔️ Showdown prompt" to listOf("x:showdown"), "🛒 Games you might like" to listOf("x:rec"), "🌱 Mood insight" to listOf("x:insight"),
-    "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"),
+    "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"), "🏷️ Sale season" to listOf("sale"),
 )
 
 @Composable

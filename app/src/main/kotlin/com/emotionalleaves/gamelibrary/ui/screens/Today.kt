@@ -249,6 +249,8 @@ fun TodayScreen(state: AppState) {
     val rediscover = remember(games) { Logic.rediscovery(games, ProgressStore.now()) }   // not reshuffled on every rebuild
     val friendsPlaying = rememberFriendsPlaying(state)
     val memory by rememberIO(LocalDate.now(), null as Triple<String, GameView, Int>?) { repo.onThisDay() }
+    // Sale season: a one-line countdown from two weeks before a big Steam sale until it ends (settings reads only).
+    val saleCard by rememberIO(version to LocalDate.now(), null as com.emotionalleaves.gamelibrary.data.SaleCard?) { com.emotionalleaves.gamelibrary.data.saleCard(repo) }
     val target = snap?.target
     // No target yet? Offer the easiest achievement you're missing as one.
     // Heavy (reads every game's achievements), so only redone when the library or the target changes, not on every bump.
@@ -298,6 +300,7 @@ fun TodayScreen(state: AppState) {
             if (s.pet != null) item("pet")
             item("journey")
             item("plan")
+            if (saleCard != null) item("sale")
             if (friendsPlaying.isNotEmpty()) item("friends")
             if (target != null) item("target")
             if (s.adventWaiting > 0) item("advent")
@@ -351,6 +354,7 @@ fun TodayScreen(state: AppState) {
                         "pet" -> snap?.pet?.let { PetCard(state, it) }
                         "journey" -> snap?.journey?.let { JourneyCard(state, it) }
                         "plan" -> snap?.planView?.let { PlanCard(state, it) }
+                        "sale" -> saleCard?.let { SaleTodayCard(state, it) }
                         "friends" -> FriendsNowCard(state, friendsPlaying)
                         "target" -> target?.let { TargetCard(state, it) }
                         "advent" -> AdventTeaser(state, snap?.adventWaiting ?: 0)

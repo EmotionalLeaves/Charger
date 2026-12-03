@@ -215,6 +215,9 @@ class ScreenTour {
             // Clear any welcome celebration.
             repeat(4) { runCatching { val n = rule.onAllNodes((hasText("Yay", substring = true) or hasText("Nice", substring = true) or hasText("Lovely", substring = true) or hasText("Got it", substring = true)) and hasClickAction()); if (n.fetchSemanticsNodes().isNotEmpty()) n[0].performSemanticsAction(SemanticsActions.OnClick) }; settle() }
             shot("01_today")
+            // Sale season's card only shows from two weeks before a big Steam sale until it ends.
+            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(" Sale", substring = true)); shot("01h_today_sale")
+                rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("tap for a pat", substring = true)); shot("01a_pet") }
             runCatching { tap("Star Catch"); shot("01d_starcatch"); tap("Start"); settle(); settle(); shot("01e_starcatch_play"); back() }
             runCatching {
@@ -248,6 +251,27 @@ class ScreenTour {
             runCatching { tap("Your DNA"); shot("06e_dna"); back() }
             runCatching { tap("Your sky"); shot("06f_sky"); back() }
             runCatching { tap("Explore all"); shot("06s_explore"); back() }
+            runCatching {
+                // Sale plan: first as a new user sees it (no store sign-in, nothing shortlisted), then with a wishlist and a small list.
+                tap("Explore all"); tap("Sale plan"); shot("06t_sale_plan_empty")
+                val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+                val db = app.repo.db; val now = ProgressStore.now()
+                fun wish(id: Int, name: String, cents: Int, off: Int) = kotlinx.serialization.json.JsonObject(mapOf("appid" to JsonPrimitive(id), "name" to JsonPrimitive(name),
+                    "pct" to JsonPrimitive(95), "reviews" to JsonPrimitive(50000), "cents" to JsonPrimitive(cents), "discount" to JsonPrimitive(off), "price" to JsonPrimitive("$%d.%02d".format(cents / 100, cents % 100))))
+                db.setJson("wishlist_items", JsonArray(listOf(wish(1868140, "DAVE THE DIVER", 1999, 0), wish(1158310, "Crusader Kings III", 4999, 0), wish(2358720, "Black Myth: Wukong", 4799, 20))))
+                listOf(200 to (1999 to 0), 150 to (1299 to 35), 140 to (1999 to 0), 2 to (1999 to 0)).forEach { (d, pr) ->
+                    db.exec("INSERT INTO prices(appid, at, price, discount) VALUES(?,?,?,?)", 1868140, now - d * 86400L, pr.first, pr.second)
+                }
+                val store = com.emotionalleaves.gamelibrary.data.SaleStore(db)
+                store.toggle(app.repo.wishlist().first(), emptyList())
+                store.toggle(app.repo.recs().first { it.hit.appid == 2379780 }.hit, listOf("Roguelike", "Card Game"))
+                store.budgetCents = 4000
+                app.repo.bump(); settle()
+                shot("06u_sale_plan")
+                runCatching { tap("Add from suggestions"); rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Brotato")); shot("06v_sale_plan_suggestions") }
+                back(); back()
+                store.clear(); db.remove("wishlist_items"); app.repo.bump()
+            }
             runCatching {
                 tap("Your week"); shot("06g_week")
                 repeat(4) { k -> runCatching { rule.onNode(hasContentDescription("Next slide")).performClick() }; shot("06g_week_${k + 2}") }

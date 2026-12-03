@@ -527,6 +527,7 @@ val FEATURES = listOf(
     Feature("👥", "Friends", "friends compare social", { it.push(Screen.Friends) }),
     Feature("🗺️", "World map", "world map treasure", { it.push(Screen.World) }),
     Feature("🛒", "Games you might like", "store shop discover buy sale wishlist free", { it.push(Screen.Discover) }),
+    Feature("🏷️", "Sale plan", "sale season steam winter spring summer shortlist budget wishlist deals", { it.push(Screen.SalePlan) }),
     Feature("🃏", "Open packs", "packs cards open", { it.push(Screen.Packs) }),
     Feature("⚔️", "Card duel", "duel battle boss cards fight", { it.push(Screen.Duel) }),
     Feature("🗓️", "Play plan", "plan planner schedule week calendar", { it.push(Screen.Plan) }),
