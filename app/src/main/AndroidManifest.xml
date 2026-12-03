@@ -36,7 +36,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|uiMode"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- Home-screen icons (Settings → App icon). Exactly one alias is enabled at a time and carries the launcher entry;

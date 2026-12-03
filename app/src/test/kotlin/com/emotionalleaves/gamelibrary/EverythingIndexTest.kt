@@ -82,11 +82,54 @@ class EverythingIndexTest {
         val r = repo()
         SearchIndex.clear()
         val games = r.games.value
-        val a = SearchIndex.get(r, games, 1)
-        assertSame(a, SearchIndex.get(r, games, 1))
-        assertNotSame(a, SearchIndex.get(r, games, 2))
+        val a = SearchIndex.get(r, games)
+        assertSame(a, SearchIndex.get(r, games))
+        // Reloading the same library, pinning, marking news seen, other settings: the same index.
         runBlocking { r.reload() }
-        assertNotSame(a, SearchIndex.get(r, r.games.value, 2))
+        assertSame(a, SearchIndex.get(r, r.games.value))
+        r.toggleUpNext(620)
+        r.news.markSeen(listOf("g1"))
+        r.db.set("simple_mode", true)
+        r.db.exec("INSERT INTO activity(kind,appid,at) VALUES(?,?,?)", "x", 620, ProgressStore.now())
+        r.db.exec("INSERT OR REPLACE INTO news_checked(appid, checked_at) VALUES(?,?)", 620, ProgressStore.now())
+        assertSame(a, SearchIndex.get(r, r.games.value))
+        // Each kind of indexed write builds it again, with the change in it.
+        fun changed(what: String, write: () -> Unit, check: (Everything.Index) -> Boolean) {
+            val before = SearchIndex.get(r, r.games.value)
+            write()
+            val after = SearchIndex.get(r, r.games.value)
+            assertNotSame(what, before, after)
+            assertTrue(what, check(after.index))
+        }
+        fun finds(idx: Everything.Index, q: String, k: Kind) = Everything.search(idx, q).any { it.kind == k }
+        changed("note", { r.db.updateUserGame(620, notes = "Wheatley is great") }) { finds(it, "wheatley", Kind.NOTE) }
+        changed("journal", { r.db.exec("UPDATE sessions SET note=? WHERE appid=?", "Planted the starfruit", 413150) }) { finds(it, "starfruit", Kind.JOURNAL) }
+        changed("collection", { r.createCollection("Puzzle night", 620) }) { finds(it, "puzzle night", Kind.COLLECTION) }
+        changed("news", { r.news.save(620, listOf(News.Item("g2", 620, "Portal 2 anniversary", "https://example.com/n2", ProgressStore.now(), News.Kind.BIG, "")))
+            }) { finds(it, "anniversary", Kind.NEWS) }
+        changed("wishlist", { r.db.setJson("wishlist_items", JsonArray(listOf(JsonObject(mapOf("appid" to JsonPrimitive(1), "name" to JsonPrimitive("Celeste")))))) }) {
+            finds(it, "celeste", Kind.STORE) }
+        changed("restore", { r.db.exec("DELETE FROM settings WHERE key=?", "collections"); r.db.clearSettingsCache() }) { !finds(it, "puzzle night", Kind.COLLECTION) }
+    }
+
+    @Test fun aRebuildOnlyParsesAchievementsThatChanged() {
+        val r = repo()
+        SearchIndex.clear()
+        val parsed0 = SearchIndex.parsedAchievementGames
+        val a = SearchIndex.get(r, r.games.value)
+        assertEquals(1, SearchIndex.parsedAchievementGames - parsed0)
+        r.db.updateUserGame(620, notes = "A note")
+        val b = SearchIndex.get(r, r.games.value)
+        assertNotSame(a, b)
+        assertEquals("unchanged achievements are reused", 1, SearchIndex.parsedAchievementGames - parsed0)
+        assertTrue(Everything.search(b.index, "tartarus").any { it.kind == Kind.ACH })
+        // A fresh answer from Steam is parsed again.
+        val now = ProgressStore.now()
+        r.db.exec("UPDATE achievements SET fetched_at=?, achieved=2, detail=? WHERE appid=?", now + 5,
+            "[{\"name\":\"Escaped Tartarus\",\"achieved\":true,\"at\":$now},{\"name\":\"Hydra Slayer\",\"achieved\":true,\"at\":$now}]", 1145360)
+        val c = SearchIndex.get(r, r.games.value)
+        assertEquals(2, SearchIndex.parsedAchievementGames - parsed0)
+        assertTrue(Everything.search(c.index, "hydra slayer").first { it.kind == Kind.ACH }.hits.first().doc.sub.contains("earned"))
     }
 
     @Test fun upNextTogglesLikeTheLongPressMenu() {

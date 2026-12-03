@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -820,14 +821,15 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
     val p = LocalPalette.current
     // The card glows in the colours of the game's own art (genre colour until the picture arrives).
     var artGlow by remember(g.appid) { mutableStateOf<Color?>(null) }
-    val color by androidx.compose.animation.animateColorAsState(artGlow ?: Color(Genres.color(g.group)), tween(800), label = "glow")
+    // Read only while drawing (glow, border and the group dot): the colour easing in never recomposes the card.
+    val glow = androidx.compose.animation.animateColorAsState(artGlow ?: Color(Genres.color(g.group)), tween(800), label = "glow")
     // A planned game starts with the length you planned for it.
     val planned = state.repo.plans.openTodayCached().firstOrNull { it.appid == g.appid }?.minutes
     val minutes = planned ?: state.repo.db.int("session_minutes", 15)
     val pinned = g.appid in state.repo.db.intList("up_next")
     Column(
-        Modifier.fillMaxWidth().shadow(22.dp, RoundedCornerShape(24.dp), ambientColor = color, spotColor = color).clip(RoundedCornerShape(24.dp))
-            .background(p.card).border(1.5.dp, color.copy(alpha = 0.7f), RoundedCornerShape(24.dp)),
+        Modifier.fillMaxWidth().glowShadow(22.dp, RoundedCornerShape(24.dp), glow).clip(RoundedCornerShape(24.dp))
+            .background(p.card).glowBorder(1.5.dp, 24.dp, glow),
     ) {
         val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).coverSource(g.appid, 24.dp, "today-hero")
@@ -845,7 +847,7 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x330D0A22), Color(0xEE0D0A22)))))
             Row(Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x8C000000)).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Dot(color, 8.dp); Text(g.group, color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Box(Modifier.size(8.dp).glowShadow(6.dp, CircleShape, glow).clip(CircleShape).drawBehind { drawRect(glow.value) }); Text(g.group, color = Color.White, style = MaterialTheme.typography.labelSmall)
             }
             Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) { com.emotionalleaves.gamelibrary.ui.OverArt {
                 com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth())
@@ -867,6 +869,19 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
             }.padding(horizontal = 14.dp, vertical = 12.dp))
     }
 }
+
+/** [Modifier.shadow] in [color]'s current colour, read while drawing (so an easing colour only redraws the layer). */
+private fun Modifier.glowShadow(elevation: androidx.compose.ui.unit.Dp, shape: androidx.compose.ui.graphics.Shape, color: androidx.compose.runtime.State<Color>) =
+    graphicsLayer { shadowElevation = elevation.toPx(); this.shape = shape; clip = true; ambientShadowColor = color.value; spotShadowColor = color.value }
+
+/** [Modifier.border] (a rounded rectangle, 70% of [color]), drawn the same way, with the colour read while drawing. */
+private fun Modifier.glowBorder(width: androidx.compose.ui.unit.Dp, radius: androidx.compose.ui.unit.Dp, color: androidx.compose.runtime.State<Color>) =
+    drawWithContent {
+        drawContent()
+        val w = kotlin.math.ceil(width.toPx()); val half = w / 2
+        drawRoundRect(color.value.copy(alpha = 0.7f), Offset(half, half), androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+            androidx.compose.ui.geometry.CornerRadius(radius.toPx() - half), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+    }
 
 /** The wide "library hero" art Steam has for most games, falling back to the store header. */
 @Composable

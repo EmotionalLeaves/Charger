@@ -67,7 +67,7 @@ fun FriendsScreen(state: AppState) {
                 } }
                 list.isEmpty() -> item {
                     com.emotionalleaves.gamelibrary.ui.EmptyNote("👥", "Friends with public game libraries show up here (checked once a day). Needs Settings → Friends on, and your friends list visible on Steam.",
-                        action = "Open Settings") { state.stack.clear(); state.tab = 4 }
+                        action = "Open Settings") { state.go(4) }
                 }
                 else -> items(list, key = { it.steamid }) { r ->
                     Glass(padding = 12.dp, onClick = { open = r }) {

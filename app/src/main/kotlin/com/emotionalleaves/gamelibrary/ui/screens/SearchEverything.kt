@@ -139,11 +139,12 @@ fun SearchEverythingScreen(state: AppState, initial: String = "") {
         FEATURES.map { f -> Doc(Kind.FEATURE, f.name, "Open ${f.name}", "${f.words} ${f.oldNames.joinToString(" ")}", ref = f.id, image = f.emoji) }
     }
     // Built off the main thread, and rebuilt a moment after the data settles (a sync bumps the version many times);
-    // until then the last index keeps answering, so results never blank out while you type.
+    // until then the last index keeps answering, so results never blank out while you type. A bump that didn't touch
+    // anything indexed (pinning, marking news seen) gets the same index back: nothing is rebuilt or searched again.
     var built by remember { mutableStateOf(SearchIndex.peek()) }
     LaunchedEffect(games, version) {
         if (built != null) delay(400)
-        built = withContext(Dispatchers.IO) { SearchIndex.get(repo, games, version, features) }
+        built = withContext(Dispatchers.IO) { SearchIndex.get(repo, games, features) }
     }
     val parsed = remember(query) { Everything.parse(query) }
     // Searched off the main thread on every change; the previous answer stays on screen until the new one is ready.

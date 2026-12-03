@@ -51,9 +51,10 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
 
     fun long(sql: String, vararg args: Any?): Long = one(sql, *args) { if (it.isNull(0)) 0L else it.getLong(0) } ?: 0L
 
-    fun exec(sql: String, vararg args: Any?) = w.execSQL(sql, args.map { it }.toTypedArray())
+    fun exec(sql: String, vararg args: Any?) { w.execSQL(sql, args.map { it }.toTypedArray()); noteWrite(sql) }
 
     fun insert(sql: String, vararg args: Any?): Long {
+        noteWrite(sql)
         val st = w.compileStatement(sql)
         args.forEachIndexed { i, a ->
             when (a) {
@@ -67,6 +68,20 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
         }
         return st.executeInsert()
     }
+
+    // ------------------------------------------------------------------ what "Search everything" indexes
+    /**
+     * Moves on every write to something the search index holds (the library, your notes and statuses, the play
+     * journal, achievements, news, collections, the wishlist and suggestions), and on nothing else: pinning a game,
+     * marking news seen or any other setting leaves it alone, so the index isn't rebuilt for them.
+     */
+    val indexStamp: Int get() = indexWrites.get()
+    private val indexWrites = java.util.concurrent.atomic.AtomicInteger()
+    private fun noteWrite(sql: String) {
+        val m = WRITE_TARGET.find(sql) ?: return
+        if (m.groupValues[1].lowercase() in INDEXED_TABLES) indexWrites.incrementAndGet()
+    }
+    private fun noteSetting(key: String) { if (key in INDEXED_SETTINGS) indexWrites.incrementAndGet() }
 
     inline fun tx(block: () -> Unit) {
         w.beginTransaction()
@@ -105,6 +120,7 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
         val seq = settingsSeq.incrementAndGet()
         settingsLatest[key] = seq
         settingsCache[key] = v
+        noteSetting(key)
         fun write(text: String) = w.insertWithOnConflict("settings", null, ContentValues().apply { put("key", key); put("value", text) }, SQLiteDatabase.CONFLICT_REPLACE)
         if (write(v) == -1L) { if (settingsLatest[key] == seq) settingsCache.remove(key); return }
         // A newer write for this key started meanwhile; if it finished first, ours just overwrote it — put the newest back.
@@ -134,7 +150,10 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
     fun set(key: String, value: Boolean) = setJson(key, JsonPrimitive(value))
     fun setInts(key: String, value: List<Int>) = setJson(key, kotlinx.serialization.json.JsonArray(value.map { JsonPrimitive(it) }))
     fun setStrs(key: String, value: List<String>) = setJson(key, kotlinx.serialization.json.JsonArray(value.map { JsonPrimitive(it) }))
-    fun remove(key: String) { settingsLatest[key] = settingsSeq.incrementAndGet(); exec("DELETE FROM settings WHERE key=?", key); settingsCache.remove(key) }
+    fun remove(key: String) {
+        settingsLatest[key] = settingsSeq.incrementAndGet()
+        w.execSQL("DELETE FROM settings WHERE key=?", arrayOf(key)); settingsCache.remove(key); noteSetting(key)
+    }
 
     /**
      * Opens the database (running any migrations) and reads every small setting in one query, so the first screen
@@ -176,6 +195,14 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
         /** Settings longer than this (cloud lists, suggestions) are read when first needed, not at launch. */
         const val PREWARM_MAX_CHARS = 2048
         @Suppress("StringShouldBeRawString") val KEEP: String = String(charArrayOf('\u0000'))
+
+        /** The table a write statement changes ("INSERT OR REPLACE INTO news(...)" → news). */
+        private val WRITE_TARGET = Regex("^\\s*(?:INSERT(?:\\s+OR\\s+\\w+)?\\s+INTO|REPLACE\\s+INTO|UPDATE(?:\\s+OR\\s+\\w+)?|DELETE\\s+FROM)\\s+(\\w+)",
+            RegexOption.IGNORE_CASE)
+        /** Tables behind the search index (settings: only a restore writes those with SQL, and it may change anything). */
+        private val INDEXED_TABLES = setOf("games", "user_game", "sessions", "achievements", "news", "settings")
+        /** Settings behind the search index. */
+        private val INDEXED_SETTINGS = setOf("collections", "wishlist_items", "recs")
 
         val MIGRATIONS = listOf(
             // 1: first schema (identical to the Python app's)

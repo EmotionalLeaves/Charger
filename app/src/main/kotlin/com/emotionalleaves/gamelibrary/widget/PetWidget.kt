@@ -59,29 +59,30 @@ class PetWidget : GlanceAppWidget() {
             pet to pet?.let { runCatching { render(context, it) }.getOrNull() }
         }
         val first = load()
+        val look = withContext(Dispatchers.IO) { WidgetLook.of(app.repo.db) }
         provideContent {
             // Reload whenever the app's data changes (e.g. right after a pat), while this widget session is alive.
             val v by app.repo.version.collectAsState()
             val data by androidx.compose.runtime.produceState(first, v) { value = load() }
-            Content(context, data.first, data.second)
+            Content(context, data.first, data.second, look)
         }
     }
 
     @androidx.compose.runtime.Composable
-    private fun Content(context: Context, pet: Repo.PetState?, bmp: Bitmap?) {
+    private fun Content(context: Context, pet: Repo.PetState?, bmp: Bitmap?, look: WidgetLook) {
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val tint = pet?.let { Color.hsv(it.hue, 0.42f, 0.96f) } ?: Color(0xFFB4ADD6)
-        Row(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(Color(0xFF15112F)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val tint = pet?.let { look.petTint(it.hue) } ?: look.muted
+        Row(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(look.bg).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (bmp != null) Image(ImageProvider(bmp), pet?.name ?: "Companion", GlanceModifier.size(96.dp).clickable(actionRunCallback<PatPetAction>()))
             Spacer(GlanceModifier.width(8.dp))
             Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(open))) {
-                if (pet == null) Text("Open Game Library to meet your companion.", style = TextStyle(color = ColorProvider(Color(0xFFB4ADD6)), fontSize = 12.sp))
+                if (pet == null) Text("Open Game Library to meet your companion.", style = TextStyle(color = look.muted, fontSize = 12.sp))
                 else {
-                    Text("${pet.name} · ${Pet.STAGES[pet.stage]}", style = TextStyle(color = ColorProvider(tint), fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text("${pet.name} · ${Pet.STAGES[pet.stage]}", style = TextStyle(color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
                     Spacer(GlanceModifier.height(4.dp))
-                    Text(pet.line, style = TextStyle(color = ColorProvider(Color.White), fontSize = 13.sp), maxLines = 2)
+                    Text(pet.line, style = TextStyle(color = look.text, fontSize = 13.sp), maxLines = 2)
                     Spacer(GlanceModifier.height(4.dp))
-                    Text(if (pet.pettedToday) "♥ Patted today" else "Tap ${pet.name} for a pat", style = TextStyle(color = ColorProvider(Color(0xFFB4ADD6)), fontSize = 11.sp), maxLines = 1)
+                    Text(if (pet.pettedToday) "♥ Patted today" else "Tap ${pet.name} for a pat", style = TextStyle(color = look.muted, fontSize = 11.sp), maxLines = 1)
                 }
             }
         }

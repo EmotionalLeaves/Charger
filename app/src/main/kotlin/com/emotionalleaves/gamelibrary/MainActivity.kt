@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -80,7 +80,11 @@ import com.emotionalleaves.gamelibrary.ui.LocalNavScope
 import com.emotionalleaves.gamelibrary.ui.LocalSharedHost
 import com.emotionalleaves.gamelibrary.ui.Motion
 import com.emotionalleaves.gamelibrary.ui.MotionLevel
-import com.emotionalleaves.gamelibrary.ui.SharedHost
+import com.emotionalleaves.gamelibrary.ui.FlightHost
+import com.emotionalleaves.gamelibrary.ui.LocalNavAnchor
+import com.emotionalleaves.gamelibrary.ui.NavAnchor
+import com.emotionalleaves.gamelibrary.ui.flightLayer
+import com.emotionalleaves.gamelibrary.ui.navAnchor
 import com.emotionalleaves.gamelibrary.ui.AppTheme
 import com.emotionalleaves.gamelibrary.ui.Aurora
 import com.emotionalleaves.gamelibrary.ui.CelebrationHost
@@ -151,17 +155,19 @@ class MainActivity : ComponentActivity() {
         }
         // A system call that needn't hold up the first frame.
         kotlin.concurrent.thread(name = "gl-shortcuts") { publishShortcuts() }
+        // The page's own colour (saved theme and light setting) from the first frame on: no dark flash in light mode.
+        paintWindow(app.repo.db)
         setContent {
             val scope = rememberCoroutineScope()
             val state = remember { AppState(this, app.repo, scope) }
             val play = widgetPlay.intValue
             LaunchedEffect(play) {
-                if (play != 0) { state.stack.clear(); state.push(Screen.Play(null, play, playMinutes.intValue.takeIf { it > 0 })); widgetPlay.intValue = 0; playMinutes.intValue = 0 }
+                if (play != 0) { state.go(state.tab); state.push(Screen.Play(null, play, playMinutes.intValue.takeIf { it > 0 })); widgetPlay.intValue = 0; playMinutes.intValue = 0 }
             }
             val sc = shortcut.value
             LaunchedEffect(sc) {
                 if (sc == null) return@LaunchedEffect
-                state.stack.clear(); state.tab = 0
+                state.go(0)
                 when (sc) {
                     "spin" -> state.push(Screen.Play(null, null))
                     "packs" -> state.push(Screen.Packs)
@@ -188,6 +194,37 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
+ * Puts the colour of the page the app opens on (the saved theme in the saved light setting, as [AppTheme] works it
+ * out) on the window, before anything is composed. The theme's window colour (dark, or light on Android 12+ when
+ * the system knows the app is light) covers the moment before this.
+ */
+private fun ComponentActivity.paintWindow(db: com.emotionalleaves.gamelibrary.data.Db) = runCatching {
+    val b = com.emotionalleaves.gamelibrary.ui.Brightness.of(db.str(com.emotionalleaves.gamelibrary.ui.Brightness.SETTING))
+    val name = db.str("theme", "Nebula").ifEmpty { "Nebula" }
+    val themes = com.emotionalleaves.gamelibrary.ui.THEMES
+    val base = themes.firstOrNull { it.name == name }
+        ?: com.emotionalleaves.gamelibrary.ui.ArtTheme.load(db)?.takeIf { it.name == name }?.let { com.emotionalleaves.gamelibrary.ui.ArtTheme.palette(it) }
+        ?: themes[0]
+    val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    val bg = com.emotionalleaves.gamelibrary.ui.Shades.of(base, b.resolve(night)).bg
+    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bg.toArgb()))
+}
+
+/**
+ * Android 12+: tells the system how the app is lit (light, dark, or like the phone), which it uses for the launch
+ * screen it draws before the app starts. The app handles the change itself (uiMode in the manifest): nothing restarts.
+ */
+internal fun tellSystemNightMode(ctx: android.content.Context, b: com.emotionalleaves.gamelibrary.ui.Brightness) {
+    if (android.os.Build.VERSION.SDK_INT < 31) return
+    val mode = when (b) {
+        com.emotionalleaves.gamelibrary.ui.Brightness.LIGHT -> android.app.UiModeManager.MODE_NIGHT_NO
+        com.emotionalleaves.gamelibrary.ui.Brightness.SYSTEM -> android.app.UiModeManager.MODE_NIGHT_AUTO
+        else -> android.app.UiModeManager.MODE_NIGHT_YES
+    }
+    runCatching { ctx.getSystemService(android.app.UiModeManager::class.java)?.setApplicationNightMode(mode) }
+}
+
+/**
  * How much things should move: the system's "Remove animations" (read again whenever you come back to the app),
  * Calm visuals and Low-energy mode (read off the main thread when settings change).
  */
@@ -203,7 +240,6 @@ private fun rememberMotionLevel(state: AppState): MotionLevel {
     return Motion.level(state.calm, lowEnergy, scale)
 }
 
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(state: AppState, app: GameLibraryApp) {
     LaunchedEffect(Unit) { startupWork(state, app) }
@@ -216,6 +252,8 @@ fun App(state: AppState, app: GameLibraryApp) {
         com.emotionalleaves.gamelibrary.notify.Reminders.left(app)
     }
     val motionLevel = rememberMotionLevel(state)
+    // Android 12+: the system learns the light setting, so the next launch screen (drawn before the app runs) matches.
+    LaunchedEffect(state.brightness) { val b = state.brightness; kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { tellSystemNightMode(app, b) } }
     AppTheme(state.palette, state.calm, state.brightness, systemBars = true) {
     androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.screens.LocalCardSkin provides
         (com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS.firstOrNull { it.id == state.cardSkin } ?: com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS[0]),
@@ -263,17 +301,20 @@ fun App(state: AppState, app: GameLibraryApp) {
                 savedKeys.entries.removeAll { (k, d) -> (d > entry.depth).also { gone -> if (gone) saved.removeState(k) } }
             }
             val view = androidx.compose.ui.platform.LocalView.current
-            // Everything that moves between screens; a game's cover flies from where you tapped it into its page.
-            SharedTransitionLayout(Modifier.fillMaxSize()) {
-                val host = remember(this, view) { SharedHost(this, view) }
-                CompositionLocalProvider(LocalSharedHost provides host) {
+            // Everything that moves between screens; a game's cover flies from where you tapped it into its page. The flight
+            // is drawn on a layer above the screens (no shared-transition layout: that measured every screen twice on every
+            // frame, the whole time, scrolling included).
+            val flight = remember(view) { FlightHost(view, backScope) }
+            Box(Modifier.fillMaxSize().flightLayer(flight)) {
+                CompositionLocalProvider(LocalSharedHost provides flight) {
                     AnimatedContent(targetState = entry, transitionSpec = { navTransition(initialState, targetState, motion) }, label = "nav") { e ->
                         val returning = remember { nav.lastDir == Motion.Dir.Back }
                         DisposableEffect(e) { onDispose { if (back.screen == e) { back.screen = null; backScope.launch { back.progress.snapTo(0f) } } } }
-                        CompositionLocalProvider(LocalNavScope provides this, LocalNavDepth provides e.depth, LocalNavReturn provides returning) {
+                        val anchor = remember { NavAnchor() }
+                        CompositionLocalProvider(LocalNavScope provides this, LocalNavDepth provides e.depth, LocalNavReturn provides returning, LocalNavAnchor provides anchor) {
                             val key = "${e.depth}:${e.screen}"
                             savedKeys[key] = e.depth
-                            Box(Modifier.fillMaxSize().graphicsLayer { back.apply(this, e) }) { saved.SaveableStateProvider(key) { NavScreen(state, app, e.screen) } }
+                            Box(Modifier.fillMaxSize().navAnchor(anchor).graphicsLayer { back.apply(this, e) }) { saved.SaveableStateProvider(key) { NavScreen(state, app, e.screen) } }
                         }
                     }
                 }

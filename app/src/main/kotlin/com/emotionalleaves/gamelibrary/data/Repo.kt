@@ -32,6 +32,14 @@ const val TARGET_XP = 75
 /** How long bumps are gathered before screens refresh. */
 const val BUMP_COALESCE_MS = 150L
 
+/** How many game pages' store answers (reviews, similar games) are kept in memory while the app is open. */
+const val REMEMBERED_PAGES = 120
+
+/** A small thread-safe cache that forgets the least recently used entry beyond [max]. */
+internal fun <K, V> lruMap(max: Int): MutableMap<K, V> = java.util.Collections.synchronizedMap(object : LinkedHashMap<K, V>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?) = size > max
+})
+
 /** Shards that trade for one card pack. */
 const val SHARDS_PER_PACK = 10
 
@@ -482,7 +490,8 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
     fun lengths(): Map<Int, Int> = lengthCache ?: db.query("SELECT appid, median FROM game_length WHERE median > 0") { it.getInt(0) to it.getInt(1) }.toMap()
         .also { lengthCache = it; Logic.lengthHints = it }
 
-    private val reviewCache = java.util.concurrent.ConcurrentHashMap<Int, StoreHit>()
+    /** Remembered while the app is open: the last [REMEMBERED_PAGES] game pages' worth (not every page ever opened). */
+    private val reviewCache = lruMap<Int, StoreHit>(REMEMBERED_PAGES)
 
     /** Steam review score (and price) for one game, from the public store API; remembered while the app is open. */
     fun storeHit(appid: Int): StoreHit? = reviewCache[appid] ?: runCatching { steam.storePrices(listOf(appid)).firstOrNull() }.getOrNull()?.also { reviewCache[appid] = it }
@@ -1211,7 +1220,7 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
     }
 
     /** Store games that share this game's most specific tags, well reviewed and not owned. Cached per game for the session. */
-    private val similarCache = java.util.concurrent.ConcurrentHashMap<Int, List<StoreHit>>()
+    private val similarCache = lruMap<Int, List<StoreHit>>(REMEMBERED_PAGES)
     private var tagNameCache: Map<Int, String>? = null
     suspend fun similarOnStore(appid: Int): List<StoreHit> = withContext(Dispatchers.IO) {
         similarCache[appid]?.let { return@withContext it }

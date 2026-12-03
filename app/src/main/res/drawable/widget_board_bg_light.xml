@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- widget_board_bg in the light setting: the light page, deepening a little towards the corner. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="315" android:startColor="#FFF3EEFC" android:centerColor="#FFF3EEFC" android:endColor="#FFE7DDFB" />
+    <corners android:radius="24dp" />
+</shape>

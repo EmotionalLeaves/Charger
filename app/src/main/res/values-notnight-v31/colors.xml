@@ -1,0 +1,5 @@
+<resources>
+    <!-- The light page of the default theme (Nebula): what a light choice opens on. -->
+    <color name="window_bg">#F3EEFC</color>
+    <bool name="window_light">true</bool>
+</resources>

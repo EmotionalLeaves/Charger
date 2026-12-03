@@ -68,14 +68,15 @@ class TodayWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as? GameLibraryApp
-        if (app == null) { provideContent { Content(context, Board(setup = SETUP)) }; return }
+        if (app == null) { provideContent { Content(context, Board(setup = SETUP), WidgetLook(WidgetLook.Mode.DARK)) }; return }
         val v0 = app.repo.version.value
         val first = load(context, app.repo)
+        val look = withContext(Dispatchers.IO) { WidgetLook.of(app.repo.db) }
         provideContent {
             // Reload whenever the app's data changes (a pat, a claim, a sync…), while this widget session is alive.
             val v by app.repo.version.collectAsState()
             val data by produceState(first, v) { if (v != v0) value = load(context, app.repo) }
-            Content(context, data)
+            Content(context, data, look)
         }
     }
 
@@ -95,16 +96,18 @@ class TodayWidget : GlanceAppWidget() {
     )
 
     @Composable
-    private fun Content(context: Context, b: Board) {
+    private fun Content(context: Context, b: Board, look: WidgetLook) {
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val size = LocalSize.current
-        Box(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ImageProvider(R.drawable.widget_board_bg))
-            .clickable(actionStartActivity(open)).padding(12.dp)) {
-            when {
-                b.setup != null -> Setup(b.setup)
-                size.width >= LARGE.width && size.height >= LARGE.height -> Large(open, b)
-                size.width >= MEDIUM.width -> Medium(open, b)
-                else -> Small(open, b)
+        androidx.compose.runtime.CompositionLocalProvider(LocalWidgetLook provides look) {
+            Box(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(look.boardBg)
+                .clickable(actionStartActivity(open)).padding(12.dp)) {
+                when {
+                    b.setup != null -> Setup(b.setup)
+                    size.width >= LARGE.width && size.height >= LARGE.height -> Large(open, b)
+                    size.width >= MEDIUM.width -> Medium(open, b)
+                    else -> Small(open, b)
+                }
             }
         }
     }
@@ -113,19 +116,19 @@ class TodayWidget : GlanceAppWidget() {
     @Composable
     private fun Setup(text: String) {
         Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("🎮 Game Library", style = TextStyle(color = ColorProvider(MUTED), fontSize = 12.sp, fontWeight = FontWeight.Bold))
+            Text("🎮 Game Library", style = TextStyle(color = LocalWidgetLook.current.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold))
             Spacer(GlanceModifier.height(6.dp))
-            Text(text, maxLines = 3, style = TextStyle(color = ColorProvider(Color.White), fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+            Text(text, maxLines = 3, style = TextStyle(color = LocalWidgetLook.current.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
         }
     }
 
     @Composable
     private fun Small(open: Intent, b: Board) {
         Column(GlanceModifier.fillMaxSize()) {
-            Text("🎮 Today", style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
+            Text("🎮 Today", style = TextStyle(color = LocalWidgetLook.current.muted, fontSize = 11.sp))
             Spacer(GlanceModifier.height(2.dp))
             Text(b.pick?.name ?: NO_PICK, maxLines = 3, modifier = GlanceModifier.defaultWeight(),
-                style = TextStyle(color = ColorProvider(Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                style = TextStyle(color = LocalWidgetLook.current.text, fontSize = 15.sp, fontWeight = FontWeight.Bold))
             Spacer(GlanceModifier.height(4.dp))
             PlayButton(open, b, "▶ Play")
         }
@@ -136,7 +139,7 @@ class TodayWidget : GlanceAppWidget() {
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("🎮 " + (b.pick?.name ?: NO_PICK), maxLines = 1, modifier = GlanceModifier.defaultWeight(),
-                    style = TextStyle(color = ColorProvider(Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                    style = TextStyle(color = LocalWidgetLook.current.text, fontSize = 15.sp, fontWeight = FontWeight.Bold))
                 Spacer(GlanceModifier.width(8.dp))
                 PlayButton(open, b, "▶ ${b.minutes} min")
             }
@@ -156,20 +159,20 @@ class TodayWidget : GlanceAppWidget() {
                     Spacer(GlanceModifier.width(8.dp))
                 }
                 Column(GlanceModifier.defaultWeight()) {
-                    Text("🎮 Today's pick", style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
-                    Text(b.pick?.name ?: NO_PICK, maxLines = 2, style = TextStyle(color = ColorProvider(Color.White), fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                    Text("🎮 Today's pick", style = TextStyle(color = LocalWidgetLook.current.muted, fontSize = 11.sp))
+                    Text(b.pick?.name ?: NO_PICK, maxLines = 2, style = TextStyle(color = LocalWidgetLook.current.text, fontSize = 16.sp, fontWeight = FontWeight.Bold))
                     Spacer(GlanceModifier.height(4.dp))
                     PlayButton(open, b, "▶ Play ${b.minutes} min")
                 }
             }
             Spacer(GlanceModifier.height(8.dp))
-            Column(GlanceModifier.fillMaxWidth().background(ImageProvider(R.drawable.widget_panel)).padding(horizontal = 8.dp, vertical = 6.dp)
+            Column(GlanceModifier.fillMaxWidth().background(LocalWidgetLook.current.panel).padding(horizontal = 8.dp, vertical = 6.dp)
                 .clickable(actionStartActivity(deepLink(open, "plan")))) {
                 Row(GlanceModifier.fillMaxWidth()) {
-                    Text("📅 This week", style = TextStyle(color = ColorProvider(Color.White), fontSize = 12.sp, fontWeight = FontWeight.Bold))
+                    Text("📅 This week", style = TextStyle(color = LocalWidgetLook.current.text, fontSize = 12.sp, fontWeight = FontWeight.Bold))
                     Spacer(GlanceModifier.width(6.dp))
                     Text(b.weekLine ?: "Tap to plan", maxLines = 1, modifier = GlanceModifier.defaultWeight(),
-                        style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp, textAlign = TextAlign.End))
+                        style = TextStyle(color = LocalWidgetLook.current.muted, fontSize = 11.sp, textAlign = TextAlign.End))
                 }
                 Spacer(GlanceModifier.height(4.dp))
                 Strip(open, b.strip, dot = 16, clickable = false)
@@ -177,14 +180,14 @@ class TodayWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.height(8.dp))
             Bars(open, b, chipLong = true)
             Spacer(GlanceModifier.height(8.dp))
-            if (b.quests != null) Row(GlanceModifier.fillMaxWidth().background(ImageProvider(R.drawable.widget_panel)).padding(horizontal = 8.dp, vertical = 6.dp),
+            if (b.quests != null) Row(GlanceModifier.fillMaxWidth().background(LocalWidgetLook.current.panel).padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text("📜", style = TextStyle(fontSize = 14.sp))
                 Spacer(GlanceModifier.width(6.dp))
-                Text(b.quests.line, maxLines = 2, style = TextStyle(color = ColorProvider(Color.White), fontSize = 12.sp))
+                Text(b.quests.line, maxLines = 2, style = TextStyle(color = LocalWidgetLook.current.text, fontSize = 12.sp))
             }
             Spacer(GlanceModifier.defaultWeight())
-            Text(b.cheer, maxLines = 2, style = TextStyle(color = ColorProvider(MUTED), fontSize = 12.sp))
+            Text(b.cheer, maxLines = 2, style = TextStyle(color = LocalWidgetLook.current.muted, fontSize = 12.sp))
         }
     }
 
@@ -202,20 +205,21 @@ class TodayWidget : GlanceAppWidget() {
     /** Mon–Sun: ✓ for a kept plan, a ring for one still to come, today highlighted. Opens the Play plan. */
     @Composable
     private fun Strip(open: Intent, days: List<TodayBoard.Day>, dot: Int, clickable: Boolean = true) {
+        val look = LocalWidgetLook.current
         val m = GlanceModifier.fillMaxWidth()
         Row(if (clickable) m.clickable(actionStartActivity(deepLink(open, "plan"))) else m) {
             for (d in days.take(7)) {
-                Column(GlanceModifier.defaultWeight().padding(vertical = 2.dp).let { if (d.today) it.background(ImageProvider(R.drawable.widget_day_today)) else it },
+                Column(GlanceModifier.defaultWeight().padding(vertical = 2.dp).let { if (d.today) it.background(look.dayToday) else it },
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(d.letter, style = TextStyle(color = ColorProvider(if (d.today) Color.White else MUTED), fontSize = 10.sp,
+                    Text(d.letter, style = TextStyle(color = if (d.today) look.text else look.muted, fontSize = 10.sp,
                         fontWeight = if (d.today) FontWeight.Bold else FontWeight.Normal))
                     Spacer(GlanceModifier.height(2.dp))
                     val bg = when (d.mark) {
-                        TodayBoard.Mark.Played -> R.drawable.widget_dot_played
-                        TodayBoard.Mark.Planned -> R.drawable.widget_dot_planned
-                        TodayBoard.Mark.None -> R.drawable.widget_dot_empty
+                        TodayBoard.Mark.Played -> ImageProvider(R.drawable.widget_dot_played)
+                        TodayBoard.Mark.Planned -> look.dotPlanned
+                        TodayBoard.Mark.None -> look.dotEmpty
                     }
-                    Box(GlanceModifier.size(dot.dp).background(ImageProvider(bg)), contentAlignment = Alignment.Center) {
+                    Box(GlanceModifier.size(dot.dp).background(bg), contentAlignment = Alignment.Center) {
                         if (d.mark == TodayBoard.Mark.Played) Text("✓", style = TextStyle(color = ColorProvider(Color.White), fontSize = (dot * 0.6f).sp, fontWeight = FontWeight.Bold))
                     }
                 }
@@ -231,7 +235,7 @@ class TodayWidget : GlanceAppWidget() {
             Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(deepLink(open, "journey")))) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (j == null) "🗺️ Journey" else "${j.season.emoji} ${if (chipLong) "Tier " else ""}${j.tier}/${Journey.TIERS}", maxLines = 1,
-                        modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = ColorProvider(Color.White), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                        modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = LocalWidgetLook.current.text, fontSize = 11.sp, fontWeight = FontWeight.Bold))
                     val n = j?.claimable?.size ?: 0
                     if (n > 0) Box(GlanceModifier.background(ImageProvider(R.drawable.widget_chip)).padding(horizontal = 6.dp, vertical = 1.dp)) {
                         Text(if (chipLong) "🎁 $n to claim" else "🎁 $n", maxLines = 1, style = TextStyle(color = ColorProvider(Color(0xFF2A1405)), fontSize = 10.sp, fontWeight = FontWeight.Bold))
@@ -244,7 +248,7 @@ class TodayWidget : GlanceAppWidget() {
             val l = b.level
             Column(GlanceModifier.defaultWeight()) {
                 Text(if (l == null) "⭐ Level" else "⭐ Lv ${l.level}" + if (chipLong) " · ${l.title}" else "", maxLines = 1,
-                    style = TextStyle(color = ColorProvider(Color.White), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                    style = TextStyle(color = LocalWidgetLook.current.text, fontSize = 11.sp, fontWeight = FontWeight.Bold))
                 Spacer(GlanceModifier.height(3.dp))
                 SegBar(l?.frac ?: 0f, R.drawable.widget_seg_xp)
             }
@@ -255,9 +259,10 @@ class TodayWidget : GlanceAppWidget() {
     @Composable
     private fun SegBar(frac: Float, on: Int) {
         val filled = TodayBoard.segments(frac)
+        val track = LocalWidgetLook.current.segTrack
         Row(GlanceModifier.fillMaxWidth().height(6.dp)) {
             for (i in 0 until 10) Box(GlanceModifier.defaultWeight().fillMaxHeight().padding(horizontal = 1.dp)) {
-                Box(GlanceModifier.fillMaxSize().background(ImageProvider(if (i < filled) on else R.drawable.widget_seg_track))) {}
+                Box(GlanceModifier.fillMaxSize().background(if (i < filled) ImageProvider(on) else track)) {}
             }
         }
     }
@@ -268,7 +273,6 @@ class TodayWidget : GlanceAppWidget() {
         val SMALL = DpSize(110.dp, 110.dp)
         val MEDIUM = DpSize(250.dp, 110.dp)
         val LARGE = DpSize(250.dp, 260.dp)
-        private val MUTED = Color(0xFFB4ADD6)
         const val SETUP = "Open Game Library to set up"
         const val SYNC = "Open Game Library to sync your games"
         private const val NO_PICK = "Nothing picked yet"

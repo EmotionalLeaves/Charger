@@ -189,4 +189,33 @@ class PerfTest {
         assertTrue("loadToday $today ms", today < 5_000)
         assertTrue("cold start $cold ms", cold < 5_000)
     }
+
+    /**
+     * "Search everything" on the big library: a full build (first open), what a bump that changes nothing indexed costs
+     * now (pinning a game, marking news seen: it used to be a full rebuild), and a rebuild after a note is edited
+     * (achievement lists aren't parsed again).
+     */
+    @Test fun searchIndexRebuilds() {
+        val db = seeded("perf-search.db")
+        val repo = Repo(db)
+        runBlocking { repo.reload() }
+        val games = repo.games.value
+        val idx = com.emotionalleaves.gamelibrary.data.SearchIndex
+        report("search index, full build", time { idx.build(repo, games) })
+        idx.clear()
+        idx.get(repo, games)
+        /** Median time of [get] alone, after [change] (a write, not timed). */
+        fun after(change: (Int) -> Unit): Double {
+            val t = (0 until 13).map { k -> change(k); val s = System.nanoTime(); com.emotionalleaves.gamelibrary.data.SearchIndex.get(repo, games); (System.nanoTime() - s) / 1e6 }.drop(4).sorted()
+            return t[t.size / 2]
+        }
+        // Pinning a game and marking news seen bump the app's version; the index used to be rebuilt for each.
+        val pin = after { k -> db.setInts("up_next", listOf(10_000 + (k % 50) * 10)); repo.news.markSeen(listOf("g$k")) }
+        report("search index after a pin", pin)
+        val note = after { k -> db.updateUserGame(10_010, notes = "note $k") }
+        report("search index after a note edit", note)
+        val full = time { idx.build(repo, games) }
+        assertTrue("pin $pin ms vs full $full ms", pin < full / 5 + 1)
+        assertTrue("note $note ms vs full $full ms", note < full * 2)
+    }
 }

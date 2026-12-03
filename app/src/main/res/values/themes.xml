@@ -1,6 +1,9 @@
 <resources>
+    <!-- The window's own colour shows before the app draws (and while it starts). Dark by default; on Android 12+ the
+         app tells the system its light setting (MainActivity), so a light choice opens on a light window
+         (values-notnight-v31), and the launch screen matches. Before 12, it's set from the saved setting in onCreate. -->
     <style name="Theme.GameLibrary" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

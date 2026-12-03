@@ -1,0 +1,9 @@
+<resources>
+    <!-- Widget backgrounds for "Like my phone": light by day (here), dark at night (values-night). The launcher picks. -->
+    <item name="widget_board_bg_auto" type="drawable">@drawable/widget_board_bg_light</item>
+    <item name="widget_panel_auto" type="drawable">@drawable/widget_panel_light</item>
+    <item name="widget_day_today_auto" type="drawable">@drawable/widget_day_today_light</item>
+    <item name="widget_dot_empty_auto" type="drawable">@drawable/widget_dot_empty_light</item>
+    <item name="widget_dot_planned_auto" type="drawable">@drawable/widget_dot_planned_light</item>
+    <item name="widget_seg_track_auto" type="drawable">@drawable/widget_seg_track_light</item>
+</resources>
