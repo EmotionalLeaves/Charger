@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.78.0
+- Smart collections
+- ✨ Smart collections: shelves that fill themselves. Combine rules like genre, store tag, status, hours played, last played, recently added, achievements, sofa/phone/together, cloud, Up next, notes or open goals.
+- Seven ready-made ones in one tap: Short & sweet, Unfinished business, Cozy corner, Sofa night, Play together, Fresh arrivals and Almost there, each showing how many games it would hold.
+- A friendly editor that reads like a sentence ("Games tagged Roguelike and never played"), with a live count and covers, a name, an emoji and an order (including shuffled daily). They sit in the Library with a ✨, show up in Search everything, can be spun on the wheel, and are kept in backups.
+
 ## 2.77.0
 - A new Today and Library
 - 🌅 Today opens on your pick, edge to edge: its art and trailer on a dark stage, its logo, one big Play button, and "Something else" or "Not this week" beside it. The whole page takes on the colours of the game's art.
@@ -68,10 +74,3 @@
 - Screens hold still while loading: Today's pick, achievements, News, Discover and Sale plan show placeholders of the right size, and nothing jumps.
 - Small buttons are easier to tap and have names for screen readers, and empty lists show a friendly line with one next step.
 - Game news: tapping its Today card counts as seeing it, a game you dropped is never invited back, and sale posts and countdowns don't count as news.
-
-## 2.66.0
-- Game news
-- 📰 Game news: short updates from the developers of the games you're playing, planning or taking a break from. At most one post per game, only from the last month, and never as a notification.
-- Each game page has a small folded News section with the latest 3 posts; tap one to read it on Steam.
-- When a game you're playing gets a big update, or one you'd put down has had a big update since you last played (a good time to come back), one quiet card waits under "More for today". Hide it like any other card.
-- News checks only use Wi-Fi in the background, and never send your Steam key anywhere new.

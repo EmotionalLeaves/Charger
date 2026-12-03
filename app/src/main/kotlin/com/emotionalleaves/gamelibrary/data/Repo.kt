@@ -51,6 +51,8 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
     val plans = PlanStore(db, progress)
     val news = NewsStore(db)
     val goals = GoalStore(db, progress)
+    /** ✨ Smart collections (shelves that fill themselves from rules). */
+    val smart = SmartStore(this)
 
     private val _games = MutableStateFlow<List<GameView>>(emptyList())
     val games: StateFlow<List<GameView>> = _games.asStateFlow()
