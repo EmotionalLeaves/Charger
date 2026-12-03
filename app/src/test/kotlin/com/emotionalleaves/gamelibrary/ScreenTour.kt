@@ -58,12 +58,56 @@ class ScreenTour {
 
     private fun shot(name: String) {
         settle()
-        val dir = out ?: return
-        var bmp: Bitmap? = null
+        if (out == null) return
         repeat(2) {
             scenario!!.onActivity { act -> act.window.decorView.let { v -> v.invalidate(); v.draw(android.graphics.Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888))) } }
             settle()
         }
+        capture(name)
+    }
+
+    /**
+     * A frame from the middle of a transition: the clock is held, [action] runs, the clock moves on [ms], and that frame
+     * is saved; then time runs again and everything settles (so the tour carries on from the finished screen).
+     */
+    private fun midShot(name: String, ms: Long, action: () -> Unit) {
+        settle()
+        rule.mainClock.autoAdvance = false
+        try {
+            action()
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            rule.mainClock.advanceTimeByFrame()
+            rule.mainClock.advanceTimeBy(ms)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            if (out != null) captureHardware(name)
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+        settle()
+    }
+
+    /** Through PixelCopy (hardware rendering), which can draw what's mid-flight (a plain software canvas can't). */
+    private fun captureHardware(name: String) {
+        val dir = out ?: return
+        var bmp: Bitmap? = null
+        scenario!!.onActivity { act ->
+            val v = act.window.decorView
+            // Re-record every view's drawing first (nothing has drawn since the clock was held).
+            fun dirty(x: android.view.View) { x.invalidate(); if (x is android.view.ViewGroup) for (i in 0 until x.childCount) dirty(x.getChildAt(i)) }
+            dirty(v)
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            android.view.PixelCopy.request(act.window, b, { }, android.os.Handler(android.os.Looper.getMainLooper()))
+            bmp = b
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        File(dir).mkdirs()
+        File(dir, "$name.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun capture(name: String) {
+        val dir = out ?: return
+        var bmp: Bitmap? = null
         scenario!!.onActivity { act ->
             val v = act.window.decorView
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
@@ -273,6 +317,29 @@ class ScreenTour {
     }
 
     /** Insights: every chart, a day opened from the play calendar, and the closer three-month look. Opened from Progress. */
+    // Motion: a cover flies from its shelf into the game page (a frame mid-flight), a back drag shrinks the page a
+    // little under the thumb (then settles back when let go), and going back flies the art home again.
+    private fun flightShots() = runCatching {
+        tap("Library", last = true)
+        fun stardew() = rule.onAllNodes(hasText("Stardew Valley") and hasClickAction())
+        if (stardew().fetchSemanticsNodes().isEmpty()) runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Stardew Valley")); settle() }
+        midShot("08m_flight_open_mid", 100) { stardew()[0].performSemanticsAction(SemanticsActions.OnClick) }
+        shot("08n_flight_landed")
+        runCatching {
+            midShot("08o_back_drag", 200) {
+                scenario!!.onActivity { a ->
+                    val d = a.onBackPressedDispatcher
+                    d.dispatchOnBackStarted(androidx.activity.BackEventCompat(10f, 900f, 0f, androidx.activity.BackEventCompat.EDGE_LEFT))
+                    d.dispatchOnBackProgressed(androidx.activity.BackEventCompat(260f, 900f, 0.65f, androidx.activity.BackEventCompat.EDGE_LEFT))
+                }
+            }
+            scenario!!.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+            shot("08p_back_drag_cancelled")
+        }
+        midShot("08q_flight_back_mid", 100) { scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+        shot("08r_flight_back_landed")
+    }.onFailure { it.printStackTrace() }
+
     private fun insights() {
         dismissPopups(); tap("Progress", last = true); tap("Insights"); dismissPopups(); shot("06y_insights")
         fun to(i: Int) = runCatching { rule.onAllNodes(hasScrollToIndexAction()).let { n -> n[n.fetchSemanticsNodes().size - 1] }.performScrollToIndex(i) }
@@ -507,6 +574,7 @@ class ScreenTour {
                 shot("08l_game_achievements")
                 back()
             }
+            flightShots()
             tap("Cards", last = true); tap("Open packs")
             shot("09_pack_sealed")
             tap("Tap the pack")

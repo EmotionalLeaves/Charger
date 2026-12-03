@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -114,7 +115,7 @@ fun Glass(modifier: Modifier = Modifier, glow: Color? = null, onClick: (() -> Un
     )
 }
 
-/** Press feedback everywhere: a quick squish and a light haptic. */
+/** Press feedback everywhere: a soft squish (see [PressScale]) and a light haptic. */
 fun Modifier.pressable(onClick: () -> Unit): Modifier = this.then(PressableModifier(onClick))
 
 @Composable
@@ -141,20 +142,38 @@ private fun Modifier.composedPress(onClick: () -> Unit): Modifier = composed {
     this.clickable(interactionSource = null, indication = PressScale) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
 }
 
-/** Shrinks what's pressed to 96% and springs back. */
+/**
+ * Shrinks what's pressed to 97% and springs softly back when let go. Calm motion: a smaller, plain dip with no spring;
+ * animations off: a still 98.5% while held. Drawn, never recomposed.
+ */
 private object PressScale : androidx.compose.foundation.IndicationNodeFactory {
     override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode = Node(interactionSource)
     override fun equals(other: Any?) = other === this
     override fun hashCode() = 7
 
+    private val pressIn = spring<Float>(dampingRatio = 1f, stiffness = 1400f)
+    private val letGo = spring<Float>(dampingRatio = 0.55f, stiffness = 520f)
+    private val calmDip = tween<Float>(90)
+
     private class Node(private val source: androidx.compose.foundation.interaction.InteractionSource) :
-        androidx.compose.ui.Modifier.Node(), androidx.compose.ui.node.DrawModifierNode {
+        androidx.compose.ui.Modifier.Node(), androidx.compose.ui.node.DrawModifierNode, androidx.compose.ui.node.CompositionLocalConsumerModifierNode {
         private val s = androidx.compose.animation.core.Animatable(1f)
         override fun onAttach() {
             coroutineScope.launch {
                 source.interactions.collect { i ->
-                    val to = when (i) { is androidx.compose.foundation.interaction.PressInteraction.Press -> 0.96f; else -> 1f }
-                    coroutineScope.launch { s.animateTo(to, spring(stiffness = 800f)) { invalidateDraw() } }
+                    val pressed = when (i) {
+                        is androidx.compose.foundation.interaction.PressInteraction.Press -> true
+                        is androidx.compose.foundation.interaction.PressInteraction.Release, is androidx.compose.foundation.interaction.PressInteraction.Cancel -> false
+                        else -> return@collect
+                    }
+                    val level = currentValueOf(LocalMotion)
+                    coroutineScope.launch {
+                        when (level) {
+                            MotionLevel.Full -> s.animateTo(if (pressed) 0.97f else 1f, if (pressed) pressIn else letGo) { invalidateDraw() }
+                            MotionLevel.Reduced -> s.animateTo(if (pressed) 0.985f else 1f, calmDip) { invalidateDraw() }
+                            MotionLevel.Off -> { s.snapTo(if (pressed) 0.985f else 1f); invalidateDraw() }
+                        }
+                    }
                 }
             }
         }

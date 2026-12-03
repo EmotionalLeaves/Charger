@@ -100,6 +100,9 @@ import com.emotionalleaves.gamelibrary.ui.Screen
 import com.emotionalleaves.gamelibrary.ui.SectionTitle
 import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.pressable
+import com.emotionalleaves.gamelibrary.ui.coverSource
+import com.emotionalleaves.gamelibrary.ui.motionItem
+import com.emotionalleaves.gamelibrary.ui.openGame
 import com.emotionalleaves.gamelibrary.ui.holoFoil
 import kotlinx.coroutines.launch
 
@@ -110,9 +113,11 @@ private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to Gol
 fun CoverTile(state: AppState, g: GameView, width: Dp = 112.dp, modifier: Modifier = Modifier) {
     // Tap opens the game; long-press for quick actions (play, pin, collections, status), shown by the app (not this tile,
     // which may move or vanish while the menu is open).
-    Column(modifier.width(width).pressable(onLongClick = { state.quickGame = g }) { state.push(Screen.Game(g.appid)) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    // Its cover flies into the game's page (from this shelf's copy, when the game is on several).
+    val slot = com.emotionalleaves.gamelibrary.ui.LocalCoverSlot.current
+    Column(modifier.width(width).pressable(onLongClick = { state.quickGame = g }) { state.openGame(g.appid, slot) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
-            Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)), radius = 14.dp)
+            Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).coverSource(g.appid, 14.dp, slot).clip(RoundedCornerShape(14.dp)), radius = 14.dp)
             STATUS_DOT[g.status]?.let { c -> Box(Modifier.padding(6.dp).align(Alignment.TopEnd)) { Dot(c, 10.dp) } }
             val barLen = Logic.lengthHints[g.appid] ?: 0
             val hasBar = barLen > 0 && g.playtime > 0 && g.status != "Finished"
@@ -246,6 +251,7 @@ internal fun SetupFilterChip(state: AppState) {
 @Composable
 fun GameGrid(state: AppState, games: List<GameView>, empty: String, emptyEmoji: String? = "🔍", onEmpty: Pair<String, () -> Unit>? = null,
              header: (@Composable () -> Unit)? = null) {
+    val entrance = com.emotionalleaves.gamelibrary.ui.rememberEntrance()
     LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
@@ -254,7 +260,7 @@ fun GameGrid(state: AppState, games: List<GameView>, empty: String, emptyEmoji: 
             if (emptyEmoji == null) Text(empty, color = Muted, modifier = Modifier.padding(vertical = 20.dp))
             else com.emotionalleaves.gamelibrary.ui.EmptyNote(emptyEmoji, empty, Modifier.padding(top = 4.dp), onEmpty?.first, onEmpty?.second)
         }
-        items(games, key = { it.appid }) { g -> CoverTile(state, g, Dp.Unspecified, Modifier.fillMaxWidth()) }
+        items(games, key = { it.appid }) { g -> CoverTile(state, g, Dp.Unspecified, motionItem(entrance, g.appid).fillMaxWidth()) }
     }
 }
 
@@ -292,18 +298,19 @@ private fun Shelf(state: AppState, games: List<GameView>) {
     }
     // Every item has a stable key (shelves that load a moment later, like Up next, don't shift the others onto the wrong
     // composition and scroll position) and a content type, so rows recycle into rows and headers into headers.
+    val entrance = com.emotionalleaves.gamelibrary.ui.rememberEntrance()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        if (playing.isNotEmpty()) item(key = "playing", contentType = SHELF_ROW) { ShelfRow(state, "▶ Continue", null, playing) }
-        if (pinned.isNotEmpty()) item(key = "pinned", contentType = SHELF_ROW) { ShelfRow(state, "📌 Up next", null, pinned) }
-        if (newlyAdded.isNotEmpty()) item(key = "new", contentType = SHELF_ROW) { ShelfRow(state, "🆕 New in your library", null, newlyAdded) }
+        if (playing.isNotEmpty()) item(key = "playing", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "playing"), state, "▶ Continue", null, playing) }
+        if (pinned.isNotEmpty()) item(key = "pinned", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "pinned"), state, "📌 Up next", null, pinned) }
+        if (newlyAdded.isNotEmpty()) item(key = "new", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "new"), state, "🆕 New in your library", null, newlyAdded) }
         // Your own collections, in the order you made them.
         collections.forEach { (name, ids) ->
             val list = ids.mapNotNull { byId[it] }
-            if (list.isNotEmpty()) item(key = "coll:$name", contentType = SHELF_ROW) { ShelfRow(state, "📁 $name", null, list, spin = "coll:$name") }
+            if (list.isNotEmpty()) item(key = "coll:$name", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "coll:$name"), state, "📁 $name", null, list, spin = "coll:$name") }
         }
-        if (nearly.isNotEmpty()) item(key = "nearly", contentType = SHELF_ROW) { ShelfRow(state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
+        if (nearly.isNotEmpty()) item(key = "nearly", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "nearly"), state, "🏅 Almost 100% achievements", null, nearly.map { it.first }) }
         if (fresh.isNotEmpty()) item(key = "triage", contentType = "triage") {
-            Glass(Modifier.padding(horizontal = 16.dp), padding = 14.dp, onClick = { state.push(Screen.Triage) }) {
+            Glass(motionItem(entrance, "triage").padding(horizontal = 16.dp), padding = 14.dp, onClick = { state.push(Screen.Triage) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("🃏", fontSize = 26.sp)
                     Column(Modifier.weight(1f)) {
@@ -313,27 +320,28 @@ private fun Shelf(state: AppState, games: List<GameView>) {
                 }
             }
         }
-        if (fresh.isNotEmpty()) item(key = "fresh", contentType = SHELF_ROW) { ShelfRow(state, "✨ Never tried · +40 XP each", null, fresh) }
-        if (closeOnes.isNotEmpty()) item(key = "close", contentType = SHELF_ROW) { ShelfRow(state, "🏁 Near the finish · 70%+ of a typical playthrough", null, closeOnes) }
-        if (shortOnes.isNotEmpty()) item(key = "short", contentType = SHELF_ROW) { ShelfRow(state, "⏱️ Short & sweet · under 5 h for most players", null, shortOnes) }
+        if (fresh.isNotEmpty()) item(key = "fresh", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "fresh"), state, "✨ Never tried · +40 XP each", null, fresh) }
+        if (closeOnes.isNotEmpty()) item(key = "close", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "close"), state, "🏁 Near the finish · 70%+ of a typical playthrough", null, closeOnes) }
+        if (shortOnes.isNotEmpty()) item(key = "short", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "short"), state, "⏱️ Short & sweet · under 5 h for most players", null, shortOnes) }
         tree.forEach { (root, groups) ->
             item(key = "root:$root", contentType = "root") {
-                Row(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(motionItem(entrance, "root:$root").padding(horizontal = 16.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Dot(Color(Genres.color(root)), 12.dp)
                     Text(root, style = MaterialTheme.typography.titleLarge, color = TextMain, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${groups.sumOf { it.second.size }}", color = Muted, maxLines = 1)
                 }
             }
             groups.forEach { (group, items) ->
-                item(key = "g:$root:$group", contentType = SHELF_ROW) { ShelfRow(state, group, Screen.Group(root, group), items.take(20), items.size, Color(Genres.color(group))) }
+                item(key = "g:$root:$group", contentType = SHELF_ROW) { ShelfRow(motionItem(entrance, "g:$root:$group"), state, group, Screen.Group(root, group), items.take(20), items.size, Color(Genres.color(group))) }
             }
         }
     }
 }
 
 @Composable
-private fun ShelfRow(state: AppState, title: String, more: Screen?, games: List<GameView>, total: Int = games.size, color: Color? = null, spin: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun ShelfRow(modifier: Modifier, state: AppState, title: String, more: Screen?, games: List<GameView>, total: Int = games.size, color: Color? = null,
+                     spin: String? = null) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 32.dp).then(if (more != null) Modifier.pressable { state.push(more) } else Modifier),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (color != null) Dot(color)
@@ -344,8 +352,10 @@ private fun ShelfRow(state: AppState, title: String, more: Screen?, games: List<
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).semantics { role = androidx.compose.ui.semantics.Role.Button }
                     .pressable { state.push(Screen.Play(spin, null)) }.padding(horizontal = 8.dp, vertical = 10.dp))
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(games, key = { it.appid }) { g -> CoverTile(state, g, 108.dp) }
+        androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.LocalCoverSlot provides "shelf:$title") {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(games, key = { it.appid }) { g -> CoverTile(state, g, 108.dp) }
+            }
         }
     }
 }
@@ -479,8 +489,8 @@ private fun MapNode(state: AppState, n: MapLayout.Node, open: Boolean, onToggle:
             Text(if (open) "−" else "+", color = com.emotionalleaves.gamelibrary.ui.readable(c), fontSize = 22.sp)
         }
         else -> Row(m.clip(RoundedCornerShape(12.dp)).background(p.card).border(1.dp, c.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-            .pressable { state.push(Screen.Game(n.appid)) }.padding(start = 4.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Cover(n.appid, n.label, Modifier.size(64.dp, 30.dp), wide = true, small = true, radius = 6.dp)
+            .pressable { state.openGame(n.appid, "map") }.padding(start = 4.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Cover(n.appid, n.label, Modifier.size(64.dp, 30.dp).coverSource(n.appid, 6.dp, "map"), wide = true, small = true, radius = 6.dp)
             Text(n.label, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

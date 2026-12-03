@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.coverSource
+import com.emotionalleaves.gamelibrary.ui.openGame
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -173,7 +175,7 @@ fun SearchEverythingScreen(state: AppState, initial: String = "") {
     val open: (Doc) -> Unit = { d ->
         saveRecent()
         when (d.kind) {
-            Kind.GAME, Kind.NOTE, Kind.JOURNAL, Kind.ACH -> state.push(Screen.Game(d.appid))
+            Kind.GAME, Kind.NOTE, Kind.JOURNAL, Kind.ACH -> state.openGame(d.appid, "search:${d.key}")
             Kind.FEATURE -> FEATURES.firstOrNull { it.id == d.ref }?.open?.invoke(state)
             Kind.SETTING -> openSetting(state, d.ref)
             Kind.NEWS -> {
@@ -401,7 +403,7 @@ private fun Thumb(d: Doc, name: String) {
         d.kind == Kind.ACH && d.image.isNotBlank() -> Box(Modifier.size(w).clip(RoundedCornerShape(10.dp)).background(p.cardHi)) {
             coil3.compose.AsyncImage(d.image, d.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        d.appid > 0 -> Cover(d.appid, name, Modifier.size(w, w * 1.5f), radius = 8.dp)
+        d.appid > 0 -> Cover(d.appid, name, Modifier.size(w, w * 1.5f).coverSource(d.appid, 8.dp, "search:${d.key}"), radius = 8.dp)
         else -> Box(Modifier.size(w).clip(CircleShape).background(p.cardHi), contentAlignment = Alignment.Center) { Text(d.kind.emoji, fontSize = 20.sp) }
     }
 }
@@ -443,8 +445,10 @@ private fun CollectionPeek(state: AppState, name: String) {
     val games by state.repo.games.collectAsState()
     val list by rememberIO(name to games, emptyList<GameView>()) { val byId = games.associateBy { it.appid }; state.repo.collections()[name].orEmpty().mapNotNull { byId[it] } }
     if (list.isEmpty()) { Text("Nothing in it yet. Long-press any game → Add to a collection.", color = Muted, style = MaterialTheme.typography.bodySmall); return }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(list.take(20), key = { it.appid }) { g -> CoverTile(state, g, 84.dp) }
+    androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.LocalCoverSlot provides "collection:$name") {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(list.take(20), key = { it.appid }) { g -> CoverTile(state, g, 84.dp) }
+        }
     }
     if (list.size >= 2) Row {
         Spacer(Modifier.width(0.dp))

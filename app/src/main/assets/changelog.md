@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.72.0
+- Motion
+- ✨ Tap a game's cover and it flies smoothly into its page, then back to where you tapped it when you leave (Library, Today, Search and the Similar row).
+- Screens glide gently in and out. On Android 14+ the page shrinks a little as you swipe back and settles if you let go early.
+- Cards squish softly when pressed, lists settle in gently, and the tab highlight glides between tabs. Calm visuals and Low-energy mode reduce all of this to plain fades, and the system's Remove animations setting turns it off.
+
 ## 2.71.0
 - A new game page + Instant Gaming
 - 🎬 Every game page is new: the game's art fills the screen with a slow drift (and the muted trailer on Wi-Fi), then folds into a slim bar with a Play button as you scroll. The page takes its colours from the game's own art.
@@ -77,11 +83,3 @@
 - Library search keeps up with your typing, the library refreshes much faster after a sync, and game pages open with your achievements already showing.
 - Today's "on this day" card loads about 5x faster, and notes you're typing on a game page are no longer lost when a section loads late.
 - Bottom tab labels fit on small phones with large text.
-
-## 2.62.0
-- Polish everywhere
-- Works much better on small phones and with large text: titles, buttons, trophy names, duel stats, plan rows and Your week now fit instead of being cut off.
-- Pop-ups always keep their buttons on screen: celebrations, What's new, the trophy spotlight and the invite card scroll or shrink to fit.
-- Small buttons are easier to tap and screen readers can name them. Switches and chips say whether they're on.
-- Empty screens now show a friendly line and a next step, and the journal shows placeholders while it loads.
-- Invite cards are captured reliably before the dialog closes.

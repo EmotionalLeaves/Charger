@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.72.0
+- Motion
+- ✨ Tap a game's cover and it flies smoothly into its page, then back to where you tapped it when you leave (Library, Today, Search and the Similar row).
+- Screens glide gently in and out. On Android 14+ the page shrinks a little as you swipe back and settles if you let go early.
+- Cards squish softly when pressed, lists settle in gently, and the tab highlight glides between tabs. Calm visuals and Low-energy mode reduce all of this to plain fades, and the system's Remove animations setting turns it off.
+
 ## 2.71.0
 - A new game page + Instant Gaming
 - 🎬 Every game page is new: the game's art fills the screen with a slow drift (and the muted trailer on Wi-Fi), then folds into a slim bar with a Play button as you scroll. The page takes its colours from the game's own art.

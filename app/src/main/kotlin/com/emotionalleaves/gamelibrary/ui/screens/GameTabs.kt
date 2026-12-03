@@ -182,7 +182,7 @@ internal fun OverviewTab(state: AppState, ctl: GameHubCtl, d: GameHubData, list:
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("More ${g.group} in your library", H)
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(d.similar, key = { it.appid }) { CoverTile(state, it, 100.dp) }
+                    items(d.similar, key = { it.appid }) { androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.LocalCoverSlot provides "similar") { CoverTile(state, it, 100.dp) } }
                 }
             }
         }
