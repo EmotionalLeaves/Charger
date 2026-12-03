@@ -97,14 +97,14 @@ fun JourneyCard(state: AppState, s: JourneyStore.State) {
                 Text(s.season.emoji, fontSize = 26.sp)
             }
             Column(Modifier.weight(1f)) {
-                Text(s.season.name, style = MaterialTheme.typography.titleMedium, color = TextMain, maxLines = 1)
+                com.emotionalleaves.gamelibrary.ui.FitText(s.season.name, style = MaterialTheme.typography.titleMedium, color = TextMain, maxLines = 2)
                 Text(
                     when {
                         ready > 0 -> "✨ $ready reward${if (ready > 1) "s" else ""} ready to claim"
                         s.finished -> "Season complete. Every reward is yours."
                         else -> "${s.needed - s.into} XP to the next reward"
                     },
-                    color = if (ready > 0) Gold else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (ready > 0) Gold else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {

@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import coil3.compose.SubcomposeAsyncImage
 import com.emotionalleaves.gamelibrary.data.SteamUrls
 import com.emotionalleaves.gamelibrary.domain.Gamify
@@ -247,7 +248,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector
     Row(
         modifier.height(52.dp).shadow(16.dp, shape, ambientColor = p.accent, spotColor = p.accent).clip(shape)
             .background(Brush.horizontalGradient(listOf(p.accent, p.accentDeep))).then(if (enabled) Modifier.sheen() else Modifier).alpha(if (enabled) 1f else 0.5f)
-            .then(if (enabled) Modifier.pressable(onClick) else Modifier).padding(horizontal = 20.dp),
+            .semantics { role = androidx.compose.ui.semantics.Role.Button }.then(if (enabled) Modifier.pressable(onClick) else Modifier).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = Color.White); Spacer(Modifier.width(8.dp)) }
@@ -261,7 +262,8 @@ private fun Modifier.alpha(a: Float) = this.graphicsLayer { alpha = a }
 fun SoftButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
-        modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).background(p.cardHi.copy(alpha = 0.9f)).pressable(onClick).padding(horizontal = 16.dp),
+        modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).background(p.cardHi.copy(alpha = 0.9f))
+            .semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable(onClick).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = Muted, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)) }
@@ -275,7 +277,8 @@ fun Chip(text: String, selected: Boolean, color: Color = LocalPalette.current.ac
     Text(
         text, style = MaterialTheme.typography.labelMedium, color = if (selected) TextMain else Muted,
         modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (selected) color.copy(alpha = 0.35f) else p.card.copy(alpha = 0.8f))
-            .border(1.dp, if (selected) color else p.line.copy(alpha = 0.5f), RoundedCornerShape(20.dp)).pressable(onClick)
+            .border(1.dp, if (selected) color else p.line.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+            .semantics { this.selected = selected; role = androidx.compose.ui.semantics.Role.Tab }.pressable(onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }
