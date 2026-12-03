@@ -1,5 +1,8 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.coverSource
+import com.emotionalleaves.gamelibrary.ui.openGame
+import com.emotionalleaves.gamelibrary.ui.motionItem
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
@@ -393,10 +396,13 @@ fun TodayScreen(state: AppState) {
         pulled = true
         state.scope.launch { syncNow(state, force = true); pulled = false }
     }, modifier = Modifier.fillMaxSize()) {
+        // Cards glide up one after another when Today first appears (not when scrolled to, or coming back from a game),
+        // and slide smoothly into place when one is hidden or arrives.
+        val entrance = com.emotionalleaves.gamelibrary.ui.rememberEntrance()
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             items(keys.size, key = { keys[it] }, contentType = { keys[it] }) { i ->
                 val key = keys[i]
-                StaggerIn(i) {
+                Box(motionItem(entrance, key)) {
                     HideableCard(key, onHide) {
                     when (key) {
                         "level" -> TodayLevel(state, d?.level ?: Gamify.levelFor(0))
@@ -578,9 +584,9 @@ private fun TargetIdeaCard(state: AppState, w: com.emotionalleaves.gamelibrary.d
 
 @Composable
 private fun MemoryCard(state: AppState, label: String, g: GameView, mins: Int) {
-    Glass(padding = 12.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
+    Glass(padding = 12.dp, onClick = { state.openGame(g.appid, "memory") }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            com.emotionalleaves.gamelibrary.ui.Cover(g.appid, g.name, Modifier.width(92.dp).height(43.dp), wide = true, radius = 8.dp)
+            com.emotionalleaves.gamelibrary.ui.Cover(g.appid, g.name, Modifier.width(92.dp).height(43.dp).coverSource(g.appid, 8.dp, "memory"), wide = true, radius = 8.dp)
             Column(Modifier.weight(1f)) {
                 Text("📅 $label this week", color = Gold, style = MaterialTheme.typography.labelLarge)
                 Text("you were playing ${g.name} (${Logic.fmtHours(mins)}).", color = TextMain, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -782,15 +788,6 @@ private fun LittleThingsCard(labels: List<String>, open: Boolean, onToggle: () -
 }
 
 /** Cards rise and fade in one after another the first time they appear. */
-@Composable
-fun StaggerIn(index: Int, content: @Composable () -> Unit) {
-    var shown by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(40L * index.coerceAtMost(8)); shown = true }
-    AnimatedVisibility(shown, enter = fadeIn(tween(320)) +
-        slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.68f, stiffness = 260f)) { it / 4 } +
-        androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 300f), initialScale = 0.94f)) { content() }
-}
-
 const val PRIVACY_STEPS = "Steam can't see your games yet. That's a privacy setting:\n1. Steam app → tap your picture → Profile → Edit profile.\n" +
     "2. Open Privacy settings.\n3. Set \"Game details\" to Public.\n4. Come back here and pull to refresh."
 
@@ -829,7 +826,8 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
             .background(p.card).border(1.5.dp, color.copy(alpha = 0.7f), RoundedCornerShape(24.dp)),
     ) {
         val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).pressable { state.push(Screen.Game(g.appid)) }
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).coverSource(g.appid, 24.dp, "today-hero")
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).pressable { state.openGame(g.appid, "today-hero") }
             .then(Modifier.holoFoil(false))) {
             // Parallax: the art drifts against your phone's tilt, like looking through a window.
             // Like a console dashboard: on Wi-Fi the pick's trailer quietly plays behind it (then the art holds still underneath).
@@ -1017,8 +1015,8 @@ private fun NextTrophy(state: AppState, nb: Triple<Gamify.Badge, Int, Int>) {
 @Composable
 private fun Suggestion(state: AppState, kind: String, g: GameView, modifier: Modifier) {
     val label = when (kind) { "continue" -> "Pick up again"; "revisit" -> "${Logic.fmtHours(g.playtime)} played · revisit?"; else -> "Waiting quietly" }
-    Glass(modifier, padding = 10.dp, onClick = { state.push(Screen.Game(g.appid)) }) {
-        Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true)
+    Glass(modifier, padding = 10.dp, onClick = { state.openGame(g.appid, "sugg") }) {
+        Cover(g.appid, g.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f).coverSource(g.appid, 12.dp, "sugg"), wide = true)
         Text(g.name, style = MaterialTheme.typography.titleSmall, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(label, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

@@ -10,7 +10,15 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -59,8 +67,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.emotionalleaves.gamelibrary.ui.AppState
+import com.emotionalleaves.gamelibrary.ui.BackDrag
+import com.emotionalleaves.gamelibrary.ui.LocalMotion
+import com.emotionalleaves.gamelibrary.ui.LocalNavDepth
+import com.emotionalleaves.gamelibrary.ui.LocalNavReturn
+import com.emotionalleaves.gamelibrary.ui.LocalNavScope
+import com.emotionalleaves.gamelibrary.ui.LocalSharedHost
+import com.emotionalleaves.gamelibrary.ui.Motion
+import com.emotionalleaves.gamelibrary.ui.MotionLevel
+import com.emotionalleaves.gamelibrary.ui.SharedHost
 import com.emotionalleaves.gamelibrary.ui.AppTheme
 import com.emotionalleaves.gamelibrary.ui.Aurora
 import com.emotionalleaves.gamelibrary.ui.CelebrationHost
@@ -167,6 +187,23 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * How much things should move: the system's "Remove animations" (read again whenever you come back to the app),
+ * Calm visuals and Low-energy mode (read off the main thread when settings change).
+ */
+@Composable
+private fun rememberMotionLevel(state: AppState): MotionLevel {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var scale by remember { mutableFloatStateOf(com.emotionalleaves.gamelibrary.ui.animatorScale(ctx)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scale = com.emotionalleaves.gamelibrary.ui.animatorScale(ctx) }
+    val initial = remember { state.repo.db.bool("simple_mode") }
+    val lowEnergy by remember {
+        state.repo.version.map { state.repo.db.bool("simple_mode") }.distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.IO)
+    }.collectAsState(initial)
+    return Motion.level(state.calm, lowEnergy, scale)
+}
+
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(state: AppState, app: GameLibraryApp) {
     LaunchedEffect(Unit) { startupWork(state, app) }
@@ -178,10 +215,36 @@ fun App(state: AppState, app: GameLibraryApp) {
         state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.emotionalleaves.gamelibrary.ui.AppIcons.applyPendingOrRepair(app, state.repo.db) } }
         com.emotionalleaves.gamelibrary.notify.Reminders.left(app)
     }
+    val motionLevel = rememberMotionLevel(state)
     AppTheme(state.palette, state.calm) {
     androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.screens.LocalCardSkin provides
-        (com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS.firstOrNull { it.id == state.cardSkin } ?: com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS[0])) {
-        BackHandler(enabled = state.stack.isNotEmpty() || state.tab != 0) { if (!state.pop()) state.tab = 0 }
+        (com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS.firstOrNull { it.id == state.cardSkin } ?: com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS[0]),
+        LocalMotion provides motionLevel) {
+        val motion = motionLevel
+        val back = remember { BackDrag() }
+        val backScope = rememberCoroutineScope()
+        // Back: on Android 14+ the screen shrinks a little under your thumb as you drag (and settles back if you let go
+        // early); letting go goes back with the same glide as opening it, in reverse.
+        PredictiveBackHandler(enabled = state.stack.isNotEmpty() || state.tab != 0) { events ->
+            val top = state.stack.lastOrNull()
+            if (top == null || motion != MotionLevel.Full) {
+                events.collect { }
+                if (!state.pop()) state.tab = 0
+                return@PredictiveBackHandler
+            }
+            val entry = NavEntry(top, state.stack.size)
+            try {
+                events.collect { e ->
+                    back.screen = entry; back.fromLeft = e.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
+                    back.progress.snapTo(e.progress)
+                }
+                // It leaves from where your thumb left it; the drag is forgotten once it's gone (below).
+                if (!state.pop()) state.tab = 0
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                backScope.launch { back.progress.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f)); if (back.progress.value == 0f) back.screen = null }
+                throw c
+            }
+        }
         Box(Modifier.fillMaxSize()) {
             // The background pauses on screens that cover it and under pop-ups (no point animating what you can't see).
             com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.celebrations.isEmpty() && state.quickGame == null &&
@@ -189,51 +252,21 @@ fun App(state: AppState, app: GameLibraryApp) {
                     it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Room && it !is Screen.TrophyRoom && it !is Screen.Week && it !is Screen.Journey && it !is Screen.Game })
             val top = state.stack.lastOrNull()
             val needsSetup = !state.repo.hasAccount && top != Screen.Setup
-            AnimatedContent(
-                targetState = if (needsSetup) Screen.Setup else top,
-                transitionSpec = {
-                    // Forward: the new screen zooms up from slightly behind. Back: the old one sinks away.
-                    if (targetState != null && (initialState == null || state.stack.size > 0))
-                        (androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f), 0.9f) + slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(220))) togetherWith
-                            (androidx.compose.animation.scaleOut(tween(260), 0.96f) + fadeOut(tween(200)))
-                    else (androidx.compose.animation.scaleIn(tween(260), 1.04f) + fadeIn(tween(220))) togetherWith
-                        (androidx.compose.animation.scaleOut(tween(260), 0.88f) + slideOutHorizontally(tween(280)) { it / 4 } + fadeOut(tween(220)))
-                },
-                label = "nav",
-            ) { screen ->
-                when (screen) {
-                    null -> Tabs(state, app)
-                    is Screen.Game -> GameScreen(state, screen.appid)
-                    is Screen.Group -> GroupScreen(state, screen.root, screen.group)
-                    is Screen.Play -> PlayScreen(state, screen.mood, screen.appid, screen.minutes)
-                    Screen.Packs -> PacksScreen(state)
-                    Screen.Binder -> BinderScreen(state)
-                    Screen.Setup -> SetupScreen(state, app)
-                    Screen.World -> WorldScreen(state)
-                    Screen.Discover -> com.emotionalleaves.gamelibrary.ui.screens.DiscoverScreen(state)
-                    Screen.Triage -> com.emotionalleaves.gamelibrary.ui.screens.TriageScreen(state)
-                    Screen.EasyWins -> com.emotionalleaves.gamelibrary.ui.screens.EasyWinsScreen(state)
-                    Screen.Duel -> com.emotionalleaves.gamelibrary.ui.screens.DuelScreen(state)
-                    is Screen.DuelFriend -> com.emotionalleaves.gamelibrary.ui.screens.DuelScreen(state, screen)
-                    Screen.Advent -> com.emotionalleaves.gamelibrary.ui.screens.AdventScreen(state)
-                    Screen.Journal -> com.emotionalleaves.gamelibrary.ui.screens.JournalScreen(state)
-                    Screen.Friends -> com.emotionalleaves.gamelibrary.ui.screens.FriendsScreen(state)
-                    Screen.Dna -> com.emotionalleaves.gamelibrary.ui.screens.DnaScreen(state)
-                    Screen.Showdown -> com.emotionalleaves.gamelibrary.ui.screens.ShowdownScreen(state)
-                    Screen.Explore -> com.emotionalleaves.gamelibrary.ui.screens.ExploreScreen(state)
-                    Screen.Sky -> com.emotionalleaves.gamelibrary.ui.screens.SkyScreen(state)
-                    Screen.Week -> com.emotionalleaves.gamelibrary.ui.screens.WeekScreen(state)
-                    Screen.Journey -> com.emotionalleaves.gamelibrary.ui.screens.JourneyScreen(state)
-                    Screen.Plan -> com.emotionalleaves.gamelibrary.ui.screens.PlanScreen(state)
-                    Screen.SalePlan -> com.emotionalleaves.gamelibrary.ui.screens.SalePlanScreen(state)
-                    Screen.News -> com.emotionalleaves.gamelibrary.ui.screens.NewsScreen(state)
-                    Screen.Insights -> com.emotionalleaves.gamelibrary.ui.screens.InsightsScreen(state)
-                    is Screen.Search -> com.emotionalleaves.gamelibrary.ui.screens.SearchEverythingScreen(state, screen.query)
-                    Screen.StarCatch -> com.emotionalleaves.gamelibrary.ui.screens.StarCatchScreen(state)
-                    Screen.Room -> com.emotionalleaves.gamelibrary.ui.screens.RoomScreen(state)
-                    Screen.TrophyRoom -> com.emotionalleaves.gamelibrary.ui.screens.TrophyRoomScreen(state)
-                    Screen.Wrapped -> com.emotionalleaves.gamelibrary.ui.screens.WrappedScreen(state)
-                    Screen.StoreLogin -> com.emotionalleaves.gamelibrary.ui.screens.StoreLoginScreen(state)
+            val entry = NavEntry(if (needsSetup) Screen.Setup else top, state.stack.size)
+            val nav = remember { NavMemory() }
+            remember(entry) { nav.step(entry) }
+            val view = androidx.compose.ui.platform.LocalView.current
+            // Everything that moves between screens; a game's cover flies from where you tapped it into its page.
+            SharedTransitionLayout(Modifier.fillMaxSize()) {
+                val host = remember(this, view) { SharedHost(this, view) }
+                CompositionLocalProvider(LocalSharedHost provides host) {
+                    AnimatedContent(targetState = entry, transitionSpec = { navTransition(initialState, targetState, motion) }, label = "nav") { e ->
+                        val returning = remember { nav.lastDir == Motion.Dir.Back }
+                        DisposableEffect(e) { onDispose { if (back.screen == e) { back.screen = null; backScope.launch { back.progress.snapTo(0f) } } } }
+                        CompositionLocalProvider(LocalNavScope provides this, LocalNavDepth provides e.depth, LocalNavReturn provides returning) {
+                            Box(Modifier.fillMaxSize().graphicsLayer { back.apply(this, e) }) { NavScreen(state, app, e.screen) }
+                        }
+                    }
                 }
             }
             Confetti(state.confetti)
@@ -249,7 +282,11 @@ fun App(state: AppState, app: GameLibraryApp) {
 private fun Tabs(state: AppState, app: GameLibraryApp) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).statusBarsPadding()) {
-            AnimatedContent(state.tab, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) }, label = "tab") { t ->
+            // Switching tabs stays a simple cross-fade (none with animations off).
+            val motion = LocalMotion.current
+            AnimatedContent(state.tab, transitionSpec = {
+                if (motion == MotionLevel.Off) EnterTransition.None togetherWith ExitTransition.None else fadeIn(tween(220)) togetherWith fadeOut(tween(150))
+            }, label = "tab") { t ->
                 when (t) {
                     0 -> TodayScreen(state)
                     1 -> LibraryScreen(state)
@@ -272,9 +309,10 @@ private fun NavBar(state: AppState) {
     )
     val version by state.repo.version.collectAsState()
     val packs by com.emotionalleaves.gamelibrary.ui.screens.rememberIO(version, 0) { state.repo.progress.packsAvailable() }
-    // A glowing pill slides under the selected tab.
+    // A glowing pill glides under the selected tab, stretching a little as it travels (it just moves, in calm motion).
+    val motion = LocalMotion.current
     val pos = androidx.compose.animation.core.animateFloatAsState(state.tab.toFloat(),
-        androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 380f), label = "tab")
+        if (motion == MotionLevel.Full) androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 420f) else androidx.compose.animation.core.snap(), label = "tab")
     androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(p.surface.copy(alpha = 0.75f), p.surface.copy(alpha = 0.97f))))
             .navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -284,6 +322,7 @@ private fun NavBar(state: AppState) {
         val wPx = with(androidx.compose.ui.platform.LocalDensity.current) { w.toPx() }; val pillPx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
         val yPx = with(androidx.compose.ui.platform.LocalDensity.current) { 2.dp.roundToPx() }
         Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((wPx * pos.value + (wPx - pillPx) / 2).toInt(), yPx) }.size(64.dp, 32.dp)
+            .graphicsLayer { scaleX = Motion.stretch(pos.value, state.tab) }
             .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = p.accent, spotColor = p.accent).clip(RoundedCornerShape(16.dp))
             .background(Brush.horizontalGradient(listOf(p.accent.copy(alpha = 0.55f), p.accent2.copy(alpha = 0.45f)))))
         Row(Modifier.fillMaxWidth()) {
@@ -297,8 +336,10 @@ private fun NavBar(state: AppState) {
 @Composable
 private fun NavItem(icon: ImageVector, label: String, selected: Boolean, badge: Int = 0, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
+    val full = LocalMotion.current == MotionLevel.Full
+    // A soft pop when a tab is chosen (none in calm motion).
     LaunchedEffect(selected) {
-        if (selected) { bounce.snapTo(0.7f); bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 500f)) }
+        if (selected && full) { bounce.snapTo(0.84f); bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 420f)) }
     }
     Column(modifier.clip(RoundedCornerShape(16.dp)).pressable(onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
@@ -310,4 +351,74 @@ private fun NavItem(icon: ImageVector, label: String, selected: Boolean, badge: 
         // Shrinks a little on narrow phones with large text instead of running into the next tab's label.
         com.emotionalleaves.gamelibrary.ui.FitText(label, style = MaterialTheme.typography.labelSmall, color = if (selected) Color.White else Muted, minScale = 0.6f)
     }
+}
+
+/** One screen of the back stack (null: the tabs). */
+@Composable
+private fun NavScreen(state: AppState, app: GameLibraryApp, screen: Screen?) {
+    when (screen) {
+        null -> Tabs(state, app)
+        is Screen.Game -> GameScreen(state, screen.appid)
+        is Screen.Group -> GroupScreen(state, screen.root, screen.group)
+        is Screen.Play -> PlayScreen(state, screen.mood, screen.appid, screen.minutes)
+        Screen.Packs -> PacksScreen(state)
+        Screen.Binder -> BinderScreen(state)
+        Screen.Setup -> SetupScreen(state, app)
+        Screen.World -> WorldScreen(state)
+        Screen.Discover -> com.emotionalleaves.gamelibrary.ui.screens.DiscoverScreen(state)
+        Screen.Triage -> com.emotionalleaves.gamelibrary.ui.screens.TriageScreen(state)
+        Screen.EasyWins -> com.emotionalleaves.gamelibrary.ui.screens.EasyWinsScreen(state)
+        Screen.Duel -> com.emotionalleaves.gamelibrary.ui.screens.DuelScreen(state)
+        is Screen.DuelFriend -> com.emotionalleaves.gamelibrary.ui.screens.DuelScreen(state, screen)
+        Screen.Advent -> com.emotionalleaves.gamelibrary.ui.screens.AdventScreen(state)
+        Screen.Journal -> com.emotionalleaves.gamelibrary.ui.screens.JournalScreen(state)
+        Screen.Friends -> com.emotionalleaves.gamelibrary.ui.screens.FriendsScreen(state)
+        Screen.Dna -> com.emotionalleaves.gamelibrary.ui.screens.DnaScreen(state)
+        Screen.Showdown -> com.emotionalleaves.gamelibrary.ui.screens.ShowdownScreen(state)
+        Screen.Explore -> com.emotionalleaves.gamelibrary.ui.screens.ExploreScreen(state)
+        Screen.Sky -> com.emotionalleaves.gamelibrary.ui.screens.SkyScreen(state)
+        Screen.Week -> com.emotionalleaves.gamelibrary.ui.screens.WeekScreen(state)
+        Screen.Journey -> com.emotionalleaves.gamelibrary.ui.screens.JourneyScreen(state)
+        Screen.Plan -> com.emotionalleaves.gamelibrary.ui.screens.PlanScreen(state)
+        Screen.SalePlan -> com.emotionalleaves.gamelibrary.ui.screens.SalePlanScreen(state)
+        Screen.News -> com.emotionalleaves.gamelibrary.ui.screens.NewsScreen(state)
+        Screen.Insights -> com.emotionalleaves.gamelibrary.ui.screens.InsightsScreen(state)
+        is Screen.Search -> com.emotionalleaves.gamelibrary.ui.screens.SearchEverythingScreen(state, screen.query)
+        Screen.StarCatch -> com.emotionalleaves.gamelibrary.ui.screens.StarCatchScreen(state)
+        Screen.Room -> com.emotionalleaves.gamelibrary.ui.screens.RoomScreen(state)
+        Screen.TrophyRoom -> com.emotionalleaves.gamelibrary.ui.screens.TrophyRoomScreen(state)
+        Screen.Wrapped -> com.emotionalleaves.gamelibrary.ui.screens.WrappedScreen(state)
+        Screen.StoreLogin -> com.emotionalleaves.gamelibrary.ui.screens.StoreLoginScreen(state)
+    }
+}
+
+/** A place in the back stack: the screen on top (null: the tabs) and how deep it is. */
+private data class NavEntry(val screen: Screen?, val depth: Int)
+
+/** Remembers the last place shown, to tell going forward from going back. */
+private class NavMemory {
+    var last: NavEntry? = null
+    var lastDir = Motion.Dir.None
+    fun step(e: NavEntry) {
+        val l = last
+        lastDir = if (l == null) Motion.Dir.None else Motion.direction(l.depth, e.depth, l == e)
+        last = e
+    }
+}
+
+private val NavEase = tween<androidx.compose.ui.unit.IntOffset>(Motion.NAV_MS, easing = Motion.Settle)
+
+/**
+ * Opening a screen: it glides in a little from the right as it fades up, while the one behind drifts left and fades.
+ * Going back is exactly the reverse. Calm visuals / Low-energy: a plain cross-fade. Animations off: none.
+ */
+private fun navTransition(from: NavEntry, to: NavEntry, motion: MotionLevel): ContentTransform {
+    if (motion == MotionLevel.Off) return EnterTransition.None togetherWith ExitTransition.None
+    if (motion == MotionLevel.Reduced || from.screen == Screen.Setup || to.screen == Screen.Setup)
+        return fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+    val fadeUp = fadeIn(tween(Motion.NAV_MS - 80, delayMillis = 40, easing = Motion.Settle))
+    val fadeAway = fadeOut(tween(Motion.NAV_MS - 160))
+    return if (Motion.direction(from.depth, to.depth) == Motion.Dir.Back)
+        ((slideInHorizontally(NavEase) { -it / 14 } + fadeUp) togetherWith (slideOutHorizontally(NavEase) { it / 7 } + fadeAway)).apply { targetContentZIndex = -1f }
+    else (slideInHorizontally(NavEase) { it / 7 } + fadeUp) togetherWith (slideOutHorizontally(NavEase) { -it / 14 } + fadeAway)
 }

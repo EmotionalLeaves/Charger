@@ -108,6 +108,7 @@ import com.emotionalleaves.gamelibrary.ui.Screen
 import com.emotionalleaves.gamelibrary.ui.TextMain
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import com.emotionalleaves.gamelibrary.ui.pressable
+import com.emotionalleaves.gamelibrary.ui.coverTarget
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -245,7 +246,8 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
     val calm = LocalCalm.current
     // The trailer is let go once the art has folded away (no point playing what you can't see).
     val folded by remember(hub) { derivedStateOf { hub.progress >= 0.999f } }
-    Box(Modifier.fillMaxWidth().aspectRatio(4f / 3.1f).clipToBounds()) {
+    // The cover you tapped flies into this spot and becomes the art (and flies back when you leave).
+    Box(Modifier.fillMaxWidth().aspectRatio(4f / 3.1f).coverTarget(g.appid).clipToBounds()) {
         // The art drifts at half speed as the page folds over it, and against your phone's tilt.
         Box(Modifier.fillMaxSize().graphicsLayer {
             translationY = -hub.offset * 0.5f - tilt.value.y * 14.dp.toPx()
