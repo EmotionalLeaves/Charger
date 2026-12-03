@@ -79,7 +79,7 @@ fun CloudModeChips(state: AppState) {
         CloudParse.MODES.forEach { (k, v) ->
             Chip(if (k.isEmpty()) "☁️ $v" else v, state.cloudMode == k, if (k == "gfn") Color(0xFF76B900) else if (k == "boost") Color(0xFF7C3AED) else LocalPalette.current.accent) {
                 state.setCloud(k)
-                if (k.isNotEmpty() && state.gfn.isEmpty() && state.boost.isEmpty()) state.scope.launch {
+                if (k.isNotEmpty() && state.cloudLoaded && state.gfn.isEmpty() && state.boost.isEmpty()) state.scope.launch {
                     state.toast("Checking which games stream on ${v}…"); state.repo.refreshCloud(force = true); state.reloadCloud()
                 }
             }

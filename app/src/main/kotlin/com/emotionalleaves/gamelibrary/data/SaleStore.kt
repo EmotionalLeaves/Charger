@@ -30,7 +30,7 @@ class SaleStore(private val db: Db) {
             Entry(o["a"]!!.jsonPrimitive.intOrNull!!, s("n"), s("t").split('|').filter { it.isNotBlank() },
                 o["c"]?.jsonPrimitive?.intOrNull ?: 0, o["d"]?.jsonPrimitive?.intOrNull ?: 0, s("p"))
         }.getOrNull()
-    } ?: emptyList()
+    }?.distinctBy { it.appid } ?: emptyList()
 
     fun ids(): List<Int> = entries().map { it.appid }
 
@@ -40,13 +40,12 @@ class SaleStore(private val db: Db) {
     }))
 
     /** Adds the game or takes it off. A full list stays as it is (see [SaleSeason.MAX_SHORTLIST]). */
-    @Synchronized
-    fun toggle(hit: StoreHit, tags: List<String>): SaleSeason.Toggled {
+    // Each caller makes its own SaleStore, so lock on something they all share.
+    fun toggle(hit: StoreHit, tags: List<String>): SaleSeason.Toggled = synchronized(LOCK) {
         val before = entries()
         val t = SaleSeason.toggle(before.map { it.appid }, hit.appid)
-        if (t.full) return t
-        save(if (t.added) before + Entry(hit.appid, hit.name, tags, hit.priceCents, hit.discount, hit.priceText) else before.filter { it.appid != hit.appid })
-        return t
+        if (!t.full) save(if (t.added) before + Entry(hit.appid, hit.name, tags, hit.priceCents, hit.discount, hit.priceText) else before.filter { it.appid != hit.appid })
+        t
     }
 
     fun clear() = db.remove(KEY)
@@ -63,6 +62,7 @@ class SaleStore(private val db: Db) {
     fun markTold(id: String) = db.setStrs(TOLD, (db.strList(TOLD) + id).distinct().takeLast(12))
 
     companion object {
+        private val LOCK = Any()
         const val KEY = "sale_shortlist"
         const val BUDGET = "sale_budget"
         const val NOTIFY = "sale_season_notify"

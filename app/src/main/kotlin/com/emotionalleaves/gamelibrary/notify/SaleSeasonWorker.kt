@@ -44,9 +44,12 @@ class SaleSeasonWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         val sale = SaleSeason.current(now) ?: return
         val told = store.told()
         if (!SaleSeason.notifyDue(sale, now, zone, told)) return
-        val owned = repo.gameMap().keys + repo.ownedApps()
+        // At 9 am the app usually isn't running, so the in-memory library may be empty: read it from the database then.
+        val owned = repo.games.value.ifEmpty { repo.loadGames() }.map { it.appid }.toSet() + repo.ownedApps()
         val count = store.ids().count { it !in owned }
         if (count == 0) return
+        // Never over the app itself: you're already looking at the Today card or the plan, so count it as told.
+        if (Reminders.inApp) { store.markTold(sale.id); return }
         if (!SaleSeasonAlerts.canShow(ctx)) return   // can't show: don't count it as sent
         store.markTold(sale.id)                       // before showing, so a crash can never make it come twice
         val (title, text) = SaleSeason.morningCopy(sale, now, zone, count)

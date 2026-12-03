@@ -143,7 +143,7 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
      */
     fun prewarm() {
         val rows = query("SELECT key, value FROM settings WHERE length(value) <= $PREWARM_MAX_CHARS OR value IS NULL") { it.getString(0) to it.getStringOrNull(1) }
-        for ((k, v) in rows) if (!settingsLatest.containsKey(k)) settingsCache.putIfAbsent(k, v ?: NONE)
+        for ((k, v) in rows) settingsCache.compute(k) { _, cur -> cur ?: if (settingsLatest.containsKey(k)) null else (v ?: NONE) }
     }
 
     // ------------------------------------------------------------------ per-game user state

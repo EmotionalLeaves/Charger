@@ -222,7 +222,7 @@ fun TodayScreen(state: AppState) {
     // Flips at once when tapped; saved off the main thread, and re-read whenever the data changes.
     var simple by remember { mutableStateOf(repo.db.bool("simple_mode")) }
     LaunchedEffect(version) { simple = repo.db.bool("simple_mode") }
-    val snap by rememberIO(version, null as TodaySnapshot?) { loadToday(state) }
+    val snap by rememberIO(version to (state.cloudMode.isEmpty() || state.cloudLoaded), null as TodaySnapshot?) { loadToday(state) }
     val d = snap?.data
     val snoozedNow = same(snap?.snoozed ?: emptySet())
     // Today's Play plan beats the normal pick (settings are cached, so the first frame already knows; what was played is checked off-thread).
