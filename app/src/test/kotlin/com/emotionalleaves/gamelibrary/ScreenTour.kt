@@ -485,6 +485,40 @@ class ScreenTour {
         } finally { com.emotionalleaves.gamelibrary.ui.screens.SessionNav.night = null }
     }
 
+    /** 💬 Ask: the empty page (from Today's 💬), a typed question with its chips and the pick, Another, a chip taken away, and "?" in search. */
+    @Test fun ask() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle(); dismissPopups()
+            shot("23_ask_today_button")
+            runCatching { tapDesc("Ask for a game"); shot("23a_ask_empty") }.onFailure { it.printStackTrace() }
+            runCatching {
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("something cozy for 30 minutes on the sofa, not horror"); settle()
+                rule.onAllNodes(hasContentDescription("Ask") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                shot("23b_ask_result")
+            }.onFailure { it.printStackTrace() }
+            runCatching {
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Or maybe")); settle()
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.35f) }
+                shot("23c_ask_alternates")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0); settle()
+            }.onFailure { it.printStackTrace() }
+            runCatching { tap("Another"); shot("23d_ask_another") }.onFailure { it.printStackTrace() }
+            runCatching { tapDesc("🛋 sofa. Tap to remove"); shot("23e_ask_chip_removed") }.onFailure { it.printStackTrace() }
+            runCatching {
+                back()
+                rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("?quick roguelike run"); shot("23f_ask_from_search")
+                tap("Ask: ")
+                shot("23g_ask_roguelike")
+            }.onFailure { it.printStackTrace() }
+            runCatching { back(); back(); tap("Library", last = true); shot("23h_ask_library_header") }.onFailure { it.printStackTrace() }
+        }
+    }
+
     /** 🪪 Your gamer card: opened with a long-press on Today's level, each card style, the editor, Progress and search. */
     @Test fun gamerCard() {
         System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }

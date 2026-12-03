@@ -199,6 +199,7 @@ private fun StageTopBar(state: AppState, level: Gamify.Level, simple: Boolean, o
         SmokeButton(LOW_ENERGY, Modifier.semantics { selected = simple }, selected = simple, onClick = { onSimple(simple) }) {
             Icon(Icons.Rounded.SelfImprovement, null, tint = if (simple) stage.ground else Color.White, modifier = Modifier.size(22.dp))
         }
+        SmokeButton("Ask for a game", onClick = { state.push(Screen.Ask()) }) { Text("💬", fontSize = 20.sp) }
         SmokeButton("Search everything", onClick = { state.push(Screen.Search("")) }) {
             Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(22.dp))
         }

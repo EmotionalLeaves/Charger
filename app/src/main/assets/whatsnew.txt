@@ -1,4 +1,4 @@
-2.81.0
-🪪 Your gamer card: a trading-card style profile with your name, Steam avatar, level seal, your top 3 games fanned like a hand of cards, up to 4 stats, a vibe line (like "Cozy evening explorer"), your motto and your companion.
-Three styles (Holo, Paper, Midnight). The foil shimmers as you tilt your phone, and stays still in Calm visuals.
-Edit it with a live preview: pick your games, stats, a signature colour (or one from your favourite game's art) and a motto. Share it as a crisp picture or copy it as text. Open it by long-pressing your level on Today, from Progress, Explore or Search.
+2.82.0
+💬 Ask: say or type what you're in the mood for ("something cozy for 30 minutes, not horror") and get one game with a one-line reason why it fits, a big Play button, Another, Not this one and two quiet alternates.
+What it understood shows as chips you can tap away (⏱ 30 min · 🛋 sofa · cozy · not horror). It understands time, mood, where you're sitting, who you're with, new or familiar, genres, "no …" and "like Hades".
+Open it from 💬 on Today, the Library header, Explore, a long-press app shortcut, or type "?" in Search everything.

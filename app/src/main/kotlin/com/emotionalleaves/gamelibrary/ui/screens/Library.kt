@@ -260,6 +260,7 @@ private fun LibraryTitle(state: AppState, shown: Int, all: Int, played: Int) {
     }, Modifier.padding(start = PAGE, end = 12.dp, top = 14.dp, bottom = 2.dp), stackBelow = 340.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchEverythingButton(state, Modifier.background(p.cardHi, CircleShape).then(ring))
+            HeaderButton("Ask for a game", feature("ask").emoji, Modifier.background(p.cardHi, CircleShape).then(ring)) { state.push(Screen.Ask()) }
             HeaderButton(feature("wheel").name, "🎲", Modifier.background(Brush.linearGradient(listOf(p.accent, p.accent2)), CircleShape)) { state.push(Screen.Play(null, null)) }
             PlacesMenu(state, Modifier.background(p.cardHi, CircleShape).then(ring))
         }
@@ -888,6 +889,7 @@ class Feature(
 const val LOW_ENERGY = "Low-energy mode"
 
 val FEATURES = listOf(
+    Feature("ask", "💬", "Ask", "ask mood voice speak talk tell chat recommend suggestion suggest what should i play help me pick decide") { it.push(Screen.Ask()) },
     Feature("sky", "✨", "Your sky", "stars constellations sky space") { it.push(Screen.Sky) },
     Feature("showdown", "⚔️", "Showdown", "showdown bracket choose decide versus tournament") { it.push(Screen.Showdown) },
     Feature("starcatch", "🌟", "Star Catch", "star catch minigame game companion pet") { it.push(Screen.StarCatch) },

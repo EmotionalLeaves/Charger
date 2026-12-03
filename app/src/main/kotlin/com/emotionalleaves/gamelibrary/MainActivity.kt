@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
             com.emotionalleaves.gamelibrary.notify.Reminders.dismissFor(this, (application as GameLibraryApp).repo.db, widgetPlay.intValue)
         }
     }
-    /** Set when a long-press app shortcut or a widget opened the app ("spin", "packs", "duel", "today", "advent", "journey", "plan"). */
+    /** Set when a long-press app shortcut or a widget opened the app ("spin", "packs", "duel", "today", "ask", "advent", "journey", "plan"). */
     private val shortcut = androidx.compose.runtime.mutableStateOf<String?>(null)
 
     private fun publishShortcuts() = publishShortcuts(this)
@@ -139,7 +139,9 @@ class MainActivity : ComponentActivity() {
                     .setIcon(android.graphics.drawable.Icon.createWithResource(ctx, icon))
                     .setIntent(android.content.Intent(ctx, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra(EXTRA_OPEN, id)).build()
                 sm.dynamicShortcuts = listOf(
-                    sc("today", "Today's pick", R.drawable.sc_today), sc("search", "Search", R.drawable.sc_search), sc("spin", "Spin the wheel", R.drawable.sc_spin),
+                    // Ask second: launchers that show only a few still show it.
+                    sc("today", "Today's pick", R.drawable.sc_today), sc("ask", "Ask", R.drawable.sc_ask), sc("search", "Search", R.drawable.sc_search),
+                    sc("spin", "Spin the wheel", R.drawable.sc_spin),
                     sc("showdown", "Showdown", R.drawable.sc_duel), sc("packs", com.emotionalleaves.gamelibrary.ui.screens.feature("packs").name, R.drawable.sc_packs),
                 ).take(sm.maxShortcutCountPerActivity.coerceAtLeast(4))
             }
@@ -182,6 +184,7 @@ class MainActivity : ComponentActivity() {
                     "plan" -> state.push(Screen.Plan)
                     "sale" -> state.push(Screen.SalePlan)
                     "search" -> state.push(Screen.Search())
+                    "ask" -> state.push(Screen.Ask())
                     // From the session's notification: back to it, or straight to its check-in ("Done").
                     com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN -> state.push(Screen.Play(null, null))
                     com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN_DONE -> {
@@ -458,6 +461,7 @@ private fun NavScreen(state: AppState, app: GameLibraryApp, screen: Screen?) {
         Screen.Goals -> com.emotionalleaves.gamelibrary.ui.screens.GoalsScreen(state)
         Screen.GamerCard -> com.emotionalleaves.gamelibrary.ui.screens.GamerCardScreen(state)
         is Screen.Search -> com.emotionalleaves.gamelibrary.ui.screens.SearchEverythingScreen(state, screen.query)
+        is Screen.Ask -> com.emotionalleaves.gamelibrary.ui.screens.AskScreen(state, screen.query)
         Screen.SmartCollections -> com.emotionalleaves.gamelibrary.ui.screens.SmartCollectionsScreen(state)
         is Screen.SmartCollection -> com.emotionalleaves.gamelibrary.ui.screens.SmartCollectionScreen(state, screen.id)
         is Screen.SmartEdit -> com.emotionalleaves.gamelibrary.ui.screens.SmartEditScreen(state, screen.id)
