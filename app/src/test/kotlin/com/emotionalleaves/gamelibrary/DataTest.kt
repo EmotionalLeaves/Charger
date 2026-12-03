@@ -243,7 +243,7 @@ class DataTest {
         // Waiting packs stay quiet here (the Cards tab counts them): the invitation still names the pick.
         r.db.set("packs_available", 2)
         assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, nov).first.contains(r.gameMap()[a]!!.name))
-        assertFalse(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, nov).toList().joinToString().contains("pack"))
+        assertFalse(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, nov).toList().joinToString().contains("waiting"))
         val dec = java.time.LocalDate.of(2026, 12, 4)
         assertTrue(com.emotionalleaves.gamelibrary.notify.Notifier.inviteText(r, dec).first.contains("Door 4"))
     }

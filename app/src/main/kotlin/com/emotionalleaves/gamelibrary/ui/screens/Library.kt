@@ -541,7 +541,7 @@ val FEATURES = listOf(
     Feature("dna", "🧬", "Your DNA", "dna profile personality archetype", oldNames = listOf("Your gaming DNA")) { it.push(Screen.Dna) },
     Feature("journey", "❄️", "Journey", "journey season pass track rewards tiers",
         emojiNow = { com.emotionalleaves.gamelibrary.domain.Journey.season(java.time.LocalDate.now()).emoji }) { it.push(Screen.Journey) },
-    Feature("week", "📅", "Your week", "week recap story weekly summary") { it.push(Screen.Week) },
+    Feature("week", "🌙", "Your week", "week recap story weekly summary") { it.push(Screen.Week) },
     Feature("year", "🎞️", "Your year", "year review stats story games", oldNames = listOf("Wrapped", "Your year in games")) { it.push(Screen.Wrapped) },
     Feature("journal", "📔", "Play journal", "journal diary notes history", oldNames = listOf("Journal")) { it.push(Screen.Journal) },
     Feature("achievements", "🏅", "Steam achievements", "achievements easy wins completion 100% steam", oldNames = listOf("Achievements")) { it.push(Screen.EasyWins) },
