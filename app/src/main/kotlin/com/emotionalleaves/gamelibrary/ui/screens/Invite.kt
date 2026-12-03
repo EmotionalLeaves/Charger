@@ -50,14 +50,16 @@ fun InviteDialog(state: AppState, g: GameView, whenText: String?, onDismiss: () 
             }
         },
         confirmButton = {
-            TextButton({ shareInvite(state, layer, g, line); onDismiss() }) { Text("Share", color = p.accent2) }
+            TextButton({ shareInvite(state, layer, g, line, onDismiss) }) { Text("Share", color = p.accent2) }
         },
         dismissButton = { TextButton(onDismiss) { Text("Not now", color = Muted) } })
 }
 
-private fun shareInvite(state: AppState, layer: androidx.compose.ui.graphics.layer.GraphicsLayer, g: GameView, line: String) {
+private fun shareInvite(state: AppState, layer: androidx.compose.ui.graphics.layer.GraphicsLayer, g: GameView, line: String, onDone: () -> Unit) {
     state.scope.launch {
+        // Take the picture before the dialog closes: closing releases the layer.
         val bmp: android.graphics.Bitmap? = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull()
+        onDone()
         val uri: android.net.Uri? = bmp?.let { b ->
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
