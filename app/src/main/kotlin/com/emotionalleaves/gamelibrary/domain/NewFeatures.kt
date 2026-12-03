@@ -10,7 +10,7 @@ object NewFeatures {
 
     /** Most helpful first: the order the showcase uses. */
     val ALL: List<Pitch> = listOf(
-        Pitch("memories", "2.84.0", "Keep the moments, not just the minutes: screenshots and photos on each game, and on this day."),
+        Pitch("memories", "2.85.0", "Keep the moments, not just the minutes: screenshots and photos on each game, and on this day."),
         Pitch("ask", "2.82.0", "Say what you're in the mood for, in your own words, and get one game that fits, with why."),
         Pitch("goals", "2.76.0", "Write down your next step in a game, so coming back never means starting from zero."),
         Pitch("session", "2.79.0", "A calm timer with your goal beside it, a place to jot thoughts, and one soft nudge when time's up."),

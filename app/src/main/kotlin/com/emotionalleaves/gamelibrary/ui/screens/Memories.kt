@@ -376,11 +376,11 @@ internal fun MemoryTodayCard(state: AppState, pick: Memories.Pick) {
     val name = remember(m.appid, state.repo.games.value) { state.gameName(m.appid) }
     Glass(padding = 12.dp, onClick = { state.push(Screen.MemoryView(null, m.id)) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MemoryImage(state, m, Modifier.width(96.dp).height(72.dp).clip(RoundedCornerShape(10.dp)))
+            MemoryImage(state, m, Modifier.width(84.dp).height(64.dp).clip(RoundedCornerShape(10.dp)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("📸 ${pick.label}", color = Gold, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("📸 ${pick.label}", color = Gold, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(m.caption.ifEmpty { "A moment in $name" }, color = TextMain, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("$name · ${dayOf(m.takenAt)}", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("$name · ${dayOf(m.takenAt)}", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
