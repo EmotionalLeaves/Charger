@@ -206,9 +206,10 @@ private fun Modifier.hallBackground(): Modifier = this.drawWithCache {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun HallHero(h: Trophies.Hall) {
-    Box(Modifier.fillMaxWidth().height(210.dp).drawWithCache {
+    Box(Modifier.fillMaxWidth().heightIn(min = 210.dp).drawWithCache {
         val w = size.width; val hh = size.height
         val arch = Brush.radialGradient(listOf(Lamp.copy(alpha = 0.22f), Lamp.copy(alpha = 0.05f), Color.Transparent), Offset(w / 2, hh * 0.38f), w * 0.55f)
         val colW = w * 0.075f
@@ -229,10 +230,12 @@ private fun HallHero(h: Trophies.Hall) {
     }, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 56.dp)) {
             Text("✦  WELCOME TO YOUR  ✦", color = Brass.copy(alpha = 0.8f), fontSize = 11.sp, letterSpacing = 3.sp)
-            Text("Trophy Room", color = Ivory, fontFamily = Serif, fontSize = 36.sp, fontWeight = FontWeight.SemiBold)
+            com.emotionalleaves.gamelibrary.ui.FitText("Trophy Room", color = Ivory, style = androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = Serif, fontSize = 36.sp, fontWeight = FontWeight.SemiBold)))
             Text("Everything you've earned, lit up and on display.", color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Wraps onto two lines rather than running under the pillars (narrow phones, large text).
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Stat("${h.earned}", "trophies"); Stat("${h.plaques.size}", "finished"); Stat("${h.gems.size}", "rare finds"); Stat("${h.stars.size}", "stars")
             }
         }

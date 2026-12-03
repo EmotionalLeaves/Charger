@@ -68,6 +68,8 @@ import com.emotionalleaves.gamelibrary.data.WeekStory
 import com.emotionalleaves.gamelibrary.domain.Logic
 import com.emotionalleaves.gamelibrary.ui.AppState
 import com.emotionalleaves.gamelibrary.ui.Cover
+import com.emotionalleaves.gamelibrary.ui.FitText
+import com.emotionalleaves.gamelibrary.ui.ScaleDownToFit
 import com.emotionalleaves.gamelibrary.ui.GameLogo
 import com.emotionalleaves.gamelibrary.ui.Gold
 import com.emotionalleaves.gamelibrary.ui.LocalCalm
@@ -178,8 +180,8 @@ fun WeekScreen(state: AppState) {
             }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Your week", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(if (w.current) "So far · ${weekRange(w)}" else weekRange(w), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall)
+                    FitText("Your week", color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    FitText(if (w.current) "So far · ${weekRange(w)}" else weekRange(w), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall, maxLines = 2)
                 }
                 WhichWeek(current) { if (it != current) { fill.floatValue = 0f; showCurrent = it } }
                 Box(Modifier.size(40.dp).clip(CircleShape).pressable { state.pop() }, contentAlignment = Alignment.Center) {
@@ -187,7 +189,8 @@ fun WeekScreen(state: AppState) {
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 26.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-                key(current, slide) {
+                // Big numbers and long lines can outgrow a small screen (or large text): then the slide shrinks to fit.
+                ScaleDownToFit { key(current, slide) {
                     Enter(calm) {
                         when (slide) {
                             WeekSlide.Hours -> HoursSlide(w)
@@ -200,7 +203,7 @@ fun WeekScreen(state: AppState) {
                             WeekSlide.Next -> NextSlide(state, w, layer)
                         }
                     }
-                }
+                } }
             }
             if (slide != WeekSlide.Next && index == 0) Text(if (calm) "Tap to go on" else "Tap to go on · hold to pause", color = Color.White.copy(alpha = 0.6f),
                 style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp))
@@ -472,7 +475,7 @@ private fun NextSlide(state: AppState, w: WeekStory, layer: androidx.compose.ui.
                 row.forEach { (v, k) ->
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.14f)).padding(12.dp)) {
                         Text(v, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, maxLines = 1)
-                        Text(k, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
+                        FitText(k, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium, maxLines = 2)
                     }
                 }
             }

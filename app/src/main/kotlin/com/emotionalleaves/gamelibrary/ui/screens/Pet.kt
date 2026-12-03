@@ -45,6 +45,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** The companion's card on Today: tap to pat it, long-press to rename it or change its colour. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun PetCard(state: AppState, pet: Repo.PetState) {
     val p = LocalPalette.current
@@ -88,9 +89,10 @@ fun PetCard(state: AppState, pet: Repo.PetState) {
                 Text(
                     (if (next != null) "Grows into a ${Pet.STAGES[pet.stage + 1]}${if (pet.stage + 1 == Pet.FORM_STAGE) " (and finds its style)" else ""} in $next level${if (next > 1) "s" else ""}" else "Fully grown ✨") +
                         if (!pet.pettedToday) " · tap for a pat" else "",
-                    color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                // Two small pills instead of two long links.
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                // Two small pills instead of two long links (they wrap onto a second line when the text is large).
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 2.dp)) {
                     if (pet.stage > 0) PetPill("🌟 Star Catch") { state.push(Screen.StarCatch) }
                     PetPill("🏠 Their room") { state.push(Screen.Room) }
                 }

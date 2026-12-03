@@ -129,7 +129,7 @@ fun CoverTile(state: AppState, g: GameView, width: Dp = 112.dp, modifier: Modifi
 @Composable
 fun SearchField(query: String, placeholder: String, onChange: (String) -> Unit) {
     val p = LocalPalette.current
-    OutlinedTextField(query, onChange, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(placeholder, color = Muted) },
+    OutlinedTextField(query, onChange, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(placeholder, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
         trailingIcon = { if (query.isNotEmpty()) Icon(Icons.Rounded.Close, "Clear", tint = Muted, modifier = Modifier.pressable { onChange("") }) },
         shape = RoundedCornerShape(28.dp),
@@ -156,7 +156,7 @@ fun LibraryScreen(state: AppState) {
                     Text(if (state.cloudMode.isEmpty()) "${games.size} games · ${games.count { it.playtime > 0 }} played"
                         else "${games.size} of ${allGames.size} on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}",
                         color = if (state.cloudMode.isEmpty()) Muted else LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Box(Modifier.size(48.dp).clip(CircleShape).background(LocalPalette.current.cardHi).pressable { state.push(Screen.Discover) }, contentAlignment = Alignment.Center) {
                     Text("🛒", fontSize = 22.sp)
