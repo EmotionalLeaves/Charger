@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.65.0
+- A calmer Today
+- Today is calmer: under your pick you'll see at most three cards (today's plan, your target, the sale or your-year card) plus one "🎁 little things waiting" card that holds the daily draw, advent doors, packs, quest claims, Journey rewards and the map treasure. Everything else is under "More for today".
+- Hold any Today card to hide it (with Undo). Quests, Bingo, Journey and Plan no longer show "0/3" counts: just "1 done ✓" once you've done something. Any one is plenty.
+- Settings has a 🧘 Calm & Today section at the top and one 🔔 Notifications section with every switch. You'll never get more than one nudge a day, and wishlist sales and free games arrive together in one note.
+- Every feature now has one name and emoji everywhere (Low-energy mode, Your year, Your world, Play journal, Card packs, 🤺 Card duel). Search still finds the old names.
+- Restoring a backup asks first and can be undone for a day. Marking a game Finished offers "Not yet? Undo" (the XP stays).
+- Waiting card packs are quieter: no shimmer and no header pill. The Cards tab badge still counts them.
+
 ## 2.64.1
 - Your year, counted fairly
 - Your year in games counts play more fairly: hours are spread over the days between syncs, so a long gap over New Year splits properly between the two years. A new game, a switched Steam account or a playtime glitch no longer inflates your hours.
@@ -67,9 +76,3 @@
 - ✨ Your companion now finds its own style when it grows into a Fluff, inspired by the games you play most: Mage, Scrapper, Puzzler, Meadow, Tinker, Wanderer, Ace, Snug, Confetti or Classic.
 - Already grown? It finds its style next time you open the app, with a little celebration.
 - Change its look any time in the wardrobe (long-press it on Today) — any kind of game you've played for about an hour unlocks that look.
-
-## 2.56.0
-- Theme from a game
-- New: 🎨 Theme from a game. Any game's page can turn the whole app into that game's colours, picked from its Steam art — with a live preview first, and text that always stays easy to read.
-- Your game theme sits first in Settings' theme row (with the game's art) so you can switch back and forth; long-press it to remove it. Open to everyone.
-- Long-pressable tiles (Library, Cases) press more smoothly.

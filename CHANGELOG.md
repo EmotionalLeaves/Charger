@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.65.0
+- A calmer Today
+- Today is calmer: under your pick you'll see at most three cards (today's plan, your target, the sale or your-year card) plus one "🎁 little things waiting" card that holds the daily draw, advent doors, packs, quest claims, Journey rewards and the map treasure. Everything else is under "More for today".
+- Hold any Today card to hide it (with Undo). Quests, Bingo, Journey and Plan no longer show "0/3" counts: just "1 done ✓" once you've done something. Any one is plenty.
+- Settings has a 🧘 Calm & Today section at the top and one 🔔 Notifications section with every switch. You'll never get more than one nudge a day, and wishlist sales and free games arrive together in one note.
+- Every feature now has one name and emoji everywhere (Low-energy mode, Your year, Your world, Play journal, Card packs, 🤺 Card duel). Search still finds the old names.
+- Restoring a backup asks first and can be undone for a day. Marking a game Finished offers "Not yet? Undo" (the XP stays).
+- Waiting card packs are quieter: no shimmer and no header pill. The Cards tab badge still counts them.
+
 ## 2.64.1
 - Your year, counted fairly
 - Your year in games counts play more fairly: hours are spread over the days between syncs, so a long gap over New Year splits properly between the two years. A new game, a switched Steam account or a playtime glitch no longer inflates your hours.
