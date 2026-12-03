@@ -49,6 +49,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -163,6 +164,16 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null
         io { repo.db.exec("UPDATE sessions SET ended_at=? WHERE id=? AND ended_at IS NULL", at, l.id); PlaySessions.end(ctx, l.id); repo.bump() }
     }
 
+    // "Done" from the shade while this Play screen is already showing.
+    val tick0 = remember { SessionNav.doneTick }
+    LaunchedEffect(SessionNav.doneTick) {
+        if (SessionNav.doneTick == tick0 || !SessionNav.takeDone()) return@LaunchedEffect
+        if (live != null && phase == Phase.TIMER) finish(ProgressStore.now())
+    }
+    DisposableEffect(phase) {
+        SessionNav.visible = phase == Phase.TIMER
+        onDispose { SessionNav.visible = false }
+    }
     LaunchedEffect(start) {
         val s = start ?: return@LaunchedEffect
         if (phase != null) return@LaunchedEffect

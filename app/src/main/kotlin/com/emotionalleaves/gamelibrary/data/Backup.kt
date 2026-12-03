@@ -59,7 +59,9 @@ object Backup {
                     if (cols.any { !it.matches(Regex("[a-z_0-9]+")) }) continue
                     val vals = cols.map { k -> o[k].let { v -> if (v == null || v is JsonNull) null else (v as JsonPrimitive).let { p -> if (p.isString) p.content else p.content.toLongOrNull() ?: p.content.toDoubleOrNull() ?: p.content } } }
                     runCatching {
-                        db.exec("INSERT OR REPLACE INTO $t(${cols.joinToString(",")}) VALUES(${cols.joinToString(",") { "?" }})", *vals.toTypedArray())
+                        // Goals are written by you, and a fresh install reuses their ids: a merge never replaces one you have here.
+                        val verb = if (t == "goals") "INSERT OR IGNORE" else "INSERT OR REPLACE"
+                        db.exec("$verb INTO $t(${cols.joinToString(",")}) VALUES(${cols.joinToString(",") { "?" }})", *vals.toTypedArray())
                         n++
                     }
                 }
