@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picker's still preview before Android 12 (previewImage): the art, its scrim and the Play pill. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_preview_art" />
+    <item android:drawable="@drawable/widget_art_scrim" />
+    <item android:gravity="bottom|start" android:left="16dp" android:bottom="16dp" android:width="120dp" android:height="40dp" android:drawable="@drawable/widget_play_pill" />
+</layer-list>

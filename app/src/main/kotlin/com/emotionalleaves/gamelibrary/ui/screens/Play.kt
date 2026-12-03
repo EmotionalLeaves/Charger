@@ -139,7 +139,7 @@ private class PlayStart(val live: PlaySessions.Live?)
  * long ended and you've picked a different game (then starting the new one wraps the old one up for you).
  */
 @Composable
-fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null) {
+fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null, go: Boolean = false) {
     val repo = state.repo
     val ctx = state.context
     val start by rememberIO(Unit, null as PlayStart?) { PlayStart(PlaySessions.open(repo.db)) }
@@ -155,6 +155,8 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null
     var keepOn by remember { mutableStateOf(false) }
     var goal by remember { mutableStateOf<com.emotionalleaves.gamelibrary.domain.Goal?>(null) }
     var ticked by remember { mutableStateOf(emptyList<String>()) }
+    // A widget's ▶ Play: straight into the session once the game is known (the pick page isn't shown for it).
+    var autoStart by remember { mutableStateOf(go) }
     fun io(block: () -> Unit) { state.scope.launch(Dispatchers.IO) { runCatching(block) } }
 
     /** "I'm done" (here or from the shade): the session ends now; the check-in follows. */
@@ -246,6 +248,15 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null
             ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         if (need) asking = g else begin(g)
     }
+    LaunchedEffect(phase, game) {
+        if (!autoStart) return@LaunchedEffect
+        val g = game
+        when {
+            phase == Phase.PICK && g != null -> { autoStart = false; onStart(g) }
+            // Back to a running session, or the game is gone (the wheel then): nothing to start.
+            phase != null && phase != Phase.PICK -> autoStart = false
+        }
+    }
     asking?.let { g ->
         fun asked() = io { repo.db.set("asked_notif", true) }
         NotifyAsk(onYes = {
@@ -254,7 +265,7 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null
         }, onNo = { asking = null; asked(); begin(g) })
     }
 
-    val mode = when (phase) { null -> 0; Phase.WHEEL, Phase.PICK -> 1; Phase.TIMER -> 2; Phase.AFTER -> 3 }
+    val mode = when (phase) { null -> 0; Phase.WHEEL, Phase.PICK -> if (autoStart) 0 else 1; Phase.TIMER -> 2; Phase.AFTER -> 3 }
     androidx.compose.animation.Crossfade(mode, label = "playMode") { m ->
         when (m) {
             0 -> Box(Modifier.fillMaxSize())

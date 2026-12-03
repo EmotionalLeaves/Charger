@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No art for this game (or none yet): the dark stage, softly lit in the app's own colours. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="#FF0D0A22" /></shape></item>
+    <item>
+        <shape>
+            <gradient android:type="radial" android:gradientRadius="80%p" android:centerX="0.2" android:centerY="0.35"
+                android:startColor="#737C3AED" android:endColor="#007C3AED" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient android:type="radial" android:gradientRadius="60%p" android:centerX="0.95" android:centerY="0.1"
+                android:startColor="#4DEC4899" android:endColor="#00EC4899" />
+        </shape>
+    </item>
+</layer-list>
