@@ -122,6 +122,12 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
     fun cloudFilter(games: List<com.emotionalleaves.gamelibrary.domain.GameView>) = if (cloudMode.isEmpty()) games else games.filter { cloudOk(it.appid) }
     /** The filter changes at once; saving it happens off the main thread. */
     fun setCloud(mode: String) { cloudMode = mode; scope.launch(Dispatchers.IO) { repo.db.set("cloud_mode", mode); repo.bump() } }
+    /** "How are you playing?": "" (at the desk: everything), "sofa", "phone" or "together". Filters Today's pick and the library. */
+    var playSetup by mutableStateOf(com.emotionalleaves.gamelibrary.domain.Setup.mode(repo.db.str("play_setup")).key)
+    /** The games that suit the chosen setup, best first (no setup: the same list). */
+    fun setupFilter(games: List<com.emotionalleaves.gamelibrary.domain.GameView>) = com.emotionalleaves.gamelibrary.domain.Setup.filter(games, playSetup)
+    /** Changes at once, remembered off the main thread. */
+    fun setSetup(key: String) { playSetup = key; scope.launch(Dispatchers.IO) { repo.db.set("play_setup", key) } }
     /** Re-reads the cloud lists after a refresh (parsed off the main thread: they're big). */
     suspend fun reloadCloud() {
         cloudGen++

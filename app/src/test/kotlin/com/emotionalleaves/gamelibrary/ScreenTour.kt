@@ -144,6 +144,33 @@ class ScreenTour {
         Triple(1426210, "It Takes Two", listOf("Co-op", "Platformer", "Adventure", "Split Screen")) to 400,
     )
 
+    /**
+     * Steam's store categories for some of the games (the real spellings, from appdetails), for "How are you playing?".
+     * The rest have none; two have no store details at all yet (unknown, so they're ranked last rather than hidden).
+     */
+    private val CATEGORIES = mapOf(
+        1145360 to listOf("Single-player", "Full controller support", "Remote Play on Phone", "Remote Play on Tablet", "Remote Play on TV"),
+        413150 to listOf("Single-player", "Multi-player", "Co-op", "Online Co-op", "LAN Co-op", "Shared/Split Screen Co-op", "Shared/Split Screen",
+            "Full controller support", "Remote Play on Phone", "Remote Play on Tablet", "Remote Play Together"),
+        1086940 to listOf("Single-player", "Multi-player", "Co-op", "Online Co-op", "LAN Co-op", "Full controller support", "Remote Play on TV", "Remote Play Together"),
+        105600 to listOf("Single-player", "Multi-player", "PvP", "Online PvP", "Co-op", "Online Co-op", "Full controller support", "Remote Play on Phone"),
+        367520 to listOf("Single-player", "Full controller support", "Remote Play on Phone", "Remote Play on Tablet", "Remote Play on TV"),
+        620 to listOf("Single-player", "Multi-player", "Co-op", "Online Co-op", "Shared/Split Screen Co-op", "Full controller support", "Remote Play on Phone", "Remote Play Together"),
+        1426210 to listOf("Multi-player", "Co-op", "Online Co-op", "Shared/Split Screen Co-op", "Shared/Split Screen", "Full controller support", "Remote Play Together"),
+        1794680 to listOf("Single-player", "Multi-player", "Co-op", "Online Co-op", "Full controller support", "Remote Play Together"),
+        268910 to listOf("Single-player", "Multi-player", "Co-op", "Shared/Split Screen Co-op", "Full controller support", "Remote Play on Phone", "Remote Play Together"),
+        646570 to listOf("Single-player", "Full controller support", "Touch Only Option", "Remote Play on Phone"),
+        1091500 to listOf("Single-player", "Full controller support"),
+        255710 to listOf("Single-player", "Steam Workshop", "Remote Play on Tablet"),
+        427520 to listOf("Single-player", "Multi-player", "Online Co-op", "Partial Controller Support"),
+    )
+    private val NO_DETAILS = setOf(1599340, 899770)
+
+    private fun seedCategories(db: com.emotionalleaves.gamelibrary.data.Db) = LIBRARY.forEach { (g, _) ->
+        db.exec("UPDATE appdetails SET ok=?, categories=? WHERE appid=?", if (g.first in NO_DETAILS) 0 else 1,
+            JsonArray(CATEGORIES[g.first].orEmpty().map { JsonPrimitive(it) }).toString(), g.first)
+    }
+
     private fun seed() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
         val db = app.repo.db
@@ -168,6 +195,7 @@ class ScreenTour {
             db.exec("INSERT INTO appdetails(appid,fetched_at,ok,type,is_free,short_description,genres,categories,tags,dlc) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 appid, now, 1, "game", 0, "A game you own.", "[]", "[]", "[]", if (appid == 413150) "[1001,1002]" else "[]")
         }
+        seedCategories(db)
         db.exec("INSERT INTO dlc_names(appid,parent,name) VALUES(1001,413150,'Stardew Valley Soundtrack')")
         // Steam playtime over the last two weeks (for "Your week"): a rise between two syncs is play.
         listOf(413150 to listOf(13 to 8800, 11 to 8890, 9 to 8950, 6 to 8990, 4 to 9030, 2 to 9060, 0 to 9100),
@@ -270,7 +298,28 @@ class ScreenTour {
             runCatching { rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.35f) } }
             shot("01b_today_bingo")
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
+            // "How are you playing?": a setup narrows the pick, folds into a quiet pill, and says so kindly when nothing fits.
+            runCatching {
+                shot("01s_today_setup_row")
+                tap("🛋️ Sofa"); shot("01t_today_sofa")
+                tap("🛋️ Sofa"); shot("01u_today_setup_open")
+                tap("📱 Phone"); shot("01v_today_phone")
+                runCatching { tap("Low-energy"); shot("01w_today_phone_low_energy"); tap("Low-energy") }
+                tap("📱 Phone"); tap("👥 Together"); shot("01x_today_together")
+                val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+                app.repo.db.exec("UPDATE appdetails SET ok=1, categories='[]'"); runBlocking { app.repo.reload() }; settle()
+                shot("01y_today_setup_empty")
+                tap("Library", last = true); shot("02v_library_setup_empty")
+                tap("Show everything"); tap("Today", last = true); settle()
+                seedCategories(app.repo.db); runBlocking { app.repo.reload() }; settle()
+                shot("01z_today_setup_cleared")
+            }
             tap("Library", last = true); shot("02_library_shelf")
+            runCatching {
+                tap("Any setup"); shot("02t_library_setup_menu")
+                tap("Sofa + controller"); tap("Grid"); shot("02u_library_sofa")
+                tap("Sofa ▾"); tap("At my desk"); tap("Shelf")
+            }
             runCatching { tap("⚔️"); shot("02s_showdown"); back() }
             tap("Map"); shot("03_library_map")
             tap("Grid"); shot("04_library_grid")

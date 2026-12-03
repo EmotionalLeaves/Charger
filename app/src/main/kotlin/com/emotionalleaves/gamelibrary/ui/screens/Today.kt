@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -89,6 +90,7 @@ import com.emotionalleaves.gamelibrary.domain.Gamify
 import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.domain.Setup
 import com.emotionalleaves.gamelibrary.ui.AppState
 import com.emotionalleaves.gamelibrary.ui.Chip
 import com.emotionalleaves.gamelibrary.ui.Cover
@@ -244,9 +246,17 @@ fun TodayScreen(state: AppState) {
         val k = "plan_reroll_base:${LocalDate.now()}"
         repo.db.int(k, -1).takeIf { it >= 0 && it <= reroll } ?: reroll.also { b -> state.scope.launch(Dispatchers.IO) { repo.db.set(k, b) } }
     }
-    val pick = remember(games, mood, reroll, d?.recentMood, state.cloudMode, state.gfn, state.boost, snoozedNow, planOpen) {
-        todaysPick(state, state.cloudFilter(games), mood, reroll, d?.recentMood, planOpen.map { it.appid }, reroll - rerollBase)
+    // "How are you playing?" narrows the pick like the cloud filter does (sofa, phone, with someone; the desk is everything).
+    val setup = state.playSetup
+    val pick = remember(games, mood, reroll, d?.recentMood, state.cloudMode, state.gfn, state.boost, setup, snoozedNow, planOpen) {
+        todaysPick(state, Setup.pickPool(state.cloudFilter(games), setup), mood, reroll, d?.recentMood, planOpen.map { it.appid }, reroll - rerollBase)
     }
+    // Nothing suits the setup (but there's something to play without it): a kind line instead of the pick.
+    val anyToPlay = remember(games) { games.any(Logic::eligible) }
+    val setupEmpty = setup.isNotEmpty() && pick == null && anyToPlay
+    var setupOpen by rememberSaveable { mutableStateOf(false) }
+    val onSetup = remember(state) { { k: String -> setupOpen = false; state.setSetup(k); if (k == Setup.PHONE) state.toast("📱 " + Setup.mode(k).hint) } }
+    val onSetupOpen = remember { { setupOpen = !setupOpen } }
     // The home-screen widget shows the same pick.
     LaunchedEffect(pick?.appid) { pick?.let { withContext(Dispatchers.IO) { repo.db.set("today_pick", "${LocalDate.now()}:${it.appid}"); repo.db.set("pick:${LocalDate.now()}", it.appid)
         // Every game that was the pick today counts, so playing it (and the pick then moving on) never un-does the quest.
@@ -255,7 +265,7 @@ fun TodayScreen(state: AppState) {
     // Only "ready" matters here; download progress ticks would otherwise rebuild Today a hundred times.
     val upd by remember(app) { app.updater.state.map { it as? UpdateState.Ready }.distinctUntilChanged() }.collectAsState(null)
 
-    val rediscover = remember(games) { Logic.rediscovery(games, ProgressStore.now()) }   // not reshuffled on every rebuild
+    val rediscover = remember(games, setup) { Logic.rediscovery(Setup.filter(games, setup), ProgressStore.now()) }   // not reshuffled on every rebuild
     val friendsPlaying = rememberFriendsPlaying(state)
     val memory by rememberIO(LocalDate.now(), null as Triple<String, GameView, Int>?) { repo.onThisDay() }
     // Sale season: a one-line countdown from two weeks before a big Steam sale until it ends (settings reads only).
@@ -322,8 +332,11 @@ fun TodayScreen(state: AppState) {
         if (d?.recap != null) item("recap")
         item("pickhead")
         if (state.cloudMode.isNotEmpty()) item("cloud")
+        if (setup.isNotEmpty()) item("setup")
         item("hero")
         item("moods")
+        // One compact row; once a setup is chosen it folds into the pill above the pick (which opens it again in place). Not in Low-energy mode.
+        if (!simple && setup.isEmpty()) item("playhow")
         val s = snap
         if (!simple && s != null && d != null) {
             val today = LocalDate.now()
@@ -395,8 +408,10 @@ fun TodayScreen(state: AppState) {
                         "recap" -> d?.recap?.let { RecapCard(state, it) }
                         "pickhead" -> PickHeader(simple, onSimple, onAnother)
                         "cloud" -> CloudPill(state, state.cloudMode)
-                        "hero" -> HeroSlot(state, pick, reason, mood)
+                        "setup" -> if (setupOpen && !simple) SetupChips(setup, onSetup) else SetupPill(setup, onSetupOpen, onSetup)
+                        "hero" -> if (setupEmpty) SetupEmptyNote(setup, onSetup) else HeroSlot(state, pick, reason, mood)
                         "moods" -> MoodChips(mood, onMood)
+                        "playhow" -> SetupChips(setup, onSetup)
                         "little" -> LittleThingsCard(littleLabels(little, snap?.adventWaiting ?: 0, d?.packs ?: 0), littleOpen, onLittle)
                         "pet" -> snap?.pet?.let { PetCard(state, it) }
                         "journey" -> snap?.journey?.let { JourneyCard(state, it) }
@@ -480,6 +495,44 @@ private fun CloudPill(state: AppState, mode: String) {
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Text("Show all ✕", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
+}
+
+/** The chosen play setup, quietly, near the pick: tap it to change, "Show all" to clear. */
+@Composable
+private fun SetupPill(setup: String, onOpen: () -> Unit, onSetup: (String) -> Unit) {
+    val p = LocalPalette.current
+    val m = Setup.mode(setup)
+    Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(p.accent.copy(alpha = 0.16f)),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).heightIn(min = 40.dp).semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable(onOpen)
+            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.Center) {
+            Text("${m.pill} ▾", color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Honest about phones: Steam Link streams from your PC, so it takes touch support or a paired controller.
+            if (setup == Setup.PHONE) Text("Touch-friendly games first, then ones that need a controller.", color = Muted,
+                style = MaterialTheme.typography.labelSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        Text("Show all ✕", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+            modifier = Modifier.heightIn(min = 40.dp).semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable { onSetup(Setup.DESK) }
+                .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp))
+    }
+}
+
+/** "How are you playing?": one compact row of setups, with a small label over it (so the chips get the whole width). */
+@Composable
+private fun SetupChips(setup: String, onSetup: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("How are you playing?", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Setup.MODES.forEach { m -> Chip(m.pill, setup == m.key) { onSetup(m.key) } }
+        }
+    }
+}
+
+/** Nothing in the library suits this setup (yet): one kind line, one way out. */
+@Composable
+private fun SetupEmptyNote(setup: String, onSetup: (String) -> Unit) {
+    val m = Setup.mode(setup)
+    com.emotionalleaves.gamelibrary.ui.EmptyNote(m.emoji, m.empty, action = "Show everything") { onSetup(Setup.DESK) }
 }
 
 @Composable
@@ -646,7 +699,7 @@ internal val TODAY_CARDS: List<Pair<String, List<String>>> get() = listOf(
     "${feature("news").emoji} ${feature("news").name}" to listOf("x:news"),
     "🏆 Next trophy" to listOf("x:trophy"), "🏅 Nearly there" to listOf("x:nearly"),
     "${feature("showdown").emoji} Showdown prompt" to listOf("x:showdown"), "🛒 Games you might like" to listOf("x:rec"),
-    "🌱 Mood insight" to listOf("x:insight"), "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"),
+    "🌱 Mood insight" to listOf("x:insight"), "${feature("setup").emoji} ${feature("setup").name}" to listOf("playhow"), "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"),
 )
 
 /** Everything one long-press hides along with [key] (a section title goes with its row). */

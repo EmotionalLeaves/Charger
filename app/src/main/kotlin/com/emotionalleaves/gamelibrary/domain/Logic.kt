@@ -19,6 +19,8 @@ data class GameView(
     val firstSeen: Long = 0,
     val recent: Int = 0,        // minutes in the last two weeks
     val tags: List<String> = emptyList(),
+    /** Which play setups suit it (see [Setup.flags]), from the store categories; [Setup.UNKNOWN] until they arrive. */
+    val setup: Int = Setup.UNKNOWN,
 ) {
     val hours: Double get() = playtime / 60.0
 }

@@ -77,8 +77,9 @@ private fun Badge(t: String, c: Color) = Text(t, color = Color.White, fontSize =
 
 /** Row of chips to pick the cloud mode. */
 @Composable
-fun CloudModeChips(state: AppState) {
+fun CloudModeChips(state: AppState, lead: (@Composable () -> Unit)? = null) {
     Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        lead?.invoke()
         CloudParse.MODES.forEach { (k, v) ->
             Chip(if (k.isEmpty()) "☁️ $v" else v, state.cloudMode == k, if (k == "gfn") Color(0xFF76B900) else if (k == "boost") Color(0xFF7C3AED) else LocalPalette.current.accent) {
                 state.setCloud(k)

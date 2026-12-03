@@ -85,6 +85,7 @@ import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
 import com.emotionalleaves.gamelibrary.domain.MapLayout
+import com.emotionalleaves.gamelibrary.domain.Setup
 import com.emotionalleaves.gamelibrary.ui.AppState
 import com.emotionalleaves.gamelibrary.ui.Avatar
 import com.emotionalleaves.gamelibrary.ui.Chip
@@ -144,8 +145,8 @@ fun SearchField(query: String, placeholder: String, onChange: (String) -> Unit) 
 @Composable
 fun LibraryScreen(state: AppState) {
     val allGames by state.repo.games.collectAsState()
-    // Cloud mode shows only games that stream on the chosen service.
-    val games = remember(allGames, state.cloudMode, state.gfn, state.boost) { state.cloudFilter(allGames) }
+    // Cloud mode shows only games that stream on the chosen service; a play setup (sofa, phone, together) only games that suit it.
+    val games = remember(allGames, state.cloudMode, state.gfn, state.boost, state.playSetup) { state.setupFilter(state.cloudFilter(allGames)) }
     var query by rememberSaveable { mutableStateOf("") }
     // Searched off the main thread (big libraries made typing stutter), with each game's searchable text prepared once
     // per library (built on first search, off the main thread) instead of on every keystroke.
@@ -161,9 +162,11 @@ fun LibraryScreen(state: AppState) {
             com.emotionalleaves.gamelibrary.ui.TitleWithControls({ m ->
                 Column(m) {
                     com.emotionalleaves.gamelibrary.ui.FitText("Library", style = MaterialTheme.typography.headlineLarge, color = TextMain)
-                    Text(if (state.cloudMode.isEmpty()) "${games.size} games · ${games.count { it.playtime > 0 }} played"
-                        else "${games.size} of ${allGames.size} on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}",
-                        color = if (state.cloudMode.isEmpty()) Muted else LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
+                    val filtered = state.cloudMode.isNotEmpty() || state.playSetup.isNotEmpty()
+                    Text(if (!filtered) "${games.size} games · ${games.count { it.playtime > 0 }} played"
+                        else "${games.size} of ${allGames.size}" + (if (state.cloudMode.isEmpty()) "" else " on ${com.emotionalleaves.gamelibrary.data.CloudParse.MODES[state.cloudMode]}") +
+                            (if (state.playSetup.isEmpty()) "" else " · ${Setup.mode(state.playSetup).pill}"),
+                        color = if (!filtered) Muted else LocalPalette.current.accent2, style = MaterialTheme.typography.bodySmall,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }, stackBelow = 370.dp) {
@@ -187,12 +190,15 @@ fun LibraryScreen(state: AppState) {
                     Chip(v, view == k) { view = k; state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { state.repo.db.set("library_view", k) } }
                 }
             }
-            CloudModeChips(state)
+            CloudModeChips(state) { SetupFilterChip(state) }
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             when {
                 query.isNotBlank() -> if (searchDone) GameGrid(state, searchHits, "Nothing called \"$query\". Try fewer letters.", onEmpty = "Clear search" to { query = "" })
                     else GameGrid(state, searchHits, "Searching…", emptyEmoji = null)
+                // A play setup that nothing suits (yet): one kind line, one way out.
+                games.isEmpty() && state.playSetup.isNotEmpty() && allGames.isNotEmpty() && (state.cloudMode.isEmpty() || state.cloudLoaded) ->
+                    com.emotionalleaves.gamelibrary.ui.EmptyNote(Setup.mode(state.playSetup).emoji, Setup.mode(state.playSetup).empty, Modifier.padding(16.dp), "Show everything") { state.setSetup("") }
                 // The cloud lists are read just after launch; until then there's nothing to say yet.
                 games.isEmpty() && state.cloudMode.isNotEmpty() -> if (state.cloudLoaded) com.emotionalleaves.gamelibrary.ui.EmptyNote("☁️",
                     "None of your games are on that service's list yet (lists refresh weekly).", Modifier.padding(16.dp), "Show all games") { state.setCloud("") }
@@ -202,6 +208,32 @@ fun LibraryScreen(state: AppState) {
                 view == "cases" -> CasesView(state, games)
                 view == "all" -> GameGrid(state, remember(games) { sortGamesFast(games, "name") }, "")
                 else -> Shelf(state, games)
+            }
+        }
+    }
+}
+
+/**
+ * "How are you playing?" in the Library's filters: one chip showing the setup, a short menu to change it.
+ * The same choice as Today's (one remembered setting).
+ */
+@Composable
+internal fun SetupFilterChip(state: AppState) {
+    var open by remember { mutableStateOf(false) }
+    val m = Setup.mode(state.playSetup)
+    Box {
+        Chip(if (m.key.isEmpty()) "🎮 Any setup ▾" else "${m.pill} ▾", m.key.isNotEmpty()) { open = true }
+        androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = LocalPalette.current.surface) {
+            Text("How are you playing?", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            Setup.MODES.forEach { s ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text("${s.emoji} ${s.label}", color = if (s.key == m.key) LocalPalette.current.accent2 else TextMain)
+                            if (s.key == Setup.PHONE) Text(s.hint, color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                    },
+                    onClick = { open = false; state.setSetup(s.key) })
             }
         }
     }
@@ -577,6 +609,9 @@ val FEATURES = listOf(
     Feature("settings", "⚙️", "Settings", "settings options theme key sound widget notifications calm low energy simple", inExplore = false) { it.go(4) },
     Feature("trophies", "🏛️", "Trophy room", "trophy trophies room museum badges hall") { it.push(Screen.TrophyRoom) },
     Feature("news", "📰", "Game news", "news updates patch patches dlc expansion events developers announcements") { it.push(Screen.News) },
+    // A filter rather than a place (it lives on Today and in the Library's filters), so not listed in Explore.
+    Feature("setup", "🛋️", "How are you playing?", "controller gamepad couch sofa tv co-op coop multiplayer together split screen local friends " +
+        "phone mobile touch steam link remote play setup", oldNames = listOf("Play setup"), inExplore = false) { it.go(0) },
 )
 
 private val FEATURE_BY_ID = FEATURES.associateBy { it.id }

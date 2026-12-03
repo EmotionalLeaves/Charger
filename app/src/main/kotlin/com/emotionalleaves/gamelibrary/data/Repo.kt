@@ -8,6 +8,7 @@ import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
 import com.emotionalleaves.gamelibrary.domain.Prices
+import com.emotionalleaves.gamelibrary.domain.Setup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,7 +82,7 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
     /** What a game's group depends on, exactly as stored. Same inputs, same answer: no need to parse and classify again. */
     private data class ClassifyKey(val name: String, val ok: Int?, val dType: String?, val dFree: Int, val genres: String?, val categories: String?,
                                    val dTags: String?, val override: String?, val sTags: String?, val sType: String?, val sFree: Int?)
-    private class Classified(val key: ClassifyKey, val root: String, val group: String, val tags: List<String>)
+    private class Classified(val key: ClassifyKey, val root: String, val group: String, val tags: List<String>, val setup: Int)
     /** The library is reloaded after every sync, status change and pass; most games haven't changed in between. */
     private val classified = java.util.concurrent.ConcurrentHashMap<Int, Classified>()
 
@@ -96,7 +97,7 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
         val key = ClassifyKey(name, if (c.isNull(6)) null else c.getInt(6), c.getStringOrNull(7), if (c.isNull(8)) 0 else c.getInt(8), c.getStringOrNull(9),
             c.getStringOrNull(10), c.getStringOrNull(11), c.getStringOrNull(13), c.getStringOrNull(14), c.getStringOrNull(15), if (c.isNull(16)) null else c.getInt(16))
         val cl = classified[appid]?.takeIf { it.key == key } ?: classify(key).also { classified[appid] = it }
-        GameView(appid, name, c.getInt(2), c.getLong(3), cl.root, cl.group, c.getStringOrNull(12), c.getLong(4), c.getInt(5), cl.tags)
+        GameView(appid, name, c.getInt(2), c.getLong(3), cl.root, cl.group, c.getStringOrNull(12), c.getLong(4), c.getInt(5), cl.tags, cl.setup)
     }.let { gs ->
         // Sorted by lower-case name, each name lowered once (not twice per comparison). Stable, like sortedBy.
         val keys = arrayOfNulls<String>(gs.size).also { k -> gs.forEachIndexed { i, g -> k[i] = g.name.lowercase() } }
@@ -111,11 +112,14 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
         val appType = (if (ok == true) k.dType else null)?.takeIf { it.isNotEmpty() } ?: k.sType ?: ""
         val isFree = if (ok == true) k.dFree == 1 else (k.sFree != null && k.sFree == 1)
         val override = k.override
+        // Parsed once here and shared: the group and the play setups (sofa, phone, together) both read them.
+        val cats = if (ok == true) jlist(k.categories) else null
         val (root, group) = if (ok == null && stags.isEmpty() && override.isNullOrEmpty()) {
             val r = Genres.rootFor(name)
             r to when (r) { Genres.ROOT_TOOLS -> Genres.toolSubgroup(name); Genres.ROOT_DEMOS -> "Demos & Prologues"; else -> Genres.UNSORTED }
-        } else Genres.classify(name, appType, isFree, jlist(k.genres), jlist(k.categories), tags, override)
-        return Classified(k, root, group, tags)
+        } else Genres.classify(name, appType, isFree, jlist(k.genres), cats ?: jlist(k.categories), tags, override)
+        // Store details not in (or the store had none): unknown, so a setup filter ranks the game last instead of hiding it.
+        return Classified(k, root, group, tags, Setup.flags(cats))
     }
 
     // ------------------------------------------------------------------ sync
