@@ -46,6 +46,21 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (env("SIGNING_KEYSTORE_PATH") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
+        // Release-like (minified, not debuggable, profileable) and signed with the debug key, with the demo library
+        // (src/demo): what the jank workflow measures on an emulator. Never published.
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+        }
+    }
+
+    // The demo library seeder (adb: --ez gl_demo true) is compiled into debug and benchmark builds only; release builds
+    // get a no-op (src/release), so it can never run on a real install.
+    sourceSets {
+        getByName("debug") { java.srcDir("src/demo/kotlin"); assets.srcDir("src/demo/assets") }
+        getByName("benchmark") { java.srcDir("src/demo/kotlin"); assets.srcDir("src/demo/assets") }
     }
 
     compileOptions {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.79.0
+- Session mode
+- ⏱️ Session mode: when you start playing, Play becomes a calm full-screen companion: the game's art drifting in its colours, a big ring timer, "This session: <your next goal>" (tap to tick it), "💭 Jot something", and big I'm done / +15 min buttons. Optional Keep screen on, and a night look after 10 pm.
+- A quiet timer sits in your notifications with +15 min and Done, so you can put the phone down and play.
+- 🌿 Gentle check-ins (on by default, switch in Settings → Notifications): one "time's up, finish your moment, then stretch?", and only if you're still going long past your plan, one "water and a stretch?". "I'm still happily playing" quiets the rest.
+- The end-of-session check-in has the same look with a tiny summary, like "45 min of Hades · ticked 'Beat the Hydra' · +60 XP".
+
 ## 2.78.0
 - Smart collections
 - ✨ Smart collections: shelves that fill themselves. Combine rules like genre, store tag, status, hours played, last played, recently added, achievements, sofa/phone/together, cloud, Up next, notes or open goals.
@@ -67,10 +74,3 @@
 - 🛋️ New on Today: "How are you playing?" Choose 🖥️ Desk, 🛋️ Sofa, 📱 Phone or 👥 Together, and your pick and suggestions only show games that suit where you are (controller support, Remote Play on Phone, co-op). The app remembers your choice.
 - Once chosen it folds into a quiet pill above your pick: tap to change, or Show all to clear. The Library has the same filter next to the cloud chips.
 - Games whose Steam details haven't loaded yet are never hidden, just ranked last. If nothing fits, one kind line offers to show everything.
-
-## 2.67.0
-- Core screens polished
-- Today, Library and game pages now fit narrow phones and large text: no more broken words or a pick title spread over three lines.
-- Screens hold still while loading: Today's pick, achievements, News, Discover and Sale plan show placeholders of the right size, and nothing jumps.
-- Small buttons are easier to tap and have names for screen readers, and empty lists show a friendly line with one next step.
-- Game news: tapping its Today card counts as seeing it, a game you dropped is never invited back, and sale posts and countdowns don't count as news.

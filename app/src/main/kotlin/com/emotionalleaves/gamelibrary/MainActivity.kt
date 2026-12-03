@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
@@ -150,6 +151,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as GameLibraryApp
         if (savedInstanceState == null) {
+            // Debug and benchmark builds only (a no-op in release): `--ez gl_demo true` fills in a demo library for measuring.
+            com.emotionalleaves.gamelibrary.demo.DemoSeed.handle(this, intent)
             readPlay(intent)
             shortcut.value = intent?.getStringExtra(EXTRA_OPEN)
         }
@@ -189,6 +192,7 @@ class MainActivity : ComponentActivity() {
             }
             App(state, app)
         }
+        if (com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("winbg")) window.decorView.post { window.setBackgroundDrawable(null) }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -257,12 +261,15 @@ fun App(state: AppState, app: GameLibraryApp) {
         com.emotionalleaves.gamelibrary.notify.Reminders.left(app)
     }
     val motionLevel = rememberMotionLevel(state)
+    // One clock for all the idle decoration, held still while you scroll or change screens (see AmbientClock).
+    val ambient = remember { com.emotionalleaves.gamelibrary.ui.AmbientClock() }
     // Android 12+: the system learns the light setting, so the next launch screen (drawn before the app runs) matches.
     LaunchedEffect(state.brightness) { val b = state.brightness; kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { tellSystemNightMode(app, b) } }
     AppTheme(state.palette, state.calm, state.brightness, systemBars = true) {
     androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.screens.LocalCardSkin provides
         (com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS.firstOrNull { it.id == state.cardSkin } ?: com.emotionalleaves.gamelibrary.ui.screens.CARD_SKINS[0]),
-        LocalMotion provides motionLevel) {
+        LocalMotion provides motionLevel, com.emotionalleaves.gamelibrary.ui.LocalAmbient provides ambient) {
+        com.emotionalleaves.gamelibrary.ui.AmbientTicker(ambient)
         val motion = motionLevel
         val back = remember { BackDrag() }
         val backScope = rememberCoroutineScope()
@@ -288,12 +295,14 @@ fun App(state: AppState, app: GameLibraryApp) {
                 throw c
             }
         }
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().nestedScroll(ambient.scrollWatcher)) {
             // The background pauses on screens that cover it and under pop-ups (no point animating what you can't see).
             // Today paints its own page (in its pick's colours), so the background rests while it's showing.
             com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.celebrations.isEmpty() && state.quickGame == null && !(state.stack.isEmpty() && state.tab == 0) &&
                 state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs && it !is Screen.Advent &&
-                    it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Room && it !is Screen.TrophyRoom && it !is Screen.Week && it !is Screen.Journey && it !is Screen.Game })
+                    it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Room && it !is Screen.TrophyRoom && it !is Screen.Week && it !is Screen.Journey && it !is Screen.Game },
+                // A game's page paints its own opaque backdrop: once it has landed, the background isn't drawn under it at all.
+                covered = state.stack.lastOrNull() is Screen.Game && !ambient.holding)
             val top = state.stack.lastOrNull()
             val needsSetup = !state.repo.hasAccount && top != Screen.Setup
             val entry = NavEntry(if (needsSetup) Screen.Setup else top, state.stack.size)
@@ -315,6 +324,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                 CompositionLocalProvider(LocalSharedHost provides flight) {
                     AnimatedContent(targetState = entry, transitionSpec = { navTransition(initialState, targetState, motion) }, label = "nav") { e ->
                         val returning = remember { nav.lastDir == Motion.Dir.Back }
+                        com.emotionalleaves.gamelibrary.ui.AmbientHoldWhile(ambient, transition.currentState != transition.targetState)
                         DisposableEffect(e) { onDispose { if (back.screen == e) { back.screen = null; backScope.launch { back.progress.snapTo(0f) } } } }
                         val anchor = remember { NavAnchor() }
                         CompositionLocalProvider(LocalNavScope provides this, LocalNavDepth provides e.depth, LocalNavReturn provides returning, LocalNavAnchor provides anchor) {
@@ -343,6 +353,7 @@ private fun Tabs(state: AppState, app: GameLibraryApp) {
             AnimatedContent(state.tab, transitionSpec = {
                 if (motion == MotionLevel.Off) EnterTransition.None togetherWith ExitTransition.None else fadeIn(tween(220)) togetherWith fadeOut(tween(150))
             }, label = "tab") { t ->
+                com.emotionalleaves.gamelibrary.ui.LocalAmbient.current?.let { com.emotionalleaves.gamelibrary.ui.AmbientHoldWhile(it, transition.currentState != transition.targetState) }
                 // Today runs its pick's art up under the status bar; the other tabs start below it.
                 if (t == 0) TodayScreen(state)
                 else Box(Modifier.fillMaxSize().statusBarsPadding()) {
