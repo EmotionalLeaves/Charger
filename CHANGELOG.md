@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.74.0
+- Smoother + light widgets
+- Scrolling and moving between screens are smoother: every screen used to be laid out twice on every frame, now once. Covers still fly into the game page, now visibly travelling the whole way.
+- Search everything no longer rebuilds when you pin a game or read news, and updates faster after editing a note.
+- In Light mode the app opens light with no dark flash, switching dark mode no longer sends you back to Today, and home-screen widgets follow your Light/Dark/Like my phone setting.
+
 ## 2.73.0
 - Light mode
 - ☀️ Light mode and ⚫ Black (AMOLED) mode, or let the app follow your phone: Settings → Theme. Works with every colour theme and with each game page's own colours.

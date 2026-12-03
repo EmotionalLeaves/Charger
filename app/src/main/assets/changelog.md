@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.74.0
+- Smoother + light widgets
+- Scrolling and moving between screens are smoother: every screen used to be laid out twice on every frame, now once. Covers still fly into the game page, now visibly travelling the whole way.
+- Search everything no longer rebuilds when you pin a game or read news, and updates faster after editing a note.
+- In Light mode the app opens light with no dark flash, switching dark mode no longer sends you back to Today, and home-screen widgets follow your Light/Dark/Like my phone setting.
+
 ## 2.73.0
 - Light mode
 - ☀️ Light mode and ⚫ Black (AMOLED) mode, or let the app follow your phone: Settings → Theme. Works with every colour theme and with each game page's own colours.
@@ -72,11 +78,3 @@
 - Your year in games counts play more fairly: hours are spread over the days between syncs, so a long gap over New Year splits properly between the two years. A new game, a switched Steam account or a playtime glitch no longer inflates your hours.
 - The story keeps showing last year until the end of February, and you can switch years with ‹ 2026 › at the top. A year that's only just begun says "Your year's just getting started 🌱".
 - If your year can't be put together you get a gentle note with Try again instead of a crash. ✕ and swipe-down work while it loads, and Done closes the story from the poster.
-
-## 2.64.0
-- Your 2026 in games
-- 🎁 Wrapped is now "Your 2026 in games": a calm tap-through story (tap right or left, swipe down to close, no timers) with soft moving backgrounds.
-- It shows your hours, game of the year, top 5, a month-by-month chart, when you like to play, new games, a game you came back to, achievements (with your rarest), trophies, cards and your companion. Slides with nothing to show are skipped, and a quiet year gets a gentle short version.
-- It ends with a tall poster of your year (top numbers and top 3 covers) that you can share with anyone.
-- Today shows it from Dec 1 to Jan 15; in early January it looks back at the year that just ended.
-- Fixes: the sale-morning heads-up never counts games you already own and never pops up over the app; the shortlist can't get a duplicate; cloud filters on Today and Discover no longer act before their lists load.
