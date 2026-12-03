@@ -176,16 +176,17 @@ fun LibraryScreen(state: AppState) {
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }, stackBelow = 370.dp) {
-                // Each round button says what it opens (they're only pictures).
-                SearchEverythingButton(state, Modifier.background(hi, CircleShape))
-                Spacer(Modifier.width(8.dp))
-                HeaderButton(feature("discover").name, "🛒", Modifier.background(hi, CircleShape)) { state.push(Screen.Discover) }
-                Spacer(Modifier.width(8.dp))
-                HeaderButton(feature("world").name, "🗺️", Modifier.background(hi, CircleShape)) { state.push(Screen.World) }
-                Spacer(Modifier.width(8.dp))
-                HeaderButton(feature("showdown").name, "⚔️", Modifier.background(hi, CircleShape)) { state.push(Screen.Showdown) }
-                Spacer(Modifier.width(8.dp))
-                HeaderButton(feature("wheel").name, "🎲", Modifier.background(spin, CircleShape)) { state.push(Screen.Play(null, null)) }
+                // Each round button says what it opens (they're only pictures). One row with its own gaps, so when the
+                // buttons move under the title on a narrow phone they still fit (spacers doubled the gaps there and
+                // pushed the wheel off the edge). Light: a hairline ring, as pale circles on a pale page all but vanished.
+                val ring = if (LocalPalette.current.light) Modifier.border(1.dp, LocalPalette.current.line.copy(alpha = 0.6f), CircleShape) else Modifier
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SearchEverythingButton(state, Modifier.background(hi, CircleShape).then(ring))
+                    HeaderButton(feature("discover").name, "🛒", Modifier.background(hi, CircleShape).then(ring)) { state.push(Screen.Discover) }
+                    HeaderButton(feature("world").name, "🗺️", Modifier.background(hi, CircleShape).then(ring)) { state.push(Screen.World) }
+                    HeaderButton(feature("showdown").name, "⚔️", Modifier.background(hi, CircleShape).then(ring)) { state.push(Screen.Showdown) }
+                    HeaderButton(feature("wheel").name, "🎲", Modifier.background(spin, CircleShape)) { state.push(Screen.Play(null, null)) }
+                }
             }
             SearchField(query, "Go to a game… or a feature") { query = it }
             // Features match too, so everything in the app is one search away ("sky", "duel", "packs"…).

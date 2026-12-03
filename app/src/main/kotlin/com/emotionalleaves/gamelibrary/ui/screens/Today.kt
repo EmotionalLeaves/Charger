@@ -836,13 +836,19 @@ private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?
             // Parallax: the art drifts against your phone's tilt, like looking through a window.
             // Like a console dashboard: on Wi-Fi the pick's trailer quietly plays behind it (then the art holds still underneath).
             val autoplay = remember { trailerAutoplayOk(state.context) }
-            KenBurns(Modifier.fillMaxSize().graphicsLayer { translationX = -tilt.value.x * 22.dp.toPx(); translationY = -tilt.value.y * 14.dp.toPx(); scaleX = 1.08f; scaleY = 1.08f }, still = autoplay) { m -> HeroArt(g, m) { artGlow = it } }
+            // While the art loads (or if it can't), its place is the dark theme's surface in every mode: the white title
+            // and the dark fade below are made for art, and over a pale placeholder they turned a muddy grey.
+            com.emotionalleaves.gamelibrary.ui.OverArt {
+                KenBurns(Modifier.fillMaxSize().graphicsLayer { translationX = -tilt.value.x * 22.dp.toPx(); translationY = -tilt.value.y * 14.dp.toPx(); scaleX = 1.08f; scaleY = 1.08f }, still = autoplay) { m -> HeroArt(g, m) { artGlow = it } }
+            }
             if (autoplay) {
                 val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, g.appid) { value = null; value = state.repo.media(g.appid) }
                 // Keyed by game, so a new pick gets a fresh player (and never the last pick's trailer).
                 media?.trailers?.firstOrNull()?.let { androidx.compose.runtime.key(g.appid) { TrailerLayer(it.third, Modifier.fillMaxSize()) } }
             }
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x330D0A22), Color(0xEE0D0A22)))))
+            // The fade under the title: the theme's own night colour (not always Nebula's navy).
+            val night = com.emotionalleaves.gamelibrary.ui.LocalBasePalette.current.bg
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, night.copy(alpha = 0.2f), night.copy(alpha = 0.93f)))))
             Row(Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x8C000000)).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Dot(color, 8.dp); Text(g.group, color = Color.White, style = MaterialTheme.typography.labelSmall)

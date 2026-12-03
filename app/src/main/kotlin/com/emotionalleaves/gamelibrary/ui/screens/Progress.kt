@@ -387,6 +387,8 @@ private fun ActionTile(emoji: String, label: String, modifier: Modifier, onClick
         .border(1.dp, p.text.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable(onClick).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
         Text(emoji, fontSize = 26.sp)
-        FitText(label, Modifier.padding(horizontal = 4.dp), color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)
+        // A little more room to shrink: "Steam achievements" on a narrow phone with large text ended "achievem…".
+        FitText(label, Modifier.padding(horizontal = 4.dp), color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center,
+            minScale = 0.6f)
     }
 }

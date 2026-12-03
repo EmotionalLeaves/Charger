@@ -2,6 +2,7 @@ package com.emotionalleaves.gamelibrary.ui.screens
 
 import com.emotionalleaves.gamelibrary.ui.OnGold
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -132,7 +133,8 @@ fun SalePlanScreen(state: AppState) {
                     SectionTitle(if (d.items.isEmpty()) "Your shortlist" else "Your shortlist · ${d.items.size} of ${SaleSeason.MAX_SHORTLIST}")
                 }
                 if (d.items.isEmpty()) item(key = "list_empty") {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalPalette.current.card.copy(alpha = 0.6f)).padding(14.dp),
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalPalette.current.card.copy(alpha = 0.6f))
+                        .border(1.dp, LocalPalette.current.line.copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("🛍️", fontSize = 22.sp)
                         Text("Nothing on it yet. Tap \"+ Add\" on a game below. A few is plenty.", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
@@ -200,7 +202,7 @@ private fun ShortlistRow(it: SaleItem, onPrice: () -> Unit, onRemove: () -> Unit
             // A narrow phone gives the name more of the row.
             CoverWithDiscount(it.hit, Modifier.fillMaxWidth(0.28f).widthIn(max = 96.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(it.hit.name, color = if (it.owned) Muted else TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(it.hit.name, color = if (it.owned) Muted else TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (it.owned) Text("✓ In your library now", color = Green, style = MaterialTheme.typography.labelMedium)
                 else Text(it.hit.priceText.ifEmpty { "Price not known yet" }, color = if (it.hit.discount > 0) Green else Gold, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 it.verdict?.let { v -> PriceChip(v, onPrice) }
@@ -215,12 +217,14 @@ private fun ShortlistRow(it: SaleItem, onPrice: () -> Unit, onRemove: () -> Unit
 @Composable
 private fun PickRow(h: StoreHit, picked: Boolean, onPrice: () -> Unit, onToggle: () -> Unit) {
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.card.copy(alpha = 0.6f))
+    // The same hairline edge as the other rows of the app (without it, white rows ran together on the light page).
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.card.copy(alpha = 0.6f)).border(1.dp, p.line.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
         .semantics(mergeDescendants = true) { stateDescription = if (picked) "On your shortlist" else "Not on your shortlist" }.pressable(onToggle).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         CoverWithDiscount(h, Modifier.fillMaxWidth(0.24f).widthIn(max = 80.dp))
         Column(Modifier.weight(1f)) {
-            Text(h.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Two lines: beside the cover and "+ Add" on a narrow phone one line left only "DAVE T…".
+            Text(h.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(h.priceText.ifEmpty { "—" }, color = if (h.discount > 0) Green else Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable(onPrice).padding(vertical = 4.dp))
         }
@@ -279,10 +283,11 @@ fun SaleTodayCard(state: AppState, c: SaleCard) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("🏷️", fontSize = 22.sp)
             Column(Modifier.weight(1f)) {
-                Text(c.line, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // Three lines before it ever cuts off: on a narrow phone with large text "starts in 14 d…" lost the point.
+                Text(c.line, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (c.shortlisted > 0) Text("${c.shortlisted} on your shortlist", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
-            SoftButton("Plan", Modifier.widthIn(min = 84.dp)) { state.push(Screen.SalePlan) }
+            SoftButton("Plan", Modifier.widthIn(min = 72.dp)) { state.push(Screen.SalePlan) }
         }
     }
 }

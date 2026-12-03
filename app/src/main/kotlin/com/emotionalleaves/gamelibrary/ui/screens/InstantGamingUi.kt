@@ -1,6 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +32,6 @@ import com.emotionalleaves.gamelibrary.domain.InstantGaming
 import com.emotionalleaves.gamelibrary.ui.AppState
 import com.emotionalleaves.gamelibrary.ui.LocalPalette
 import com.emotionalleaves.gamelibrary.ui.Muted
-import com.emotionalleaves.gamelibrary.ui.Soft
 import com.emotionalleaves.gamelibrary.ui.pressable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,7 +83,10 @@ fun InstantGamingPrice(state: AppState, hit: StoreHit, style: IgStyle, modifier:
                 else -> "${InstantGaming.LOOK}  ›"
             }
             val target = url ?: InstantGaming.searchUrl(hit.name)
-            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).background(p.card.copy(alpha = 0.55f))
+            // Light: a pale wash of the link colour (a see-through white card vanished on the white sheet).
+            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp))
+                .background(if (p.light) p.accent2.copy(alpha = 0.08f) else p.card.copy(alpha = 0.55f))
+                .border(1.dp, p.line.copy(alpha = if (p.light) 0.6f else 0.3f), RoundedCornerShape(12.dp))
                 .then(if (r != null) Modifier.semantics { role = Role.Button; contentDescription = "$text. Opens Instant Gaming in your browser" }.pressable { open(target) } else Modifier)
                 .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(text, color = if (r?.offer?.inStock == true) p.accent2 else Muted, style = MaterialTheme.typography.labelLarge,
@@ -92,7 +95,8 @@ fun InstantGamingPrice(state: AppState, hit: StoreHit, style: IgStyle, modifier:
             var seen by remember { mutableStateOf(store.infoSeen) }
             if (!seen && r != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(InstantGaming.INFO, color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                Text("Okay", color = Soft, style = MaterialTheme.typography.labelMedium,
+                // A real (if quiet) button: the theme's link colour, not the faint "soft" grey.
+                Text("Okay", color = p.accent2, style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).semantics { role = Role.Button }
                         .pressable { seen = true; store.infoSeen = true }.heightIn(min = 40.dp).padding(horizontal = 10.dp, vertical = 10.dp))
             }

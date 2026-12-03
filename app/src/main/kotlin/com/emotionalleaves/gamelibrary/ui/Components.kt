@@ -333,8 +333,9 @@ fun Cover(appid: Int, name: String, modifier: Modifier = Modifier, wide: Boolean
     var loaded by remember(appid) { mutableStateOf(false) }
     // Plain AsyncImage (not the subcomposing one): much cheaper in long scrolling grids.
     Box(modifier.clip(RoundedCornerShape(radius)).background(p.cardHi), contentAlignment = Alignment.Center) {
-        if (failed) Text(name, color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 4,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(6.dp))
+        // The name in its place: on a narrow cover it steps down a little rather than splitting a word ("Stard / ew").
+        if (failed) FitText(name, Modifier.padding(4.dp), color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 4,
+            minScale = 0.55f)
         else {
             if (!loaded) Shimmer()
             coil3.compose.AsyncImage(
