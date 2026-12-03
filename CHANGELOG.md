@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.63.0
+- Sale season + faster everywhere
+- 🏷️ Sale plan: a calm companion for Steam's big sales (Winter Sale: Dec 17 – Jan 4). A countdown in your time zone, a small shortlist from your wishlist or suggestions, price verdicts, and an optional budget that just adds things up.
+- From two weeks before a sale, Today shows a one-line countdown with a Plan button (you can hide it in Today's cards). If you've shortlisted something, you get one heads-up the morning the sale starts.
+- The app opens faster: setup and big lists load in the background instead of delaying the first screen.
+- Library search keeps up with your typing, the library refreshes much faster after a sync, and game pages open with your achievements already showing.
+- Today's "on this day" card loads about 5x faster, and notes you're typing on a game page are no longer lost when a section loads late.
+- Bottom tab labels fit on small phones with large text.
+
 ## 2.62.0
 - Polish everywhere
 - Works much better on small phones and with large text: titles, buttons, trophy names, duel stats, plan rows and Your week now fit instead of being cut off.
