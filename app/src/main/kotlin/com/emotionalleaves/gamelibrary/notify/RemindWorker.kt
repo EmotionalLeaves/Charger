@@ -58,7 +58,7 @@ class RemindWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             val nm = NotificationManagerCompat.from(applicationContext)
             val channelOk = nm.getNotificationChannel(Reminders.CHANNEL)?.importance != android.app.NotificationManager.IMPORTANCE_NONE
             // On the morning a big sale starts, its heads-up is the day's one nudge: plan reminders wait (nothing is recorded).
-            val canShow = nm.areNotificationsEnabled() && channelOk && !SaleSeasonAlerts.pendingToday(repo, now, ZoneId.systemDefault())
+            val canShow = nm.areNotificationsEnabled() && channelOk && !SaleSeasonAlerts.pendingToday(applicationContext, repo, now, ZoneId.systemDefault())
             val d = runCatching { Reminders.check(repo, now, ZoneId.systemDefault(), send = canShow) }.getOrNull()
             d?.next?.let { next = it }
             d?.item?.let { runCatching { Reminders.post(applicationContext, repo, it) } }

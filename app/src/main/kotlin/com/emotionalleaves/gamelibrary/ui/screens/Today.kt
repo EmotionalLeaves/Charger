@@ -263,6 +263,7 @@ fun TodayScreen(state: AppState) {
     }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     var littleOpen by rememberSaveable { mutableStateOf(false) }
+    val keptLittle = remember { HashSet<String>() }
     // Cards you've chosen to hide (Settings → Today's cards, or a long-press on the card) simply don't appear (a cached setting, cheap to read).
     var hiddenCards by remember { mutableStateOf(repo.db.strList("today_hidden").toSet()) }
     LaunchedEffect(version) { hiddenCards = repo.db.strList("today_hidden").toSet() }
@@ -290,7 +291,8 @@ fun TodayScreen(state: AppState) {
         { key: String ->
             val group = todayCardGroup(key)
             hiddenCards = hiddenCards + group
-            state.scope.launch(Dispatchers.IO) { repo.db.setStrs("today_hidden", (repo.db.strList("today_hidden") + group).distinct()); repo.bump() }
+            // Written straight away (a cached setting), so a reload in between can't bring the card back for a moment.
+            repo.db.setStrs("today_hidden", (repo.db.strList("today_hidden") + group).distinct()); repo.bump()
             state.toast("Hidden. Bring it back any time in Settings → Choose Today's cards.") {
                 hiddenCards = hiddenCards - group.toSet()
                 state.scope.launch(Dispatchers.IO) { repo.db.setStrs("today_hidden", repo.db.strList("today_hidden") - group.toSet()); repo.bump() }
@@ -321,7 +323,8 @@ fun TodayScreen(state: AppState) {
             // The little things waiting to be collected, folded into one card (a door, a draw, packs, a claim…).
             val questReady = quests.any { it.done && !it.claimed }
             little = buildList {
-                fun l(key: String, on: Boolean) { if (on && key !in hiddenCards) add(key) }
+                // A thing shown during this visit stays put after you collect it (the draw's reveal, a claimed quest).
+                fun l(key: String, on: Boolean) { if ((on || key in keptLittle) && key !in hiddenCards) { add(key); keptLittle += key } }
                 l("advent", s.adventWaiting > 0); l("draw", s.drawReady); l("packs", d.packs > 0)
                 l("quests", questReady); l("journey", s.journey.claimable.isNotEmpty()); l("x:treasure", s.treasureWaiting)
             }
@@ -342,9 +345,9 @@ fun TodayScreen(state: AppState) {
             if (!plannedToday) extra("plan")
             if (saleCard != null && com.emotionalleaves.gamelibrary.domain.YearStory.teaserVisible(today)) extra("x:wrapped")
             if (!littleShown) little.forEach { extra(it) }   // the folding card is hidden: its things still live in More
-            if (s.journey.claimable.isEmpty()) extra("journey")
+            if ("journey" !in little) extra("journey")
             if (s.pet != null) extra("pet")
-            if (!questReady) extra("quests")
+            if ("quests" !in little) extra("quests")
             if (s.bingo != null) extra("bingo")
             if (friendsPlaying.isNotEmpty()) extra("friends")
             if (targetIdea != null) extra("x:targetidea")
@@ -888,7 +891,8 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
             val pop = remember { androidx.compose.animation.core.Animatable(0f) }
             // A gentle pulse says "ready"; calm visuals hold it still.
             val calm = com.emotionalleaves.gamelibrary.ui.LocalCalm.current
-            val s = if (calm) 1f else rememberInfiniteTransition(label = "claim").animateFloat(1f, 1.07f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "s").value
+            // Read only while drawing, so the pulse never recomposes the row.
+            val sState = if (calm) null else rememberInfiniteTransition(label = "claim").animateFloat(1f, 1.07f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "s")
             Text("Claim +${st.quest.xp}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF1A1033),
                 modifier = Modifier.drawBehind {
                     // A burst of golden sparks when you claim.
@@ -898,7 +902,7 @@ private fun QuestRow(state: AppState, st: QuestState, canSwap: Boolean) {
                         val dist = size.width * (0.4f + 1.1f * k)
                         drawCircle(Gold.copy(alpha = 1f - k), (4f * (1f - k) + 1f).dp.toPx(), center + Offset(kotlin.math.cos(ang) * dist, kotlin.math.sin(ang) * dist * 0.7f))
                     }
-                }.graphicsLayer { scaleX = s + pop.value * 0.3f; scaleY = s + pop.value * 0.3f }.shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = Gold, spotColor = Gold)
+                }.graphicsLayer { val s = sState?.value ?: 1f; scaleX = s + pop.value * 0.3f; scaleY = s + pop.value * 0.3f }.shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = Gold, spotColor = Gold)
                     .clip(RoundedCornerShape(14.dp)).background(Gold).pressable {
                         state.scope.launch {
                             state.sfx.play("sparkle", 0.6f)

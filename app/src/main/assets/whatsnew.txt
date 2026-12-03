@@ -1,7 +1,5 @@
-2.65.0
-Today is calmer: under your pick you'll see at most three cards (today's plan, your target, the sale or your-year card) plus one "🎁 little things waiting" card that holds the daily draw, advent doors, packs, quest claims, Journey rewards and the map treasure. Everything else is under "More for today".
-Hold any Today card to hide it (with Undo). Quests, Bingo, Journey and Plan no longer show "0/3" counts: just "1 done ✓" once you've done something. Any one is plenty.
-Settings has a 🧘 Calm & Today section at the top and one 🔔 Notifications section with every switch. You'll never get more than one nudge a day, and wishlist sales and free games arrive together in one note.
-Every feature now has one name and emoji everywhere (Low-energy mode, Your year, Your world, Play journal, Card packs, 🤺 Card duel). Search still finds the old names.
-Restoring a backup asks first and can be undone for a day. Marking a game Finished offers "Not yet? Undo" (the XP stays).
-Waiting card packs are quieter: no shimmer and no header pill. The Cards tab badge still counts them.
+2.65.1
+A failed restore never replaces your undo point, and "Undo the last restore" now asks first. Undoing never brings back a reminder or sale alert you've already had.
+If the sale-morning heads-up can't be shown (notifications off, or you're in the app), your plan reminders and evening invitation still come as usual. Sale alerts never pop up while you're in the app.
+Undoing "Finished" also takes it out of your journal, your year and badge counts.
+On Today, the daily draw no longer vanishes mid-reveal, a claimed quest stays where it was, hiding a card never flickers back, and the claim pulse is lighter on the battery.

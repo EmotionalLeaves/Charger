@@ -127,7 +127,12 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             val n = withContext(Dispatchers.IO) {
                 runCatching {
                     val text = ctx.contentResolver.openInputStream(uri)!!.bufferedReader().readText()
-                    if (!Backup.isBackup(text)) null else { Backup.saveBeforeRestore(ctx, repo.db); Backup.import(repo.db, text) }
+                    if (!Backup.isBackup(text)) null else {
+                        val staged = Backup.stageBeforeRestore(ctx, repo.db)
+                        val r = runCatching { Backup.import(repo.db, text) }.getOrNull()
+                        if (r != null) Backup.commitBeforeRestore(ctx, staged) else staged.delete()
+                        r
+                    }
                 }.getOrNull()
             }
             if (n == null) state.toast("That file isn't a Game Library backup. Nothing changed.")
@@ -135,6 +140,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         }
     }
     var confirmRestore by remember { mutableStateOf(false) }
+    var confirmUndo by remember { mutableStateOf(false) }
     if (confirmRestore) androidx.compose.material3.AlertDialog({ confirmRestore = false }, containerColor = p.surface,
         title = { Text("Restore from a backup?", color = TextMain) },
         text = { Text("What's in the file comes back on top of what's here now. A copy of how things are right now is saved first, so you can undo it.", color = Muted) },
@@ -255,7 +261,12 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             }
             val canUndo by rememberIO(tick to version, false) { Backup.hasBeforeRestore(ctx) }
             if (canUndo) Text("↩️ Undo the last restore", color = p.accent2, style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.pressable { undoRestore(state) { tick++ } }.padding(vertical = 8.dp))
+                modifier = Modifier.pressable { confirmUndo = true }.padding(vertical = 8.dp))
+            if (confirmUndo) androidx.compose.material3.AlertDialog({ confirmUndo = false }, containerColor = p.surface,
+                title = { Text("Undo the last restore?", color = TextMain) },
+                text = { Text("Everything goes back to just before you restored. Play, XP and cards logged since then go too.", color = Muted) },
+                confirmButton = { androidx.compose.material3.TextButton({ confirmUndo = false; undoRestore(state) { tick++ } }) { Text("Undo restore", color = p.accent2) } },
+                dismissButton = { androidx.compose.material3.TextButton({ confirmUndo = false }) { Text("Keep things as they are", color = Muted) } })
             SoftButton("📊 Export library as a spreadsheet (CSV)", Modifier.fillMaxWidth()) { csvDoc.launch("game-library.csv") }
         }
 

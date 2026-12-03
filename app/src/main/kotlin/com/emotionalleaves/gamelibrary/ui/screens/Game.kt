@@ -575,7 +575,11 @@ fun setGameStatus(state: AppState, g: GameView, s: String) {
             // Tapped it by mistake, or not quite done? One tap puts it back. The XP stays yours: XP only goes up.
             val undo = "Not yet? Undo" to {
                 state.scope.launch {
-                    withContext(Dispatchers.IO) { repo.db.updateUserGame(g.appid, status = before.status) }
+                    withContext(Dispatchers.IO) {
+                        repo.db.updateUserGame(g.appid, status = before.status)
+                        // The "finished" log goes too, so badges, the journal and your year don't count it.
+                        repo.db.exec("DELETE FROM activity WHERE id=(SELECT MAX(id) FROM activity WHERE kind='finished' AND appid=?)", g.appid)
+                    }
                     repo.reload()
                     state.toast("Okay, ${g.name} isn't marked finished. The XP stays yours: XP only goes up.")
                 }

@@ -71,6 +71,12 @@ object Notifier {
     fun cancelInvite(ctx: Context) = ctx.getSystemService(AlarmManager::class.java).cancel(pending(ctx, "invite", ID_INVITE))
 
     /** [open]: where tapping it should go (a MainActivity shortcut name, like "sale"); null opens the app as it was. */
+    /** Only a shown invitation counts as the day's nudge: a blocked one mustn't hold back anything else. */
+    private fun inviteCanShow(ctx: Context): Boolean {
+        val nm = androidx.core.app.NotificationManagerCompat.from(ctx)
+        return nm.areNotificationsEnabled() && nm.getNotificationChannel(CHANNEL_INVITE)?.importance != android.app.NotificationManager.IMPORTANCE_NONE
+    }
+
     fun show(ctx: Context, id: Int, channel: String, title: String, text: String, open: String? = null) {
         val intent = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (open != null) intent.putExtra(com.emotionalleaves.gamelibrary.EXTRA_OPEN, open)
@@ -104,8 +110,8 @@ object Notifier {
                 // And if a plan reminder is coming for today's plan, let that more personal one speak instead.
                 val planWillSpeak = repo.db.bool(Reminders.ON) && runCatching { repo.plans.openToday().isNotEmpty() }.getOrDefault(false)
                 // The sale-season heads-up has its morning to itself too.
-                val saleDay = SaleSeasonAlerts.pendingToday(repo, java.time.Instant.now(), java.time.ZoneId.systemDefault())
-                if (!Reminders.sentToday(repo.db) && !Reminders.here(repo.db) && !planWillSpeak && !saleDay) { show(ctx, ID_INVITE, CHANNEL_INVITE, title, text); Reminders.markNudged(repo.db) }
+                fun saleDay() = SaleSeasonAlerts.pendingToday(ctx, repo, java.time.Instant.now(), java.time.ZoneId.systemDefault())
+                if (!Reminders.sentToday(repo.db) && !Reminders.here(repo.db) && !planWillSpeak && inviteCanShow(ctx) && !saleDay()) { show(ctx, ID_INVITE, CHANNEL_INVITE, title, text); Reminders.markNudged(repo.db) }
                 if (repo.db.bool("invite_on")) scheduleInvite(ctx, repo.db.int("invite_hour", 19), repo.db.int("invite_minute", 0))
             }
         }

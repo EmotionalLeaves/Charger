@@ -37,7 +37,7 @@ class SaleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         if (fresh.isEmpty() && news.isEmpty()) return Result.success()
         // One nudge a day: something else already spoke today, or the sale heads-up has this day. Try again next time.
         val zone = java.time.ZoneId.systemDefault()
-        if (Reminders.sentToday(repo.db) || SaleSeasonAlerts.pendingToday(repo, java.time.Instant.now(), zone) || !SaleSeasonAlerts.canShow(applicationContext))
+        if (Reminders.sentToday(repo.db) || Reminders.here(repo.db) || SaleSeasonAlerts.pendingToday(applicationContext, repo, java.time.Instant.now(), zone) || !SaleSeasonAlerts.canShow(applicationContext))
             return Result.success()
         val top = fresh.maxByOrNull { it.discount }
         val (title, text) = alertCopy(top?.let { Sale(it.name, it.discount, it.priceText, repo.isLowestSeen(it)) }, fresh.size, news.map { it.name })

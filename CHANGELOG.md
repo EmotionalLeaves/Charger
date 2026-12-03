@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.65.1
+- Calm pass fixes
+- A failed restore never replaces your undo point, and "Undo the last restore" now asks first. Undoing never brings back a reminder or sale alert you've already had.
+- If the sale-morning heads-up can't be shown (notifications off, or you're in the app), your plan reminders and evening invitation still come as usual. Sale alerts never pop up while you're in the app.
+- Undoing "Finished" also takes it out of your journal, your year and badge counts.
+- On Today, the daily draw no longer vanishes mid-reveal, a claimed quest stays where it was, hiding a card never flickers back, and the claim pulse is lighter on the battery.
+
 ## 2.65.0
 - A calmer Today
 - Today is calmer: under your pick you'll see at most three cards (today's plan, your target, the sale or your-year card) plus one "🎁 little things waiting" card that holds the daily draw, advent doors, packs, quest claims, Journey rewards and the map treasure. Everything else is under "More for today".

@@ -68,7 +68,9 @@ object SaleSeasonAlerts {
      * True on the day a sale starts while its heads-up is still to come (it's on, the shortlist has something you don't
      * own, and it hasn't gone out). Other nudges stay quiet then, so the heads-up is the day's one nudge.
      */
-    fun pendingToday(repo: Repo, now: Instant, zone: ZoneId): Boolean = runCatching {
+    fun pendingToday(ctx: Context, repo: Repo, now: Instant, zone: ZoneId): Boolean = runCatching {
+        // A heads-up that can't be shown (blocked, or you're in the app) must not silence the rest of the day.
+        if (Reminders.inApp || !canShow(ctx)) return@runCatching false
         val store = SaleStore(repo.db)
         if (!store.notifyOn) return@runCatching false
         val ids = store.ids()
@@ -76,7 +78,8 @@ object SaleSeasonAlerts {
         val sale = SaleSeason.current(now) ?: return@runCatching false
         if (sale.id in store.told() || sale.start.atZone(zone).toLocalDate() != now.atZone(zone).toLocalDate()) return@runCatching false
         if (now >= SaleSeason.morningOf(sale, zone).plusSeconds((SaleSeason.LATEST_HOUR - SaleSeason.MORNING_HOUR) * 3600L)) return@runCatching false
-        val owned = repo.games.value.ifEmpty { repo.loadGames() }.map { it.appid }.toSet() + repo.ownedApps()
+        // Just the ids (this can run in an alarm receiver on a cold start): no need to load the whole library.
+        val owned = repo.games.value.map { it.appid }.ifEmpty { repo.db.query("SELECT appid FROM games") { it.getInt(0) } }.toSet() + repo.ownedApps()
         ids.any { it !in owned }
     }.getOrDefault(false)
 

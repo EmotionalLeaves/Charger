@@ -83,7 +83,11 @@ object Backup {
             db.tx {
                 for (t in TABLES) db.exec("DELETE FROM $t")
                 db.exec("DELETE FROM settings WHERE key NOT IN (${SECRET_SETTINGS.joinToString(",") { "?" }}) AND key NOT LIKE 'packref:%'", *SECRET_SETTINGS.toTypedArray())
+                // What was already sent stays sent: undoing never brings back a nudge or a sale alert you've had.
+                val kept = KEEP_ON_UNDO.associateWith { k -> db.one("SELECT value FROM settings WHERE key=?", k) { it.getStringOrNull(0) } }
                 n = import(db, text) ?: error("not a backup")
+                for ((k, v) in kept) if (v == null) db.exec("DELETE FROM settings WHERE key=?", k)
+                    else db.exec("INSERT OR REPLACE INTO settings(key, value) VALUES(?,?)", k, v)
             }
         } finally { db.clearSettingsCache() }
         return n
@@ -96,6 +100,18 @@ object Backup {
     const val UNDO_RESTORE_SECONDS = 86400L
 
     private fun beforeFile(ctx: android.content.Context) = java.io.File(ctx.filesDir, BEFORE_RESTORE)
+
+    /** Notification bookkeeping that an undo keeps as it is now. */
+    val KEEP_ON_UNDO = listOf("remind_sent", "remind_day", "sale_season_told", "sale_alerted", "free_alerted", "remind_last_appid")
+
+    /**
+     * The copy of how things are now, written to a side file first. It only becomes the undo point ([commitBeforeRestore])
+     * once the restore has actually worked, so a failed restore never replaces an earlier undo point.
+     */
+    fun stageBeforeRestore(ctx: android.content.Context, db: Db): java.io.File =
+        java.io.File(ctx.filesDir, "$BEFORE_RESTORE.tmp").apply { writeText(export(db)) }
+
+    fun commitBeforeRestore(ctx: android.content.Context, staged: java.io.File) { if (!staged.renameTo(beforeFile(ctx))) { staged.copyTo(beforeFile(ctx), overwrite = true); staged.delete() } }
 
     fun saveBeforeRestore(ctx: android.content.Context, db: Db) = beforeFile(ctx).writeText(export(db))
 
