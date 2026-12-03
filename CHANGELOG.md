@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.59.0
+- Fits every screen
+- Small phones and large system text: buttons, tiles and labels now shrink or wrap to fit instead of being cut off, and nothing hides behind the bottom bar.
+- Screens that could run off a short screen (Card Duel, a case taken off the shelf, Your week, the game theme preview, the Trophy room entrance) now fit or scroll.
+
 ## 2.58.1
 - Settings always stick
 - Fixed: tapping a toggle twice quickly (like Simple mode or a Library view) could leave the older choice saved. The newest tap always wins now.
