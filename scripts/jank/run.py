@@ -9,6 +9,7 @@ Needs the app installed (benchmark or debug build: those carry the demo library)
 <out>/results.json and <out>/summary.md (also printed). Cold start: `am start -W` TotalTime, 3 runs.
 """
 import argparse
+import shutil
 import json
 import os
 import re
@@ -362,7 +363,7 @@ def record(out, name, actions, secs=9):
     time.sleep(1)
     mp4 = os.path.join(out, "shots", name + ".mp4")
     adb("pull", "/sdcard/rec.mp4", mp4, timeout=60)
-    if os.path.exists(mp4):
+    if os.path.exists(mp4) and shutil.which("ffmpeg"):
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", mp4, "-vf", "fps=8,scale=180:-1,tile=10x%d" % max(1, (secs * 8 + 9) // 10),
                         "-frames:v", "1", os.path.join(out, "shots", name + "_sheet.png")], timeout=120)
 
@@ -370,6 +371,7 @@ def record(out, name, actions, secs=9):
 def visual(dev, out):
     """Trailers, looked at: playing on Today and on a game page, while scrolling, and through screen changes."""
     print("== visual", flush=True)
+    sh("cmd statusbar collapse"); dev.back(); time.sleep(0.5)
     sh("am force-stop %s" % PKG); time.sleep(1)   # no measurement switches left over from an A/B pass
     launch(); time.sleep(3)
     dev.home(); time.sleep(9)
@@ -590,18 +592,30 @@ def main():
     run.results["ab_settings"] = a.ab
 
     if a.trace:
-        # A perfetto trace of a Library fling, with the app's own trace sections.
-        dev.back(); time.sleep(1); dev.back(); time.sleep(1)
-        dev.nav_tab(1); time.sleep(2)
-        sh("rm -f /data/misc/perfetto-traces/fling.pftrace")
-        p = subprocess.Popen(["adb", "shell", "perfetto -o /data/misc/perfetto-traces/fling.pftrace -t 14s -b 64mb sched freq gfx view am wm input dalvik --app %s" % PKG])
-        time.sleep(2)
-        dev.fling_up(5); dev.fling_down(5)
-        p.wait(timeout=60)
-        adb("pull", "/data/misc/perfetto-traces/fling.pftrace", os.path.join(a.out, "traces", "library_fling.pftrace"), timeout=120)
+        # Perfetto traces (with the app's own trace sections) of a Library fling and of Today's scroll with its trailer,
+        # in a fresh process (no measurement switches left over from an A/B pass).
+        def traced(name, actions, secs=14):
+            sh("rm -f /data/misc/perfetto-traces/t.pftrace")
+            p = subprocess.Popen(["adb", "shell", "perfetto -o /data/misc/perfetto-traces/t.pftrace -t %ds -b 64mb sched freq gfx view am wm input dalvik binder_driver --app %s" % (secs, PKG)])
+            time.sleep(2)
+            actions()
+            try:
+                p.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                p.kill()
+            adb("pull", "/data/misc/perfetto-traces/t.pftrace", os.path.join(a.out, "traces", name + ".pftrace"), timeout=120)
+        sh("am force-stop %s" % PKG); launch(); time.sleep(4)
+        dev.home(); dev.nav_tab(1); time.sleep(2)
+        traced("library_fling", lambda: (dev.fling_up(5), dev.fling_down(5)))
+        dev.home(); time.sleep(9)
+        traced("today_scroll", today_scroll, secs=24)
+        sh("cmd statusbar collapse")
 
     if a.visual:
-        visual(dev, a.out)
+        try:
+            visual(dev, a.out)
+        except Exception as e:  # never lose the rest of the run to the pictures
+            print("visual failed: %r" % e, flush=True)
 
     if a.base_apk:
         # Cold start, the older build and this one side by side (same emulator, same data, same compile state).

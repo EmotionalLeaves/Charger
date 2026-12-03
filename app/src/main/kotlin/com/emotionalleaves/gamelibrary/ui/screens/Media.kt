@@ -145,12 +145,11 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier, curtain: TrailerCur
             // Not while you scroll or right after a screen change (starting one costs the main thread a little), and
             // not while it's mostly off screen.
             var quietSince = System.nanoTime()
-            val need = (if (parked) QUIET_MS / 2 else QUIET_MS) * 1_000_000L
             while (true) {
                 delay(100)
                 val now = System.nanoTime()
                 if (ambient?.busy(now) == true || visible() < VISIBLE_TO_PLAY) quietSince = now
-                else if (now - quietSince >= need) break
+                else if (now - quietSince >= QUIET_MS * 1_000_000L) break
             }
         } else if (!parked) delay(900)
         val taken = TrailerPool.take(url)
@@ -176,14 +175,28 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier, curtain: TrailerCur
         }
     }
     DisposableEffect(url) { onDispose { player?.let { it.removeListener(listener); TrailerPool.park(url, it) }; player = null } }
+    // A screen change is starting: this trailer is about to be covered (and usually let go). Stopped now, its decoder is
+    // already released by the time the view goes, so letting it go doesn't hold up the main thread mid-transition.
+    val holding = ambient?.holding == true
+    if (surface) LaunchedEffect(holding) { if (holding) player?.stop() }
     // Plays while the app is open and most of it is on screen; lighter phones also hold it still while you scroll.
+    // Scrolled (almost) away it stops (same reason as above), and starts again once it's back and things are still.
     val holdWhileScrolling = TrailerQuality.of(ctx).pauseWhileScrolling
     LaunchedEffect(player) {
         val pl = player ?: return@LaunchedEffect
+        var quietSince = System.nanoTime()
         while (true) {
-            delay(250)
-            val want = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) &&
-                !(holdWhileScrolling && ambient?.busy() == true) && (!surface || visible() >= VISIBLE_TO_PLAY)
+            delay(200)
+            val now = System.nanoTime()
+            val started = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            val busy = ambient?.busy(now) == true
+            val vis = if (surface) visible() else 1f
+            if (busy || vis < VISIBLE_TO_PLAY) quietSince = now
+            if (surface) {
+                if (ambient?.holding == true || vis < 0.25f) { if (pl.playbackState != Player.STATE_IDLE) pl.stop(); continue }
+                if (pl.playbackState == Player.STATE_IDLE) { if (started && now - quietSince >= QUIET_MS * 1_000_000L) pl.prepare() else continue }
+            }
+            val want = started && !(holdWhileScrolling && busy) && vis >= VISIBLE_TO_PLAY
             if (pl.playWhenReady != want) pl.playWhenReady = want
         }
     }
@@ -191,7 +204,7 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier, curtain: TrailerCur
     val pl = player
     if (curtain != null) {
         // The art over the video: away once its first frame is up, back (at once) for a screen change or a cover flight.
-        val hidden = !ready || (surface && ambient?.holding == true)
+        val hidden = !ready || (surface && holding)
         LaunchedEffect(hidden) {
             if (hidden) curtain.alpha = 1f
             else androidx.compose.animation.core.animate(curtain.alpha, 0f, animationSpec = tween(700)) { v, _ -> curtain.alpha = v }
@@ -283,7 +296,10 @@ internal object TrailerPool {
         if (com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("fixes")) { p.release(); return }   // measuring the old way
         // Stopped (not released): its decoder goes back to the system at once, without the wait release() makes the
         // main thread do; the player itself is kept, so coming back only has to prepare it again.
-        p.pause(); p.clearVideoSurface(); p.stop()
+        // Stopped first: with its decoder gone, detaching the picture is instant (the other way round, the player has to
+        // put a stand-in surface in place while the main thread waits).
+        if (com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("surface")) { p.pause(); p.clearVideoSurface(); p.stop() }   // measuring the old way
+        else { p.pause(); p.stop(); p.clearVideoSurface() }
         parked.remove(url)?.takeIf { it !== p }?.let(::releaseWhenIdle)
         parked[url] = p
         while (parked.size > MAX) { val (u, old) = parked.entries.first(); parked.remove(u); expiry.remove(u)?.let(handler::removeCallbacks); releaseWhenIdle(old) }
