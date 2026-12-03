@@ -186,6 +186,7 @@ class MainActivity : ComponentActivity() {
             }
             App(state, app)
         }
+        if (com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("winbg")) window.decorView.post { window.setBackgroundDrawable(null) }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

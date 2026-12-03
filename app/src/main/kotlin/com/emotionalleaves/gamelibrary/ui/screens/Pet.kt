@@ -183,6 +183,7 @@ fun PetCreature(stage: Int, hue: Float, mood: Pet.Mood, level: Int, modifier: Mo
     val clock = remember { mutableFloatStateOf(0f) }
     val calm = LocalCalm.current
     LaunchedEffect(calm) {
+        if (com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("ambient")) return@LaunchedEffect
         // Idle motion (breathing, blinking) looks just as smooth at ~30 fps and costs half the battery of 60 fps,
         // which matters because Today is the screen you sit on. Calm visuals: ~12 fps.
         val step = if (calm) 80L else 30L

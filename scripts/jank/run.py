@@ -54,25 +54,35 @@ class Device:
     def swipe(self, x1, y1, x2, y2, ms):
         sh("input swipe %d %d %d %d %d" % (x1, y1, x2, y2, ms))
 
+    # Vertical swipes run down the left margin (10dp in, outside every card), so a slow device that delivers the
+    # finger late can never turn a fling into a tap on a card.
+    def edge(self):
+        return self.dp(10)
+
     def fling_up(self, n=1, ms=120, pause=0.9):
         for _ in range(n):
-            self.swipe(self.w // 2, int(self.h * 0.78), self.w // 2, int(self.h * 0.28), ms)
+            self.swipe(self.edge(), int(self.h * 0.78), self.edge(), int(self.h * 0.28), ms)
             time.sleep(pause)
 
     def fling_down(self, n=1, ms=120, pause=0.9):
         for _ in range(n):
-            self.swipe(self.w // 2, int(self.h * 0.30), self.w // 2, int(self.h * 0.80), ms)
+            self.swipe(self.edge(), int(self.h * 0.30), self.edge(), int(self.h * 0.80), ms)
             time.sleep(pause)
 
     def drag_up(self, n=1, ms=600, pause=0.5):
         """A slow finger drag (no fling): what reading a list looks like."""
         for _ in range(n):
-            self.swipe(self.w // 2, int(self.h * 0.72), self.w // 2, int(self.h * 0.38), ms)
+            self.swipe(self.edge(), int(self.h * 0.72), self.edge(), int(self.h * 0.38), ms)
             time.sleep(pause)
 
     def nav_tab(self, i):
         """The bottom bar: five equal tabs, just above the system navigation (gesture) bar."""
         self.tap(int(self.w * (i + 0.5) / 5), self.h - self.dp(48) - self.dp(24))
+
+    def home(self):
+        """Back to Today with nothing on top (the app's own "today" shortcut), whatever happened before."""
+        sh("am start -n %s --es open today" % ACT)
+        time.sleep(2)
 
     def back(self):
         sh("input keyevent 4")
@@ -147,7 +157,13 @@ class Device:
             self.tap(*fallback)
             return True
         print("  (not found: %s / %s)" % (text, desc), flush=True)
+        self.save_dump("notfound_%s" % re.sub(r"\W", "_", str(text or desc)))
         return False
+
+    def save_dump(self, name):
+        o = sh("cat /sdcard/ui.xml")
+        with open(os.path.join(self.out, "shots", name + ".xml"), "w") as f:
+            f.write(o)
 
     def shot(self, name):
         data = adb("exec-out", "screencap -p", binary=True, timeout=30)
@@ -229,8 +245,14 @@ class Run:
     def __init__(self, dev, out):
         self.dev = dev; self.out = out; self.results = {}; self.order = []
 
-    def scenario(self, name, fn, settle=1.2):
+    def scenario(self, name, fn, settle=1.2, setup=None):
         print("== %s" % name, flush=True)
+        if setup:
+            try:
+                setup()
+            except Exception as e:
+                print("  setup error: %r" % e, flush=True)
+            time.sleep(0.8)
         sh("dumpsys gfxinfo %s reset" % PKG)
         t0 = time.time()
         try:
@@ -276,7 +298,7 @@ def main():
     ap.add_argument("--label", default="")
     ap.add_argument("--size", default="720x1600", help="wm size for the run ('' keeps the device's own)")
     ap.add_argument("--density", default="280")
-    ap.add_argument("--ab", default="calm_visuals=true", help="settings for a second, shorter pass (A/B); '' to skip")
+    ap.add_argument("--ab", default="calm:set=calm_visuals=true", help="A/B passes, see below; '' to skip")
     a = ap.parse_args()
     for d in ("shots", "gfx", "traces"):
         os.makedirs(os.path.join(a.out, d), exist_ok=True)
@@ -324,61 +346,67 @@ def main():
     dev.shot("01_cold_start")
     time.sleep(3)
 
-    run.scenario("today_idle", lambda: time.sleep(5))
-    run.scenario("today_scroll", lambda: (dev.fling_up(5), dev.fling_down(5), dev.drag_up(3), dev.fling_down(2)))
-    run.scenario("library_open", lambda: (dev.nav_tab(1), time.sleep(2.5)))
+    def today_scroll():
+        dev.fling_up(5); dev.fling_down(5); dev.drag_up(3); dev.fling_down(2)
 
     def shelf():
         dev.fling_up(6); dev.fling_down(6)
-        # Sideways through the first shelf row.
+        # Sideways through the first shelf row (slowish, so a late finger is still a swipe).
         y = int(dev.h * 0.40)
         for _ in range(3):
-            dev.swipe(int(dev.w * 0.85), y, int(dev.w * 0.15), y, 120); time.sleep(0.8)
-    run.scenario("library_shelf_fling", shelf)
+            dev.swipe(int(dev.w * 0.85), y, int(dev.w * 0.15), y, 220); time.sleep(0.8)
 
-    def to_grid():
-        dev.tap_text(text="Grid", exact=True); time.sleep(2.5)
-    run.scenario("library_grid_switch", to_grid)
-    run.scenario("library_grid_fling", lambda: (dev.fling_up(8), dev.fling_down(8)))
+    def to_library():
+        dev.home(); dev.nav_tab(1); time.sleep(2.5)
+
+    def main_pass(tag=""):
+        run.scenario(tag + "today_idle", lambda: time.sleep(5), setup=lambda: (dev.home(), time.sleep(2)))
+        run.scenario(tag + "today_scroll", today_scroll, setup=dev.home)
+        run.scenario(tag + "library_open", lambda: (dev.nav_tab(1), time.sleep(2.5)), setup=dev.home)
+        run.scenario(tag + "library_shelf_fling", shelf, setup=to_library)
+
+    main_pass()
+
+    def grid_setup():
+        to_library()
+        if not dev.tap_text(text="Grid", exact=True):
+            dev.save_dump("library_no_grid")
+        time.sleep(2.5)
+    run.scenario("library_grid_fling", lambda: (dev.fling_up(8), dev.fling_down(8)), setup=grid_setup)
 
     def open_game():
-        # The first cover in the grid: under the header, chips and field.
         p = dev.first_tile()
         dev.tap(*(p or (dev.dp(16 + 52), int(dev.h * 0.45))))
         time.sleep(3)
-    dev.fling_down(4, pause=0.3)
-    run.scenario("game_open", open_game, settle=0.5)
+    run.scenario("game_open", open_game, setup=lambda: (dev.fling_down(4, pause=0.3), time.sleep(1)), settle=0.5)
 
     def game_scroll():
         dev.fling_up(3); dev.fling_down(3)
         for t in ("Achievements", "News", "Notes", "Overview"):
             dev.tap_text(text=t, exact=True); time.sleep(1.2)
         dev.fling_up(2); dev.fling_down(2)
-        # Swipe between tabs.
         y = int(dev.h * 0.65)
         for _ in range(2):
-            dev.swipe(int(dev.w * 0.85), y, int(dev.w * 0.15), y, 150); time.sleep(1.0)
+            dev.swipe(int(dev.w * 0.85), y, int(dev.w * 0.15), y, 220); time.sleep(1.0)
         for _ in range(2):
-            dev.swipe(int(dev.w * 0.15), y, int(dev.w * 0.85), y, 150); time.sleep(1.0)
+            dev.swipe(int(dev.w * 0.15), y, int(dev.w * 0.85), y, 220); time.sleep(1.0)
     run.scenario("game_tabs_scroll", game_scroll)
     run.scenario("game_back", lambda: (dev.back(), time.sleep(2.5)))
 
     def insights_open():
-        dev.nav_tab(3); time.sleep(2.5)
         dev.tap_text(text="Insights", scroll=6); time.sleep(3)
-    run.scenario("insights_open", insights_open)
+    run.scenario("insights_open", insights_open, setup=lambda: (dev.home(), dev.nav_tab(3), time.sleep(2.5)))
     run.scenario("insights_scroll", lambda: (dev.fling_up(6), dev.fling_down(6)))
 
     def search():
-        dev.back(); time.sleep(1.5)
-        dev.nav_tab(0); time.sleep(2)
         dev.tap_text(desc="Search everything", fallback=(dev.w - dev.dp(40), dev.dp(80))); time.sleep(2.5)
         sh("input text st"); time.sleep(1.5)
         sh("input text ar"); time.sleep(1.5)
         sh("input keyevent 67"); sh("input keyevent 67"); sh("input keyevent 67"); time.sleep(1)
         sh("input text hades"); time.sleep(2)
+        sh("input keyevent 111"); time.sleep(1)
         dev.fling_up(2); dev.fling_down(2)
-    run.scenario("search_type", search)
+    run.scenario("search_type", search, setup=dev.home)
 
     # Control: the same kind of fling in the system Settings app, so the emulator's own speed is on record.
     def control():
@@ -396,23 +424,25 @@ def main():
         sh("input keyevent 3"); time.sleep(1)
     control()
 
-    # A/B: the same Today and Library scenarios with other settings (default: Calm visuals, which holds the background still).
-    if a.ab:
+    # A/B passes: "name:set=k=v,k2=v2:off=knob1,knob2;name2:..." (set: saved settings, undone afterwards; off: the
+    # debug-only measurement switches in PerfKnobs, gone when the process ends).
+    for spec in [x for x in a.ab.split(";") if x.strip()]:
+        parts = spec.split(":")
+        name = parts[0]; sets = ""; offs = ""
+        for p_ in parts[1:]:
+            if p_.startswith("set="): sets = p_[4:]
+            if p_.startswith("off="): offs = p_[4:]
         sh("am force-stop %s" % PKG)
-        adb("shell", "am start -W -n %s --ez gl_demo true --es gl_set %s" % (ACT, a.ab), timeout=90)
-        time.sleep(4); sh("am force-stop %s" % PKG); time.sleep(1)
-        launch(); time.sleep(5)
-        tag = "ab_"
-        run.scenario(tag + "today_idle", lambda: time.sleep(5))
-        run.scenario(tag + "today_scroll", lambda: (dev.fling_up(5), dev.fling_down(5), dev.drag_up(3), dev.fling_down(2)))
-        dev.nav_tab(1); time.sleep(2.5)
-        run.scenario(tag + "library_shelf_fling", shelf)
-        # Settings back as they were.
-        undo = ",".join(kv.split("=")[0] + "=false" for kv in a.ab.split(",") if kv.endswith("=true"))
+        extra = " --ez gl_demo true" + (" --es gl_set %s" % sets if sets else "") + (" --es gl_off %s" % offs if offs else "")
+        adb("shell", "am start -W -n %s%s" % (ACT, extra), timeout=90)
+        time.sleep(5)
+        main_pass(name + "_")
+        undo = ",".join(kv.split("=")[0] + "=false" for kv in sets.split(",") if kv.endswith("=true"))
         if undo:
             sh("am force-stop %s" % PKG)
             adb("shell", "am start -W -n %s --ez gl_demo true --es gl_set %s" % (ACT, undo), timeout=90)
-        run.results["ab_settings"] = a.ab
+            time.sleep(3)
+    run.results["ab_settings"] = a.ab
 
     if a.trace:
         # A perfetto trace of a Library fling, with the app's own trace sections.
@@ -443,7 +473,7 @@ def summary(label, run):
              "| scenario | frames | janky % | p50 | p90 | p95 | p99 | framestats p50/p90/p99 (UI p90) | >16ms | >33ms |",
              "|---|---|---|---|---|---|---|---|---|---|"]
     if run.results.get("ab_settings"):
-        lines.insert(3, "A/B rows (ab_*) ran with: %s" % run.results["ab_settings"])
+        lines.insert(3, "A/B passes (prefixed rows): %s" % run.results["ab_settings"])
         lines.insert(4, "")
     for n in run.order:
         r = run.results[n]

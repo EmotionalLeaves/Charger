@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.lerp
 
 import androidx.compose.ui.unit.dp
@@ -244,6 +245,7 @@ private class NebulaShader { val s = RuntimeShader(NEBULA_SRC) }
 fun Nebula(modifier: Modifier = Modifier, animate: Boolean = true) {
     val sh = remember { if (shaderOk) runCatching { NebulaShader() }.onFailure { android.util.Log.w("GL", "nebula shader", it) }.getOrNull() else null }
     if (sh == null || Build.VERSION.SDK_INT < 33) { Aurora(modifier, animate); return }
+    if (PerfKnobs.off("nebula")) { val bg = LocalPalette.current.bg; androidx.compose.foundation.layout.Spacer(modifier.fillMaxSize().background(bg)); return }
     val p = LocalPalette.current
     // The clouds drift slowly, so 20 updates a second looks the same as 60 and costs a third. It stops entirely
     // when something covers it or in calm mode.

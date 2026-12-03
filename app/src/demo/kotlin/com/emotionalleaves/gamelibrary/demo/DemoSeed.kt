@@ -45,9 +45,12 @@ object DemoSeed {
         }
         // Settings for an A/B measurement, e.g. --es gl_set calm_visuals=true,simple_mode=false
         intent.getStringExtra(EXTRA_SET)?.let { applySettings(app, it) }
+        // Measurement switches (see PerfKnobs), e.g. --es gl_off nebula
+        intent.getStringExtra(EXTRA_OFF)?.let { com.emotionalleaves.gamelibrary.ui.PerfKnobs.off = it.split(',').map(String::trim).filter(String::isNotEmpty).toSet() }
     }
 
     const val EXTRA_SET = "gl_set"
+    const val EXTRA_OFF = "gl_off"
 
     fun applySettings(app: GameLibraryApp, spec: String) {
         for (kv in spec.split(',').map { it.trim() }.filter { '=' in it }) {

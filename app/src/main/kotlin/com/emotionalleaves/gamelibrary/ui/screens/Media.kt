@@ -74,7 +74,7 @@ private val TRAILER_AUDIO = androidx.media3.common.AudioAttributes.Builder().set
 @Composable
 fun TrailerLayer(url: String, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    if (LocalCalm.current) return
+    if (LocalCalm.current || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("ambient")) return
     var ready by remember(url) { mutableStateOf(false) }
     var muted by remember { mutableStateOf(true) }
     // The player is made a moment after the screen appears (building it while the screen is laid out caused a hitch).

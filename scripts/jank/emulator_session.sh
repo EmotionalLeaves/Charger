@@ -3,6 +3,7 @@
 set -u
 LABEL="${1:-}"
 TRACE="${2:-false}"
+AB="${3:-calm:set=calm_visuals=true}"
 mkdir -p jank-out
 adb wait-for-device
 adb shell getprop ro.build.fingerprint | tee jank-out/device.txt
@@ -12,7 +13,7 @@ adb shell getprop ro.hardware.egl | tee -a jank-out/device.txt
 adb install -r -g app-under-test.apk
 EXTRA=""
 if [ "$TRACE" = "true" ]; then EXTRA="--trace"; fi
-python3 scripts/jank/run.py --out jank-out --label "$LABEL" $EXTRA 2>&1 | tee jank-out/run.log
+python3 scripts/jank/run.py --out jank-out --label "$LABEL" --ab "$AB" $EXTRA 2>&1 | tee jank-out/run.log
 adb logcat -d -b crash > jank-out/crash.txt 2>/dev/null || true
 adb logcat -d -t 3000 > jank-out/logcat.txt 2>/dev/null || true
 exit 0

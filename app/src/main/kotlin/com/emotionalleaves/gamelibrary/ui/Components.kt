@@ -431,7 +431,7 @@ fun LevelHeader(name: String, avatar: String, lvl: Gamify.Level, onClick: () -> 
         ) {
             Box(contentAlignment = Alignment.Center) {
                 // A soft halo slowly turns around your level ring.
-                if (!LocalCalm.current) {
+                if (!LocalCalm.current && !PerfKnobs.off("ambient")) {
                 val spin = rememberInfiniteTransition(label = "halo")
                 val ang by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "ang")
                 // Drawn once; only the layer turns (no redraw per frame).

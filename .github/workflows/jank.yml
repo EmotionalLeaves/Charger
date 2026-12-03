@@ -20,6 +20,9 @@ on:
       label:
         description: "A name for this run in the summary"
         default: ""
+      ab:
+        description: "A/B passes: name:set=k=v:off=knob;... (see scripts/jank/run.py)"
+        default: "calm:set=calm_visuals=true"
 
 permissions:
   contents: read
@@ -68,7 +71,7 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/jank/emulator_session.sh "${{ inputs.label || github.sha }}" "${{ inputs.trace || 'false' }}"
+          script: bash scripts/jank/emulator_session.sh "${{ inputs.label || github.sha }}" "${{ inputs.trace || 'false' }}" "${{ inputs.ab || 'calm:set=calm_visuals=true' }}"
 
       - name: Summary
         if: always()
