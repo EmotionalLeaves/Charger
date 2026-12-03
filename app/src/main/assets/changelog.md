@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.60.0
+- Play tile, app icons, price history
+- New Quick Settings tile ▶ Play a game: one tap from your notification shade starts today's pick (it shows e.g. "Hollow Knight · 15 min"). Add it: swipe down twice → edit (✎) → drag "Play a game" up — or on Android 13+ tap "Add tile" in Settings.
+- Choose your app icon in Settings → App icon: Classic, Midnight, Sunrise, Pixel or Winter. Heads-up: with this update some phones drop the home-screen icon once — Game Library is still in your app list, just drag it back.
+- Price history: your wishlist and suggestions now remember prices and show a calm note ("Lowest we've seen", "A good price", "Often cheaper in sales"). Tap a wishlist game or a suggestion's price for a small chart.
+
 ## 2.59.0
 - Fits every screen
 - Small phones and large system text: buttons, tiles and labels now shrink or wrap to fit instead of being cut off, and nothing hides behind the bottom bar.
@@ -58,9 +64,3 @@
 - New Library view: 📦 Cases. Your games as real boxes standing on wooden or glass shelves.
 - Sort the shelves by genre, status or recently played — it remembers your choice.
 - Tap a box to take it off the shelf: it turns to face you and follows your phone's tilt, then Play or Open. Tap outside to put it back.
-
-## 2.52.0
-- Today board widget
-- New home-screen widget: 📋 Today board. Today's pick with a Play button, this week's Play plan, your Journey tier and level — all at a glance. Long-press your home screen → Widgets → Game Library → Today board.
-- Make it bigger (4x4) to add your companion (tap for a pat), today's quests and a kind word. Tap the week to open your plan, or the 🎁 chip to claim Journey rewards.
-- Your companion now looks forward to the game you planned for today, and its card has tidy Star Catch and room buttons.

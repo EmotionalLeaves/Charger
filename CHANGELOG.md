@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.60.0
+- Play tile, app icons, price history
+- New Quick Settings tile ▶ Play a game: one tap from your notification shade starts today's pick (it shows e.g. "Hollow Knight · 15 min"). Add it: swipe down twice → edit (✎) → drag "Play a game" up — or on Android 13+ tap "Add tile" in Settings.
+- Choose your app icon in Settings → App icon: Classic, Midnight, Sunrise, Pixel or Winter. Heads-up: with this update some phones drop the home-screen icon once — Game Library is still in your app list, just drag it back.
+- Price history: your wishlist and suggestions now remember prices and show a calm note ("Lowest we've seen", "A good price", "Often cheaper in sales"). Tap a wishlist game or a suggestion's price for a small chart.
+
 ## 2.59.0
 - Fits every screen
 - Small phones and large system text: buttons, tiles and labels now shrink or wrap to fit instead of being cut off, and nothing hides behind the bottom bar.
