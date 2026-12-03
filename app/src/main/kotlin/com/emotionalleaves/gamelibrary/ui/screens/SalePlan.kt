@@ -138,7 +138,7 @@ fun SalePlanScreen(state: AppState) {
                     }
                 }
                 items(d.items, key = { "s${it.hit.appid}" }) { s ->
-                    ShortlistRow(s, onPrice = { priceFor = s.hit }, onRemove = { toggle(s.hit, emptyList()) })
+                    ShortlistRow(s, onPrice = { priceFor = s.hit }, onRemove = { toggle(s.hit, emptyList()) }) { InstantGamingPrice(state, s.hit, IgStyle.CHIP) }
                 }
                 item(key = "wish_title") { SectionTitle("💜 From your wishlist", Modifier.padding(top = 8.dp)) }
                 if (d.wishlist.isEmpty()) item(key = "wish_empty") { WishlistEmpty(state) }
@@ -193,7 +193,7 @@ private fun BudgetCard(d: SalePlanData, onPick: (Int) -> Unit, onOther: () -> Un
 }
 
 @Composable
-private fun ShortlistRow(it: SaleItem, onPrice: () -> Unit, onRemove: () -> Unit) {
+private fun ShortlistRow(it: SaleItem, onPrice: () -> Unit, onRemove: () -> Unit, keyPrice: @Composable () -> Unit = {}) {
     Glass(Modifier.fillMaxWidth(), padding = 12.dp, onClick = onPrice) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // A narrow phone gives the name more of the row.
@@ -203,6 +203,7 @@ private fun ShortlistRow(it: SaleItem, onPrice: () -> Unit, onRemove: () -> Unit
                 if (it.owned) Text("✓ In your library now", color = Green, style = MaterialTheme.typography.labelMedium)
                 else Text(it.hit.priceText.ifEmpty { "Price not known yet" }, color = if (it.hit.discount > 0) Green else Gold, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 it.verdict?.let { v -> PriceChip(v, onPrice) }
+                if (!it.owned) keyPrice()
             }
             com.emotionalleaves.gamelibrary.ui.IconTap("Take ${it.hit.name} off your shortlist", onClick = onRemove) { Text("✕", color = Soft, fontSize = 18.sp) }
         }

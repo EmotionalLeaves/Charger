@@ -28,7 +28,7 @@ object Backup {
         for (t in TABLES) out[t] = JsonArray(rows(db, "SELECT * FROM $t"))
         out["settings"] = JsonArray(rows(db, "SELECT key, value FROM settings").filter {
             val k = it.jsonObject["key"]?.jsonPrimitive?.content ?: ""
-            k !in SECRET_SETTINGS && !k.startsWith("packref:")
+            k !in SECRET_SETTINGS && !k.startsWith("packref:") && k != InstantGamingStore.CACHE   // a day-old price cache isn't worth keeping
         })
         return JsonObject(out).toString()
     }

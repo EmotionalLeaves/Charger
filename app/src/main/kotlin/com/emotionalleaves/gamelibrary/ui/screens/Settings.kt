@@ -176,6 +176,15 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         StoreCard(state)
 
         Glass {
+            SectionTitle("🔑 Other prices")
+            val ig = remember { com.emotionalleaves.gamelibrary.data.InstantGamingStore(repo.db) }
+            SwitchRow("Show Instant Gaming prices", "A second price next to Steam's on your wishlist, price sheets and Sale plan. Instant Gaming sells Steam keys " +
+                "you redeem in Steam. Only the game's name is sent, only while those screens are open.", ig.enabled.also { tick }) {
+                state.scope.launch { withContext(Dispatchers.IO) { ig.enabled = it }; tick++ }
+            }
+        }
+
+        Glass {
             SectionTitle("🎨 Theme")
             Text("New colours unlock as you level up. You're level $level." +
                 if (state.artTheme == null) " Any game's page can lend the app its colours too (🎨 Theme from this game)." else "", color = Muted, style = MaterialTheme.typography.bodySmall)

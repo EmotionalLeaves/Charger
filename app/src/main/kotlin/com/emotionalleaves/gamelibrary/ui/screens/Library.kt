@@ -566,7 +566,7 @@ val FEATURES = listOf(
     Feature("achievements", "🏅", "Steam achievements", "achievements easy wins completion 100% steam", oldNames = listOf("Achievements")) { it.push(Screen.EasyWins) },
     Feature("friends", "👥", "Friends", "friends compare social") { it.push(Screen.Friends) },
     Feature("world", "🗺️", "Your world", "world map treasure islands", oldNames = listOf("World map")) { it.push(Screen.World) },
-    Feature("discover", "🛒", "Games you might like", "store shop discover buy sale wishlist free") { it.push(Screen.Discover) },
+    Feature("discover", "🛒", "Games you might like", "store shop discover buy sale wishlist free keys", oldNames = listOf("Instant Gaming")) { it.push(Screen.Discover) },
     Feature("sale", "🏷️", "Sale plan", "sale season steam winter spring summer shortlist budget wishlist deals") { it.push(Screen.SalePlan) },
     Feature("packs", "🃏", "Card packs", "packs cards open rip", oldNames = listOf("Open packs")) { it.push(Screen.Packs) },
     Feature("duel", "🤺", "Card duel", "duel battle boss cards fight") { it.push(Screen.Duel) },

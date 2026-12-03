@@ -265,6 +265,9 @@ private fun StoreRow(state: AppState, title: String, hits: List<com.emotionallea
     }
 }
 
+/** Wishlist cards that look up their Instant Gaming price as the row opens (the rest wait for their price sheet). */
+private const val IG_ROW_LOOKUPS = 10
+
 @Composable
 private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibrary.data.StoreHit>,
                         verdicts: Map<Int, com.emotionalleaves.gamelibrary.domain.Prices.Verdict>, onOpen: (com.emotionalleaves.gamelibrary.data.StoreHit) -> Unit) {
@@ -285,7 +288,7 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
             }
         }
         Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            wish.take(30).forEach { h ->
+            wish.take(30).forEachIndexed { i, h ->
                 Column(Modifier.width(150.dp).pressable { onOpen(h) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {
                         Cover(h.appid, h.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true, radius = 10.dp)
@@ -298,6 +301,8 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
                     val v = verdicts[h.appid]
                     if (v != null) PriceChip(v)
                     else if (h.appid in lowest) Text("✨ Lowest we've seen", color = Gold, style = MaterialTheme.typography.labelSmall)
+                    // Only the first few look it up; the rest show what's remembered (their price sheet looks).
+                    InstantGamingPrice(state, h, IgStyle.LINE, fetch = i < IG_ROW_LOOKUPS)
                 }
             }
         }
