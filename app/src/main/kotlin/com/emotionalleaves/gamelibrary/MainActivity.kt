@@ -225,6 +225,7 @@ fun App(state: AppState, app: GameLibraryApp) {
                     Screen.Journey -> com.emotionalleaves.gamelibrary.ui.screens.JourneyScreen(state)
                     Screen.Plan -> com.emotionalleaves.gamelibrary.ui.screens.PlanScreen(state)
                     Screen.SalePlan -> com.emotionalleaves.gamelibrary.ui.screens.SalePlanScreen(state)
+                    Screen.News -> com.emotionalleaves.gamelibrary.ui.screens.NewsScreen(state)
                     Screen.StarCatch -> com.emotionalleaves.gamelibrary.ui.screens.StarCatchScreen(state)
                     Screen.Room -> com.emotionalleaves.gamelibrary.ui.screens.RoomScreen(state)
                     Screen.TrophyRoom -> com.emotionalleaves.gamelibrary.ui.screens.TrophyRoomScreen(state)

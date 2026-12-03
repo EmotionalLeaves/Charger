@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.emotionalleaves.gamelibrary.data.ProgressStore
+import com.emotionalleaves.gamelibrary.domain.News
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -199,6 +200,20 @@ class ScreenTour {
         db.updateUserGame(1145360, status = "Playing")
         db.updateUserGame(292030, status = "Finished")
         db.setInts("up_next", listOf(367520))
+        // Game news: a few developer posts, already checked today (so the tour never waits on Steam): a big update for
+        // Hades (Playing), a free update for Cities: Skylines (not played for months), and a few more.
+        fun post(gid: String, appid: Int, days: Double, title: String, kind: News.Kind, preview: String) =
+            News.Item(gid, appid, title, "https://store.steampowered.com/news/app/$appid", now - (days * 86400).toLong(), kind, preview)
+        val posts = listOf(
+            post("t1", 1145360, 2.0, "Patch 1.0.38: smoother runs and a new Keepsake", News.Kind.BIG, "This patch smooths out a few rough edges in the Underworld and adds a new Keepsake. Thank you for all your reports!"),
+            post("t2", 413150, 4.0, "Stardew Valley 1.7 update: a first look", News.Kind.BIG, "My team and I are hard at work on the 1.7 update. Here is a small peek at what's coming to the valley."),
+            post("t3", 413150, 9.0, "Stardew Valley Merchandise Spotlight", News.Kind.OTHER, "With the Feast of the Winter Star coming soon, here are some cosy new things from our merchandise partner."),
+            post("t4", 413150, 20.0, "Stardew Valley 10-year Anniversary", News.Kind.EVENT, "Today is the 10-year Anniversary of Stardew Valley. Thank you all for playing."),
+            post("t5", 292030, 6.0, "Ten years of Blood and Wine: a celebration stream", News.Kind.EVENT, "Join us for a cosy anniversary stream with the team behind Toussaint."),
+            post("t6", 255710, 3.0, "Free content update: Parks and Plazas", News.Kind.BIG, "A free update with new parks, plazas and quality-of-life fixes is out now."),
+        )
+        posts.groupBy { it.appid }.forEach { (a, l) -> app.repo.news.save(a, l, now) }
+        LIBRARY.forEach { (g, _) -> if (g.first !in posts.map { it.appid }) app.repo.news.save(g.first, emptyList(), now) }
         app.repo.reload()
         app.repo.starterPacks()
         val p = app.repo.progress
@@ -237,6 +252,9 @@ class ScreenTour {
             }
             // Everything else waits behind "More for today".
             runCatching { tap("More for today"); shot("01m_today_more") }
+            // Game news: one quiet card under "More for today" for a big update to a game you're playing.
+            runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("big update", substring = true)); shot("01n_today_news")
+                rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
             // Sale season's card only shows from two weeks before a big Steam sale until it ends.
             runCatching { rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(" Sale", substring = true)); shot("01h_today_sale")
                 rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) }
@@ -281,6 +299,11 @@ class ScreenTour {
             runCatching { tap("Your DNA"); shot("06e_dna"); back() }
             runCatching { tap("Your sky"); shot("06f_sky"); back() }
             runCatching { tap("Explore all"); shot("06s_explore"); back() }
+            runCatching {
+                tap("Explore all"); tap("Game news"); shot("06w_news")
+                runCatching { tap("Mark all as seen"); shot("06x_news_seen") }
+                back(); back()
+            }
             runCatching {
                 // Sale plan: first as a new user sees it (no store sign-in, nothing shortlisted), then with a wishlist and a small list.
                 tap("Explore all"); tap("Sale plan"); shot("06t_sale_plan_empty")
@@ -345,6 +368,11 @@ class ScreenTour {
             runCatching { tap("What's new lately"); shot("07c_whatsnew"); tap("Nice") }
             tap("Library", last = true); tap("Shelf")
             tap("Stardew Valley"); shot("08_game")
+            runCatching {
+                rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("📰 News", substring = true)); shot("08f_game_news")
+                tap("📰 News"); shot("08g_game_news_open")
+                rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0); settle()
+            }
             runCatching { tap("Invite someone"); shot("08e_invite"); tap("Not now") }
             // Theme from a game: preview (art never loads here, so it falls back to the genre colour), apply, then go back to Nebula.
             tap("Theme from this game"); shot("08b_theme_preview")

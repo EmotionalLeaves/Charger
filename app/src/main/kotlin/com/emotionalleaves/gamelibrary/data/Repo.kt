@@ -40,6 +40,7 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
     val progress = ProgressStore(db)
     val journey = JourneyStore(db, progress)
     val plans = PlanStore(db, progress)
+    val news = NewsStore(db)
 
     private val _games = MutableStateFlow<List<GameView>>(emptyList())
     val games: StateFlow<List<GameView>> = _games.asStateFlow()
@@ -940,6 +941,50 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
             "discount" to JsonPrimitive(h.discount), "price" to JsonPrimitive(h.priceText))) }))
         db.set("wishlist_at", ProgressStore.now())
         bump()
+    }
+
+    private val newsGate = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Checks the developers' news for the games you care about (see [com.emotionalleaves.gamelibrary.domain.News.gamesToWatch]):
+     * each game at most once a day, four at a time, and quietly: a game that can't be checked is simply tried later.
+     * Public data only (no key, no cookie). Returns how many games were checked; 0 when another check is already running.
+     */
+    suspend fun refreshNews(now: Long = ProgressStore.now()): Int = withContext(Dispatchers.IO) {
+        if (!newsGate.compareAndSet(false, true)) return@withContext 0
+        try {
+            val gs = _games.value.ifEmpty { return@withContext 0 }
+            val due = com.emotionalleaves.gamelibrary.domain.News.due(news.watch(gs, plans, now), news.checkedAt(), now)
+            if (due.isEmpty()) return@withContext 0
+            val gate = kotlinx.coroutines.sync.Semaphore(4)
+            val offline = java.util.concurrent.atomic.AtomicBoolean(false)
+            val done = java.util.concurrent.atomic.AtomicInteger()
+            kotlinx.coroutines.coroutineScope {
+                due.forEach { a ->
+                    launch {
+                        gate.acquire()
+                        try {
+                            if (offline.get()) return@launch   // no network: the rest wait for next time
+                            val items = try { steam.news(a) } catch (e: SteamError) {
+                                if (e.kind == "offline") offline.set(true) else runCatching { news.noteTried(a, now) }
+                                return@launch
+                            } catch (e: Exception) { runCatching { news.noteTried(a, now) }; return@launch }
+                            news.save(a, items, now); done.incrementAndGet()
+                        } finally { gate.release() }
+                    }
+                }
+            }
+            if (done.get() > 0) { runCatching { news.prune(now) }; bump() }
+            done.get()
+        } finally { newsGate.set(false) }
+    }
+
+    /** One game's news for its page: what's saved, checked again if it's a day old (the app is open, so any network is fine). */
+    suspend fun newsFor(appid: Int, now: Long = ProgressStore.now()): List<com.emotionalleaves.gamelibrary.domain.News.Item> = withContext(Dispatchers.IO) {
+        if (now - news.checkedAt(appid) >= com.emotionalleaves.gamelibrary.domain.News.REFRESH_SECONDS) {
+            runCatching { steam.news(appid) }.onSuccess { news.save(appid, it, now) }.onFailure { if ((it as? SteamError)?.kind != "offline") runCatching { news.noteTried(appid, now) } }
+        }
+        news.forGame(appid)
     }
 
     /** Remembers the lowest price seen for each game, and since when we've been watching it. */

@@ -34,6 +34,7 @@ val EXPLORE_GROUPS: List<Pair<String, List<String>>> = listOf(
     "🃏 Collect & play" to listOf("packs", "duel", "journey", "advent", "world"),
     LOOK_BACK to listOf("week", "sky", "trophies", "achievements", "dna", "journal", "year"),
     "👥 With friends" to listOf("friends"),
+    "🗞️ From your games" to listOf("news"),
 )
 
 /** The features of one Explore group, in order. */

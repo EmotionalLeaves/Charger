@@ -377,6 +377,15 @@ class SteamClient(var apiKey: String, client: OkHttpClient? = null) {
         return SteamParse.spyLength(SteamParse.parse(publicText("https://steamspy.com/api.php?request=appdetails&appid=$appid", store = false)))
     }
 
+    /**
+     * The developer's latest posts for a game (Steam's public news feed). Never sends the API key or any cookie:
+     * this endpoint is public. Steam trims each post to [maxLength] characters.
+     */
+    fun news(appid: Int, count: Int = com.emotionalleaves.gamelibrary.domain.News.FETCH_COUNT,
+             maxLength: Int = com.emotionalleaves.gamelibrary.domain.News.FETCH_CHARS): List<com.emotionalleaves.gamelibrary.domain.News.Item> =
+        com.emotionalleaves.gamelibrary.domain.News.parse(get("https://$API_HOST/ISteamNews/GetNewsForApp/v2/", mapOf("appid" to "$appid", "count" to "$count",
+            "maxlength" to "$maxLength", "format" to "json", "feeds" to com.emotionalleaves.gamelibrary.domain.News.OFFICIAL_FEED), false), appid)
+
     fun tagNames(): Map<Int, String> = SteamParse.tagList(get("https://$API_HOST/IStoreService/GetTagList/v1/", mapOf("language" to "english"), false))
 
     fun storeItems(appids: List<Int>, names: Map<Int, String>): Map<Int, StoreItem> {

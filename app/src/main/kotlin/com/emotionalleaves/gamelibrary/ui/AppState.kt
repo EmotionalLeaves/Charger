@@ -50,6 +50,7 @@ sealed interface Screen {
     data object Journey : Screen
     data object Plan : Screen
     data object SalePlan : Screen
+    data object News : Screen
 }
 
 /** Something to celebrate, shown one after another. */
