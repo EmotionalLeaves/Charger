@@ -283,6 +283,7 @@ fun GameScreen(state: AppState, appid: Int) {
         item(key = "ach") { Achievements(ach, Modifier.padding(horizontal = 16.dp), state, appid) }
         item(key = "monthly") { MonthlyPlay(state, appid) }
         item(key = "story") { StorySoFar(state, g) }
+        item(key = "news") { GameNews(state, appid, Modifier.padding(horizontal = 16.dp)) }
         // Keyed sections: one that appears late (screenshots, DLC) no longer shifts the ones below onto another's state
         // (it used to rebuild them, and could reset the notes you were typing).
         item(key = "notes") { Notes(state, appid, ex?.ug?.notes, Modifier.padding(horizontal = 16.dp)) }

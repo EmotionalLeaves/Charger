@@ -255,6 +255,15 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
             CREATE INDEX IF NOT EXISTS snapshots_at ON snapshots(taken_at, appid, playtime_forever);
             CREATE INDEX IF NOT EXISTS snapshots_app_play ON snapshots(appid, taken_at, playtime_forever)
             """,
+            // 14: game news (the developers' own Steam posts) and when each game was last checked. Re-fetchable, so never
+            // backed up; a game's posts are replaced on each check.
+            """
+            CREATE TABLE IF NOT EXISTS news (gid TEXT PRIMARY KEY, appid INTEGER NOT NULL, at INTEGER NOT NULL, title TEXT NOT NULL,
+                url TEXT NOT NULL, kind TEXT NOT NULL, preview TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS news_app_at ON news(appid, at);
+            CREATE INDEX IF NOT EXISTS news_at ON news(at);
+            CREATE TABLE IF NOT EXISTS news_checked (appid INTEGER PRIMARY KEY, checked_at INTEGER NOT NULL)
+            """,
         )
 
         /**

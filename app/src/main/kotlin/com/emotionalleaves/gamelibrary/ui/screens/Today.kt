@@ -261,6 +261,8 @@ fun TodayScreen(state: AppState) {
     val targetIdea by rememberIO(games to (target == null), null as com.emotionalleaves.gamelibrary.data.Repo.EasyWin?) {
         if (repo.target() != null) null else repo.easyWins(minPct = 40f, perGame = 1).firstOrNull { Logic.eligible(it.game) || it.game.status == "Playing" }
     }
+    // Game news: a card only for an unseen big update to a game you're playing, or a good time to come back to one.
+    val newsPick by rememberIO(version to games, null as com.emotionalleaves.gamelibrary.domain.News.Surfaced?) { repo.news.todayPick(games, repo.plans) }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     var littleOpen by rememberSaveable { mutableStateOf(false) }
     // Cards you've chosen to hide (Settings → Today's cards, or a long-press on the card) simply don't appear (a cached setting, cheap to read).
@@ -347,6 +349,7 @@ fun TodayScreen(state: AppState) {
             if (!questReady) extra("quests")
             if (s.bingo != null) extra("bingo")
             if (friendsPlaying.isNotEmpty()) extra("friends")
+            if (newsPick != null) extra("x:news")
             if (targetIdea != null) extra("x:targetidea")
             if (memory != null) extra("x:memory")
             if (games.size >= 4) extra("x:showdown")
@@ -392,6 +395,7 @@ fun TodayScreen(state: AppState) {
                         "plan" -> snap?.planView?.let { PlanCard(state, it) }
                         "sale" -> saleCard?.let { SaleTodayCard(state, it) }
                         "friends" -> FriendsNowCard(state, friendsPlaying)
+                        "x:news" -> newsPick?.let { NewsTodayCard(state, it) }
                         "target" -> target?.let { TargetCard(state, it) }
                         "advent" -> AdventTeaser(state, snap?.adventWaiting ?: 0)
                         "draw" -> DailyDrawCard(state, snap?.drawReady == true)
@@ -620,6 +624,7 @@ internal val TODAY_CARDS: List<Pair<String, List<String>>> get() = listOf(
     "🎯 Weekly Bingo" to listOf("bingo"), "${feature("advent").emoji} Advent calendar" to listOf("advent"),
     "${feature("journey").emoji} Journey" to listOf("journey"), "${feature("world").emoji} Treasure on your map" to listOf("x:treasure"),
     "🐾 Companion" to listOf("pet"), "👥 Friends playing now" to listOf("friends"), "📸 On this day" to listOf("x:memory"),
+    "${feature("news").emoji} ${feature("news").name}" to listOf("x:news"),
     "🏆 Next trophy" to listOf("x:trophy"), "🏅 Nearly there" to listOf("x:nearly"),
     "${feature("showdown").emoji} Showdown prompt" to listOf("x:showdown"), "🛒 Games you might like" to listOf("x:rec"),
     "🌱 Mood insight" to listOf("x:insight"), "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"),

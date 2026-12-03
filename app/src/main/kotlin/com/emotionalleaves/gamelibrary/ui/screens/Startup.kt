@@ -20,6 +20,8 @@ suspend fun startupWork(state: AppState, app: GameLibraryApp) {
         r.set("reminder_last_open", ProgressStore.now())
         // Sale season's one morning heads-up, re-aimed in case the time zone or the known sales changed.
         com.emotionalleaves.gamelibrary.notify.SaleSeasonAlerts.schedule(app, repo)
+        // Game news, once a day on Wi-Fi in the background (never a notification).
+        com.emotionalleaves.gamelibrary.notify.NewsWorker.schedule(app)
         state.ignoredInvites = if (r.bool("invite_on")) Logic.ignoredReminders(r.lng("invite_since"), r0, ProgressStore.now(), r.int("invite_hour", 19), r.int("invite_minute", 0)) else 0
     }
     if (repo.db.bool("imported_v1") && !repo.db.bool("imported_v1_seen")) {
@@ -85,6 +87,8 @@ suspend fun syncNow(state: AppState, force: Boolean = false) {
     // Sorting and details run quietly after the library is on screen.
     com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(state.context)
     com.emotionalleaves.gamelibrary.widget.TodayWidget.refresh(state.context)
+    // Game news for the games you care about: its own quick check (each game at most daily; the app is open, so any network).
+    state.scope.launch { runCatching { repo.refreshNews() } }
     // One background chain at a time: coming back to the app shouldn't stack another copy on top.
     if (backgroundChain?.isActive == true) return
     backgroundChain = state.scope.launch {
