@@ -93,6 +93,7 @@ object PlaySessions {
         val live = get(repo.db, sid)?.takeIf { it.clock.live(now) } ?: return end(ctx, sid)
         showOngoing(ctx, repo, live, now)
         schedule(ctx, PlaySession.nextWake(now, live.clock, care(repo.db, sid)))
+        com.emotionalleaves.gamelibrary.widget.Widgets.refreshAll(ctx)
     }
 
     /** "+15 min" (from the view or the shade). Returns the new plan in minutes, or null if the session is over. */
@@ -124,6 +125,8 @@ object PlaySessions {
 
     /** The session ended (or was left behind): the shade and the alarm go quiet. */
     fun end(ctx: Context, sid: Long? = null) {
+        // The session widget goes back to "Ready when you are".
+        com.emotionalleaves.gamelibrary.widget.Widgets.refreshAll(ctx)
         // Ending an old, forgotten session must not silence the one running now.
         if (sid != null) { val now = runCatching { open((ctx.applicationContext as com.emotionalleaves.gamelibrary.GameLibraryApp).repo.db) }.getOrNull(); if (now != null && now.id != sid) return }
         runCatching { ctx.getSystemService(AlarmManager::class.java).cancel(wakeIntent(ctx)) }
@@ -150,6 +153,8 @@ object PlaySessions {
         }
         showOngoing(ctx, repo, live, now)
         schedule(ctx, PlaySession.nextWake(now, live.clock, st))
+        // The plan just ended (or a care moment came): the session widget's line moves on too.
+        com.emotionalleaves.gamelibrary.widget.Widgets.refreshAll(ctx)
     }
 
     private fun wakeIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(ctx, ID_ONGOING,

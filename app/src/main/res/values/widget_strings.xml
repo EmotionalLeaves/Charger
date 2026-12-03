@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="next_step_widget_description">The next step in the game you\'re playing. Tick it off right here.</string>
+    <string name="session_widget_description">Your play session: time played, +15 min and Done. Ready when you are.</string>
+    <string name="next_step_widget_label">Next step</string>
+    <string name="session_widget_label">Play session</string>
+</resources>

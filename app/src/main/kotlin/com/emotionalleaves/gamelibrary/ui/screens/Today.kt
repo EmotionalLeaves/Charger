@@ -237,6 +237,13 @@ fun TodayScreen(state: AppState) {
     val version = rememberSettledVersion(repo)
     var mood by rememberSaveable { mutableStateOf(repo.db.str("last_mood").ifEmpty { null }) }
     var reroll by remember { mutableStateOf(repo.db.int("reroll", 0)) }
+    // ↻ on a home-screen widget moves the same counter (and Today then shows what the widget chose).
+    var widgetTurn by remember { mutableStateOf("") }
+    LaunchedEffect(version) {
+        val (r, w) = withContext(Dispatchers.IO) { repo.db.int("reroll", 0) to repo.db.str(com.emotionalleaves.gamelibrary.widget.WidgetPicks.REROLL) }
+        widgetTurn = w
+        if (r != reroll) reroll = r
+    }
     // Flips at once when tapped; saved off the main thread, and re-read whenever the data changes.
     var simple by remember { mutableStateOf(repo.db.bool("simple_mode")) }
     LaunchedEffect(version) { simple = repo.db.bool("simple_mode") }
@@ -255,10 +262,10 @@ fun TodayScreen(state: AppState) {
     }
     // "How are you playing?" narrows the pick like the cloud filter does (sofa, phone, with someone; the desk is everything).
     val setup = state.playSetup
-    val pick = remember(games, mood, reroll, d?.recentMood, state.cloudMode, state.gfn, state.boost, setup, snoozedNow, planOpen) {
+    val pick = remember(games, mood, reroll, d?.recentMood, state.cloudMode, state.gfn, state.boost, setup, snoozedNow, planOpen, widgetTurn) {
         // Today's plan and Up next pins are your own choices: the setup filter never hides them (only the cloud filter, as before).
         todaysPick(state, Setup.pickPool(state.cloudFilter(games), setup), mood, reroll, d?.recentMood, planOpen.map { it.appid }, reroll - rerollBase,
-            chosen = state.cloudFilter(games))
+            chosen = state.cloudFilter(games), widgetTurn = widgetTurn)
     }
     // Nothing suits the setup (but there's something to play without it): a kind line instead of the pick.
     val anyToPlay = remember(games) { games.any(Logic::eligible) }
@@ -793,7 +800,10 @@ const val PRIVACY_STEPS = "Steam can't see your games yet. That's a privacy sett
     "2. Open Privacy settings.\n3. Set \"Game details\" to Public.\n4. Come back here and pull to refresh."
 
 private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, reroll: Int, recentMood: Double?,
-                       planned: List<Int> = emptyList(), planTurn: Int = 0, chosen: List<GameView> = games): GameView? {
+                       planned: List<Int> = emptyList(), planTurn: Int = 0, chosen: List<GameView> = games, widgetTurn: String = ""): GameView? {
+    // A widget's ↻ chose this one for this turn: the same game here.
+    com.emotionalleaves.gamelibrary.widget.WidgetPicks.fromWidget(widgetTurn, LocalDate.now(), reroll, mood)
+        ?.let { a -> chosen.firstOrNull { it.appid == a } }?.let { return it }
     // Planned for today comes first; "Another" steps through today's plans, then on to the usual picks.
     val plan = if (mood == null) planned.mapNotNull { a -> chosen.firstOrNull { it.appid == a } } else emptyList()
     if (plan.isNotEmpty() && planTurn % (plan.size + 1) < plan.size) return plan[planTurn % (plan.size + 1)]

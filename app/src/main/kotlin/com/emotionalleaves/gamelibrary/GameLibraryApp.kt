@@ -29,6 +29,8 @@ class GameLibraryApp : Application(), SingletonImageLoader.Factory {
         repo = Repo(Db(this))
         if (imported) repo.db.set("imported_v1", true)
         Notifier.channels(this)
+        // The home-screen widgets follow the app's data (debounced) and catch up the moment you leave the app.
+        com.emotionalleaves.gamelibrary.widget.Widgets.install(this)
         Thread({
             runCatching { repo.db.prewarm() }
             runCatching { com.emotionalleaves.gamelibrary.data.SteamClient.defaultHttp; updater }

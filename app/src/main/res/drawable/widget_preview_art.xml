@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stand-in game art for the widget picker: a dusk landscape in the app's colours (no real game's art ships in the APK). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp" android:height="240dp" android:viewportWidth="320" android:viewportHeight="240">
+    <path android:pathData="M0,0h320v240h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="240">
+                <item android:offset="0" android:color="#FF2A1F5C" />
+                <item android:offset="0.45" android:color="#FF7C3AED" />
+                <item android:offset="0.75" android:color="#FFF472B6" />
+                <item android:offset="1" android:color="#FFFBBF24" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FFFDE68A" android:fillAlpha="0.9" android:pathData="M232,118m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0" />
+    <path android:fillColor="#FF4C1D95" android:pathData="M0,170 L48,120 L92,150 L150,92 L206,146 L250,116 L320,160 L320,240 L0,240 Z" />
+    <path android:fillColor="#FF2E1065" android:pathData="M0,200 L60,160 L118,188 L176,150 L236,190 L290,168 L320,184 L320,240 L0,240 Z" />
+    <path android:fillColor="#FF140B33" android:pathData="M0,226 C60,206 120,232 180,214 C230,200 280,222 320,212 L320,240 L0,240 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.8" android:pathData="M40,40m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M96,26m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M150,52m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M276,34m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M196,20m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0" />
+</vector>

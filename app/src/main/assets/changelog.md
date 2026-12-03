@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.84.0
+- Widgets 2.0
+- 🎮 Today's pick widget, redesigned: the game's art fills it like the Today screen, with its name and why it was picked. ▶ Play starts your session straight away, and ↻ swaps in something else right on your home screen.
+- 🎯 New Next step widget: the next goal for the game you're playing. Tick it off right there (same XP as in the app, with Undo), or tap ＋ to open its Goals & notes.
+- ⏱️ New Play session widget: your time played counts up live with your plan, +15 min and Done. When nothing's running it says "Ready when you are" with today's pick. Long-press your home screen → Widgets → Game Library to add them.
+
 ## 2.83.0
 - New for you
 - ✨ New for you: after an update, swipeable cards show the features you haven't tried yet (most helpful first), each with a live mini-preview and a big Try it that takes you straight there. The full changelog is one tap away.
@@ -68,9 +74,3 @@
 - Scrolling and moving between screens are smoother: every screen used to be laid out twice on every frame, now once. Covers still fly into the game page, now visibly travelling the whole way.
 - Search everything no longer rebuilds when you pin a game or read news, and updates faster after editing a note.
 - In Light mode the app opens light with no dark flash, switching dark mode no longer sends you back to Today, and home-screen widgets follow your Light/Dark/Like my phone setting.
-
-## 2.73.0
-- Light mode
-- ☀️ Light mode and ⚫ Black (AMOLED) mode, or let the app follow your phone: Settings → Theme. Works with every colour theme and with each game page's own colours.
-- Light pages are soft and tinted by your theme, with readable text everywhere (every theme is contrast-checked). Stories, the night sky, the companion's room, the world map and mini-games stay dark on purpose. Black mode puts your colours on pure black, easy on OLED screens and battery.
-- Fixes: Search and the Library keep your query and scroll position when you come back; today's plan and Up next pins are never hidden by "How are you playing?"; Insights no longer counts a session as lasting until you checked in the next morning; typing a game note folds the art away so the keyboard doesn't cover it; the game page's colours settle once instead of flickering in.

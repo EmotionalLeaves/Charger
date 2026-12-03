@@ -38,6 +38,8 @@ internal class WidgetLook(val mode: Mode) {
     val muted get() = color(DARK_MUTED, LIGHT_MUTED)
     /** Gold numbers (packs, bingo lines). */
     val gold get() = color(Color(0xFFFBBF24), Color(0xFF92400E))
+    /** Something just done (a ticked goal). */
+    val good get() = color(GOOD_DARK, GOOD_LIGHT)
     /** A square that's still to do (bingo), and the text on it. */
     val cell get() = color(Color(0xFF241D4F), Color(0xFFE6DEFA))
 
@@ -60,6 +62,8 @@ internal class WidgetLook(val mode: Mode) {
         val LIGHT_CARD_END = Color(0xFFE7DDFB)
         val INK = Color(0xFF1E1636)
         val LIGHT_MUTED = Color(0xFF5B5270)
+        val GOOD_DARK = Color(0xFF6EE7B7)
+        val GOOD_LIGHT = Color(0xFF065F46)
 
         /** The companion's colour on the dark card (as it always was). */
         fun petDark(hue: Float) = Color.hsv(hue, 0.42f, 0.96f)

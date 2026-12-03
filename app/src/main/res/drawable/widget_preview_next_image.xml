@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picker's still preview of Next step before Android 12: the card and its tick circle. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="250dp" android:height="110dp" android:drawable="@drawable/widget_preview_card" />
+    <item android:gravity="center_vertical|start" android:left="16dp" android:top="14dp" android:width="38dp" android:height="38dp" android:drawable="@drawable/widget_check_ring" />
+</layer-list>
