@@ -230,6 +230,11 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
             CREATE INDEX IF NOT EXISTS sessions_started ON sessions(started_at);
             CREATE INDEX IF NOT EXISTS sessions_ended ON sessions(ended_at, started_at)
             """,
+            // 11: price history for wishlist games and suggestions (a point when the price changes, at most daily otherwise)
+            """
+            CREATE TABLE IF NOT EXISTS prices (appid INTEGER NOT NULL, at INTEGER NOT NULL, price INTEGER NOT NULL, discount INTEGER NOT NULL DEFAULT 0);
+            CREATE INDEX IF NOT EXISTS prices_app_at ON prices(appid, at)
+            """,
         )
 
         /**

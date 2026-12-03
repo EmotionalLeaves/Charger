@@ -122,6 +122,12 @@ fun DiscoverScreen(state: AppState) {
             else -> l
         }
     }
+    // Price history: a calm verdict per game, and a sheet with its price over time.
+    var priceFor by remember { mutableStateOf<com.emotionalleaves.gamelibrary.data.StoreHit?>(null) }
+    val verdicts by rememberIO(recs to wish, emptyMap<Int, com.emotionalleaves.gamelibrary.domain.Prices.Verdict>()) {
+        runCatching { repo.priceVerdicts(wish + recs.orEmpty().map { it.hit }) }.getOrDefault(emptyMap())
+    }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, "Games you might like")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -134,7 +140,7 @@ fun DiscoverScreen(state: AppState) {
                     if (friendFavs.isNotEmpty()) StoreRow(state, "👥 Popular with your friends", friendFavs.map { it.first }) { h ->
                         friendFavs.firstOrNull { it.first.appid == h.appid }?.second?.let { "$it friends" } ?: ""
                     }
-                    if (wish.isNotEmpty()) WishlistRow(state, wish)
+                    if (wish.isNotEmpty()) WishlistRow(state, wish, verdicts) { priceFor = it }
                     else {
                         // Without a wishlist there's still something to be told about: free-to-keep games.
                         var on by remember { mutableStateOf(repo.db.bool("sale_alerts")) }
@@ -160,7 +166,7 @@ fun DiscoverScreen(state: AppState) {
                 query.isNotBlank() -> when {
                     found == null -> item { Text("Searching…", color = Muted) }
                     found!!.isEmpty() -> item { Glass { Text("Nothing in the store matches \"$query\" (games you own are left out).", color = Muted) } }
-                    else -> items(found!!, key = { "s${it.hit.appid}" }) { r -> RecCard(state, r, Modifier.animateItem(), lookUpLength = false) }
+                    else -> items(found!!, key = { "s${it.hit.appid}" }) { r -> RecCard(state, r, Modifier.animateItem(), lookUpLength = false, verdict = verdicts[r.hit.appid]) { priceFor = r.hit } }
                 }
                 loading || recs == null -> item { Glass { Text("Looking through the Steam store for you…", color = Muted) } }
                 shown.isNullOrEmpty() -> item {
@@ -170,7 +176,7 @@ fun DiscoverScreen(state: AppState) {
                     }
                 }
                 else -> {
-                    items(shown, key = { it.hit.appid }) { r -> RecCard(state, r, Modifier.animateItem()) }
+                    items(shown, key = { it.hit.appid }) { r -> RecCard(state, r, Modifier.animateItem(), verdict = verdicts[r.hit.appid]) { priceFor = r.hit } }
                     item {
                         SoftButton("Find fresh suggestions", Modifier.fillMaxWidth()) {
                             state.scope.launch { loading = true; val n = runCatching { repo.refreshRecs(force = true) }.getOrDefault(0); loading = false; state.toast("$n suggestions.") }
@@ -180,10 +186,13 @@ fun DiscoverScreen(state: AppState) {
             }
         }
     }
+    priceFor?.let { h -> PriceSheet(state, h) { priceFor = null } }
+    }
 }
 
 @Composable
-private fun RecCard(state: AppState, r: Rec, modifier: Modifier, lookUpLength: Boolean = true) {
+private fun RecCard(state: AppState, r: Rec, modifier: Modifier, lookUpLength: Boolean = true,
+                    verdict: com.emotionalleaves.gamelibrary.domain.Prices.Verdict? = null, onPrice: () -> Unit = {}) {
     val p = LocalPalette.current
     var trailer by remember { mutableStateOf(false) }
     Glass(modifier, padding = 0.dp) {
@@ -203,8 +212,10 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier, lookUpLength: B
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.hit.name, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(r.hit.priceText.ifEmpty { "—" }, color = if (r.hit.discount > 0) Green else Gold, style = MaterialTheme.typography.titleMedium)
+                Text(r.hit.priceText.ifEmpty { "—" }, color = if (r.hit.discount > 0) Green else Gold, style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.pressable(onPrice))
             }
+            if (verdict != null) PriceChip(verdict, onPrice)
             if (r.because.isNotEmpty()) Text("Because you love ${r.because.joinToString(" and ")}", color = p.accent2, style = MaterialTheme.typography.bodySmall)
             val owners by rememberIO(r.hit.appid, emptyList<com.emotionalleaves.gamelibrary.data.Repo.FriendOwner>()) { state.repo.friendsWhoOwn(r.hit.appid) }
             // Search results only show a length we already know (looking each one up would queue dozens of slow requests).
@@ -246,9 +257,11 @@ private fun StoreRow(state: AppState, title: String, hits: List<com.emotionallea
 }
 
 @Composable
-private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibrary.data.StoreHit>) {
+private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibrary.data.StoreHit>,
+                        verdicts: Map<Int, com.emotionalleaves.gamelibrary.domain.Prices.Verdict>, onOpen: (com.emotionalleaves.gamelibrary.data.StoreHit) -> Unit) {
     val sales = wish.count { it.discount > 0 }
-    val lowest by rememberIO(wish, emptySet<Int>()) { wish.filter { state.repo.isLowestSeen(it) }.map { it.appid }.toSet() }
+    // Games without enough price history yet can still be the lowest seen by the older one-number memory.
+    val lowest by rememberIO(wish to verdicts, emptySet<Int>()) { wish.filter { it.appid !in verdicts && state.repo.isLowestSeen(it) }.map { it.appid }.toSet() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (sales > 0) "💜 Your wishlist · $sales on sale now" else "💜 Your wishlist", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f))
@@ -263,7 +276,7 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
         }
         Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             wish.take(30).forEach { h ->
-                Column(Modifier.width(150.dp).pressable { state.openUrl(SteamUrls.store(h.appid)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.width(150.dp).pressable { onOpen(h) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {
                         Cover(h.appid, h.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true, radius = 10.dp)
                         if (h.discount > 0) Text("-${h.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelMedium,
@@ -272,7 +285,9 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
                     }
                     Text(h.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(h.priceText.ifEmpty { "—" }, color = if (h.discount > 0) Green else Muted, style = MaterialTheme.typography.labelMedium)
-                    if (h.appid in lowest) Text("📉 Lowest we've seen", color = Gold, style = MaterialTheme.typography.labelSmall)
+                    val v = verdicts[h.appid]
+                    if (v != null) PriceChip(v)
+                    else if (h.appid in lowest) Text("✨ Lowest we've seen", color = Gold, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

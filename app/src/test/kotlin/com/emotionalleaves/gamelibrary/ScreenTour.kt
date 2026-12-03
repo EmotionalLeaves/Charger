@@ -177,12 +177,17 @@ class ScreenTour {
         db.setInts("cloud_boost", listOf(1091500, 1245620, 105600)); db.set("cloud_at", now)
         db.setJson("recs", JsonArray(listOf(
             kotlinx.serialization.json.JsonObject(mapOf("appid" to JsonPrimitive(2379780), "name" to JsonPrimitive("Balatro"), "tags" to JsonPrimitive(""), "pct" to JsonPrimitive(97),
-                "reviews" to JsonPrimitive(120000), "cents" to JsonPrimitive(1499), "discount" to JsonPrimitive(20), "price" to JsonPrimitive("$11.99"), "released" to JsonPrimitive("Feb 20, 2024"),
+                "reviews" to JsonPrimitive(120000), "cents" to JsonPrimitive(1199), "discount" to JsonPrimitive(20), "price" to JsonPrimitive("$11.99"), "released" to JsonPrimitive("Feb 20, 2024"),
                 "score" to JsonPrimitive(2.4), "because" to JsonPrimitive("Roguelike|Card Game"))),
             kotlinx.serialization.json.JsonObject(mapOf("appid" to JsonPrimitive(1942280), "name" to JsonPrimitive("Brotato"), "tags" to JsonPrimitive(""), "pct" to JsonPrimitive(96),
                 "reviews" to JsonPrimitive(80000), "cents" to JsonPrimitive(499), "discount" to JsonPrimitive(0), "price" to JsonPrimitive("$4.99"), "released" to JsonPrimitive("Jun 23, 2023"),
                 "score" to JsonPrimitive(2.1), "because" to JsonPrimitive("Bullet Heaven|Roguelite"))))))
         db.set("recs_at", now)
+        // Price history for the suggestions: Balatro is on a good sale now, Brotato is usually cheaper in sales.
+        listOf(2379780 to listOf(300 to (1499 to 0), 240 to (1199 to 20), 230 to (1499 to 0), 150 to (1049 to 30), 140 to (1499 to 0), 3 to (1199 to 20)),
+            1942280 to listOf(280 to (499 to 0), 60 to (349 to 30), 50 to (499 to 0))).forEach { (a, pts) ->
+            pts.forEach { (d, pr) -> db.exec("INSERT INTO prices(appid, at, price, discount) VALUES(?,?,?,?)", a, now - d * 86400L, pr.first, pr.second) }
+        }
         db.updateUserGame(1145360, status = "Playing")
         db.updateUserGame(292030, status = "Finished")
         db.setInts("up_next", listOf(367520))
@@ -302,7 +307,8 @@ class ScreenTour {
             settle(); shot("12_world")
             back()
             runCatching { rule.onAllNodes(hasText("🛒"))[0].performClick() }
-            settle(); shot("14_discover")
+            settle(); dismissPopups(); shot("14_discover")
+            runCatching { tap("A good price"); dismissPopups(); shot("14b_price_sheet"); tap("Close", last = true) }
             back()
             runCatching { rule.onAllNodes(hasText("GeForce NOW"))[0].performClick() }
             settle(); shot("15_library_gfn")

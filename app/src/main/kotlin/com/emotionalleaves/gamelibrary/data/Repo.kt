@@ -7,6 +7,7 @@ import com.emotionalleaves.gamelibrary.domain.Gamify
 import com.emotionalleaves.gamelibrary.domain.GameView
 import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
+import com.emotionalleaves.gamelibrary.domain.Prices
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -914,15 +915,56 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             next["${h.appid}"] = JsonPrimitive("${minOf(low ?: h.priceCents, h.priceCents)}:$since")
         }
         db.setJson("price_low", JsonObject(next))
+        recordPrices(items, now)
     }
 
     /** True when this is the cheapest we've seen it after watching for at least two weeks. */
     fun isLowestSeen(h: StoreHit, now: Long = ProgressStore.now()): Boolean {
         if (h.priceCents <= 0 || h.discount <= 0) return false
-        val parts = ((db.getJson("price_low") as? JsonObject)?.get("${h.appid}") as? JsonPrimitive)?.content?.split(':') ?: return false
-        val low = parts.getOrNull(0)?.toIntOrNull() ?: return false
-        val since = parts.getOrNull(1)?.toLongOrNull() ?: return false
+        // The old one-number memory ("price_low") and the price history together: whichever has watched longer counts.
+        val parts = ((db.getJson("price_low") as? JsonObject)?.get("${h.appid}") as? JsonPrimitive)?.content?.split(':')
+        val hist = priceHistory(h.appid)
+        val low = listOfNotNull(parts?.getOrNull(0)?.toIntOrNull(), hist.minOfOrNull { it.cents }).minOrNull() ?: return false
+        val since = listOfNotNull(parts?.getOrNull(1)?.toLongOrNull(), hist.firstOrNull()?.at).minOrNull() ?: return false
         return now - since >= 14 * 86400 && h.priceCents <= low
+    }
+
+    // ------------------------------------------------------------------ price history (wishlist and suggestions)
+    /** Writes down prices we've just fetched: a point when one changed, otherwise at most once a day. Forgets points older than ~2 years. */
+    fun recordPrices(items: List<StoreHit>, now: Long = ProgressStore.now()) {
+        val seen = items.filter { it.priceCents > 0 }.distinctBy { it.appid }
+        if (seen.isEmpty()) return
+        val last = HashMap<Int, Prices.Point>()
+        seen.map { it.appid }.chunked(400).forEach { ids ->
+            // SQLite takes the other columns from the row with the newest time.
+            db.query("SELECT appid, MAX(at), price, discount FROM prices WHERE appid IN (${ids.joinToString(",")}) GROUP BY appid") {
+                last[it.getInt(0)] = Prices.Point(it.getLong(1), it.getInt(2), it.getInt(3))
+            }
+        }
+        val pruneDue = now - db.lng("prices_pruned_at") >= 86400
+        db.tx {
+            for (h in seen) if (Prices.shouldRecord(last[h.appid], h.priceCents, h.discount, now))
+                db.exec("INSERT INTO prices(appid, at, price, discount) VALUES(?,?,?,?)", h.appid, now, h.priceCents, h.discount)
+            if (pruneDue) db.exec("DELETE FROM prices WHERE at < ?", now - Prices.KEEP_SECONDS)
+        }
+        if (pruneDue) db.set("prices_pruned_at", now)
+    }
+
+    /** Every remembered price for one game, oldest first. */
+    fun priceHistory(appid: Int): List<Prices.Point> =
+        db.query("SELECT at, price, discount FROM prices WHERE appid=? ORDER BY at", appid) { Prices.Point(it.getLong(0), it.getInt(1), it.getInt(2)) }
+
+    /** A calm price verdict for each of these games that has enough history (one query for all of them). */
+    fun priceVerdicts(hits: List<StoreHit>, now: Long = ProgressStore.now()): Map<Int, Prices.Verdict> {
+        val ids = hits.filter { it.priceCents > 0 }.map { it.appid }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val hist = HashMap<Int, ArrayList<Prices.Point>>()
+        ids.chunked(400).forEach { chunk ->
+            db.query("SELECT appid, at, price, discount FROM prices WHERE appid IN (${chunk.joinToString(",")}) ORDER BY appid, at") {
+                hist.getOrPut(it.getInt(0)) { ArrayList() } += Prices.Point(it.getLong(1), it.getInt(2), it.getInt(3))
+            }
+        }
+        return hits.mapNotNull { h -> hist[h.appid]?.let { Prices.verdict(it, h.priceCents, h.discount, now) }?.let { h.appid to it } }.toMap()
     }
 
     // ------------------------------------------------------------------ games you might like
@@ -1071,7 +1113,7 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             runCatching { hits += RecsParse.searchJson(steam.publicText("https://store.steampowered.com/search/results/?query&start=0&count=60&tags=$ia,$ib&category1=998&infinite=1&cc=us&l=english")) }
         }
         val ranked = Taste.rank(hits, w, names, owned.map { it.first }.toSet() + ownedApps(), db.intList("recs_hidden").toSet(), limit = 45)
-        if (ranked.isNotEmpty()) { db.setJson("recs", JsonArray(recsJson(ranked))); db.set("recs_at", ProgressStore.now()) }
+        if (ranked.isNotEmpty()) { db.setJson("recs", JsonArray(recsJson(ranked))); db.set("recs_at", ProgressStore.now()); runCatching { recordPrices(ranked.map { it.hit }) } }
         bump()
         ranked.size
     }
