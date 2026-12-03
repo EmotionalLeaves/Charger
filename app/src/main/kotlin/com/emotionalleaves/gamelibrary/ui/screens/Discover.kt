@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -153,8 +156,8 @@ fun DiscoverScreen(state: AppState) {
                             if (v && android.os.Build.VERSION.SDK_INT >= 33) perm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                         if (!repo.storeConnected) Text("💜 Connect the Steam store in Settings to see your wishlist here ›", color = LocalPalette.current.accent2,
-                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.pressable { state.go(4) }.padding(vertical = 4.dp))
+                            style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).pressable { state.go(4) }.padding(vertical = 10.dp))
                     }
                     Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf("match" to "✨ Best match", "sale" to "🏷️ On sale", "cheap" to "💸 Under $10") +
@@ -164,15 +167,21 @@ fun DiscoverScreen(state: AppState) {
             }
             when {
                 query.isNotBlank() -> when {
-                    found == null -> item { Text("Searching…", color = Muted) }
-                    found!!.isEmpty() -> item { Glass { Text("Nothing in the store matches \"$query\" (games you own are left out).", color = Muted) } }
+                    found == null -> items(2, key = { "ph$it" }) { com.emotionalleaves.gamelibrary.ui.Placeholder(300.dp) }
+                    found!!.isEmpty() -> item { com.emotionalleaves.gamelibrary.ui.EmptyNote("🔍", "Nothing in the store matches \"$query\" (games you own are left out). Fewer words often help.",
+                        action = "Clear search") { query = "" } }
                     else -> items(found!!, key = { "s${it.hit.appid}" }) { r -> RecCard(state, r, Modifier.animateItem(), lookUpLength = false, verdict = verdicts[r.hit.appid]) { priceFor = r.hit } }
                 }
-                loading || recs == null -> item { Glass { Text("Looking through the Steam store for you…", color = Muted) } }
+                loading || recs == null -> {
+                    item(key = "looking") { Text("Looking through the Steam store for you…", color = Muted, style = MaterialTheme.typography.bodySmall) }
+                    items(2, key = { "ph$it" }) { com.emotionalleaves.gamelibrary.ui.Placeholder(300.dp) }
+                }
                 shown.isNullOrEmpty() -> item {
-                    Glass {
-                        Text(if (state.cloudMode.isNotEmpty()) "Nothing here streams on that service yet. Try another." else "No suggestions yet. Play a little and check back, or refresh.", color = Muted)
-                        SoftButton("Refresh") { state.scope.launch { loading = true; runCatching { repo.refreshRecs(force = true) }; loading = false } }
+                    // Filtered down to nothing: the way out is the filter, not a refresh.
+                    if (state.cloudMode.isNotEmpty()) com.emotionalleaves.gamelibrary.ui.EmptyNote("☁️", "Nothing here streams on that service yet.", action = "Show all games") { state.setCloud("") }
+                    else if (sort != "match") com.emotionalleaves.gamelibrary.ui.EmptyNote("🌿", "Nothing fits that filter right now. Prices change, so it may later.", action = "Show best matches") { sort = "match" }
+                    else com.emotionalleaves.gamelibrary.ui.EmptyNote("🛒", "No suggestions yet. Play a little and check back, or look again now.", action = "Refresh") {
+                        state.scope.launch { loading = true; runCatching { repo.refreshRecs(force = true) }; loading = false }
                     }
                 }
                 else -> {
@@ -202,7 +211,7 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier, lookUpLength: B
             if (trailer) {
                 val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, r.hit.appid) { value = state.repo.media(r.hit.appid) }
                 media?.trailers?.firstOrNull()?.let { TrailerLayer(it.third, Modifier.fillMaxSize()) }
-            } else Text("▶", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.Center).clip(androidx.compose.foundation.shape.CircleShape)
+            } else Text("▶", color = Color.White, fontSize = 30.sp, modifier = Modifier.align(Alignment.Center).semantics { contentDescription = "Play the trailer" }.clip(androidx.compose.foundation.shape.CircleShape)
                 .background(Color(0x88000000)).padding(horizontal = 16.dp, vertical = 6.dp))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xCC0D0A22)))))
             if (r.hit.discount > 0) Text("-${r.hit.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelLarge,
@@ -211,9 +220,10 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier, lookUpLength: B
         }
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(r.hit.name, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(r.hit.priceText.ifEmpty { "—" }, color = if (r.hit.discount > 0) Green else Gold, style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.pressable(onPrice))
+                Text(r.hit.name, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(r.hit.priceText.ifEmpty { "—" }, color = if (r.hit.discount > 0) Green else Gold, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).semantics { contentDescription = "Price ${r.hit.priceText}. Tap for its price history" }
+                        .pressable(onPrice).padding(horizontal = 6.dp, vertical = 8.dp))
             }
             if (verdict != null) PriceChip(verdict, onPrice)
             if (r.because.isNotEmpty()) Text("Because you love ${r.because.joinToString(" and ")}", color = p.accent2, style = MaterialTheme.typography.bodySmall)
@@ -224,10 +234,9 @@ private fun RecCard(state: AppState, r: Rec, modifier: Modifier, lookUpLength: B
             if (owners.isNotEmpty()) Text("👥 " + friendOwnersLine(owners), color = TextMain, style = MaterialTheme.typography.bodySmall)
             Text((if (r.hit.reviews > 0) "👍 ${r.hit.reviewPct}% of ${"%,d".format(r.hit.reviews)} reviews" else "No reviews yet") + if (r.hit.released.isNotEmpty()) " · ${r.hit.released}" else "",
                 color = Muted, style = MaterialTheme.typography.labelSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrimaryButton("Store page", Modifier.weight(1f)) { state.openUrl(SteamUrls.store(r.hit.appid)) }
-                SoftButton("Not for me", Modifier.weight(1f)) { state.scope.launch(Dispatchers.IO) { repo(state).hideRec(r.hit.appid) }; state.toast("Hidden. You won't see it here again.") }
-            }
+            com.emotionalleaves.gamelibrary.ui.ButtonPair({ m -> PrimaryButton("Store page", m) { state.openUrl(SteamUrls.store(r.hit.appid)) } },
+                { m -> SoftButton("Not for me", m) { state.scope.launch(Dispatchers.IO) { repo(state).hideRec(r.hit.appid) }; state.toast("Hidden. You won't see it here again.") } },
+                Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -237,7 +246,7 @@ private fun repo(state: AppState) = state.repo
 @Composable
 private fun StoreRow(state: AppState, title: String, hits: List<com.emotionalleaves.gamelibrary.data.StoreHit>, extra: (com.emotionalleaves.gamelibrary.data.StoreHit) -> String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             hits.forEach { h ->
                 Column(Modifier.width(150.dp).pressable { state.openUrl(SteamUrls.store(h.appid)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -249,7 +258,7 @@ private fun StoreRow(state: AppState, title: String, hits: List<com.emotionallea
                     }
                     Text(h.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(listOf(h.priceText.ifEmpty { "—" }, extra(h)).filter { it.isNotEmpty() }.joinToString(" · "),
-                        color = if (h.discount > 0) Green else Muted, style = MaterialTheme.typography.labelMedium)
+                        color = if (h.discount > 0) Green else Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -263,10 +272,11 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
     // Games without enough price history yet can still be the lowest seen by the older one-number memory.
     val lowest by rememberIO(wish to verdicts, emptySet<Int>()) { wish.take(30).filter { it.appid !in verdicts && state.repo.isLowestSeen(it) }.map { it.appid }.toSet() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (sales > 0) "💜 Your wishlist · $sales on sale now" else "💜 Your wishlist", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f))
-            var on by remember { mutableStateOf(state.repo.db.bool("sale_alerts")) }
-            val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+        var on by remember { mutableStateOf(state.repo.db.bool("sale_alerts")) }
+        val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+        com.emotionalleaves.gamelibrary.ui.TitleWithControls({ m ->
+            Text(if (sales > 0) "💜 Your wishlist · $sales on sale now" else "💜 Your wishlist", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = m)
+        }, stackBelow = 360.dp) {
             Chip(if (on) "🔔 Sale alerts on" else "🔕 Sale alerts", on) {
                 on = !on; state.repo.db.set("sale_alerts", on)
                 com.emotionalleaves.gamelibrary.notify.SaleWorker.schedule(state.context, on)

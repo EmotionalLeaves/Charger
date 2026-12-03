@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -92,18 +97,20 @@ fun NewsScreen(state: AppState) {
                     color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             when {
-                l == null -> {}
+                // While it reads: card-sized placeholders, so the list doesn't jump in.
+                l == null -> items(3, key = { "ph$it" }) { com.emotionalleaves.gamelibrary.ui.Placeholder(132.dp) }
                 l.isEmpty() -> item(key = "empty") {
                     EmptyNote("📰", "No news from your games lately. When a developer posts an update or an event, it'll be here.")
                 }
                 else -> {
                     val unseen = l.filter { !it.seen && it.item.gid !in seenNow }
-                    if (unseen.isNotEmpty()) item(key = "markall") {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                            TextButton({
+                    item(key = "markall") {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
+                            if (unseen.isNotEmpty()) TextButton({
                                 seenNow = seenNow + unseen.map { it.item.gid }
                                 state.scope.launch(Dispatchers.IO) { repo.news.markSeen(unseen.map { it.item.gid }); repo.bump() }
                             }) { Text("Mark all as seen", color = LocalPalette.current.accent2) }
+                            else Text("All caught up ✓", color = Muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp))
                         }
                     }
                     items(l, key = { it.item.gid }) { s -> NewsRow(state, s, s.seen || s.item.gid in seenNow, now) { seenNow = seenNow + s.item.gid } }
@@ -113,18 +120,21 @@ fun NewsScreen(state: AppState) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun NewsRow(state: AppState, s: News.Surfaced, seen: Boolean, now: Long, onSeen: () -> Unit) {
     Glass(padding = 12.dp, onClick = { onSeen(); openPost(state, s.item) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Cover(s.game.appid, s.game.name, Modifier.size(112.dp, 42.dp), wide = true, small = true, radius = 8.dp)
+            // A narrow phone gives the name and date more of the row.
+            Cover(s.game.appid, s.game.name, Modifier.fillMaxWidth(0.32f).widthIn(max = 112.dp).aspectRatio(112f / 42f), wide = true, small = true, radius = 8.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(s.game.name, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false))
-                    if (!seen) Box(Modifier.size(7.dp).clip(CircleShape).background(LocalPalette.current.accent2))
+                    if (!seen) Box(Modifier.size(7.dp).clip(CircleShape).background(LocalPalette.current.accent2).semantics { contentDescription = "New" })
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The date wraps under the pill rather than being cut ("3 d…") when there isn't room.
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     KindPill(s.item.kind)
                     Text(News.ago(s.item.at, now), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
@@ -154,7 +164,7 @@ fun GameNews(state: AppState, appid: Int, modifier: Modifier = Modifier) {
     val now = remember { ProgressStore.now() }
     val p = LocalPalette.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable { open = !open }.padding(vertical = 4.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).pressable { open = !open }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 SectionTitle("📰 News")
@@ -184,7 +194,7 @@ fun GameNews(state: AppState, appid: Int, modifier: Modifier = Modifier) {
 internal fun NewsTodayCard(state: AppState, s: News.Surfaced) {
     Glass(padding = 12.dp, onClick = { state.push(Screen.News) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Cover(s.game.appid, s.game.name, Modifier.size(92.dp, 35.dp), wide = true, small = true, radius = 8.dp)
+            Cover(s.game.appid, s.game.name, Modifier.size(80.dp, 30.dp), wide = true, small = true, radius = 8.dp)
             Column(Modifier.weight(1f)) {
                 Text("${feature("news").emoji} ${News.headline(s)}", color = Gold, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(News.subline(s), color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -16,6 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,20 +46,23 @@ fun exploreGroup(title: String): List<Feature> = EXPLORE_GROUPS.first { it.first
 @Composable
 fun ExploreScreen(state: AppState) {
     val p = LocalPalette.current
+    // Two roomier columns on a narrow phone with large text (three squeezed names like "Showdown" down to a different size from the rest).
+    val cols = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / androidx.compose.ui.platform.LocalDensity.current.fontScale < 260f) 2 else 3
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, "🧭 Explore")
-        LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp),
+        LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item(span = { GridItemSpan(3) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Text("Everything in Game Library, in one place. Tip: Library search finds these too.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             EXPLORE_GROUPS.forEach { (title, names) ->
-                item(span = { GridItemSpan(3) }, key = "h:$title") {
-                    Text(title, color = TextMain, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp))
+                item(span = { GridItemSpan(maxLineSpan) }, key = "h:$title") {
+                    Text(title, color = TextMain, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp).semantics { heading() })
                 }
                 items(names.map { feature(it) }, key = { "f:" + it.id }) { f ->
                     Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
-                        .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable { f.open(state) }
+                        .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp))
+                        .semantics(mergeDescendants = true) { role = androidx.compose.ui.semantics.Role.Button }.pressable { f.open(state) }
                         .heightIn(min = 112.dp).padding(vertical = 12.dp, horizontal = 6.dp).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
                         Text(f.emoji, fontSize = 28.sp)
