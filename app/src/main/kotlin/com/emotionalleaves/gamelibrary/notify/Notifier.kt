@@ -70,11 +70,13 @@ object Notifier {
 
     fun cancelInvite(ctx: Context) = ctx.getSystemService(AlarmManager::class.java).cancel(pending(ctx, "invite", ID_INVITE))
 
-    fun show(ctx: Context, id: Int, channel: String, title: String, text: String) {
-        val open = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    /** [open]: where tapping it should go (a MainActivity shortcut name, like "sale"); null opens the app as it was. */
+    fun show(ctx: Context, id: Int, channel: String, title: String, text: String, open: String? = null) {
+        val intent = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (open != null) intent.putExtra(com.emotionalleaves.gamelibrary.EXTRA_OPEN, open)
+        val tap = PendingIntent.getActivity(ctx, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, channel).setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(text)
-            .setAutoCancel(true).setContentIntent(open).build()
+            .setAutoCancel(true).setContentIntent(tap).build()
         runCatching { NotificationManagerCompat.from(ctx).notify(id, n) }
     }
 

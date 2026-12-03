@@ -18,6 +18,8 @@ suspend fun startupWork(state: AppState, app: GameLibraryApp) {
         val r = repo.db
         val r0 = r.lng("reminder_last_open")
         r.set("reminder_last_open", ProgressStore.now())
+        // Sale season's one morning heads-up, re-aimed in case the time zone or the known sales changed.
+        com.emotionalleaves.gamelibrary.notify.SaleSeasonAlerts.schedule(app, repo)
         state.ignoredInvites = if (r.bool("invite_on")) Logic.ignoredReminders(r.lng("invite_since"), r0, ProgressStore.now(), r.int("invite_hour", 19), r.int("invite_minute", 0)) else 0
     }
     if (repo.db.bool("imported_v1") && !repo.db.bool("imported_v1_seen")) {

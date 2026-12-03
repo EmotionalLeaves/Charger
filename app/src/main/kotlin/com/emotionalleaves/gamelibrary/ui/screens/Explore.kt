@@ -26,7 +26,7 @@ import com.emotionalleaves.gamelibrary.ui.*
  * this is the map, so nothing good stays hidden (and nothing has to be remembered).
  */
 val EXPLORE_GROUPS: List<Pair<String, List<String>>> = listOf(
-    "🎮 Help me pick a game" to listOf("Spin the wheel", "Showdown", "Play plan", "Sort your backlog", "Games you might like"),
+    "🎮 Help me pick a game" to listOf("Spin the wheel", "Showdown", "Play plan", "Sort your backlog", "Games you might like", "Sale plan"),
     "🐾 Your companion" to listOf("Companion's room", "Star Catch"),
     "🃏 Collect & play" to listOf("Open packs", "Card duel", "Journey", "Advent calendar", "World map"),
     "📖 Look back" to listOf("Your week", "Your sky", "Trophy room", "Achievements", "Your DNA", "Journal", "Wrapped"),
