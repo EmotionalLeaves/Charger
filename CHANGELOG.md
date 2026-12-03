@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.75.0
+- Polished in every mode
+- Light mode reads properly everywhere: the game page's facts, Insights charts, search highlights, Instant Gaming prices and price charts are all clear on white.
+- Narrow phones and large text: no more cut-off library buttons, clipped tiles or cover titles split mid-word.
+- Cards and tiles share the same edges, panels and dimmed backgrounds across old and new screens, in Dark, Light and Black.
+
 ## 2.74.0
 - Smoother + light widgets
 - Scrolling and moving between screens are smoother: every screen used to be laid out twice on every frame, now once. Covers still fly into the game page, now visibly travelling the whole way.

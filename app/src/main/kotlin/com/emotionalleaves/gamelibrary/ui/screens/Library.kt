@@ -176,16 +176,17 @@ fun LibraryScreen(state: AppState) {
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }, stackBelow = 370.dp) {
-                // Each round button says what it opens (they're only pictures).
-                SearchEverythingButton(state, Modifier.background(hi, CircleShape))
-                Spacer(Modifier.width(8.dp))
-                HeaderButton(feature("discover").name, "🛒", Modifier.background(hi, CircleShape)) { state.push(Screen.Discover) }
-                Spacer(Modifier.width(8.dp))
-                HeaderButton(feature("world").name, "🗺️", Modifier.background(hi, CircleShape)) { state.push(Screen.World) }
-                Spacer(Modifier.width(8.dp))
-                HeaderButton(feature("showdown").name, "⚔️", Modifier.background(hi, CircleShape)) { state.push(Screen.Showdown) }
-                Spacer(Modifier.width(8.dp))
-                HeaderButton(feature("wheel").name, "🎲", Modifier.background(spin, CircleShape)) { state.push(Screen.Play(null, null)) }
+                // Each round button says what it opens (they're only pictures). One row with its own gaps, so when the
+                // buttons move under the title on a narrow phone they still fit (spacers doubled the gaps there and
+                // pushed the wheel off the edge). Light: a hairline ring, as pale circles on a pale page all but vanished.
+                val ring = if (LocalPalette.current.light) Modifier.border(1.dp, LocalPalette.current.line.copy(alpha = 0.6f), CircleShape) else Modifier
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SearchEverythingButton(state, Modifier.background(hi, CircleShape).then(ring))
+                    HeaderButton(feature("discover").name, "🛒", Modifier.background(hi, CircleShape).then(ring)) { state.push(Screen.Discover) }
+                    HeaderButton(feature("world").name, "🗺️", Modifier.background(hi, CircleShape).then(ring)) { state.push(Screen.World) }
+                    HeaderButton(feature("showdown").name, "⚔️", Modifier.background(hi, CircleShape).then(ring)) { state.push(Screen.Showdown) }
+                    HeaderButton(feature("wheel").name, "🎲", Modifier.background(spin, CircleShape)) { state.push(Screen.Play(null, null)) }
+                }
             }
             SearchField(query, "Go to a game… or a feature") { query = it }
             // Features match too, so everything in the app is one search away ("sky", "duel", "packs"…).
@@ -365,7 +366,7 @@ private fun ShelfRow(modifier: Modifier, state: AppState, title: String, more: S
             if (color != null) Dot(color)
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f, fill = !smart), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (smart) SmartBadge()
+                if (smart) SmartBadge(compact = true)
             }
             if (more != null) Text("$total  ›", color = Muted, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             // Let the wheel choose from just this shelf.
@@ -650,6 +651,7 @@ val FEATURES = listOf(
     Feature("smart", "✨", "Smart collections", "smart collections collection shelves shelf rules automatic auto filter lists playlists folders " +
         "templates cozy short sofa unfinished", oldNames = listOf("Smart shelves")) { it.push(Screen.SmartCollections) },
     Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
+    Feature("goals", "🎯", "Goals", "goals goal quest log todo to-do checklist next step steps remember objectives") { it.push(Screen.Goals) },
 )
 
 private val FEATURE_BY_ID = FEATURES.associateBy { it.id }

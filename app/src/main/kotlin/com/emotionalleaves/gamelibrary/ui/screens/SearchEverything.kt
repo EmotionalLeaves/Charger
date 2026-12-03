@@ -4,6 +4,7 @@ import com.emotionalleaves.gamelibrary.ui.coverSource
 import com.emotionalleaves.gamelibrary.ui.openGame
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,6 +178,7 @@ fun SearchEverythingScreen(state: AppState, initial: String = "") {
         saveRecent()
         when (d.kind) {
             Kind.GAME, Kind.NOTE, Kind.JOURNAL, Kind.ACH -> state.openGame(d.appid, "search:${d.key}")
+            Kind.GOAL -> GoalNav.open(state, d.appid, "search:${d.key}")
             Kind.FEATURE -> FEATURES.firstOrNull { it.id == d.ref }?.open?.invoke(state)
             Kind.SETTING -> openSetting(state, d.ref)
             Kind.NEWS -> {
@@ -347,11 +349,13 @@ private fun MoreLink(text: String, onClick: () -> Unit) {
 @Composable
 private fun Lit(text: String, q: Everything.Query, style: TextStyle, color: Color, maxLines: Int, modifier: Modifier = Modifier) {
     val accent = LocalPalette.current.accent2
-    val shown = remember(text, q) {
+    // On a white card a faint wash disappears: the light mode gets a firmer one (the ink is already deepened to read).
+    val wash = if (LocalPalette.current.light) 0.2f else 0.16f
+    val shown = remember(text, q, accent) {
         val ranges = Everything.highlight(text, q)
         if (ranges.isEmpty()) AnnotatedString(text) else buildAnnotatedString {
             append(text)
-            val lit = SpanStyle(color = accent, fontWeight = FontWeight.SemiBold, background = accent.copy(alpha = 0.16f))
+            val lit = SpanStyle(color = accent, fontWeight = FontWeight.Bold, background = accent.copy(alpha = wash))
             ranges.forEach { r -> addStyle(lit, r.first, (r.last + 1).coerceAtMost(text.length)) }
         }
     }
@@ -398,7 +402,8 @@ private fun Thumb(d: Doc, name: String) {
     val w: Dp = 44.dp
     when {
         d.kind == Kind.FEATURE || d.kind == Kind.SETTING || d.kind == Kind.COLLECTION ->
-            Box(Modifier.size(w).clip(CircleShape).background(Brush.linearGradient(listOf(p.cardHi, p.card))), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(w).clip(CircleShape).background(Brush.linearGradient(listOf(p.cardHi, p.card))).border(1.dp, p.line.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center) {
                 Text(if (d.kind == Kind.COLLECTION) d.image.ifEmpty { "📁" } else d.image, fontSize = 22.sp)
             }
         d.kind == Kind.ACH && d.image.isNotBlank() -> Box(Modifier.size(w).clip(RoundedCornerShape(10.dp)).background(p.cardHi)) {

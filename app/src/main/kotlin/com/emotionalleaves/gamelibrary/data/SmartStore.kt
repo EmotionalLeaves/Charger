@@ -67,7 +67,7 @@ class SmartStore(private val repo: Repo) {
 
     fun newId(): String = SmartCollections.newId(all().map { it.id })
 
-    /** Reads only what the rules in [list] need (achievements, notes, Up next, cloud lists). Off the main thread. */
+    /** Reads only what the rules in [list] need (achievements, notes, goals, Up next, cloud lists). Off the main thread. */
     fun facts(list: List<Smart>, gfn: Map<Int, Long>? = null, boost: Set<Int>? = null, today: LocalDate = LocalDate.now()): SmartCollections.Facts {
         val needs = SmartCollections.needs(list)
         return SmartCollections.Facts(
@@ -76,6 +76,7 @@ class SmartStore(private val repo: Repo) {
                 it.getInt(0) to it.getInt(1) * 100 / it.getInt(2) }.toMap() else emptyMap(),
             upNext = if (Kind.UP_NEXT in needs) db.intList("up_next").toHashSet() else emptySet(),
             withNotes = if (Kind.NOTES in needs) db.query("SELECT appid FROM user_game WHERE notes IS NOT NULL AND TRIM(notes) != ''") { it.getInt(0) }.toHashSet() else emptySet(),
+            withGoals = if (Kind.GOALS in needs) db.query("SELECT DISTINCT appid FROM goals WHERE done_at IS NULL") { it.getInt(0) }.toHashSet() else emptySet(),
             gfn = if (Kind.CLOUD in needs) (gfn ?: repo.gfnIds()).keys else emptySet(),
             boost = if (Kind.CLOUD in needs) boost ?: repo.boosteroidIds() else emptySet(),
             oldestSeen = repo.games.value.minOfOrNull { it.firstSeen } ?: 0,

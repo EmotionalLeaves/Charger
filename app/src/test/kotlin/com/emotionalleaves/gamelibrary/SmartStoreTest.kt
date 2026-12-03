@@ -82,6 +82,15 @@ class SmartStoreTest {
         assertEquals(n + 1, s.evaluations)
     }
 
+    @Test fun goalsRuleReadsOpenGoals() {
+        val r = repo()
+        val g = r.goals.add(620, "Finish the co-op campaign")!!
+        r.goals.add(413150, "Marry someone")
+        r.db.exec("UPDATE goals SET done_at=? WHERE appid=?", ProgressStore.now(), 413150)
+        val s = r.smart.save(Smart("g", "Goals", conds = listOf(Cond(SmartCollections.Kind.GOALS))))
+        assertEquals(listOf(g.appid), r.smart.results(r.games.value)[s.id]!!.map { it.appid })
+    }
+
     @Test fun inBackupsAndSearch() {
         val r = repo()
         val stamp = r.db.indexStamp

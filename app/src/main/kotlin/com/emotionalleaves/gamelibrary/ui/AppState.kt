@@ -52,6 +52,8 @@ sealed interface Screen {
     data object SalePlan : Screen
     data object News : Screen
     data object Insights : Screen
+    /** 🎯 Every game's goals. */
+    data object Goals : Screen
     /** ✨ Smart collections: yours and the ready-made ones. */
     data object SmartCollections : Screen
     /** One ✨ smart collection's games. */

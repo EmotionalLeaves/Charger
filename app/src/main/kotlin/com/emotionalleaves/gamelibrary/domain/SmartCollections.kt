@@ -32,12 +32,13 @@ object SmartCollections {
         SETUP("setup", "🛋️", "Play setup"),
         CLOUD("cloud", "☁️", "Cloud streaming"),
         UP_NEXT("upnext", "📌", "On Up next"),
-        NOTES("notes", "📝", "Has your notes");
+        NOTES("notes", "📝", "Has your notes"),
+        GOALS("goals", "🎯", "Has open goals");
 
         /** Rules of this kind take a number of days rather than choices. */
         val usesDays: Boolean get() = this == PLAYED || this == ADDED
         /** Rules of this kind are just yes/no. */
-        val isFlag: Boolean get() = this == UP_NEXT || this == NOTES
+        val isFlag: Boolean get() = this == UP_NEXT || this == NOTES || this == GOALS
     }
 
     /**
@@ -64,11 +65,11 @@ object SmartCollections {
     /**
      * What evaluation needs beyond the games themselves, read once per pass. [achPct]: earned percentage per game that
      * has achievements (games without any, or never checked, are missing); [gfn]/[boost]: the cloud lists;
-     * [oldestSeen]: when the library was first synced (games from that first sync aren't "added recently").
+     * [withGoals]: games with a 🎯 goal not done yet; [oldestSeen]: when the library was first synced (games from that first sync aren't "added recently").
      */
     class Facts(
         val now: Long, val today: LocalDate = LocalDate.now(), val achPct: Map<Int, Int> = emptyMap(), val upNext: Set<Int> = emptySet(),
-        val withNotes: Set<Int> = emptySet(), val gfn: Set<Int> = emptySet(), val boost: Set<Int> = emptySet(), val oldestSeen: Long = 0,
+        val withNotes: Set<Int> = emptySet(), val withGoals: Set<Int> = emptySet(), val gfn: Set<Int> = emptySet(), val boost: Set<Int> = emptySet(), val oldestSeen: Long = 0,
     )
 
     // ------------------------------------------------------------------ choices (what the editor offers)
@@ -116,6 +117,7 @@ object SmartCollections {
             Kind.CLOUD -> "${no}on ${orList(v.map { label(CLOUD_OPTIONS, it) })}"
             Kind.UP_NEXT -> "${no}on Up next"
             Kind.NOTES -> if (c.not) "without your notes" else "with your notes"
+            Kind.GOALS -> if (c.not) "without open goals" else "with open goals"
         }
     }
 
@@ -177,6 +179,7 @@ object SmartCollections {
             }
             Kind.UP_NEXT -> { g -> g.appid in f.upNext }
             Kind.NOTES -> { g -> g.appid in f.withNotes }
+            Kind.GOALS -> { g -> g.appid in f.withGoals }
         }
         return if (c.not) { g -> !test(g) } else test
     }

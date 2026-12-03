@@ -105,6 +105,18 @@ object SearchIndex {
             docs += Doc(Kind.NOTE, n, "Your note on ${g.name}", g.name, a, g.lastPlayed, "note:$a")
         }
 
+        // 🎯 Goals: open ones first (the starred next step above all), then finished ones.
+        runCatching { repo.goals.all() }.getOrDefault(emptyList()).groupBy { it.appid }.forEach { (a, l) ->
+            val g = byId[a] ?: return@forEach
+            val next = com.emotionalleaves.gamelibrary.domain.Goals.nextUp(l)?.id
+            val parents = l.associateBy { it.id }
+            for (x in l) {
+                val where = x.parentId?.let { parents[it]?.text }?.let { "step of “$it”" }
+                val sub = listOfNotNull(g.name, if (x.done) "✓ done" else if (x.id == next) "★ next up" else null, where).joinToString(" · ")
+                docs += Doc(Kind.GOAL, x.text, sub, g.name, a, if (x.done) x.doneAt ?: 0L else if (x.id == next) 4_000_000_000L else 3_000_000_000L - x.pos, "goal:${x.id}")
+            }
+        }
+
         // Play journal: sessions where you wrote where you left off.
         runCatching {
             db.query("SELECT id, appid, started_at, note FROM sessions WHERE note IS NOT NULL AND TRIM(note) != '' ORDER BY started_at DESC LIMIT 5000") {

@@ -37,7 +37,7 @@ class SmartCollectionsTest {
         g(6, "Wallpaper Engine", 0, root = Genres.ROOT_TOOLS, group = "Tools", tags = listOf("Casual")),
         g(7, "Dead Cells", 500, 100, tags = listOf("Roguelite"), status = "Dropped", setup = Setup.flags(listOf("Single-player"))),
     )
-    private val facts = Facts(now, today, achPct = mapOf(1 to 58, 2 to 90, 5 to 100, 7 to 0), upNext = setOf(4), withNotes = setOf(1),
+    private val facts = Facts(now, today, achPct = mapOf(1 to 58, 2 to 90, 5 to 100, 7 to 0), upNext = setOf(4), withNotes = setOf(1), withGoals = setOf(2),
         gfn = setOf(1, 5), boost = setOf(5, 7), oldestSeen = now - 400 * day)
 
     private fun ids(s: Smart) = SmartCollections.evaluate(s, lib, facts).map { it.appid }
@@ -69,6 +69,7 @@ class SmartCollectionsTest {
         assertEquals(listOf(1, 5, 7), ids(one(Cond(Kind.CLOUD, listOf("any")))).sorted())
         assertEquals(listOf(4), ids(one(Cond(Kind.UP_NEXT))))
         assertEquals(listOf(1), ids(one(Cond(Kind.NOTES))))
+        assertEquals(listOf(2), ids(one(Cond(Kind.GOALS))))
     }
 
     @Test fun allAndAnySortAndLimit() {

@@ -483,7 +483,9 @@ private fun PulledOut(state: AppState, g: GameView, prog: Animatable<Float, *>, 
                     val t = ((prog.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
                     alpha = t; translationY = (1f - t) * 26.dp.toPx()
                 }
-                .pointerInput(Unit) { detectTapGestures { } }, glow = Color(Genres.color(g.group)).copy(alpha = 0.6f)) {
+                .pointerInput(Unit) { detectTapGestures { } }, glow = Color(Genres.color(g.group)).copy(alpha = 0.6f),
+                // Light: solid, so the dimmed shelf behind doesn't turn the card grey.
+                color = if (p.light) p.card else null) {
                 Text(g.name, style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val status = CaseShelves.statusOf(g)
                 val meta = buildList {
@@ -502,7 +504,8 @@ private fun PulledOut(state: AppState, g: GameView, prog: Animatable<Float, *>, 
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text("Tap outside to put it back", color = Muted.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall,
+            // Written on the dimmed shelf, which is dark in every mode.
+            Text("Tap outside to put it back", color = if (p.light) Color.White.copy(alpha = 0.8f) else Muted.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.graphicsLayer { alpha = ((prog.value - 0.5f) / 0.5f).coerceIn(0f, 1f) })
         }
     }

@@ -77,12 +77,13 @@ import kotlinx.coroutines.withContext
  * [never played]") with a live preview. Everything is worked out off the main thread (see SmartStore).
  */
 
-/** The small "✨" mark that tells a smart collection from one you fill by hand. */
+/** The small "✨" mark that tells a smart collection from one you fill by hand. [compact]: just the sparkle (busy rows). */
 @Composable
-fun SmartBadge(modifier: Modifier = Modifier) {
+fun SmartBadge(modifier: Modifier = Modifier, compact: Boolean = false) {
     val p = LocalPalette.current
-    Text("✨ Smart", color = p.accent2, style = MaterialTheme.typography.labelSmall, maxLines = 1,
-        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(p.accent2.copy(alpha = 0.14f)).padding(horizontal = 6.dp, vertical = 2.dp))
+    Text(if (compact) "✨" else "✨ Smart", color = p.accent2, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+        modifier = modifier.semantics { contentDescription = "Smart collection" }.clip(RoundedCornerShape(8.dp)).background(p.accent2.copy(alpha = 0.14f))
+            .padding(horizontal = 6.dp, vertical = 2.dp))
 }
 
 /** Your smart collections and what's in each, from [games] (worked out off the main thread, shared with every screen). */
@@ -128,7 +129,7 @@ fun SmartCollectionsScreen(state: AppState) {
             }
             items(SmartCollections.TEMPLATES, key = { "t:" + it.key }) { t ->
                 val has = t.key in added
-                SmartRow(t.smart.emoji, t.smart.name, t.blurb, templateCounts[t.key], if (has) "Added ✓" else "＋ Add") {
+                SmartRow(t.smart.emoji, t.smart.name, t.blurb, templateCounts[t.key], if (has) "✓ Added" else "＋ Add") {
                     if (has) { mine.firstOrNull { it.template == t.key }?.let { state.push(Screen.SmartCollection(it.id)) }; return@SmartRow }
                     if (busy) return@SmartRow
                     busy = true
@@ -152,10 +153,10 @@ private fun SmartRow(emoji: String, name: String, line: String, count: Int?, act
             Box(Modifier.size(44.dp).clip(CircleShape).background(p.cardHi), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 22.sp) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(line, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(line, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (count != null) Text("$count game${if (count == 1) "" else "s"} right now", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
-            Text(action ?: "›", color = if (action != null) p.accent2 else Muted, style = if (action != null) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+            Text(action ?: "›", color = if (action != null) p.accent2 else Muted, style = if (action != null) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleLarge,
                 maxLines = 1)
         }
     }
@@ -392,7 +393,7 @@ private fun RuleDialog(start: Cond?, genres: List<String>, tags: List<String>, o
                 Kind.PLAYED, Kind.ADDED -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SmartCollections.DAY_OPTIONS.forEach { n -> Chip("Last " + SmartCollections.days(n), cur.days == n) { c = cur.copy(days = n) } }
                 }
-                Kind.UP_NEXT, Kind.NOTES -> {}
+                Kind.UP_NEXT, Kind.NOTES, Kind.GOALS -> {}
             }
             val ok = cur.kind.isFlag || (if (cur.kind.usesDays) cur.days > 0 else cur.values.isNotEmpty())
             ButtonPair({ m ->

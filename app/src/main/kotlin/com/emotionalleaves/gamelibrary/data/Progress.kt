@@ -406,7 +406,7 @@ class ProgressStore(private val db: Db, private val zone: ZoneId = ZoneId.system
             "played" to "Played a game", "discovery" to "New discovery", "finished" to "Finished a game",
             "organize" to "Sorted your library", "milestone" to "Achievement milestone", "comeback" to "Comeback",
             "quest" to "Quest complete", "badge" to "New trophy", "welcome" to "Welcome bonus", "lucky" to "Lucky bonus",
-            "plan_kept" to "Kept a plan",
+            "plan_kept" to "Kept a plan", "goal" to "Finished a goal",
         )
         fun now() = System.currentTimeMillis() / 1000
         private fun metaInt(meta: String?, key: String): Int? = meta?.let {

@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 object Backup {
     const val FORMAT = "game-library-backup"
     /** Tables that hold things only you made. Steam data (games, tags, details) comes back by itself on sync. */
-    val TABLES = listOf("user_game", "sessions", "xp_events", "activity", "badges", "cards", "pack_log", "world", "dlc_names")
+    val TABLES = listOf("user_game", "sessions", "xp_events", "activity", "badges", "cards", "pack_log", "world", "dlc_names", "goals")
     private val SECRET_SETTINGS = setOf("steam_key", "store_owned", "store_connected", "store_owned_at")
 
     fun export(db: Db): String {
