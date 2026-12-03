@@ -255,7 +255,7 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
         for (i in 1..c.level.title.length) { typed = i; kotlinx.coroutines.delay(35) }
         for (i in 1..lines.size) { kotlinx.coroutines.delay(220); shown = i }
     }
-    Dialog(onDismissRequest = { state.celebrations.removeAt(0) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { state.celebrations.removeAt(0) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { OverArt {   // a dark stage in every mode
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(Brush.radialGradient(listOf(p.accentDeep.copy(alpha = 0.92f), Color(0xF20D0A22)))),
             contentAlignment = Alignment.Center) {
             LightRays(Gold, Modifier.fillMaxSize(), intensity = 1.1f)
@@ -292,6 +292,6 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
             }
             }
         }
-    }
+    } }
 }
 

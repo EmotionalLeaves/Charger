@@ -350,10 +350,10 @@ private fun PickView(state: AppState, g: GameView, landed: Boolean, minutes: Int
         .pressable { state.push(com.emotionalleaves.gamelibrary.ui.Screen.Game(g.appid)) }) {
         KenBurns(Modifier.fillMaxSize()) { m -> HeroArt(g, m) }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD0D0A22)))))
-        Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) { com.emotionalleaves.gamelibrary.ui.OverArt {
             Text(g.name, style = MaterialTheme.typography.headlineMedium, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("${g.group} · ${if (g.playtime > 0) Logic.fmtHours(g.playtime) + " played" else "never played · +40 XP discovery"}", color = Muted, style = MaterialTheme.typography.bodySmall)
-        }
+        } }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         DURATIONS.forEach { m -> Chip("$m min", minutes == m) { onMinutes(m) } }

@@ -481,7 +481,7 @@ fun StoreLoginScreen(state: AppState) {
                     loadUrl("https://store.steampowered.com/login/?redir=account%2F")
                 }
             }, modifier = Modifier.fillMaxSize())
-            if (busy) Box(Modifier.fillMaxSize().background(Color(0xAA0D0A22)), contentAlignment = Alignment.Center) {
+            if (busy) Box(Modifier.fillMaxSize().background(LocalPalette.current.bg.copy(alpha = 0.67f)), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(color = Gold); Text("Reading your DLC…", color = TextMain) }
             }
         }

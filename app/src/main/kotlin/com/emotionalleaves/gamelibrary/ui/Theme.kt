@@ -176,8 +176,11 @@ val GreenFill = DarkInk.green
 fun OverArt(content: @Composable () -> Unit) {
     val p = LocalPalette.current
     if (!p.light) { content(); return }
+    // Placeholders and chips inside (a cover still loading on a card) take the dark theme's surfaces too.
+    val dark = LocalBasePalette.current
     androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides p.copy(text = DarkInk.text, textMuted = DarkInk.muted,
-        textSoft = DarkInk.soft, gold = DarkInk.gold, green = DarkInk.green, onGold = DarkInk.onGold), content = content)
+        textSoft = DarkInk.soft, gold = DarkInk.gold, green = DarkInk.green, onGold = DarkInk.onGold,
+        surface = dark.surface, card = dark.card, cardHi = dark.cardHi, line = dark.line), content = content)
 }
 
 /** [c] for text on the page or a card: in the light mode deepened (same hue) until it reads at 4.5:1; unchanged otherwise. */
