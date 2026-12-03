@@ -109,6 +109,7 @@ class Discovery(private val db: Db, private val scope: CoroutineScope) {
         /** The new feature a screen belongs to (null: not one of them). */
         fun featureOf(s: Screen): String? = when (s) {
             Screen.Goals -> "goals"
+            is Screen.Ask -> "ask"
             is Screen.Play -> if (s.appid != null) "session" else null
             is Screen.Search -> "search"
             Screen.SmartCollections, is Screen.SmartCollection, is Screen.SmartEdit -> "smart"

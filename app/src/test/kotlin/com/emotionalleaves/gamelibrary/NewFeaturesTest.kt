@@ -23,18 +23,19 @@ class NewFeaturesTest {
     }
 
     @Test fun showcaseShowsUnopenedMostHelpfulFirstAtMostSix() {
-        val first = N.forShowcase(emptySet(), "", "2.81.0")
+        val first = N.forShowcase(emptySet(), "", "2.82.0")
         assertEquals(N.MAX, first.size)
         assertEquals(N.ALL.take(6).map { it.id }, first.map { it.id })
-        val some = N.forShowcase(setOf("goals", "search"), "", "2.81.0")
-        assertFalse(some.any { it.id == "goals" || it.id == "search" })
+        val some = N.forShowcase(setOf("ask", "goals", "search"), "", "2.82.0")
+        assertFalse(some.any { it.id == "ask" || it.id == "goals" || it.id == "search" })
         assertEquals("session", some.first().id)
+        assertEquals(N.MAX, some.size)
     }
 
     @Test fun featuresFromLaterVersionsWaitTheirTurn() {
-        // On 2.78.0, the gamer card (2.81.0) and session mode (2.79.0) don't exist yet.
+        // On 2.78.0, Ask (2.82.0), the gamer card (2.81.0) and session mode (2.79.0) don't exist yet.
         val ids = N.unopened(emptySet(), "2.78.0").map { it.id }
-        assertFalse("card" in ids); assertFalse("session" in ids); assertTrue("smart" in ids)
+        assertFalse("ask" in ids); assertFalse("card" in ids); assertFalse("session" in ids); assertTrue("smart" in ids)
     }
 
     @Test fun laterShowcasesOnlyBringWhatsArrivedSince() {
@@ -58,6 +59,7 @@ class NewFeaturesTest {
 
     @Test fun openedTrackingFollowsTheScreens() {
         assertEquals("goals", Discovery.featureOf(Screen.Goals))
+        assertEquals("ask", Discovery.featureOf(Screen.Ask()))
         assertEquals("session", Discovery.featureOf(Screen.Play(null, 620)))
         assertNull("the wheel isn't session mode", Discovery.featureOf(Screen.Play(null, null)))
         assertEquals("smart", Discovery.featureOf(Screen.SmartCollection("x")))

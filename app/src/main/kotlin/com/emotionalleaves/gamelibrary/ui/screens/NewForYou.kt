@@ -375,6 +375,8 @@ private fun Preview(state: AppState, id: String, live: Boolean, height: androidx
         .semantics { contentDescription = "Preview" }.padding(14.dp), contentAlignment = Alignment.Center) {
         val name = { i: Int -> games.getOrNull(i)?.name ?: listOf("Hollow Knight", "Stardew Valley", "Hades", "Celeste")[i % 4] }
         when (id) {
+            "ask" -> AskPreview(remember(games) { val calm = setOf("Cozy", "Relaxing", "Farming Sim", "Life Sim", "Casual")
+                state.repo.games.value.firstOrNull { g -> g.tags.any { it in calm } } ?: games.firstOrNull() }, live)
             "goals" -> GoalsPreview(name(0), live)
             "session" -> SessionPreview(name(0), live)
             "search" -> SearchPreview(name(0), name(1), live)
@@ -395,6 +397,32 @@ private fun Preview(state: AppState, id: String, live: Boolean, height: androidx
 
 @Composable
 private fun Label(text: String, color: Color = Muted) = Text(text, color = color, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun AskPreview(g: GameView?, live: Boolean) {
+    val p = LocalPalette.current
+    val blink = wave(live, 600)
+    val caret = p.accent2
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // What you said, as a bubble, with what it understood as chips under it.
+        Row(Modifier.align(Alignment.End).clip(RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)).background(p.accent.copy(alpha = if (p.light) 0.18f else 0.35f))
+            .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("something cozy for 30 minutes", color = TextMain, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false))
+            Box(Modifier.padding(start = 2.dp).width(2.dp).height(16.dp).graphicsLayer { alpha = if (blink.value > 0.5f) 1f else 0.15f }.background(caret))
+        }
+        Label("⏱ 30 min  ·  cozy", readable(p.accent2))
+        if (g != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Cover(g.appid, g.name, Modifier.width(36.dp).height(50.dp), radius = 6.dp)
+            Column(Modifier.weight(1f)) {
+                Text(g.name, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Label("Cozy, and easy to stop in half an hour")
+            }
+            Text("▶", color = Color.White, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clip(CircleShape).background(p.accent).padding(horizontal = 10.dp, vertical = 6.dp))
+        }
+    }
+}
 
 @Composable
 private fun GoalsPreview(game: String, live: Boolean) {
