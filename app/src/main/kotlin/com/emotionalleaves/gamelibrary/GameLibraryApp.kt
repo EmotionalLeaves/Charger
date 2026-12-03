@@ -41,6 +41,9 @@ class GameLibraryApp : Application(), SingletonImageLoader.Factory, androidx.wor
             android.os.Trace.beginSection("GL.warmup")
             runCatching { repo.db.prewarm() }
             android.os.Trace.endSection()
+            android.os.Trace.beginSection("GL.preloadGames")
+            runCatching { repo.preloadGames() }
+            android.os.Trace.endSection()
             runCatching { com.emotionalleaves.gamelibrary.data.SteamClient.defaultHttp; updater }
         }, "gl-warmup").start()
         android.os.Trace.endSection()

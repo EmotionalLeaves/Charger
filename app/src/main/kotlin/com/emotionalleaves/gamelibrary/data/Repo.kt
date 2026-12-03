@@ -88,6 +88,16 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
     // ------------------------------------------------------------------ load
     suspend fun reload() = withContext(Dispatchers.IO) { _games.value = loadGames(); bump() }
 
+    /**
+     * The library, read on the warm-up thread while the app starts (see GameLibraryApp), so Today usually has your pick
+     * in its very first frame instead of a moment later. Never replaces a library that's already there.
+     */
+    fun preloadGames() {
+        if (_games.value.isNotEmpty()) return
+        val g = loadGames()
+        _games.compareAndSet(emptyList(), g)
+    }
+
     private fun jlist(s: String?): List<String> = s?.let { fastStrings(it) ?: runCatching { (Json.parseToJsonElement(it) as JsonArray).map { e -> e.jsonPrimitive.content } }.getOrNull() } ?: emptyList()
 
     /** What a game's group depends on, exactly as stored. Same inputs, same answer: no need to parse and classify again. */

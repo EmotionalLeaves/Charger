@@ -347,43 +347,46 @@ def cold_start(trace_to=None, perf_to=None):
     return t, fd
 
 
-def record(out, name, actions, secs=9):
-    """A screen recording while [actions] run, cut into a contact sheet (8 frames a second) with ffmpeg if it's there."""
-    sh("rm -f /sdcard/rec.mp4")
-    p = subprocess.Popen(["adb", "shell", "screenrecord --time-limit %d --size 360x800 --bit-rate 4000000 /sdcard/rec.mp4" % secs])
-    time.sleep(1)
-    try:
-        actions()
-    except Exception as e:
-        print("  record %s: %r" % (name, e), flush=True)
-    try:
-        p.wait(timeout=secs + 30)
-    except subprocess.TimeoutExpired:
-        p.kill()
-    time.sleep(1)
-    mp4 = os.path.join(out, "shots", name + ".mp4")
-    adb("pull", "/sdcard/rec.mp4", mp4, timeout=60)
-    if os.path.exists(mp4) and shutil.which("ffmpeg"):
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", mp4, "-vf", "fps=8,scale=180:-1,tile=10x%d" % max(1, (secs * 8 + 9) // 10),
-                        "-frames:v", "1", os.path.join(out, "shots", name + "_sheet.png")], timeout=120)
+def sf_layers(out, name):
+    """Where SurfaceFlinger puts the app's layers (the trailer's SurfaceView: position, crop, scale)."""
+    o = sh("dumpsys SurfaceFlinger --list; dumpsys SurfaceFlinger | grep -B2 -A22 'SurfaceView'", timeout=60)
+    with open(os.path.join(out, "shots", name + "_sf.txt"), "w") as f:
+        f.write(o)
 
 
 def visual(dev, out):
-    """Trailers, looked at: playing on Today and on a game page, while scrolling, and through screen changes."""
+    """Trailers, looked at: playing on Today and on a game page, scrolled, and through screen changes (animations
+    slowed 6x so screenshots land mid-transition)."""
     print("== visual", flush=True)
-    sh("cmd statusbar collapse"); dev.back(); time.sleep(0.5)
+    sh("cmd statusbar collapse"); time.sleep(0.5)
     sh("am force-stop %s" % PKG); time.sleep(1)   # no measurement switches left over from an A/B pass
     launch(); time.sleep(3)
-    dev.home(); time.sleep(9)
-    dev.shot("v_today_trailer")
-    record(out, "v_today", lambda: (dev.drag_up(1, ms=900, pause=1.0), dev.fling_down(1, pause=2.0), dev.nav_tab(1), time.sleep(1.5), dev.nav_tab(0), time.sleep(3)))
-    dev.home(); time.sleep(8)
-    # Opening the pick (its art flies into the page), the trailer there, and back.
-    p = dev.find(desc="Open ")
-    record(out, "v_pick_open_back", lambda: (dev.tap(*(p or (dev.w // 2, dev.dp(200)))), time.sleep(7.5)), secs=9)
-    dev.shot("v_game_trailer")
-    record(out, "v_game_scroll_back", lambda: (dev.drag_up(1, ms=900, pause=1.0), dev.fling_down(1, pause=1.5), dev.back(), time.sleep(3)), secs=8)
-    dev.shot("v_after_back")
+    dev.home(); time.sleep(10)
+    dev.shot("v1_today_playing"); sf_layers(out, "v1_today_playing")
+    dev.swipe(dev.edge(), int(dev.h * 0.60), dev.edge(), int(dev.h * 0.45), 700); time.sleep(0.3)
+    dev.shot("v2_today_scrolled_a"); time.sleep(2.5)
+    dev.shot("v2_today_scrolled_b"); sf_layers(out, "v2_today_scrolled_b")
+    dev.fling_down(1, pause=4)
+    sh("settings put global window_animation_scale 6; settings put global transition_animation_scale 6; settings put global animator_duration_scale 6")
+    try:
+        time.sleep(1)
+        p = dev.find(desc="Open ")
+        dev.tap(*(p or (dev.w // 2, dev.dp(200))))
+        for i in range(4):
+            dev.shot("v3_open_%d" % i)
+        time.sleep(12)
+        dev.shot("v4_game_playing"); sf_layers(out, "v4_game_playing")
+        dev.back()
+        for i in range(4):
+            dev.shot("v5_back_%d" % i)
+        time.sleep(12)
+        dev.shot("v6_today_again")
+        dev.nav_tab(1)
+        for i in range(3):
+            dev.shot("v7_tab_%d" % i)
+        time.sleep(3)
+    finally:
+        sh("settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1")
 
 
 def prepare_apk(path):
@@ -591,6 +594,22 @@ def main():
             time.sleep(3)
     run.results["ab_settings"] = a.ab
 
+    if a.base_apk:
+        # Cold start, the older build and this one side by side (same emulator, same data, same compile state).
+        cmp = {}
+        for tag, path in (("base", a.base_apk), ("test", a.apk)):
+            prepare_apk(path)
+            ts = []; fds = []
+            cold_start(trace_to=os.path.join(a.out, "traces", "cold_%s.pftrace" % tag),
+                       perf_to=os.path.join(a.out, "traces", "cold_%s_simpleperf" % tag) if tag == "test" else None)
+            for i in range(5):
+                t, fd = cold_start(); ts.append(t); fds.append(fd)
+                print("%s cold start %d: %s ms (fully drawn %s ms)" % (tag, i + 1, t, fd), flush=True)
+            cmp[tag] = {"runs_ms": ts, "median_ms": median(ts), "fully_drawn_ms": fds, "fully_drawn_median_ms": median(fds)}
+        run.results["cold_compare"] = cmp
+    elif a.trace:
+        cold_start(trace_to=os.path.join(a.out, "traces", "cold_test.pftrace"), perf_to=os.path.join(a.out, "traces", "cold_test_simpleperf"))
+
     if a.trace:
         # Perfetto traces (with the app's own trace sections) of a Library fling and of Today's scroll with its trailer,
         # in a fresh process (no measurement switches left over from an A/B pass).
@@ -616,22 +635,6 @@ def main():
             visual(dev, a.out)
         except Exception as e:  # never lose the rest of the run to the pictures
             print("visual failed: %r" % e, flush=True)
-
-    if a.base_apk:
-        # Cold start, the older build and this one side by side (same emulator, same data, same compile state).
-        cmp = {}
-        for tag, path in (("base", a.base_apk), ("test", a.apk)):
-            prepare_apk(path)
-            ts = []; fds = []
-            cold_start(trace_to=os.path.join(a.out, "traces", "cold_%s.pftrace" % tag),
-                       perf_to=os.path.join(a.out, "traces", "cold_%s_simpleperf" % tag) if tag == "test" else None)
-            for i in range(5):
-                t, fd = cold_start(); ts.append(t); fds.append(fd)
-                print("%s cold start %d: %s ms (fully drawn %s ms)" % (tag, i + 1, t, fd), flush=True)
-            cmp[tag] = {"runs_ms": ts, "median_ms": median(ts), "fully_drawn_ms": fds, "fully_drawn_median_ms": median(fds)}
-        run.results["cold_compare"] = cmp
-    elif a.trace:
-        cold_start(trace_to=os.path.join(a.out, "traces", "cold_test.pftrace"), perf_to=os.path.join(a.out, "traces", "cold_test_simpleperf"))
 
     sh("dumpsys meminfo %s > /sdcard/meminfo.txt" % PKG)
     adb("pull", "/sdcard/meminfo.txt", os.path.join(a.out, "meminfo.txt"))
