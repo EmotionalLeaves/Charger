@@ -67,6 +67,30 @@ object AppIcons {
         MainActivity.publishShortcuts(ctx)
     }.isSuccess
 
+    /**
+     * Switching the live launcher entry while the app is open can close it (Android drops a task whose root alias was
+     * just disabled), so a choice is only remembered here and applied when you leave the app.
+     */
+    fun choose(ctx: Context, db: com.emotionalleaves.gamelibrary.data.Db, choice: Choice) = db.set(PENDING, ALL.indexOf(choice))
+
+    fun pending(db: com.emotionalleaves.gamelibrary.data.Db): Choice? = ALL.getOrNull(db.int(PENDING, -1))
+
+    /** On leaving the app: apply a pending choice; and if the icons are ever in a bad state (none or several on), repair it. */
+    fun applyPendingOrRepair(ctx: Context, db: com.emotionalleaves.gamelibrary.data.Db) {
+        pending(db)?.let { c -> db.set(PENDING, -1); apply(ctx, c); return }
+        val pm = ctx.packageManager
+        val on = ALL.count { c ->
+            when (runCatching { pm.getComponentEnabledSetting(component(ctx, c)) }.getOrDefault(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> c.enabledByDefault
+                else -> false
+            }
+        }
+        if (on != 1) apply(ctx, current(ctx))
+    }
+
+    private const val PENDING = "app_icon_pending"
+
     /** Draws an icon's full layers (not the phone's own mask) so the round preview looks the same on every phone. */
     fun preview(ctx: Context, res: Int, px: Int): Bitmap? = runCatching {
         val d = ContextCompat.getDrawable(ctx, res) ?: return@runCatching null

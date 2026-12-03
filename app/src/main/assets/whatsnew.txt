@@ -1,4 +1,5 @@
-2.60.0
-New Quick Settings tile ▶ Play a game: one tap from your notification shade starts today's pick (it shows e.g. "Hollow Knight · 15 min"). Add it: swipe down twice → edit (✎) → drag "Play a game" up — or on Android 13+ tap "Add tile" in Settings.
-Choose your app icon in Settings → App icon: Classic, Midnight, Sunrise, Pixel or Winter. Heads-up: with this update some phones drop the home-screen icon once — Game Library is still in your app list, just drag it back.
-Price history: your wishlist and suggestions now remember prices and show a calm note ("Lowest we've seen", "A good price", "Often cheaper in sales"). Tap a wishlist game or a suggestion's price for a small chart.
+2.61.0
+Invite someone: from a game's page or a planned session, make a little card and share it with a friend ("💌 Invite someone").
+App icons now switch when you leave the app, so the app no longer closes on you. If an icon ever goes missing, it repairs itself.
+Price notes are calmer and clearer ("It's been cheaper: $X in March"), the wishlist loads faster, and price history stays small.
+The Quick Settings tile and reminder notifications behave more reliably.

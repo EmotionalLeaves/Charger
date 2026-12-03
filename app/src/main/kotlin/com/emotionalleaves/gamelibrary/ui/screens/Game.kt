@@ -218,8 +218,14 @@ fun GameScreen(state: AppState, appid: Int) {
                     }
                 }
                 var artPreview by remember { mutableStateOf(false) }
-                Text("🎨 Theme from this game", color = Muted, style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)).pressable { artPreview = true }.padding(horizontal = 12.dp, vertical = 6.dp))
+                var invite by remember { mutableStateOf(false) }
+                Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("🎨 Theme from this game", color = Muted, style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable { artPreview = true }.padding(horizontal = 10.dp, vertical = 6.dp))
+                    Text("💌 Invite someone", color = Muted, style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable { invite = true }.padding(horizontal = 10.dp, vertical = 6.dp))
+                }
+                if (invite) InviteDialog(state, g, null) { invite = false }
                 if (artPreview) com.emotionalleaves.gamelibrary.ui.ArtThemePreview(state, g) { artPreview = false }
             }
         }

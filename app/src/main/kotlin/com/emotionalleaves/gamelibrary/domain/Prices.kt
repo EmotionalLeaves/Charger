@@ -17,7 +17,7 @@ object Prices {
     /** History older than this is forgotten. */
     const val KEEP_SECONDS = 730L * 86400
     /** A price that hasn't changed is written down again at most this often. */
-    const val SAME_PRICE_EVERY = 86400L
+    const val SAME_PRICE_EVERY = 7L * 86400   // an unchanged price is noted weekly (keeps the history light)
     /** Less watching than this and we don't say anything about the price. */
     const val MIN_WATCH_SECONDS = 14L * 86400
 
@@ -96,7 +96,7 @@ object Prices {
         // The most recent past sale that was meaningfully cheaper than today.
         val cheaper = s.sales.filter { it.end != null && it.lowest <= cents * 9 / 10 }.lastOrNull() ?: return null
         val month = monthName(cheaper.start, now, zone)
-        return Verdict(Kind.WAIT, "⏳ Often cheaper", "Usually cheaper in sales — it was ${money(cheaper.lowest)} in $month")
+        return Verdict(Kind.WAIT, "⏳ Has been cheaper", "It's been cheaper: ${money(cheaper.lowest)} in $month")
     }
 
     /** "On sale about 4 times a year, usually around 50% off. Last on sale 23 days ago." (only the parts we know). */

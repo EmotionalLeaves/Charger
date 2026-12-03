@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.61.0
+- Invite a friend + polish
+- Invite someone: from a game's page or a planned session, make a little card and share it with a friend ("💌 Invite someone").
+- App icons now switch when you leave the app, so the app no longer closes on you. If an icon ever goes missing, it repairs itself.
+- Price notes are calmer and clearer ("It's been cheaper: $X in March"), the wishlist loads faster, and price history stays small.
+- The Quick Settings tile and reminder notifications behave more reliably.
+
 ## 2.60.0
 - Play tile, app icons, price history
 - New Quick Settings tile ▶ Play a game: one tap from your notification shade starts today's pick (it shows e.g. "Hollow Knight · 15 min"). Add it: swipe down twice → edit (✎) → drag "Play a game" up — or on Android 13+ tap "Add tile" in Settings.

@@ -235,6 +235,8 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
             CREATE TABLE IF NOT EXISTS prices (appid INTEGER NOT NULL, at INTEGER NOT NULL, price INTEGER NOT NULL, discount INTEGER NOT NULL DEFAULT 0);
             CREATE INDEX IF NOT EXISTS prices_app_at ON prices(appid, at)
             """,
+            // 12: prune old prices by time without scanning the table
+            "CREATE INDEX IF NOT EXISTS prices_at ON prices(at)",
         )
 
         /**

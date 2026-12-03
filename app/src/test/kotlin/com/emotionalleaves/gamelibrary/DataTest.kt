@@ -200,7 +200,7 @@ class DataTest {
         assertFalse("not watched long enough", r.isLowestSeen(hit(999, 50)))
     }
 
-    @Test fun priceHistoryRecordsChangesDailyAndPrunesOldPoints() {
+    @Test fun priceHistoryRecordsChangesWeeklyAndPrunesOldPoints() {
         val r = repo().withLibrary()
         fun hit(id: Int, c: Int, d: Int) = com.emotionalleaves.gamelibrary.data.StoreHit(id, "X$id", emptyList(), 90, 1000, c, d, "$", "")
         val day = 86400L
@@ -213,7 +213,9 @@ class DataTest {
         r.recordPrices(listOf(hit(7, 999, 50)), t0 + 7200)
         assertEquals("price changed", 2L, count(7))
         r.recordPrices(listOf(hit(7, 999, 50)), t0 + 7200 + day)
-        assertEquals("a day later", 3L, count(7))
+        assertEquals("a day later, unchanged: nothing new", 2L, count(7))
+        r.recordPrices(listOf(hit(7, 999, 50)), t0 + 7200 + 7 * day)
+        assertEquals("a week later", 3L, count(7))
         r.recordPrices(listOf(hit(7, 1999, 0)), t0 + 10 * day)
         assertEquals(listOf(1999, 999, 999, 1999), r.priceHistory(7).map { it.cents })
 

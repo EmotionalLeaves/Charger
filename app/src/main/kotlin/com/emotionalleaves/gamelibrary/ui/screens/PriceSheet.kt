@@ -66,7 +66,7 @@ private fun verdictColor(k: Prices.Kind, accent: Color) = when (k) {
     Prices.Kind.WAIT -> accent
 }
 
-/** Small, quiet label for a card: "✨ Lowest we've seen", "👍 A good price" or "⏳ Often cheaper". */
+/** Small, quiet label for a card: "✨ Lowest we've seen", "👍 A good price" or "⏳ Has been cheaper". */
 @Composable
 fun PriceChip(v: Prices.Verdict, onClick: (() -> Unit)? = null) {
     val c = verdictColor(v.kind, LocalPalette.current.accent2)

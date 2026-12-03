@@ -261,7 +261,7 @@ private fun WishlistRow(state: AppState, wish: List<com.emotionalleaves.gamelibr
                         verdicts: Map<Int, com.emotionalleaves.gamelibrary.domain.Prices.Verdict>, onOpen: (com.emotionalleaves.gamelibrary.data.StoreHit) -> Unit) {
     val sales = wish.count { it.discount > 0 }
     // Games without enough price history yet can still be the lowest seen by the older one-number memory.
-    val lowest by rememberIO(wish to verdicts, emptySet<Int>()) { wish.filter { it.appid !in verdicts && state.repo.isLowestSeen(it) }.map { it.appid }.toSet() }
+    val lowest by rememberIO(wish to verdicts, emptySet<Int>()) { wish.take(30).filter { it.appid !in verdicts && state.repo.isLowestSeen(it) }.map { it.appid }.toSet() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (sales > 0) "💜 Your wishlist · $sales on sale now" else "💜 Your wishlist", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.weight(1f))

@@ -923,9 +923,11 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
         if (h.priceCents <= 0 || h.discount <= 0) return false
         // The old one-number memory ("price_low") and the price history together: whichever has watched longer counts.
         val parts = ((db.getJson("price_low") as? JsonObject)?.get("${h.appid}") as? JsonPrimitive)?.content?.split(':')
-        val hist = priceHistory(h.appid)
-        val low = listOfNotNull(parts?.getOrNull(0)?.toIntOrNull(), hist.minOfOrNull { it.cents }).minOrNull() ?: return false
-        val since = listOfNotNull(parts?.getOrNull(1)?.toLongOrNull(), hist.firstOrNull()?.at).minOrNull() ?: return false
+        // One small aggregate row, not the whole history.
+        val (hLow, hSince) = db.one("SELECT MIN(price), MIN(at) FROM prices WHERE appid=?", h.appid) {
+            (if (it.isNull(0)) null else it.getInt(0)) to (if (it.isNull(1)) null else it.getLong(1)) } ?: (null to null)
+        val low = listOfNotNull(parts?.getOrNull(0)?.toIntOrNull(), hLow).minOrNull() ?: return false
+        val since = listOfNotNull(parts?.getOrNull(1)?.toLongOrNull(), hSince).minOrNull() ?: return false
         return now - since >= 14 * 86400 && h.priceCents <= low
     }
 
@@ -1113,7 +1115,10 @@ class Repo(val db: Db, val steam: SteamClient = SteamClient(db.str("steam_key"))
             runCatching { hits += RecsParse.searchJson(steam.publicText("https://store.steampowered.com/search/results/?query&start=0&count=60&tags=$ia,$ib&category1=998&infinite=1&cc=us&l=english")) }
         }
         val ranked = Taste.rank(hits, w, names, owned.map { it.first }.toSet() + ownedApps(), db.intList("recs_hidden").toSet(), limit = 45)
-        if (ranked.isNotEmpty()) { db.setJson("recs", JsonArray(recsJson(ranked))); db.set("recs_at", ProgressStore.now()); runCatching { recordPrices(ranked.map { it.hit }) } }
+        if (ranked.isNotEmpty()) { db.setJson("recs", JsonArray(recsJson(ranked))); db.set("recs_at", ProgressStore.now()); runCatching {
+            // Wishlist games get their price from the wishlist (which may be a different edition): one source per game.
+            val wished = runCatching { db.intList("store_wishlist").toSet() }.getOrDefault(emptySet())
+            recordPrices(ranked.map { it.hit }.filter { it.appid !in wished }) } }
         bump()
         ranked.size
     }

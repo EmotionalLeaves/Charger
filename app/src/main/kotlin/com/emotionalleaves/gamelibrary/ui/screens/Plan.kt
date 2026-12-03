@@ -431,6 +431,10 @@ private fun EditSheet(state: AppState, item: Plan.Item, g: GameView, today: Loca
                 }
             }
         }
+        var invite by remember { mutableStateOf(false) }
+        if (invite) InviteDialog(state, g, Plan.dayPhrase(item.date, today).replaceFirstChar { it.uppercase() } + " · " + Plan.describe(item)) { invite = false }
+        if (!kept) Text("💌 Invite someone to play with you", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.pressable { invite = true }.padding(vertical = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (item.date == today && !kept) PrimaryButton("Play now", Modifier.weight(1f)) { onClose(); state.push(Screen.Play(null, g.appid, item.minutes)) }
             SoftButton("Take it off", Modifier.weight(1f)) {

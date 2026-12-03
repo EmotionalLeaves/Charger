@@ -31,7 +31,8 @@ class PricesTest {
         assertFalse("same price, same day", Prices.shouldRecord(last, 1999, 0, 1000 + 3600))
         assertTrue("price changed", Prices.shouldRecord(last, 999, 50, 1000 + 60))
         assertTrue("discount changed", Prices.shouldRecord(last, 1999, 10, 1000 + 60))
-        assertTrue("a day later", Prices.shouldRecord(last, 1999, 0, 1000 + day))
+        assertFalse("a day later, unchanged", Prices.shouldRecord(last, 1999, 0, 1000 + day))
+        assertTrue("a week later", Prices.shouldRecord(last, 1999, 0, 1000 + 7 * day))
         assertFalse("free or unknown prices aren't kept", Prices.shouldRecord(null, 0, 0, 1000))
     }
 
@@ -75,12 +76,12 @@ class PricesTest {
     @Test fun usuallyCheaperInSalesNamesTheMonth() {
         val v = Prices.verdict(year, 1999, 0, now, utc)!!
         assertEquals(Prices.Kind.WAIT, v.kind)
-        assertEquals("Usually cheaper in sales — it was $11.99 in September", v.text)
+        assertEquals("It's been cheaper: $11.99 in September", v.text)
         // A small sale that's still well above earlier sale prices.
         assertEquals(Prices.Kind.WAIT, Prices.verdict(year, 1799, 10, now, utc)!!.kind)
         // Long ago: the year is named.
         val old = listOf(Point(t(2025, 1, 1), 1999, 0), Point(t(2025, 2, 1), 999, 50), Point(t(2025, 2, 10), 1999, 0))
-        assertEquals("Usually cheaper in sales — it was $9.99 in February 2025", Prices.verdict(old, 1999, 0, now, utc)!!.text)
+        assertEquals("It's been cheaper: $9.99 in February 2025", Prices.verdict(old, 1999, 0, now, utc)!!.text)
     }
 
     @Test fun nothingWithoutEnoughHistory() {

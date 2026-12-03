@@ -82,6 +82,7 @@ class PlayTileService : TileService() {
         super.onStartListening()
         scope?.cancel()
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
+        loaded = false   // the pick may have changed since last time (a new day, a finished game): never open a stale one
         render() // Label and icon straight away; the pick follows.
         s.launch {
             val pick = withContext(Dispatchers.IO) { repo()?.let { TilePick.load(it) } }
@@ -109,9 +110,16 @@ class PlayTileService : TileService() {
     override fun onClick() {
         super.onClick()
         if (loaded) { open(shown); return }
-        // Tapped before the pick arrived: fetch it, then go.
-        val s = scope ?: CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
-        s.launch { open(withContext(Dispatchers.IO) { repo()?.let { TilePick.load(it) } }) }
+        // Tapped before the pick arrived: fetch it, then go (on the service's own scope, so closing the shade can't cancel it).
+        life.launch { open(withContext(Dispatchers.IO) { repo()?.let { TilePick.load(it) } }) }
+    }
+
+    /** Lives as long as the service (not just while the shade is open). */
+    private val life = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun onDestroy() {
+        life.cancel(); scope?.cancel()
+        super.onDestroy()
     }
 
     private fun open(pick: TilePick?) {

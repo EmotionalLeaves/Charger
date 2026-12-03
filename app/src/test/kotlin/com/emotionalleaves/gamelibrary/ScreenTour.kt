@@ -289,6 +289,7 @@ class ScreenTour {
             runCatching { tap("What's new lately"); shot("07c_whatsnew"); tap("Nice") }
             tap("Library", last = true); tap("Shelf")
             tap("Stardew Valley"); shot("08_game")
+            runCatching { tap("Invite someone"); shot("08e_invite"); tap("Not now") }
             // Theme from a game: preview (art never loads here, so it falls back to the genre colour), apply, then go back to Nebula.
             tap("Theme from this game"); shot("08b_theme_preview")
             tap("Use this theme"); shot("08c_themed_game")

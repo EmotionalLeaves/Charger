@@ -95,7 +95,9 @@ class MainActivity : ComponentActivity() {
     private fun readPlay(i: android.content.Intent?) {
         widgetPlay.intValue = i?.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0) ?: 0
         playMinutes.intValue = i?.getIntExtra(com.emotionalleaves.gamelibrary.notify.EXTRA_PLAY_MINUTES, 0) ?: 0
-        if (playMinutes.intValue > 0) com.emotionalleaves.gamelibrary.notify.Reminders.dismiss(this)
+        if (playMinutes.intValue > 0) runCatching {
+            com.emotionalleaves.gamelibrary.notify.Reminders.dismissFor(this, (application as GameLibraryApp).repo.db, widgetPlay.intValue)
+        }
     }
     /** Set when a long-press app shortcut or a widget opened the app ("spin", "packs", "duel", "today", "advent", "journey", "plan"). */
     private val shortcut = androidx.compose.runtime.mutableStateOf<String?>(null)
@@ -169,6 +171,8 @@ fun App(state: AppState, app: GameLibraryApp) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         state.scope.launch { com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.BingoWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.PetWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.TodayWidget.refresh(app) }
         com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
+        // A new app icon is applied once you've left (switching it while open can close the app); also repairs a bad state.
+        state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.emotionalleaves.gamelibrary.ui.AppIcons.applyPendingOrRepair(app, state.repo.db) } }
         com.emotionalleaves.gamelibrary.notify.Reminders.left(app)
     }
     AppTheme(state.palette, state.calm) {

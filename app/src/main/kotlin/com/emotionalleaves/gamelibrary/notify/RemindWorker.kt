@@ -129,6 +129,7 @@ object Reminders {
         val name = runCatching { repo.db.one("SELECT name FROM games WHERE appid=?", item.appid) { it.getString(0) } }.getOrNull() ?: "Your planned game"
         val pet = repo.db.str("pet_name").takeIf { it.isNotEmpty() && !repo.db.bool("pet_hidden") }
         val c = Remind.copy(item, name, pet)
+        repo.db.set(LAST_APPID, item.appid)
         if (Build.VERSION.SDK_INT >= 26) ctx.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "Plan reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -147,6 +148,10 @@ object Reminders {
     }
 
     fun dismiss(ctx: Context) = runCatching { NotificationManagerCompat.from(ctx).cancel(ID) }
+
+    /** Only clears today's reminder if it was about [appid] (the Play tile or a widget shouldn't clear a different one). */
+    fun dismissFor(ctx: Context, db: Db, appid: Int) { if (db.int(LAST_APPID, -1) == appid) dismiss(ctx) }
+    const val LAST_APPID = "remind_last_appid"
 
     /** Plans the next check at [at]. From the worker itself it queues after the running job; otherwise it replaces any. */
     fun schedule(ctx: Context, at: Instant, fromWorker: Boolean = false) = runCatching {

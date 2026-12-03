@@ -47,7 +47,7 @@ import com.emotionalleaves.gamelibrary.ui.pressable
 @Composable
 fun AppIconCard(state: AppState) {
     val ctx = state.context
-    var current by remember { mutableStateOf(AppIcons.current(ctx)) }
+    var current by remember { mutableStateOf(AppIcons.pending(state.repo.db) ?: AppIcons.current(ctx)) }
     Glass {
         SectionTitle("🖼️ App icon")
         Text("How Game Library looks on your home screen.", color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -56,11 +56,10 @@ fun AppIconCard(state: AppState) {
                 val on = c == current
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pressable {
                     if (on) return@pressable
-                    if (AppIcons.apply(ctx, c)) {
-                        current = c
-                        state.sfx.play("sparkle", 0.5f)
-                        state.toast("${c.label} it is! Your home screen may take a moment to update. On some phones the icon leaves the home screen: find Game Library in your app list to put it back.")
-                    } else state.toast("This phone didn't let us change the icon.")
+                    AppIcons.choose(ctx, state.repo.db, c)
+                    current = c
+                    state.sfx.play("sparkle", 0.5f)
+                    state.toast("${c.label} it is! It switches when you leave the app. On some phones the icon leaves the home screen then: find Game Library in your app list to put it back.")
                 }) {
                     IconPreview(c.icon, on)
                     Text(c.label, color = if (on) TextMain else Muted, style = MaterialTheme.typography.labelSmall)
