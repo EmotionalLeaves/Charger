@@ -325,26 +325,40 @@ fun TodayScreen(state: AppState) {
         }
     }
 
-    // Stable keys (cards appearing above the pick, like a running session or a recap, mustn't rebuild the hero and its trailer),
+    // "Up next": what you've pinned and what you're in the middle of, as a row of posters under the pick (not the pick itself).
+    val upNext by rememberIO(Triple(games, version, pick?.appid to state.cloudMode), emptyList<Pair<GameView, String>>()) {
+        val pool = state.cloudFilter(games)
+        val byId = pool.associateBy { it.appid }
+        val sn = repo.snoozed()
+        val out = LinkedHashMap<Int, Pair<GameView, String>>()
+        repo.db.intList("up_next").forEach { a -> byId[a]?.takeIf { a !in sn }?.let { out.putIfAbsent(a, it to "Pinned") } }
+        pool.filter { it.status == "Playing" || (it.recent > 0 && it.status == null) }.sortedByDescending { it.lastPlayed }
+            .forEach { out.putIfAbsent(it.appid, it to (if (it.playtime > 0) Logic.fmtHours(it.playtime) + " played" else "Playing")) }
+        pick?.appid?.let { out.remove(it) }
+        out.values.take(UP_NEXT_ROW)
+    }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    // Stable keys (cards arriving, like a recap or a finished session, mustn't rebuild the hero and its trailer),
     // and each card is its own small composable with plain values, so a reload that changes one card leaves the rest alone.
     var moreCount = 0
     var little = emptyList<String>()
     val keys = buildList {
         fun item(key: String) { if (key !in hiddenCards) add(key) }
-        item("level")
+        // The pick comes first, edge to edge: your level, search and Low-energy ride along on top of its art.
+        item("hero")
         if (upd != null) item("update")
         if (keyProblem) item("key")
         if (libraryHidden) item("hidden")
-        if (d?.running != null) item("running")
         if (d?.followup != null) item("followup")
         if (d?.recap != null) item("recap")
-        item("pickhead")
+        if (!simple) item("greet")
         if (state.cloudMode.isNotEmpty()) item("cloud")
         if (setup.isNotEmpty()) item("setup")
-        item("hero")
         item("moods")
-        // One compact row; once a setup is chosen it folds into the pill above the pick (which opens it again in place). Not in Low-energy mode.
+        // One compact row; once a setup is chosen it folds into the pill above (which opens it again in place). Not in Low-energy mode.
         if (!simple && setup.isEmpty()) item("playhow")
+        if (!simple && upNext.isNotEmpty()) item("upnext")
         val s = snap
         if (!simple && s != null && d != null) {
             val today = LocalDate.now()
@@ -356,7 +370,7 @@ fun TodayScreen(state: AppState) {
                 l("advent", s.adventWaiting > 0); l("draw", s.drawReady); l("packs", d.packs > 0)
                 l("quests", questReady); l("journey", s.journey.claimable.isNotEmpty()); l("x:treasure", s.treasureWaiting)
             }
-            // Up front: at most three cards after the moods, in this order. Everything else waits behind "More for today".
+            // Up front: at most three cards, in this order. Everything else waits behind "More for today".
             val front = mutableListOf<String>()
             val extras = mutableListOf<String>()   // named keys: a card coming or going doesn't reshuffle the rest
             fun front(key: String) { if (key in hiddenCards) return; if (front.size < MAX_UP_FRONT) front += key else extras += key }
@@ -368,7 +382,7 @@ fun TodayScreen(state: AppState) {
             else if (com.emotionalleaves.gamelibrary.domain.YearStory.teaserVisible(today)) front("x:wrapped")
             val littleShown = little.isNotEmpty() && "little" !in hiddenCards
             if (littleShown) { front("little"); if (littleOpen) { if ("little" in front) front.addAll(little) else extras.addAll(little) } }
-            addAll(front)
+            if (front.isNotEmpty()) { add("h:today"); addAll(front) }
             // The rest, quietly behind "More for today".
             if (!plannedToday) extra("plan")
             if (saleCard != null && com.emotionalleaves.gamelibrary.domain.YearStory.teaserVisible(today)) extra("x:wrapped")
@@ -396,33 +410,41 @@ fun TodayScreen(state: AppState) {
         if (simple) item("simple")
     }
     var pulled by remember { mutableStateOf(false) }
+    // The whole page takes on the colours of the pick's art (like the game's own page), and changes with it.
+    TodayMood(state, pick?.takeIf { !setupEmpty }) {
+    val page = LocalPalette.current
     // Pull down to sync with Steam right now.
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = pulled, onRefresh = {
         pulled = true
         state.scope.launch { syncNow(state, force = true); pulled = false }
-    }, modifier = Modifier.fillMaxSize()) {
+    }, modifier = Modifier.fillMaxSize().moodBackdrop(page)) {
         // Cards glide up one after another when Today first appears (not when scrolled to, or coming back from a game),
         // and slide smoothly into place when one is hidden or arrives.
         val entrance = com.emotionalleaves.gamelibrary.ui.rememberEntrance()
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Every card on the page in one quiet style (solid, a hairline, no glow shadows).
+        androidx.compose.runtime.CompositionLocalProvider(com.emotionalleaves.gamelibrary.ui.LocalQuietCards provides true) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             items(keys.size, key = { keys[it] }, contentType = { keys[it] }) { i ->
                 val key = keys[i]
-                Box(motionItem(entrance, key)) {
+                // The hero and the poster row run edge to edge; everything else keeps the page's margin.
+                val edge = key == "hero" || key == "upnext" || key == "moods" || key == "playhow"
+                Box(motionItem(entrance, key).then(if (edge) Modifier else Modifier.padding(horizontal = PAGE))) {
                     HideableCard(key, onHide) {
                     when (key) {
-                        "level" -> TodayLevel(state, d?.level ?: Gamify.levelFor(0))
+                        "hero" -> TodayHero(state, pick, reason, mood, d?.level ?: Gamify.levelFor(0), d?.running, simple, setupEmpty, setup,
+                            onSimple, onAnother, onSetup, listState)
                         "update" -> upd?.let { UpdateBanner(state, app, it) }
                         "key" -> KeyProblemCard(state)
                         "hidden" -> LibraryHiddenCard()
-                        "running" -> d?.running?.let { RunningPill(state, it) }
                         "followup" -> d?.followup?.let { FollowupCard(state, it) }
                         "recap" -> d?.recap?.let { RecapCard(state, it) }
-                        "pickhead" -> PickHeader(simple, onSimple, onAnother)
+                        "greet" -> Greeting(repo.persona)
                         "cloud" -> CloudPill(state, state.cloudMode)
                         "setup" -> if (setupOpen && !simple) SetupChips(setup, onSetup) else SetupPill(setup, onSetupOpen, onSetup)
-                        "hero" -> if (setupEmpty) SetupEmptyNote(setup, onSetup) else HeroSlot(state, pick, reason, mood)
                         "moods" -> MoodChips(mood, onMood)
-                        "playhow" -> SetupChips(setup, onSetup)
+                        "playhow" -> SetupChips(setup, onSetup, PAGE)
+                        "upnext" -> UpNextRow(state, upNext)
+                        "h:today" -> HomeSection("For today")
                         "little" -> LittleThingsCard(littleLabels(little, snap?.adventWaiting ?: 0, d?.packs ?: 0), littleOpen, onLittle)
                         "pet" -> snap?.pet?.let { PetCard(state, it) }
                         "journey" -> snap?.journey?.let { JourneyCard(state, it) }
@@ -444,7 +466,7 @@ fun TodayScreen(state: AppState) {
                         "x:trophy" -> d?.next?.let { NextTrophy(state, it) }
                         "x:rec" -> d?.rec?.let { RecCard(state, it) }
                         "x:nearly" -> d?.nearly?.let { (g, got, total) -> NearlyCard(state, g, got, total) }
-                        "x:sugg_title" -> SectionTitle("Maybe these?")
+                        "x:sugg_title" -> HomeSection("Maybe these?")
                         "x:sugg" -> SuggestionRow(state, sugg)
                         "x:insight" -> d?.insight?.let { InsightCard(it) }
                         "more" -> MoreToggle(moreOpen, moreCount, onMore)
@@ -454,20 +476,16 @@ fun TodayScreen(state: AppState) {
                 }
             }
         }
+        }
+    }
     }
 }
+
+/** How many posters the "Up next" row shows. */
+private const val UP_NEXT_ROW = 10
 
 // ------------------------------------------------------------------ Today's small cards
 // Each is its own composable taking plain values, so Compose can skip the ones whose values didn't change.
-
-@Composable
-private fun TodayLevel(state: AppState, level: Gamify.Level) {
-    // Waiting packs aren't announced here: the Cards tab's badge and Today's "little things" card are enough.
-    Box {
-        LevelHeader(state.repo.persona, state.repo.avatar, level, onClick = { state.tab = 3 })
-        SearchEverythingButton(state, Modifier.align(Alignment.BottomEnd).padding(4.dp))
-    }
-}
 
 @Composable
 private fun KeyProblemCard(state: AppState) {
@@ -481,23 +499,6 @@ private fun KeyProblemCard(state: AppState) {
 @Composable
 private fun LibraryHiddenCard() {
     Glass { Text("Steam is hiding your games", style = MaterialTheme.typography.titleLarge, color = TextMain); Text(PRIVACY_STEPS, color = Muted) }
-}
-
-@Composable
-private fun PickHeader(simple: Boolean, onSimple: (Boolean) -> Unit, onAnother: () -> Unit) {
-    val p = LocalPalette.current
-    // On a narrow phone or with large text the two buttons move under the title (it used to wrap onto three lines).
-    com.emotionalleaves.gamelibrary.ui.TitleWithControls({ m ->
-        com.emotionalleaves.gamelibrary.ui.FitText("Your pick for today", m, style = MaterialTheme.typography.titleLarge, color = TextMain)
-    }) {
-        // A tiny label so it's clear what the icon does (the same name as in Settings); a full 48dp to tap.
-        Column(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).semantics { selected = simple }.pressable { onSimple(simple) }
-            .padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(Icons.Rounded.SelfImprovement, LOW_ENERGY, tint = if (simple) p.accent2 else Muted, modifier = Modifier.size(20.dp))
-            Text("Low-energy", color = if (simple) p.accent2 else Muted, fontSize = 10.sp, lineHeight = 11.sp, maxLines = 1)
-        }
-        TextButton(onAnother) { Icon(Icons.Rounded.Refresh, null, tint = p.accent2); Spacer(Modifier.width(4.dp)); Text("Another", color = p.accent2, maxLines = 1) }
-    }
 }
 
 @Composable
@@ -533,10 +534,10 @@ private fun SetupPill(setup: String, onOpen: () -> Unit, onSetup: (String) -> Un
 
 /** "How are you playing?": one compact row of setups, with a small label over it (so the chips get the whole width). */
 @Composable
-private fun SetupChips(setup: String, onSetup: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("How are you playing?", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun SetupChips(setup: String, onSetup: (String) -> Unit, inset: androidx.compose.ui.unit.Dp = 0.dp) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("How are you playing?", color = Muted, style = HomeType.meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = inset))
+        Row(Modifier.fadingHScroll().padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Setup.MODES.forEach { m -> Chip(m.pill, setup == m.key) { onSetup(m.key) } }
         }
     }
@@ -550,22 +551,8 @@ private fun SetupEmptyNote(setup: String, onSetup: (String) -> Unit) {
 }
 
 @Composable
-private fun HeroSlot(state: AppState, pick: GameView?, reason: String?, mood: String?) {
-    if (pick == null) Glass(padding = 0.dp) {
-        // Hero-shaped, so the cards below don't jump when the pick arrives.
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f), contentAlignment = Alignment.Center) {
-            Shimmer()
-            Text("🎮", fontSize = 40.sp)
-        }
-        Text("Once your library syncs, your pick shows up here.", color = Muted, style = MaterialTheme.typography.bodyMedium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 22.dp, top = 12.dp))
-    }
-    else HeroCard(state, pick, reason.orEmpty(), mood)
-}
-
-@Composable
 private fun MoodChips(mood: String?, onMood: (String) -> Unit) {
-    Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fadingHScroll().padding(horizontal = PAGE), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Logic.MOODS.forEach { (k, label) -> Chip(label, mood == k) { onMood(k) } }
     }
 }
@@ -678,18 +665,23 @@ private fun InsightCard(text: String) {
 @Composable
 private fun MoreToggle(open: Boolean, count: Int, onToggle: () -> Unit) {
     val p = LocalPalette.current
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        TextButton(onToggle) {
-            Text(if (open) "Show less" else "More for today ($count)", color = p.accent2)
-            Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = p.accent2, modifier = Modifier.size(20.dp))
-        }
+    // A quiet, full-width hairline pill: everything else is here, never in the way.
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).border(1.dp, p.line.copy(alpha = if (p.light) 0.8f else 0.45f), RoundedCornerShape(24.dp))
+        .semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable(onToggle).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Text(if (open) "Show less" else "More for today ($count)", color = p.accent2, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = p.accent2, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
 private fun ShowEverything(onSimple: (Boolean) -> Unit) {
     val p = LocalPalette.current
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButton({ onSimple(true) }) { Text("Show everything", color = p.accent2) } }
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).border(1.dp, p.line.copy(alpha = if (p.light) 0.8f else 0.45f), RoundedCornerShape(24.dp))
+        .semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable { onSimple(true) }, contentAlignment = Alignment.Center) {
+        Text("Show everything", color = p.accent2, style = MaterialTheme.typography.labelLarge)
+    }
 }
 
 /** At most this many cards under the moods; the rest wait behind "More for today" (it's easy to feel buried). */
@@ -713,14 +705,14 @@ internal val TODAY_CARDS: List<Pair<String, List<String>>> get() = listOf(
     "${feature("news").emoji} ${feature("news").name}" to listOf("x:news"),
     "🏆 Next trophy" to listOf("x:trophy"), "🏅 Nearly there" to listOf("x:nearly"),
     "${feature("showdown").emoji} Showdown prompt" to listOf("x:showdown"), "🛒 Games you might like" to listOf("x:rec"),
-    "🌱 Mood insight" to listOf("x:insight"), "${feature("setup").emoji} ${feature("setup").name}" to listOf("playhow"), "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"),
+    "🌱 Mood insight" to listOf("x:insight"), "📌 Up next row" to listOf("upnext"), "${feature("setup").emoji} ${feature("setup").name}" to listOf("playhow"), "✨ Maybe these?" to listOf("x:sugg", "x:sugg_title"),
 )
 
 /** Everything one long-press hides along with [key] (a section title goes with its row). */
 internal fun todayCardGroup(key: String): List<String> = TODAY_CARDS.firstOrNull { key in it.second }?.second ?: listOf(key)
 
 /** Cards with their own long-press (the companion: rename and looks) keep it; they're hidden from Settings instead. */
-private val HIDEABLE_BY_HOLD: Set<String> by lazy { TODAY_CARDS.flatMap { it.second }.toSet() - "pet" - "x:sugg_title" }
+private val HIDEABLE_BY_HOLD: Set<String> by lazy { TODAY_CARDS.flatMap { it.second }.toSet() - "pet" - "x:sugg_title" - "upnext" }
 
 /**
  * Lets a Today card be hidden with a long-press ("Hide this card"). Taps still reach the card: the hold is watched
@@ -815,79 +807,6 @@ fun KenBurns(modifier: Modifier = Modifier, still: Boolean = false, content: @Co
     val s by t.animateFloat(1f, 1.1f, infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Reverse), label = "s")
     content(modifier.graphicsLayer { scaleX = s; scaleY = s })
 }
-
-@Composable
-private fun HeroCard(state: AppState, g: GameView, reason: String, mood: String?) {
-    val p = LocalPalette.current
-    // The card glows in the colours of the game's own art (genre colour until the picture arrives).
-    var artGlow by remember(g.appid) { mutableStateOf<Color?>(null) }
-    // Read only while drawing (glow, border and the group dot): the colour easing in never recomposes the card.
-    val glow = androidx.compose.animation.animateColorAsState(artGlow ?: Color(Genres.color(g.group)), tween(800), label = "glow")
-    // A planned game starts with the length you planned for it.
-    val planned = state.repo.plans.openTodayCached().firstOrNull { it.appid == g.appid }?.minutes
-    val minutes = planned ?: state.repo.db.int("session_minutes", 15)
-    val pinned = g.appid in state.repo.db.intList("up_next")
-    Column(
-        Modifier.fillMaxWidth().glowShadow(22.dp, RoundedCornerShape(24.dp), glow).clip(RoundedCornerShape(24.dp))
-            .background(p.card).glowBorder(1.5.dp, 24.dp, glow),
-    ) {
-        val tilt = com.emotionalleaves.gamelibrary.ui.LocalTilt.current
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 8.5f).coverSource(g.appid, 24.dp, "today-hero")
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).pressable { state.openGame(g.appid, "today-hero") }
-            .then(Modifier.holoFoil(false))) {
-            // Parallax: the art drifts against your phone's tilt, like looking through a window.
-            // Like a console dashboard: on Wi-Fi the pick's trailer quietly plays behind it (then the art holds still underneath).
-            val autoplay = remember { trailerAutoplayOk(state.context) }
-            // While the art loads (or if it can't), its place is the dark theme's surface in every mode: the white title
-            // and the dark fade below are made for art, and over a pale placeholder they turned a muddy grey.
-            com.emotionalleaves.gamelibrary.ui.OverArt {
-                KenBurns(Modifier.fillMaxSize().graphicsLayer { translationX = -tilt.value.x * 22.dp.toPx(); translationY = -tilt.value.y * 14.dp.toPx(); scaleX = 1.08f; scaleY = 1.08f }, still = autoplay) { m -> HeroArt(g, m) { artGlow = it } }
-            }
-            if (autoplay) {
-                val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, g.appid) { value = null; value = state.repo.media(g.appid) }
-                // Keyed by game, so a new pick gets a fresh player (and never the last pick's trailer).
-                media?.trailers?.firstOrNull()?.let { androidx.compose.runtime.key(g.appid) { TrailerLayer(it.third, Modifier.fillMaxSize()) } }
-            }
-            // The fade under the title: the theme's own night colour (not always Nebula's navy).
-            val night = com.emotionalleaves.gamelibrary.ui.LocalBasePalette.current.bg
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, night.copy(alpha = 0.2f), night.copy(alpha = 0.93f)))))
-            Row(Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x8C000000)).padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(8.dp).glowShadow(6.dp, CircleShape, glow).clip(CircleShape).drawBehind { drawRect(glow.value) }); Text(g.group, color = Color.White, style = MaterialTheme.typography.labelSmall)
-            }
-            Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) { com.emotionalleaves.gamelibrary.ui.OverArt {
-                com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth())
-                Text((if (pinned) "📌 Up next · " else "") + reason, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            } }
-        }
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            PrimaryButton("Play $minutes min", Modifier.weight(1f), Icons.Rounded.PlayArrow) { state.push(Screen.Play(mood, g.appid, planned)) }
-            com.emotionalleaves.gamelibrary.ui.IconTap("Spin the wheel", Modifier.background(p.cardHi, CircleShape), size = 56.dp, onClick = { state.push(Screen.Play(mood, null)) }) {
-                Text("🎡", fontSize = 26.sp)
-            }
-        }
-        // Not feeling it? Snooze it for a week, no guilt: it just won't be picked.
-        Text("💤 Not this week", color = Muted, style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
-                .semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable {
-                state.scope.launch(Dispatchers.IO) { state.repo.snooze(g.appid) }
-                state.toast("Okay, ${g.name} rests for a week.") { state.scope.launch(Dispatchers.IO) { state.repo.unsnooze(g.appid) } }
-            }.padding(horizontal = 14.dp, vertical = 12.dp))
-    }
-}
-
-/** [Modifier.shadow] in [color]'s current colour, read while drawing (so an easing colour only redraws the layer). */
-private fun Modifier.glowShadow(elevation: androidx.compose.ui.unit.Dp, shape: androidx.compose.ui.graphics.Shape, color: androidx.compose.runtime.State<Color>) =
-    graphicsLayer { shadowElevation = elevation.toPx(); this.shape = shape; clip = true; ambientShadowColor = color.value; spotShadowColor = color.value }
-
-/** [Modifier.border] (a rounded rectangle, 70% of [color]), drawn the same way, with the colour read while drawing. */
-private fun Modifier.glowBorder(width: androidx.compose.ui.unit.Dp, radius: androidx.compose.ui.unit.Dp, color: androidx.compose.runtime.State<Color>) =
-    drawWithContent {
-        drawContent()
-        val w = kotlin.math.ceil(width.toPx()); val half = w / 2
-        drawRoundRect(color.value.copy(alpha = 0.7f), Offset(half, half), androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-            androidx.compose.ui.geometry.CornerRadius(radius.toPx() - half), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-    }
 
 /** The wide "library hero" art Steam has for most games, falling back to the store header. */
 @Composable
@@ -1048,7 +967,7 @@ private fun Suggestion(state: AppState, kind: String, g: GameView, modifier: Mod
 }
 
 @Composable
-private fun RunningPill(state: AppState, r: RunningSession) {
+internal fun RunningPill(state: AppState, r: RunningSession) {
     val p = LocalPalette.current
     val g = state.repo.game(r.appid)
     val left = ((r.startedAt + r.minutes * 60 - ProgressStore.now()) / 60).coerceAtLeast(0)
