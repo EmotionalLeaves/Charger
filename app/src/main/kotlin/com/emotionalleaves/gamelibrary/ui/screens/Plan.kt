@@ -286,13 +286,14 @@ private fun AddSlot(compact: Boolean, label: String?, onClick: () -> Unit) {
         return
     }
     Box(
-        Modifier.fillMaxWidth().height(43.dp).clip(RoundedCornerShape(10.dp)).drawBehind {
+        Modifier.fillMaxWidth().heightIn(min = 43.dp).clip(RoundedCornerShape(10.dp)).drawBehind {
             drawRoundRect(p.line.copy(alpha = 0.7f), cornerRadius = CornerRadius(10.dp.toPx()),
                 style = Stroke(1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))))
         }.pressable(onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text("+  ${label ?: "Add a game"}", color = Muted, style = MaterialTheme.typography.labelLarge)
+        Text("+  ${label ?: "Add a game"}", color = Muted, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }
 

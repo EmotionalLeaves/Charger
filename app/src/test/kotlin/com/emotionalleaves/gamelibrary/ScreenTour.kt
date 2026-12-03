@@ -31,6 +31,7 @@ import java.io.File
 /**
  * Opens every screen with a realistic library. In normal CI it is a smoke test (a screen that crashes while drawing
  * fails the build). With -Pgl.screens=<dir> it also saves a PNG of each screen for visual review.
+ * Other screen sizes and text sizes: -Pgl.qualifiers=w360dp-h640dp-xhdpi and/or -Pgl.fontScale=1.3.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -95,6 +96,10 @@ class ScreenTour {
     private fun tap(text: String, last: Boolean = false) {
         settle()
         if (rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isEmpty()) dismissPopups()
+        // On a short screen (or with large text) it may be further down a list that hasn't drawn it yet.
+        if (rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isEmpty()) runCatching {
+            rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText(text, substring = true)); settle()
+        }
         val clickable = rule.onAllNodes(hasText(text, substring = true) and hasClickAction())
         val n = clickable.fetchSemanticsNodes().size
         if (n > 0) clickable[if (last) n - 1 else 0].performSemanticsAction(SemanticsActions.OnClick)
@@ -196,6 +201,8 @@ class ScreenTour {
     }
 
     @Test fun tour() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
         seed()
         ActivityScenario.launch(MainActivity::class.java).use {
             scenario = it

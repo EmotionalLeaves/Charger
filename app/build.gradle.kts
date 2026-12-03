@@ -89,6 +89,9 @@ tasks.withType<Test>().configureEach {
         systemProperty("robolectric.dependency.dir", jars.singleFile.parentFile.absolutePath)
     }
     providers.gradleProperty("gl.screens").orNull?.let { systemProperty("gl.screens", it) }
+    // Optional ScreenTour configuration, e.g. -Pgl.qualifiers=w360dp-h640dp-xhdpi -Pgl.fontScale=1.3
+    providers.gradleProperty("gl.qualifiers").orNull?.let { systemProperty("gl.qualifiers", it) }
+    providers.gradleProperty("gl.fontScale").orNull?.let { systemProperty("gl.fontScale", it) }
     maxHeapSize = "2g"
 }
 

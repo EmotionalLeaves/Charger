@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.isSpecified
 import coil3.compose.SubcomposeAsyncImage
 import com.emotionalleaves.gamelibrary.data.SteamUrls
 import com.emotionalleaves.gamelibrary.domain.Gamify
@@ -184,6 +185,58 @@ fun Modifier.sheen(periodMs: Int = 3400, strength: Float = 0.28f): Modifier {
     }
 }
 
+/**
+ * Text for a fixed space (buttons, tiles): at its normal size when it fits, otherwise it steps down a little at a time
+ * (to [minScale] of its size) until it fits on [maxLines] without cutting a word in half, then ellipsizes as a last
+ * resort. Large system text or a narrow phone is when that happens; at the default size nothing changes.
+ */
+@Composable
+fun FitText(text: String, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = androidx.compose.material3.LocalTextStyle.current,
+            color: Color = Color.Unspecified, fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+            maxLines: Int = 1, textAlign: TextAlign? = null, minScale: Float = 0.72f) {
+    val base = style.merge(androidx.compose.ui.text.TextStyle(fontSize = fontSize))
+    var scale by remember(text, base) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    var ready by remember(text, base) { mutableStateOf(false) }
+    var lastMax by remember(text, base) { androidx.compose.runtime.mutableIntStateOf(-1) }
+    val fs = if (base.fontSize.isSpecified) base.fontSize * scale else androidx.compose.ui.unit.TextUnit.Unspecified
+    val lh = if (base.lineHeight.isSpecified && base.lineHeight.isSp) base.lineHeight * scale else base.lineHeight
+    Text(text, modifier.drawWithContent { if (ready) drawContent() }, color = color, style = base.copy(fontSize = fs, lineHeight = lh),
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis, textAlign = textAlign,
+        onTextLayout = { r ->
+            // More room than when it was shrunk (e.g. after a resize): start again from full size.
+            val mw = r.layoutInput.constraints.maxWidth
+            if (lastMax >= 0 && mw > lastMax && scale < 1f) { lastMax = mw; scale = 1f; return@Text }
+            lastMax = mw
+            val brokeWord = (1 until r.lineCount).any { i ->
+                val at = r.getLineStart(i)
+                fun word(c: Char) = c.isLetterOrDigit() || c == '\'' || c == '’'
+                at in 1..text.lastIndex && word(text[at - 1]) && word(text[at])
+            }
+            if ((r.hasVisualOverflow || brokeWord) && scale > minScale && base.fontSize.isSpecified) scale = (scale - 0.06f).coerceAtLeast(minScale)
+            else ready = true
+        })
+}
+
+/**
+ * Lays its content out at full size and, only if that's taller than the space it has, shrinks it evenly (around the
+ * centre) until it fits, instead of letting it spill. For screens built like a poster (story slides); taps still land.
+ */
+@Composable
+fun ScaleDownToFit(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, c ->
+        val m = measurables.firstOrNull() ?: return@Layout layout(c.minWidth, c.minHeight) {}
+        val pl = m.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+        val room = if (c.hasBoundedHeight) c.maxHeight else pl.height
+        val k = if (pl.height > room && pl.height > 0) room.toFloat() / pl.height else 1f
+        val w = pl.width.coerceIn(c.minWidth, c.maxWidth)
+        val h = kotlin.math.ceil(pl.height * k).toInt().coerceIn(c.minHeight, room.coerceAtLeast(c.minHeight))
+        layout(w, h) {
+            if (k == 1f) pl.place((w - pl.width) / 2, (h - pl.height) / 2)
+            else pl.placeWithLayer((w - pl.width) / 2, (h - pl.height) / 2) { scaleX = k; scaleY = k }
+        }
+    }
+}
+
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPalette.current
@@ -195,7 +248,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = Color.White); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = MaterialTheme.typography.titleMedium, color = Color.White, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(text, style = MaterialTheme.typography.titleMedium, color = Color.White, fontSize = 17.sp)
     }
 }
 
@@ -209,7 +262,7 @@ fun SoftButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? =
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = Muted, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(text, style = MaterialTheme.typography.labelLarge, color = TextMain)
     }
 }
 

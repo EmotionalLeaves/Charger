@@ -151,9 +151,11 @@ fun ArtThemePreview(state: AppState, g: GameView, onClose: () -> Unit) {
                         drawRect(Brush.radialGradient(listOf(p.accent2.copy(alpha = 0.2f), Color.Transparent), Offset(size.width, size.height), size.maxDimension * 0.6f))
                     }
                     .border(1.dp, p.line.copy(alpha = 0.7f), shape)
-                    .verticalScroll(rememberScrollState()).padding(18.dp),
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // The preview scrolls when the screen is short (or the text large); the two buttons always stay in view.
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("🎨 ${g.name}'s colours", style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(when {
                     colors != null -> "Pulled from its Steam art, with text kept easy to read."
@@ -187,6 +189,7 @@ fun ArtThemePreview(state: AppState, g: GameView, onClose: () -> Unit) {
                     Chip("Playing", true) { }
                     Chip("Backlog", false) { }
                     Chip("Cozy", true, p.accent2) { }
+                }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton("Not now", Modifier.weight(1f)) { onClose() }

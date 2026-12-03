@@ -201,7 +201,9 @@ private fun DecorateTray(v: RoomStore.View, layout: Map<Room.Slot, String>, slot
         }
         // What: things that fit there. Yours first, then what's still to come (with how it unlocks).
         val items = remember(slot, v.owned) { Room.ITEMS.filter { it.kind == slot.kind }.sortedBy { if (it.id in v.owned) 0 else 1 } }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Same height for every tile, grown to fit the tallest (large text makes the lock hints longer).
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TrayTile("🚫", "Empty", null, selected = layout[slot] == null, open = true, fresh = false) { onPlace(slot, null) }
             items.forEach { item ->
                 val open = item.id in v.owned
@@ -211,13 +213,13 @@ private fun DecorateTray(v: RoomStore.View, layout: Map<Room.Slot, String>, slot
             }
         }
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Walls", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(44.dp))
+            Text("Walls", color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 44.dp))
             Room.WALLS.forEachIndexed { i, (_, top, bottom) ->
                 Swatch(Brush.verticalGradient(listOf(Color(top), Color(bottom))), i == wall) { onWall(i) }
             }
         }
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Floor", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(44.dp))
+            Text("Floor", color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 44.dp))
             Room.FLOORS.forEachIndexed { i, (_, c) -> Swatch(Brush.verticalGradient(listOf(Color(c), lerp(Color(c), Color.Black, 0.25f))), i == floor) { onFloor(i) } }
         }
     }
@@ -226,14 +228,14 @@ private fun DecorateTray(v: RoomStore.View, layout: Map<Room.Slot, String>, slot
 @Composable
 private fun TrayTile(emoji: String, name: String, hint: String?, selected: Boolean, open: Boolean, fresh: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Box {
-        Column(Modifier.width(92.dp).height(112.dp).clip(RoundedCornerShape(16.dp))
+    Box(Modifier.fillMaxHeight()) {
+        Column(Modifier.width(92.dp).heightIn(min = 112.dp).fillMaxHeight().clip(RoundedCornerShape(16.dp))
             .background(if (selected) p.accent.copy(alpha = 0.4f) else Color.White.copy(alpha = if (open) 0.07f else 0.03f))
             .then(if (selected) Modifier.border(1.5.dp, p.accent2, RoundedCornerShape(16.dp)) else Modifier)
             .then(if (open) Modifier.pressable(onClick) else Modifier).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(emoji, fontSize = 28.sp, modifier = Modifier.padding(top = 4.dp).alpha(if (open) 1f else 0.35f))
-            Text(name, color = if (open) TextMain else Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text(name, color = if (open) TextMain else Muted, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             if (hint != null) Text("🔒 $hint", color = Muted, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, lineHeight = 12.sp,
                 maxLines = 3, textAlign = TextAlign.Center)
         }

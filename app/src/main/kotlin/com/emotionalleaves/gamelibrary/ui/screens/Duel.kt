@@ -6,6 +6,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +105,7 @@ fun DuelScreen(state: AppState, friend: com.emotionalleaves.gamelibrary.ui.Scree
             onBack = { if (mode != null && friend == null) mode = null else state.pop() })
         val d = dealt
         when {
-            mode == null && ownedCount >= Duel.HAND -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            mode == null && ownedCount >= Duel.HAND -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
                     LightRays(Color(0xFFF87171), Modifier.fillMaxSize(), intensity = 0.5f)
                     Text("⚔️", fontSize = 84.sp)
@@ -195,7 +199,13 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
         phase = if (Duel.yourTurn(round)) DuelPhase.CHOOSE else DuelPhase.RIVAL_THINKING
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Short screens get a smaller face-down rival card; if it still doesn't fit (large text), the table scrolls. The minimum
+    // height keeps the button at the bottom when there's room, exactly as before.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val kH = (maxHeight / 700.dp).coerceIn(0.66f, 1f)
+    val tableH = maxHeight
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = tableH).padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Score and round dots
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("You $me", color = TextMain, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -220,7 +230,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
             val flip by animateFloatAsState(if (phase == DuelPhase.REVEAL) 180f else 0f, tween(520, easing = FastOutSlowInEasing), label = "rf")
             Box(Modifier.graphicsLayer { rotationY = flip; cameraDistance = 14f * density }) {
                 if (flip <= 90f) Box(contentAlignment = Alignment.Center) {
-                    CardBack(132.dp, Color(Cards.rarity(theirs.game).color), CARD_SKINS[0])
+                    CardBack(132.dp * kH, Color(Cards.rarity(theirs.game).color), CARD_SKINS[0])
                     if (phase == DuelPhase.RIVAL_THINKING) Text("Rival is choosing…", color = Color.White, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xAA000000)).padding(horizontal = 10.dp, vertical = 4.dp))
                 } else Box(Modifier.graphicsLayer { rotationY = 180f }) {
@@ -241,6 +251,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
         }
         Spacer(Modifier.weight(1f))
         if (phase == DuelPhase.REVEAL) PrimaryButton(if (round + 1 >= Duel.HAND) "See result" else "Next round", Modifier.fillMaxWidth().padding(bottom = 16.dp)) { next() }
+    }
     }
 }
 

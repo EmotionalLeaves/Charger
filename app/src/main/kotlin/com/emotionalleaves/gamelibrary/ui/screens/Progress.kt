@@ -58,6 +58,7 @@ import com.emotionalleaves.gamelibrary.domain.Genres
 import com.emotionalleaves.gamelibrary.domain.Logic
 import com.emotionalleaves.gamelibrary.ui.AppState
 import com.emotionalleaves.gamelibrary.ui.Avatar
+import com.emotionalleaves.gamelibrary.ui.FitText
 import com.emotionalleaves.gamelibrary.ui.Glass
 import com.emotionalleaves.gamelibrary.ui.Gold
 import com.emotionalleaves.gamelibrary.ui.LevelRing
@@ -389,6 +390,6 @@ private fun ActionTile(emoji: String, label: String, modifier: Modifier, onClick
         .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable(onClick).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(emoji, fontSize = 26.sp)
-        Text(label, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        FitText(label, Modifier.padding(horizontal = 4.dp), color = TextMain, style = MaterialTheme.typography.labelLarge)
     }
 }

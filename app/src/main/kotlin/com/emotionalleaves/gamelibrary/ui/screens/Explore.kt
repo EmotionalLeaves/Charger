@@ -51,10 +51,10 @@ fun ExploreScreen(state: AppState) {
                 items(names.mapNotNull { byName[it] }, key = { "f:" + it.name }) { f ->
                     Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
                         .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable { f.open(state) }
-                        .height(112.dp).padding(vertical = 12.dp, horizontal = 6.dp).fillMaxWidth(),
+                        .heightIn(min = 112.dp).padding(vertical = 12.dp, horizontal = 6.dp).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
                         Text(f.emoji, fontSize = 28.sp)
-                        Text(f.name, color = TextMain, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+                        FitText(f.name, color = TextMain, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
                     }
                 }
             }

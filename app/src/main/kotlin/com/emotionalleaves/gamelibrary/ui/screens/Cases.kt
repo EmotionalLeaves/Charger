@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -408,6 +409,8 @@ private fun CaseArt(g: GameView, k: Float, genre: Color) {
 /** Until (or unless) the art arrives: a printed box in the genre's colours with the title on it. */
 @Composable
 private fun CasePlaceholder(g: GameView, k: Float, genre: Color) {
+    // Printed on a box of fixed size, so it doesn't grow with the system text size (it would break words apart).
+    val fs = 1f / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
     Box(Modifier.fillMaxSize().drawWithCache {
         val bg = Brush.linearGradient(listOf(lerp(Color(0xFF16112E), genre, 0.62f), lerp(Color(0xFF0E0B1F), genre, 0.22f)), Offset(0f, 0f), Offset(size.width * 0.6f, size.height))
         val glow = Brush.radialGradient(listOf(lerp(genre, Color.White, 0.35f).copy(alpha = 0.45f), Color.Transparent), Offset(size.width * 0.5f, size.height * 0.42f), size.width * 0.75f)
@@ -421,9 +424,9 @@ private fun CasePlaceholder(g: GameView, k: Float, genre: Color) {
             drawRect(Color.Black.copy(alpha = 0.35f), Offset(0f, size.height - bandH * 0.7f), Size(size.width, bandH * 0.7f))
         }
     }) {
-        Text(g.group.substringBefore(" & ").substringBefore("/").uppercase(), color = Color.White.copy(alpha = 0.75f), fontSize = (5.5f * k).sp, fontWeight = FontWeight.Bold, maxLines = 1,
-            overflow = TextOverflow.Clip, letterSpacing = (0.6f * k).sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 3.dp * k, start = 6.dp * k, end = 6.dp * k))
-        Text(g.name, color = Color.White, fontSize = (11.5f * k).sp, lineHeight = (13f * k).sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
+        Text(g.group.substringBefore(" & ").substringBefore("/").uppercase(), color = Color.White.copy(alpha = 0.75f), fontSize = (5.5f * k * fs).sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            overflow = TextOverflow.Clip, letterSpacing = (0.6f * k * fs).sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 3.dp * k, start = 6.dp * k, end = 6.dp * k))
+        Text(g.name, color = Color.White, fontSize = (11.5f * k * fs).sp, lineHeight = (13f * k * fs).sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
             maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 7.dp * k))
     }
@@ -437,13 +440,16 @@ private fun PulledOut(state: AppState, g: GameView, prog: Animatable<Float, *>, 
     val target = remember { arrayOf(Rect.Zero) }
     val p = LocalPalette.current
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-    // As big as fits above the info card (smaller phones get a smaller box).
-    val k = minOf(BIG, (maxHeight - 290.dp) / FACE_H, (maxWidth - 64.dp) / (SPINE_ROOM + FACE_W)).coerceAtLeast(1.1f)
+    // As big as fits above the info card (smaller phones get a smaller box). Large text makes the card taller.
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val k = minOf(BIG, (maxHeight - 290.dp * fontScale) / FACE_H, (maxWidth - 64.dp) / (SPINE_ROOM + FACE_W)).coerceAtLeast(if (fontScale > 1f) 0.8f else 1.1f)
     val bigW = (SPINE_ROOM + FACE_W) * k
     Box(Modifier.fillMaxSize()
         .drawBehind { drawRect(Color.Black, alpha = 0.72f * prog.value.coerceIn(0f, 1f)) }
         .pointerInput(Unit) { detectTapGestures { onClose() } }) {
-        Column(Modifier.align(Alignment.Center).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Scrolls only if it still doesn't fit (small screens with large text), starting at the bottom so Play and
+        // Open are on screen.
+        Column(Modifier.align(Alignment.Center).verticalScroll(androidx.compose.foundation.rememberScrollState(), reverseScrolling = true).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.offset(x = -SPINE_ROOM * k / 2).size(bigW, FACE_H * k)
                 .onPlaced { c -> root[0]?.takeIf { it.isAttached }?.let { r -> target[0] = r.localBoundingBoxOf(c, false) } }
                 .graphicsLayer {
