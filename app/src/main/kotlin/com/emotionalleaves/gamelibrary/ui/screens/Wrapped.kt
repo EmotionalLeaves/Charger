@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -104,27 +105,35 @@ import kotlin.math.sin
 
 /**
  * "Your year in games": a full-screen, tap-through story (tap right for the next slide, left to go back, swipe down or
- * ✕ to close), ending in a poster you can share. Worked out once, off the main thread, by [loadYearStory]; slides with
- * nothing to say are left out, and a quiet year gets a short, gentle version. No timer: every slide waits for you.
+ * ✕ to close; a right tap on the poster at the end closes it too), ending in a poster you can share. Worked out once,
+ * off the main thread, by [loadYearStory]; slides with nothing to say are left out, and a quiet year gets a short,
+ * gentle version. No timer: every slide waits for you. Years with history can be switched at the top.
  */
 @Composable
 fun WrappedScreen(state: AppState) {
     val repo = state.repo
     val calm = LocalCalm.current
-    val year = remember { YearStory.storyYear(LocalDate.now()) }
-    // Story and companion together, so the slide list never changes while you're in it.
-    val loaded by rememberIO(year, null as Pair<YearStory.Story, Repo.PetState?>?) {
-        val story = loadYearStory(repo, year)
-        story to (if (story.petName == null) null else runCatching { repo.pet() }.getOrNull())
+    // null: the default year (the one that just ended, through February). The switch at the top picks another.
+    var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    // Story and companion together, so the slide list never changes while you're in it. A failure is shown, never thrown.
+    val loaded by rememberIO(chosen to attempt, null as Result<Pair<YearStory.Story, Repo.PetState?>>?) {
+        runCatching {
+            val story = loadYearStory(repo, chosen)
+            story to (if (story.petName == null) null else runCatching { repo.pet() }.getOrNull())
+        }
     }
-    val data = loaded ?: run { Box(Modifier.fillMaxSize().background(Brush.linearGradient(slideColors(Slide.Intro)))); return }
-    val (story, pet) = data
-    val slides = remember(story, pet) { story.slides.filter { it != Slide.Pet || pet != null } }
+    val data = loaded?.getOrNull()
+    val failed = loaded?.isFailure == true
+    val story = data?.first
+    val pet = data?.second
+    val slides = remember(story, pet) { story?.slides?.filter { it != Slide.Pet || pet != null }.orEmpty() }
 
     var index by rememberSaveable { mutableIntStateOf(0) }
-    if (index > slides.lastIndex) index = slides.lastIndex
-    fun go(i: Int) { if (i in slides.indices) index = i }
-    val slide = slides[index]
+    if (slides.isNotEmpty() && index > slides.lastIndex) index = slides.lastIndex
+    // Past the last slide (the poster) the story closes.
+    fun go(i: Int) { if (i in slides.indices) index = i else if (i > slides.lastIndex && slides.isNotEmpty()) state.pop() }
+    val slide = slides.getOrNull(index) ?: if (failed) Slide.Quiet else Slide.Intro
 
     val colors = slideColors(slide)
     val c0 by animateColorAsState(colors[0], tween(600), label = "c0")
@@ -132,7 +141,7 @@ fun WrappedScreen(state: AppState) {
     val c2 by animateColorAsState(colors[2], tween(600), label = "c2")
     val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
 
-    // Swipe down to close: the story follows your finger, and springs back if you let go early.
+    // Swipe down to close (while loading too): the story follows your finger, and springs back if you let go early.
     val drag = remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
     val closeAt = with(LocalDensity.current) { 140.dp.toPx() }
@@ -153,34 +162,71 @@ fun WrappedScreen(state: AppState) {
         }.drawBehind { drawRect(Brush.linearGradient(listOf(c0, c1, c2), Offset.Zero, Offset(size.width * 0.7f, size.height))) }) {
             Backdrop(motifFor(slide), calm, Modifier.fillMaxSize())
             // Tap zones sit behind the slide, so buttons on it still get their taps.
-            Row(Modifier.fillMaxSize()) {
+            if (story != null) Row(Modifier.fillMaxSize()) {
                 YearTapZone(Modifier.weight(1f), "Previous slide") { go(index - 1) }
-                YearTapZone(Modifier.weight(2f), "Next slide") { go(index + 1) }
+                YearTapZone(Modifier.weight(2f), if (index == slides.lastIndex) "Close" else "Next slide") { go(index + 1) }
             }
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 // Ticks at the top, like stories: done ones bright, the rest faint.
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (slides.isEmpty()) Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.3f)))
                     slides.indices.forEach { k ->
                         Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = if (k <= index) 0.95f else 0.3f)))
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        FitText(story.title(), color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                        Text("${index + 1} of ${slides.size}", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+                        FitText(story?.title() ?: "Your year in games", color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        if (story != null) Text("${index + 1} of ${slides.size}", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
                     }
-                    com.emotionalleaves.gamelibrary.ui.IconTap("Back", onClick = { state.pop() }) { Icon(Icons.Rounded.Close, null, tint = Color.White) }
+                    if (story != null && story.years.size > 1) YearSwitch(story.year, story.years) { chosen = it; index = 0 }
+                    com.emotionalleaves.gamelibrary.ui.IconTap("Close", onClick = { state.pop() }) { Icon(Icons.Rounded.Close, null, tint = Color.White) }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 26.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-                    if (slide == Slide.Poster) key(slide) { PosterSlide(state, story, layer) }
-                    // Big numbers and long lines can outgrow a small screen (or large text): then the slide shrinks to fit.
-                    else ScaleDownToFit { key(slide) { YearEnter(calm) { SlideBody(slide, story, pet) } } }
+                    when {
+                        story == null -> if (failed) YearEnter(calm) { LoadFailed { attempt++ } }
+                        slide == Slide.Poster -> key(story.year, slide) { PosterSlide(state, story, layer) { state.pop() } }
+                        // Big numbers and long lines can outgrow a small screen (or large text): then the slide shrinks to fit.
+                        else -> ScaleDownToFit { key(story.year, slide) { YearEnter(calm) { SlideBody(slide, story, pet) } } }
+                    }
                 }
-                if (index == 0) Text("Tap to go on · swipe down to close", color = Color.White.copy(alpha = 0.85f),
+                if (story != null && index == 0) Text("Tap to go on · swipe down to close", color = Color.White.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp))
             }
         }
     }
+}
+
+/** "‹ 2026 ›": the years with history, one step at a time (an arrow only where there's a year to go to). */
+@Composable
+private fun YearSwitch(year: Int, years: List<Int>, pick: (Int) -> Unit) {
+    val i = years.indexOf(year)
+    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.16f)), verticalAlignment = Alignment.CenterVertically) {
+        val prev = years.getOrNull(i - 1); val next = years.getOrNull(i + 1)
+        com.emotionalleaves.gamelibrary.ui.IconTap(if (prev != null) "Show $prev" else "No earlier year", size = 36.dp, onClick = { prev?.let(pick) }) {
+            Text("‹", color = Color.White.copy(alpha = if (prev != null) 1f else 0.3f), style = MaterialTheme.typography.titleMedium)
+        }
+        Text("$year", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        com.emotionalleaves.gamelibrary.ui.IconTap(if (next != null) "Show $next" else "No later year", size = 36.dp, onClick = { next?.let(pick) }) {
+            Text("›", color = Color.White.copy(alpha = if (next != null) 1f else 0.3f), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+/** Loading went wrong: said gently, with a way to try again (and ✕ above to leave). */
+@Composable
+private fun LoadFailed(retry: () -> Unit) {
+    Text("🧩", fontSize = 88.sp)
+    YHeadline("Couldn't put your year together just now")
+    YBody("Nothing's lost. Try again in a moment, or close this and come back whenever you like.")
+    YPill("Try again", retry)
+}
+
+/** A frosted button on a slide. */
+@Composable
+private fun YPill(text: String, onClick: () -> Unit) {
+    Text(text, color = Color.White, style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.2f)).pressable(onClick).padding(horizontal = 24.dp, vertical = 12.dp))
 }
 
 @Composable
@@ -607,6 +653,13 @@ private fun PetYearSlide(s: YearStory.Story, pet: Repo.PetState) {
 
 @Composable
 private fun QuietSlide(s: YearStory.Story) {
+    if (s.fresh) {
+        // The year has barely begun: nothing to look back on yet, and that's not "quiet".
+        Text("🌱", fontSize = 110.sp)
+        YHeadline("Your year's just getting started")
+        YBody("Nothing to look back on yet, and that's perfect. Whatever you play next will show up here.")
+        return
+    }
     Text("🌙", fontSize = 110.sp)
     YHeadline("A quieter year in games")
     YBody("And that's completely okay. Rest, life and everything else count too. Your library will be right here, whenever you feel like it.")
@@ -625,13 +678,13 @@ private fun OutroSlide(s: YearStory.Story) {
 // ------------------------------------------------------------------ the poster
 
 @Composable
-private fun PosterSlide(state: AppState, s: YearStory.Story, layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
+private fun PosterSlide(state: AppState, s: YearStory.Story, layer: androidx.compose.ui.graphics.layer.GraphicsLayer, done: () -> Unit) {
     val name = remember { state.repo.persona }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FitBox(POSTER_W, POSTER_H, Modifier.weight(1f).fillMaxWidth()) { Poster(s, name, layer) }
-        Text("📤  Share your year", color = Color.White, style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.2f)).pressable { shareYear(state, layer, s.year) }
-                .padding(horizontal = 24.dp, vertical = 12.dp))
+        YPill("📤  Share your year") { shareYear(state, layer, s.year) }
+        Text("Done", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.clip(RoundedCornerShape(24.dp)).pressable(done).padding(horizontal = 24.dp, vertical = 8.dp))
     }
 }
 
@@ -682,7 +735,7 @@ private fun Poster(s: YearStory.Story, name: String, layer: androidx.compose.ui.
                     Text(if (hours) "%,d".format(s.minutes / 60) else "${s.minutes}", color = Color.White, fontSize = 46.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, maxLines = 1)
                     Text(if (hours) "hours played" else "minutes played", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(bottom = 6.dp))
-                } else Text(if (s.quiet) "🌙 A restful year" else "🎮 A year of play", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                } else Text(if (s.fresh) "🌱 Just getting started" else if (s.quiet) "🌙 A restful year" else "🎮 A year of play", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 // The top three, as portrait covers.
                 val three = (s.top.map { it.first } + s.played).distinctBy { it.appid }.take(3)
                 if (three.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {

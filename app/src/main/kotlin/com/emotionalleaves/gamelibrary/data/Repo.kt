@@ -830,9 +830,14 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
             .sortedByDescending { it.ach.at }.take(limit)
     }
 
-    /** Every achievement you unlocked between [from] and [to] (Steam's unlock times), with its game's appid. One pass. */
+    /**
+     * Every achievement you unlocked between [from] and [to] (Steam's unlock times), with its game's appid. One pass, and
+     * only games that could have one: a list last fetched before [from] can't hold a later unlock, so it isn't parsed.
+     */
     fun achievementsEarned(from: Long, to: Long): List<Pair<Int, Achievement>> =
-        db.query("SELECT appid, detail FROM achievements WHERE achieved > 0") { it.getInt(0) to (it.getStringOrNull(1) ?: "[]") }
+        db.query("SELECT appid, detail FROM achievements WHERE achieved > 0 AND fetched_at >= ? AND detail IS NOT NULL AND detail != '[]'", from) {
+            it.getInt(0) to it.getString(1)
+        }
             .flatMap { (a, detail) -> parseAchievements(detail).filter { it.achieved && it.at in from until to }.map { a to it } }
 
     /** Your rarest achievements across the library (fewest players have them). */

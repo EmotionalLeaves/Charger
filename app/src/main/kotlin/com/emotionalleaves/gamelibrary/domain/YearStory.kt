@@ -12,7 +12,8 @@ import java.util.Locale
 /**
  * "Your year in games": everything the year-in-review story shows, worked out from plain inputs (so it's unit-tested;
  * the database reading is in data/YearData.kt). Hours come from Steam's playtime at each sync, like "Your week": a rise
- * between two snapshots is play at the later one, and the very first snapshot of a game is only a baseline.
+ * between two snapshots is play spread evenly over the time between the two syncs (so a long gap over New Year splits
+ * fairly between the years), never more than the time that passed, and the very first snapshot of a game is a baseline.
  *
  * Everything is framed kindly. Missing or zero facts don't become slides; a quiet year gets a short, gentle story.
  * There is deliberately no streak (the app never counts streaks) and nothing about games you haven't played.
@@ -20,8 +21,14 @@ import java.util.Locale
 object YearStory {
     // ------------------------------------------------------------------ which year, and when Today shows it
 
-    /** The year the story is about on [today]: the year that just ended until January 15th, then this one. */
-    fun storyYear(today: LocalDate): Int = if (today.monthValue == 1 && today.dayOfMonth <= TEASER_JAN_DAYS) today.year - 1 else today.year
+    /**
+     * The year the story opens on, on [today]: the year that just ended until the end of February (a few weeks into a new
+     * year there's nothing to tell yet), then this one. Other years with history can be picked on the story itself.
+     */
+    fun storyYear(today: LocalDate): Int = if (today.monthValue <= LOOK_BACK_MONTHS) today.year - 1 else today.year
+
+    /** The story looks back at the year before through February. */
+    const val LOOK_BACK_MONTHS = 2
 
     /** Today's teaser shows from December 1st to January 15th (the story stays in Explore and Progress all year). */
     fun teaserVisible(today: LocalDate): Boolean = today.monthValue == 12 || (today.monthValue == 1 && today.dayOfMonth <= TEASER_JAN_DAYS)
@@ -33,6 +40,12 @@ object YearStory {
 
     /** Day-of-week and time-of-day only mean something with a few sessions to go on. */
     const val RHYTHM_MIN_SESSIONS = 5
+
+    /** This many games turning up already played at one sync is an import or another Steam account, not play. */
+    const val JOINED_BURST = 3
+
+    /** Play between two syncs at most this far apart can be pinned to a day (its biggest one). */
+    const val PLAY_DAY_WINDOW = 48 * 3600L
 
     // ------------------------------------------------------------------ inputs
 
@@ -49,7 +62,11 @@ object YearStory {
         val today: LocalDate,
         val zone: ZoneId,
         val games: List<GameView>,
-        /** Playtime snapshots, any order. Everything up to the end of the year (earlier years give the baselines). */
+        /**
+         * Playtime snapshots, any order. Everything up to the end of the year (earlier years give the baselines) and
+         * the first sync after it; anything later is ignored. Before the year, each game's highest playtime (at the time it
+         * first got there) is enough, as long as [firstSync] and [syncBeforeYear] are given.
+         */
         val snaps: List<Logic.Snap>,
         /** Rows from other years are ignored, so callers can pass a little extra. */
         val sessions: List<Session> = emptyList(),
@@ -70,6 +87,10 @@ object YearStory {
         val seasonStars: List<YearMonth> = emptyList(),
         val champions: List<Event> = emptyList(),
         val finished: List<Event> = emptyList(),
+        /** When the history began (the very first sync); null works it out from [snaps]. */
+        val firstSync: Long? = null,
+        /** The last sync before the year began, for any game; null works it out from [snaps]. */
+        val syncBeforeYear: Long? = null,
     )
 
     // ------------------------------------------------------------------ the story
@@ -123,6 +144,8 @@ object YearStory {
         val stars: List<YearMonth>,
         val champions: List<GameView>,
         val slides: List<Slide>,
+        /** Years there's history for (the story can switch between them), oldest first. Empty: just this one. */
+        val years: List<Int> = emptyList(),
     ) {
         val goty: Pair<GameView, Int>? get() = top.firstOrNull()
         val busiest: Pair<Month, Int>? get() = months.withIndex().filter { it.value > 0 }.maxByOrNull { it.value }?.let { Month.of(it.index + 1) to it.value }
@@ -132,10 +155,13 @@ object YearStory {
         val levelsGained: Int get() = levelEnd.level - levelStart.level
         /** Nothing much to tell: a short, gentle story instead. */
         val quiet: Boolean get() = minutes == 0 && played.isEmpty() && achievements == 0 && sessions == 0 && finished.isEmpty()
+        /** Quiet only because the year has barely begun: words look ahead, not back. */
+        val fresh: Boolean get() = quiet && partial
 
         fun title(): String = if (partial) "Your $year so far" else "Your $year in games"
 
         fun introLine(): String = when {
+            fresh -> "Your year's just getting started 🌱 No pressure, no scores."
             quiet -> "A gentle look back. No pressure, no scores."
             since != null -> "Since you started using Game Library in ${monthName(since.month)}, here's what your play looked like."
             partial -> "Here's your year of play so far, in a few taps."
@@ -184,12 +210,14 @@ object YearStory {
             val a = petStageStart; val b = petStageEnd
             when {
                 b > a -> "$n grew from ${Pet.STAGES[a]} to ${Pet.STAGES[b]} with you this year 🌱"
+                fresh -> "$n is ready for the year ahead with you 💜"
                 quiet -> "$n kept your spot warm all year 💜"
                 else -> "$n was right there with you all year 💜"
             }
         }
 
         fun outroLine(): String = when {
+            fresh -> "Plenty of year still to come. Your games will be right here whenever you want them ✨"
             quiet -> "Some years are for resting. Your games will be right here whenever you want them 🌙"
             partial -> "And the year isn't over yet ✨"
             else -> "Here's to whatever ${year + 1} brings ✨"
@@ -213,50 +241,115 @@ object YearStory {
         val gm = i.games.associateBy { it.appid }
         fun game(a: Int) = gm[a]?.takeIf(::isGame)
 
-        val snaps = i.snaps.filter { it.at < end }.sortedWith(compareBy({ it.appid }, { it.at }))
+        // By game, then time (the database already reads them that way, so usually there's nothing to sort).
+        val sorted = if (i.snaps.zipWithNext().all { (a, b) -> a.appid < b.appid || (a.appid == b.appid && a.at <= b.at) }) i.snaps
+            else i.snaps.sortedWith(compareBy({ it.appid }, { it.at }))
+        // The first sync after the year can still hold play from its last days (a long gap over New Year); later ones can't.
+        var nextSync = Long.MAX_VALUE
+        for (s in sorted) if (s.at >= end && s.at < nextSync) nextSync = s.at
+        val snaps = sorted.filter { it.at < end || it.at == nextSync }
         // When Game Library's history begins: the first sync. Games that show up later joined the library after it.
-        val trackingStart = snaps.minOfOrNull { it.at }
-        val syncTimes = snaps.map { it.at }.distinct().sorted().toLongArray()
+        val trackingStart = i.firstSync ?: snaps.minOfOrNull { it.at }
+        val syncTimes = run {
+            val t = LongArray(snaps.size + 1); var n = 0
+            for (s in snaps) t[n++] = s.at
+            i.syncBeforeYear?.let { t[n++] = it }
+            java.util.Arrays.sort(t, 0, n)
+            var m = 0
+            for (k in 0 until n) if (m == 0 || t[k] != t[m - 1]) t[m++] = t[k]
+            t.copyOf(m)
+        }
         /** The last sync before [at], whatever game it was for: the latest time the game was known to be untouched. */
         fun syncBefore(at: Long): Long? { var k = java.util.Arrays.binarySearch(syncTimes, at); if (k < 0) k = -k - 1; return if (k > 0) syncTimes[k - 1] else null }
 
-        val perGame = HashMap<Int, Int>()
-        val months = IntArray(12)
-        val days = HashSet<LocalDate>()
-        val started = LinkedHashSet<Int>()
-        // appid → (days away, minutes played from the return on)
-        val back = HashMap<Int, Int>()
+        // A game that joined the library after the history began, already played by its first sync: that's new play.
+        // (Both its first snapshot and the day it showed up in the library come after the history began.)
+        fun joined(s: Logic.Snap) = trackingStart != null && s.playtime > 0 && s.at > trackingStart + 86400 && (gm[s.appid]?.firstSeen ?: 0L) > trackingStart + 86400
+        // Several of those at one sync is a library import or another Steam account, not play: they're only baselines.
+        val joinedAt = HashMap<Long, Int>()
+        run { var a = -1; for (s in snaps) if (s.appid != a) { a = s.appid; if (game(a) != null && joined(s)) joinedAt[s.at] = (joinedAt[s.at] ?: 0) + 1 } }
+
+        // Every rise in playtime, as play somewhere between the sync before it and the sync that saw it. The baseline is
+        // the highest playtime seen so far: a drop (another account, a refund) is ignored, so getting back up isn't play.
+        // No rise is more than the time that passed (a game appearing with years of playtime isn't a year's play).
+        class Rise(val appid: Int, val from: Long, val to: Long, val minutes: Long, val first: Boolean, val awayDays: Int)
+        val rises = ArrayList<Rise>()
         var app = -1; var prev = 0; var prevAt = 0L
-        fun credit(a: Int, at: Long, d: Int) {
-            if (game(a) == null) return   // tools (and games no longer in the library) aren't play
-            perGame[a] = (perGame[a] ?: 0) + d
-            months[date(at).monthValue - 1] += d
-            days += date(at)
-        }
         for (s in snaps) {
             if (s.appid != app) {
                 app = s.appid; prev = s.playtime; prevAt = s.at
-                // A game that joined the library this year, already played by its first sync: all of that is new play.
-                // (Both its first snapshot and the day it showed up in the library come after the history began.)
-                val joined = trackingStart != null && s.at > trackingStart + 86400 && (gm[s.appid]?.firstSeen ?: 0L) > trackingStart + 86400
-                if (inYear(s.at) && joined && s.playtime > 0) {
-                    credit(s.appid, s.at, s.playtime); if (game(s.appid) != null) started += s.appid
+                if (game(app) != null && joined(s) && (joinedAt[s.at] ?: 0) < JOINED_BURST) {
+                    // With no sync before it there's no telling when that play happened: a baseline only.
+                    syncBefore(s.at)?.let { from -> rises += Rise(app, from, s.at, minOf(s.playtime.toLong(), (s.at - from) / 60), true, 0) }
                 }
                 continue
             }
+            if (s.playtime <= prev) continue
             val d = s.playtime - prev
-            if (d > 0 && inYear(s.at)) {
-                credit(s.appid, s.at, d)
-                if (prev == 0) { if (game(s.appid) != null) started += s.appid }
-                else {
-                    // Away for a long time first? Measured from its last play to the last sync before this one, so a
-                    // long gap between syncs (rather than between plays) never counts.
-                    val idle = syncBefore(s.at)?.let { it - prevAt } ?: 0L
-                    if (idle >= COMEBACK_DAYS * 86400L) back[s.appid] = maxOf(back[s.appid] ?: 0, (idle / 86400).toInt())
-                }
+            val from = maxOf(prevAt, syncBefore(s.at) ?: prevAt)
+            if (game(app) != null) {
+                // Away for a long time first? Measured from its last play to the last sync before this one, so a
+                // long gap between syncs (rather than between plays) never counts.
+                val idle = from - prevAt
+                val away = if (prev > 0 && idle >= COMEBACK_DAYS * 86400L) (idle / 86400).toInt() else 0
+                rises += Rise(app, from, s.at, minOf(d.toLong(), (s.at - from) / 60), prev == 0, away)
             }
-            if (d != 0) { prev = s.playtime; prevAt = s.at }
+            prev = s.playtime; prevAt = s.at
         }
+
+        // Nor can all the games together have been played for longer than the time between two syncs.
+        val windowTotal = HashMap<Long, Long>()
+        for (r in rises) windowTotal[r.to] = (windowTotal[r.to] ?: 0L) + r.minutes
+        val playedIn = HashMap<Long, Double>()   // window end → minutes played in it (the window starts at the sync before)
+        val perGameExact = HashMap<Int, Double>()
+        val started = LinkedHashSet<Int>()
+        // appid → longest time away (in days) before a return this year
+        val back = HashMap<Int, Int>()
+        for (r in rises) {
+            if (r.minutes <= 0) continue
+            val span = (r.to - r.from).toDouble()
+            val m = r.minutes * minOf(1.0, (span / 60) / (windowTotal[r.to] ?: 1L))
+            val inside = (minOf(r.to, end) - maxOf(r.from, start)).coerceAtLeast(0)
+            if (inside == 0L) continue
+            perGameExact[r.appid] = (perGameExact[r.appid] ?: 0.0) + m * inside / span
+            playedIn[r.to] = (playedIn[r.to] ?: 0.0) + m
+            // New, or a comeback, in the year the window mostly falls in.
+            if (inYear(r.from + (r.to - r.from) / 2)) {
+                if (r.first) started += r.appid
+                if (r.awayDays > 0) back[r.appid] = maxOf(back[r.appid] ?: 0, r.awayDays)
+            }
+        }
+
+        // Spread each window's play evenly over its days, keeping only the part inside the year. A day only counts as a
+        // day of play when the window is short enough to say which day it was (then its biggest day).
+        val monthsExact = DoubleArray(12)
+        val days = HashSet<LocalDate>()
+        for ((to, mins) in playedIn) {
+            val from = syncBefore(to) ?: continue
+            val rate = mins / (to - from)
+            var d = date(maxOf(from, start))
+            var dayAt = Logic.dayStart(d, zone)
+            val stop = minOf(to, end)
+            while (dayAt < stop) {
+                val next = Logic.dayStart(d.plusDays(1), zone)
+                monthsExact[d.monthValue - 1] += rate * (minOf(next, stop) - maxOf(dayAt, from))
+                d = d.plusDays(1); dayAt = next
+            }
+            if (to - from <= PLAY_DAY_WINDOW) {
+                var best: LocalDate? = null; var bestLen = -1L
+                var e = date(from); var eAt = Logic.dayStart(e, zone)
+                while (eAt < to) {
+                    val next = Logic.dayStart(e.plusDays(1), zone)
+                    val len = minOf(next, to) - maxOf(eAt, from)
+                    if (len >= bestLen) { best = e; bestLen = len }
+                    e = e.plusDays(1); eAt = next
+                }
+                best?.takeIf { inYear(Logic.dayStart(it, zone)) }?.let { days += it }
+            }
+        }
+        val months = IntArray(12) { Math.round(monthsExact[it]).toInt() }
+        val perGame = HashMap<Int, Int>()
+        for ((a, m) in perGameExact) Math.round(m).toInt().takeIf { it > 0 }?.let { perGame[a] = it }
 
         val tracked = perGame.entries.mapNotNull { (a, m) -> game(a)?.let { it to m } }.sortedWith(compareByDescending<Pair<GameView, Int>> { it.second }.thenBy { it.first.name })
         val minutes = tracked.sumOf { it.second }
@@ -282,7 +375,7 @@ object YearStory {
         val comeback = comebackIds.distinct().mapNotNull { a -> game(a)?.let { Comeback(it, back[a], perGame[a] ?: 0) } }
             .sortedWith(compareByDescending<Comeback> { it.awayDays ?: COMEBACK_DAYS }.thenByDescending { it.minutes }).firstOrNull()
 
-        val newGames = started.mapNotNull { game(it) }.sortedByDescending { perGame[it.appid] ?: 0 }
+        val newGames = started.filter { it in perGame }.mapNotNull { game(it) }.sortedByDescending { perGame[it.appid] ?: 0 }
         val finished = i.finished.filter { inYear(it.at) }.sortedBy { it.at }.mapNotNull { game(it.appid) }.distinctBy { it.appid }
         val trophies = i.badges.filter { inYear(it.second) }.sortedBy { it.second }.mapNotNull { Gamify.BADGE_BY_ID[it.first] }
         val stars = i.seasonStars.filter { it.year == i.year }.distinct().sorted()

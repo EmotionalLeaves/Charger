@@ -112,7 +112,8 @@ data class WeekStory(
                 Triple(it.getInt(0), it.getLong(1), it.getInt(2))
             }.forEach { (a, at, p) ->
                 if (a != prevApp) { prevApp = a; prevPlay = p; return@forEach }
-                val d = p - prevPlay; prevPlay = p
+                // The highest playtime seen is the baseline: a drop (another account) and the way back up aren't play.
+                val d = p - prevPlay; prevPlay = maxOf(prevPlay, p)
                 if (d <= 0) return@forEach
                 if (at in s until e) {
                     perGame[a] = (perGame[a] ?: 0) + d

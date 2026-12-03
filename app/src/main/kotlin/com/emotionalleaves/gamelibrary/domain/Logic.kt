@@ -104,12 +104,17 @@ object Logic {
     fun snapshotRows(current: Map<Int, Int>, last: Map<Int, Int>): List<Pair<Int, Int>> =
         current.filter { (a, p) -> last[a] != p }.map { it.key to it.value }
 
+    /**
+     * Minutes played per game between [start] and [end]: each rise in playtime, seen at the later snapshot. The baseline is
+     * the highest playtime seen so far, so a drop (another Steam account, a refund) and the way back up aren't play.
+     */
     fun playedMinutesBetween(snaps: List<Snap>, start: Long, end: Long): Map<Int, Int> {
         val out = HashMap<Int, Int>()
-        val prev = HashMap<Int, Int>()
+        val best = HashMap<Int, Int>()
         for (s in snaps.sortedWith(compareBy({ it.appid }, { it.at }))) {
-            prev[s.appid]?.let { p -> val gain = s.playtime - p; if (gain > 0 && s.at in start until end) out[s.appid] = (out[s.appid] ?: 0) + gain }
-            prev[s.appid] = s.playtime
+            val p = best[s.appid]
+            if (p != null && s.playtime > p && s.at in start until end) out[s.appid] = (out[s.appid] ?: 0) + s.playtime - p
+            if (p == null || s.playtime > p) best[s.appid] = s.playtime
         }
         return out
     }
