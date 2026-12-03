@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.80.0
+- Smoother, measured on Android
+- Today and game pages scroll more smoothly: the background, companion and art motion now share one clock and pause while you scroll. Measured on a real Android runtime, Today's worst scroll hitches were cut roughly in half.
+- Trailers no longer cause hiccups when you scroll past them or come back to a game: players are reused instead of rebuilt, and trailers stream at the size your screen shows (lighter on phones with less memory).
+- Going back from a game is smoother: nothing is drawn behind the game's page anymore.
+
 ## 2.79.0
 - Session mode
 - ⏱️ Session mode: when you start playing, Play becomes a calm full-screen companion: the game's art drifting in its colours, a big ring timer, "This session: <your next goal>" (tap to tick it), "💭 Jot something", and big I'm done / +15 min buttons. Optional Keep screen on, and a night look after 10 pm.

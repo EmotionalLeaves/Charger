@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.80.0
+- Smoother, measured on Android
+- Today and game pages scroll more smoothly: the background, companion and art motion now share one clock and pause while you scroll. Measured on a real Android runtime, Today's worst scroll hitches were cut roughly in half.
+- Trailers no longer cause hiccups when you scroll past them or come back to a game: players are reused instead of rebuilt, and trailers stream at the size your screen shows (lighter on phones with less memory).
+- Going back from a game is smoother: nothing is drawn behind the game's page anymore.
+
 ## 2.79.0
 - Session mode
 - ⏱️ Session mode: when you start playing, Play becomes a calm full-screen companion: the game's art drifting in its colours, a big ring timer, "This session: <your next goal>" (tap to tick it), "💭 Jot something", and big I'm done / +15 min buttons. Optional Keep screen on, and a night look after 10 pm.
@@ -68,9 +74,3 @@
 - 📊 New: Insights, a living dashboard of how you play (in Explore and on Progress). A play calendar of the last year (tap a day to see what you played), a genre river month by month, comings & goings (new arrivals, started, finished), a 24-hour "when you play" clock and your top games for 30 days, this year or all time.
 - Switch between 3 months and 12 months. Charts grow in the first time you see them, you can tap them for detail, and they hold still in calm mode.
 - Always kind: no scores or streaks, honest about where your history starts, and fair estimates when you haven't opened the app for a while.
-
-## 2.68.0
-- How are you playing?
-- 🛋️ New on Today: "How are you playing?" Choose 🖥️ Desk, 🛋️ Sofa, 📱 Phone or 👥 Together, and your pick and suggestions only show games that suit where you are (controller support, Remote Play on Phone, co-op). The app remembers your choice.
-- Once chosen it folds into a quiet pill above your pick: tap to change, or Show all to clear. The Library has the same filter next to the cloud chips.
-- Games whose Steam details haven't loaded yet are never hidden, just ranked last. If nothing fits, one kind line offers to show everything.
