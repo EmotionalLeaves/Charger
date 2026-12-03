@@ -577,6 +577,7 @@ val FEATURES = listOf(
     Feature("settings", "⚙️", "Settings", "settings options theme key sound widget notifications calm low energy simple", inExplore = false) { it.go(4) },
     Feature("trophies", "🏛️", "Trophy room", "trophy trophies room museum badges hall") { it.push(Screen.TrophyRoom) },
     Feature("news", "📰", "Game news", "news updates patch patches dlc expansion events developers announcements") { it.push(Screen.News) },
+    Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
 )
 
 private val FEATURE_BY_ID = FEATURES.associateBy { it.id }

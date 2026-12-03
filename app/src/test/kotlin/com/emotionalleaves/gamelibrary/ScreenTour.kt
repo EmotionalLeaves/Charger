@@ -3,6 +3,7 @@ package com.emotionalleaves.gamelibrary
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -230,6 +231,29 @@ class ScreenTour {
         app.repo.bump()
     }
 
+    /** Insights: every chart, a day opened from the play calendar, and the closer three-month look. Opened from Progress. */
+    private fun insights() {
+        dismissPopups(); tap("Progress", last = true); tap("Insights"); dismissPopups(); shot("06y_insights")
+        fun to(i: Int) = runCatching { rule.onAllNodes(hasScrollToIndexAction()).let { n -> n[n.fetchSemanticsNodes().size - 1] }.performScrollToIndex(i) }
+        to(2); shot("06y_insights_2_calendar")
+        runCatching {
+            rule.onNode(hasContentDescription("Play calendar for", substring = true)).performTouchInput { click(androidx.compose.ui.geometry.Offset(right - 70f, centerY + 12f)) }
+            shot("06y_insights_3_day"); tap("Close", last = true)
+        }
+        to(3); shot("06y_insights_4_river")
+        runCatching { rule.onNode(hasContentDescription("Hours per genre", substring = true)).performTouchInput { click(center) }; shot("06y_insights_5_river_tap") }
+        to(4); shot("06y_insights_6_flow")
+        to(5); shot("06y_insights_7_clock")
+        to(6); shot("06y_insights_8_top")
+        runCatching { tap("All time"); shot("06y_insights_9_top_all") }
+        runCatching {
+            to(0); tap("3 months"); shot("06y_insights_10_quarter")
+            to(2); shot("06y_insights_11_quarter_calendar")
+            to(3); shot("06y_insights_12_quarter_river")
+        }
+        back()
+    }
+
     @Test fun tour() {
         System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
         System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
@@ -360,6 +384,7 @@ class ScreenTour {
                     rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0); tap("Progress", last = true) } }
             runCatching { tap("Journal"); shot("06c_journal"); back() }
             runCatching { tap("Achievements"); shot("06d_achievements"); back() }
+            runCatching { insights() }
             tap("Settings", last = true); shot("07_settings")
             runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performScrollToNode(hasText("Sale-season heads-up")); shot("07d_settings_notifications") }
             runCatching { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performScrollToNode(hasText("Restore")); tap("Restore"); shot("07e_restore_confirm"); tap("Not now") }
