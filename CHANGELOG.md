@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.83.0
+- New for you
+- ✨ New for you: after an update, swipeable cards show the features you haven't tried yet (most helpful first), each with a live mini-preview and a big Try it that takes you straight there. The full changelog is one tap away.
+- 💡 Gentle tips: the first time you reach a redesigned screen, one soft spotlight points at the real thing. At most one per visit and three a day, none in Low-energy mode, and "No more tips" turns them off.
+- 🧭 Discover features, in Settings and Explore: replay the showcase any time, with ✓ next to what you've already tried.
+
 ## 2.82.0
 - Ask
 - 💬 Ask: say or type what you're in the mood for ("something cozy for 30 minutes, not horror") and get one game with a one-line reason why it fits, a big Play button, Another, Not this one and two quiet alternates.
