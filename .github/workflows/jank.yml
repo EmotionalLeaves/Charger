@@ -98,6 +98,16 @@ jobs:
         run: |
           if [ -f jank-out/summary.md ]; then cat jank-out/summary.md; cat jank-out/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
 
+      - name: Report in the log (traces, profiles, layer dumps, small screenshots)
+        if: always()
+        run: |
+          pip install --quiet perfetto pillow 2>/dev/null || pip install --quiet --break-system-packages perfetto pillow || true
+          cat jank-out/profile_info.txt 2>/dev/null || true
+          for t in jank-out/traces/cold_*.pftrace; do [ -f "$t" ] && timeout 600 python3 scripts/jank/coldtrace.py "$t" 2>&1 | grep -v '^#' | head -220; done || true
+          for f in jank-out/traces/*simpleperf*.txt; do [ -f "$f" ] || continue; echo "== $f"; head -120 "$f" | python3 scripts/jank/deobf.py jank-out/mapping.txt; done || true
+          for f in jank-out/shots/*_sf.txt; do [ -f "$f" ] || continue; echo "== $f"; grep -v '^\s*$' "$f" | head -150; done || true
+          python3 scripts/jank/shots_b64.py jank-out/shots || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

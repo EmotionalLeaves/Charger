@@ -155,7 +155,7 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier, curtain: TrailerCur
         val taken = TrailerPool.take(url)
         // If you left the app during that pause, it starts paused (and plays when you're back).
         val started = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
-        player = (taken ?: ExoPlayer.Builder(ctx).build().apply {
+        player = (taken ?: trailerPlayerBuilder(ctx).build().apply {
             // Steam's streams go up to 1080p (and some 60 fps): far more than a card shows. Decoding, uploading and
             // drawing every frame of that cost the most of anything on Today in the emulator measurements. Capped to
             // what the card needs; smaller still on phones with little memory (see TrailerQuality).
@@ -254,6 +254,22 @@ fun TrailerLayer(url: String, modifier: Modifier = Modifier, curtain: TrailerCur
             Text(if (muted) "🔇" else "🔊", fontSize = 18.sp)
         }
     }
+}
+
+/**
+ * The Android emulator decodes video on its host by default, and with the picture on a SurfaceView that path has hung
+ * the whole emulator (gfxstream "invalid color buffer") in the frame-timing lab. There, trailers use the software
+ * decoder; phones are unaffected.
+ */
+@OptIn(UnstableApi::class)
+private fun trailerPlayerBuilder(ctx: Context): ExoPlayer.Builder {
+    val emulator = android.os.Build.HARDWARE.let { it == "ranchu" || it == "goldfish" }
+    if (!emulator) return ExoPlayer.Builder(ctx)
+    val selector = androidx.media3.exoplayer.mediacodec.MediaCodecSelector { mime, secure, tunneling ->
+        androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
+            .sortedBy { if (it.name.startsWith("c2.android.") || it.name.startsWith("OMX.google.")) 0 else 1 }
+    }
+    return ExoPlayer.Builder(ctx, androidx.media3.exoplayer.DefaultRenderersFactory(ctx).setMediaCodecSelector(selector))
 }
 
 /**
