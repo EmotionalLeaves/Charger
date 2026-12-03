@@ -1,6 +1,7 @@
 package com.emotionalleaves.gamelibrary
 
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -425,6 +426,53 @@ class ScreenTour {
             runCatching { back(); back(); back(); tap("Today", last = true)
                 rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
                 rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("key"); shot("20l_goals_search") }
+        }
+    }
+
+    /** 🪪 Your gamer card: opened with a long-press on Today's level, each card style, the editor, Progress and search. */
+    @Test fun gamerCard() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed()
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        app.repo.db.exec("UPDATE achievements SET detail=? WHERE appid=?", (1..12).joinToString(",", "[", "]") { i ->
+            "{\"name\":\"${if (i == 1) "Escaped the Underworld" else "Trophy $i"}\",\"achieved\":${i <= 7},\"icon\":\"\",\"at\":${ProgressStore.now() - i * 3600},\"desc\":\"\",\"pct\":${if (i == 1) 0.8 else 90.0 - i},\"api\":\"T$i\"}"
+        }, 1145360)
+        app.repo.bump()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle(); dismissPopups()
+            runCatching {
+                rule.onAllNodes(hasContentDescription("Open Progress", substring = true))[0].performSemanticsAction(SemanticsActions.OnLongClick)
+                settle()
+            }
+            if (rule.onAllNodes(hasText("Copy text")).fetchSemanticsNodes().isEmpty()) runCatching { tap("Progress", last = true); tap("Your gamer card") }
+            shot("21a_card_holo")
+            // The shared picture (1080 × 1500), when this test run renders on the GPU path that records it.
+            runCatching {
+                if (out != null) { captureHardware("21y_card_gpu"); tap("Share", last = false)
+                    File(app.cacheDir, "share/gamer-card.png").takeIf { it.exists() }?.copyTo(File(out, "21z_card_share.png"), overwrite = true) }
+            }
+            runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; shot("21b_card_profile_more") }
+            runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeDown(startY = bottom * 0.2f, endY = bottom * 0.9f) }; settle() }
+            runCatching { tap("Paper"); shot("21c_card_paper") }
+            runCatching { tap("Midnight"); shot("21d_card_midnight") }
+            runCatching { tap("Holo") }
+            runCatching {
+                tap("Edit card"); shot("21e_card_editor")
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("Cozy games and big bosses"); settle()
+                tapDesc("Sakura"); tap("Cards collected")
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("21f_card_editor_more")
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.25f) }; shot("21g_card_editor_bottom")
+                tapDesc("Game 1:"); shot("21h_card_game_picker"); tap("Hades", last = true)
+                tap("Done"); shot("21i_card_edited")
+            }
+            runCatching { back(); tap("Progress", last = true); shot("21j_card_progress_tile") }
+            runCatching {
+                rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction()).let { n -> if (n.fetchSemanticsNodes().isEmpty()) { tap("Today", last = true) } }
+                rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("gamer"); shot("21k_card_search")
+            }
         }
     }
 
