@@ -1,5 +1,5 @@
-2.79.0
-⏱️ Session mode: when you start playing, Play becomes a calm full-screen companion: the game's art drifting in its colours, a big ring timer, "This session: <your next goal>" (tap to tick it), "💭 Jot something", and big I'm done / +15 min buttons. Optional Keep screen on, and a night look after 10 pm.
-A quiet timer sits in your notifications with +15 min and Done, so you can put the phone down and play.
-🌿 Gentle check-ins (on by default, switch in Settings → Notifications): one "time's up, finish your moment, then stretch?", and only if you're still going long past your plan, one "water and a stretch?". "I'm still happily playing" quiets the rest.
-The end-of-session check-in has the same look with a tiny summary, like "45 min of Hades · ticked 'Beat the Hydra' · +60 XP".
+2.80.1
+Tapping Done on the session notification always ends your session, even when Play is already open.
+Gentle check-ins arrive on time (they could be up to 45 minutes late before), and only skip the notification when you're actually looking at the session screen. No daily invitation while you're mid-session.
+Ending an old, forgotten session never silences the one you're playing now. The session screen and background are lighter on the battery.
+Restoring a backup never replaces a different goal you've written here.

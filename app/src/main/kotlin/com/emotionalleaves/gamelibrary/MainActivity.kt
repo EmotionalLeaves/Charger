@@ -185,7 +185,7 @@ class MainActivity : ComponentActivity() {
                     // From the session's notification: back to it, or straight to its check-in ("Done").
                     com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN -> state.push(Screen.Play(null, null))
                     com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN_DONE -> {
-                        com.emotionalleaves.gamelibrary.ui.screens.SessionNav.done = true; state.push(Screen.Play(null, null))
+                        com.emotionalleaves.gamelibrary.ui.screens.SessionNav.requestDone(); state.push(Screen.Play(null, null))
                     }
                 }
                 shortcut.value = null
@@ -300,7 +300,7 @@ fun App(state: AppState, app: GameLibraryApp) {
             // Today paints its own page (in its pick's colours), so the background rests while it's showing.
             com.emotionalleaves.gamelibrary.ui.Nebula(animate = state.celebrations.isEmpty() && state.quickGame == null && !(state.stack.isEmpty() && state.tab == 0) &&
                 state.stack.lastOrNull().let { it !is Screen.World && it !is Screen.Wrapped && it !is Screen.Packs && it !is Screen.Advent &&
-                    it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Room && it !is Screen.TrophyRoom && it !is Screen.Week && it !is Screen.Journey && it !is Screen.Game },
+                    it !is Screen.Sky && it !is Screen.StarCatch && it !is Screen.Room && it !is Screen.TrophyRoom && it !is Screen.Week && it !is Screen.Journey && it !is Screen.Game && it !is Screen.Play },
                 // A game's page paints its own opaque backdrop: once it has landed, the background isn't drawn under it at all.
                 covered = state.stack.lastOrNull() is Screen.Game && !ambient.holding)
             val top = state.stack.lastOrNull()
