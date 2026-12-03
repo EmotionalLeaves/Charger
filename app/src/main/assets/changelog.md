@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.73.0
+- Light mode
+- ☀️ Light mode and ⚫ Black (AMOLED) mode, or let the app follow your phone: Settings → Theme. Works with every colour theme and with each game page's own colours.
+- Light pages are soft and tinted by your theme, with readable text everywhere (every theme is contrast-checked). Stories, the night sky, the companion's room, the world map and mini-games stay dark on purpose. Black mode puts your colours on pure black, easy on OLED screens and battery.
+- Fixes: Search and the Library keep your query and scroll position when you come back; today's plan and Up next pins are never hidden by "How are you playing?"; Insights no longer counts a session as lasting until you checked in the next morning; typing a game note folds the art away so the keyboard doesn't cover it; the game page's colours settle once instead of flickering in.
+
 ## 2.72.0
 - Motion
 - ✨ Tap a game's cover and it flies smoothly into its page, then back to where you tapped it when you leave (Library, Today, Search and the Similar row).
@@ -74,12 +80,3 @@
 - It ends with a tall poster of your year (top numbers and top 3 covers) that you can share with anyone.
 - Today shows it from Dec 1 to Jan 15; in early January it looks back at the year that just ended.
 - Fixes: the sale-morning heads-up never counts games you already own and never pops up over the app; the shortlist can't get a duplicate; cloud filters on Today and Discover no longer act before their lists load.
-
-## 2.63.0
-- Sale season + faster everywhere
-- 🏷️ Sale plan: a calm companion for Steam's big sales (Winter Sale: Dec 17 – Jan 4). A countdown in your time zone, a small shortlist from your wishlist or suggestions, price verdicts, and an optional budget that just adds things up.
-- From two weeks before a sale, Today shows a one-line countdown with a Plan button (you can hide it in Today's cards). If you've shortlisted something, you get one heads-up the morning the sale starts.
-- The app opens faster: setup and big lists load in the background instead of delaying the first screen.
-- Library search keeps up with your typing, the library refreshes much faster after a sync, and game pages open with your achievements already showing.
-- Today's "on this day" card loads about 5x faster, and notes you're typing on a game page are no longer lost when a section loads late.
-- Bottom tab labels fit on small phones with large text.
