@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -98,7 +99,11 @@ internal fun skyFor(hour: Float): Triple<Pair<Color, Color>, Float, Float> {
 }
 
 @Composable
-fun WorldScreen(state: AppState) {
+fun WorldScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { WorldScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun WorldScreenBody(state: AppState) {
     val repo = state.repo
     val games by repo.games.collectAsState()
     val map = remember(games) { World.build(games) }
@@ -262,7 +267,7 @@ fun WorldScreen(state: AppState) {
                     }
                     val puffA = remember { Brush.radialGradient(listOf(Color(0xCCD6D3EE), Color(0x00C7C3E6)), Offset.Zero, 1f) }
                     val puffB = remember { Brush.radialGradient(listOf(Color(0x99FFFFFF), Color(0x00C7C3E6)), Offset.Zero, 1f) }
-                    val townGlow = remember { Brush.radialGradient(listOf(Gold, Color.Transparent), Offset.Zero, 1f) }
+                    val townGlow = remember { Brush.radialGradient(listOf(GoldFill, Color.Transparent), Offset.Zero, 1f) }
                     val cloudShadow = remember { Brush.radialGradient(listOf(Color(0x40000000), Color.Transparent), Offset.Zero, 1f) }
                     val hull = remember { Path() }; val sail = remember { Path() }; val flag = remember { Path() }
                     Canvas(Modifier.fillMaxSize()) {
@@ -340,7 +345,7 @@ fun WorldScreen(state: AppState) {
                                 drawLine(Color(0xFFE2E8F0), Offset(fx, fy), Offset(fx, fy - 22f * d), 2f * d)
                                 val flutter = 3f * d * sin(clock * 5f)
                                 flag.apply { reset(); moveTo(fx, fy - 22f * d); quadraticTo(fx + 8f * d, fy - 22f * d + flutter, fx + 16f * d, fy - 18f * d); lineTo(fx, fy - 13f * d); close() }
-                                drawPath(flag, Gold)
+                                drawPath(flag, GoldFill)
                             }
                             // fog of war over the unplayed share: two drifting layers that shift a little with your tilt
                             val fog = if (lift.isRunning) World.fog(isl, shownExplored(isl)) else fogCache[idx]

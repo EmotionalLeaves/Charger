@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
@@ -193,9 +194,9 @@ fun SoftRing(frac: Float, size: Dp, content: @Composable BoxScope.() -> Unit) {
         val sw = 7.dp.toPx()
         val tl = Offset(sw / 2, sw / 2); val sz = Size(this.size.width - sw, this.size.height - sw)
         drawCircle(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.28f), Color.Transparent)), radius = this.size.minDimension / 2)
-        drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, topLeft = tl, size = sz, style = Stroke(sw))
+        drawArc(p.text.copy(alpha = 0.12f), 0f, 360f, false, topLeft = tl, size = sz, style = Stroke(sw))
         val v = f.value
-        if (v > 0f) drawArc(Brush.sweepGradient(listOf(p.accent2, Gold, p.accent2)), -90f, 360f * v, false, topLeft = tl, size = sz, style = Stroke(sw, cap = StrokeCap.Round))
+        if (v > 0f) drawArc(Brush.sweepGradient(listOf(p.accent2, GoldFill, p.accent2)), -90f, 360f * v, false, topLeft = tl, size = sz, style = Stroke(sw, cap = StrokeCap.Round))
     }, contentAlignment = Alignment.Center, content = content)
 }
 
@@ -287,7 +288,7 @@ private fun AddSlot(compact: Boolean, label: String?, onClick: () -> Unit) {
         // A second game is optional: just a small quiet pill, not another big empty box.
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Text("+ another", color = Muted, style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.05f)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp))
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(p.text.copy(alpha = 0.05f)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp))
         }
         return
     }
@@ -517,7 +518,7 @@ private fun WeekStrip(view: PlanStore.View) {
                     Modifier.size(22.dp).clip(CircleShape).background(when {
                         done -> Green.copy(alpha = 0.85f)
                         on.isNotEmpty() -> p.accent.copy(alpha = 0.55f)
-                        else -> Color.White.copy(alpha = 0.06f)
+                        else -> p.text.copy(alpha = 0.06f)
                     }).border(if (isToday) 1.5.dp else 0.dp, if (isToday) p.accent2 else Color.Transparent, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {

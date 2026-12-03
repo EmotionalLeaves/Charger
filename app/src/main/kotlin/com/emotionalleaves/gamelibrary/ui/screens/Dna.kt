@@ -134,7 +134,7 @@ fun DnaScreen(state: AppState) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     dna.tags.forEachIndexed { i, (t, w) ->
                         Text(t, fontSize = (12 + 14 * w).sp, color = androidx.compose.ui.graphics.lerp(Muted, if (i % 2 == 0) p.accent2 else Gold, w),
-                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp))
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(TextMain.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 3.dp))
                     }
                 }
             }
@@ -157,7 +157,7 @@ private fun Tile(v: String, k: String, modifier: Modifier) = Glass(modifier, pad
 /** A spider chart of where your hours go, drawing itself outward. */
 @Composable
 private fun Radar(axes: List<Pair<String, Float>>, growOf: () -> Float, color: Color, modifier: Modifier) {
-    val labelStyle = MaterialTheme.typography.labelSmall
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = TextMain)
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     Canvas(modifier) {
         val grow = growOf()   // read while drawing, so the growth animation only redraws this canvas
@@ -167,9 +167,9 @@ private fun Radar(axes: List<Pair<String, Float>>, growOf: () -> Float, color: C
         fun pt(i: Int, k: Float): Offset { val a = -PI / 2 + 2 * PI * i / n; return Offset(c.x + (cos(a) * r * k).toFloat(), c.y + (sin(a) * r * k).toFloat()) }
         for (ring in 1..4) {
             val path = Path(); for (i in 0 until n) { val q = pt(i, ring / 4f); if (i == 0) path.moveTo(q.x, q.y) else path.lineTo(q.x, q.y) }; path.close()
-            drawPath(path, Color.White.copy(alpha = 0.08f), style = Stroke(1.dp.toPx()))
+            drawPath(path, labelStyle.color.copy(alpha = 0.08f), style = Stroke(1.dp.toPx()))
         }
-        for (i in 0 until n) drawLine(Color.White.copy(alpha = 0.08f), c, pt(i, 1f), 1.dp.toPx())
+        for (i in 0 until n) drawLine(labelStyle.color.copy(alpha = 0.08f), c, pt(i, 1f), 1.dp.toPx())
         val shape = Path()
         axes.forEachIndexed { i, (_, v) -> val q = pt(i, (0.12f + 0.88f * v) * grow); if (i == 0) shape.moveTo(q.x, q.y) else shape.lineTo(q.x, q.y) }
         shape.close()
@@ -177,7 +177,7 @@ private fun Radar(axes: List<Pair<String, Float>>, growOf: () -> Float, color: C
         drawPath(shape, color, style = Stroke(2.5f.dp.toPx()))
         axes.forEachIndexed { i, (name, v) ->
             drawCircle(Color.White, 3.5f.dp.toPx(), pt(i, (0.12f + 0.88f * v) * grow))
-            val layout = measurer.measure(name.substringBefore(" &").let { if (it.length > 16) it.take(15) + "…" else it }, labelStyle.copy(color = TextMain))
+            val layout = measurer.measure(name.substringBefore(" &").let { if (it.length > 16) it.take(15) + "…" else it }, labelStyle)
             val q = pt(i, 1.22f)
             drawText(layout, topLeft = Offset(q.x - layout.size.width / 2f, q.y - layout.size.height / 2f))
         }

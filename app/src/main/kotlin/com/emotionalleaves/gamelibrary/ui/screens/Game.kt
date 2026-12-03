@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.OnGold
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.graphicsLayer
@@ -311,7 +313,7 @@ internal fun SimilarOnStore(state: AppState, appid: Int) {
                 Column(Modifier.width(160.dp).pressable { state.openUrl(SteamUrls.store(h.appid)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {
                         com.emotionalleaves.gamelibrary.ui.Cover(h.appid, h.name, Modifier.fillMaxWidth().aspectRatio(460f / 215f), wide = true, radius = 10.dp)
-                        if (h.discount > 0) Text("-${h.discount}%", color = Color(0xFF1A1033), style = MaterialTheme.typography.labelMedium,
+                        if (h.discount > 0) Text("-${h.discount}%", color = OnGold, style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).clip(RoundedCornerShape(6.dp)).background(Green).padding(horizontal = 6.dp, vertical = 1.dp))
                         CloudBadges(state, h.appid, Modifier.align(Alignment.BottomStart).padding(4.dp))
                     }
@@ -410,9 +412,9 @@ internal fun AchRingStat(got: Int, total: Int, modifier: Modifier, onClick: (() 
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
             val sw = 3.dp.toPx()
-            drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
+            drawArc(p.text.copy(alpha = 0.12f), 0f, 360f, false, topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
                 size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
-            drawArc(if (frac >= 1f) Gold else p.accent2, -90f, 360f * grow.value, false, topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
+            drawArc(if (frac >= 1f) GoldFill else p.accent2, -90f, 360f * grow.value, false, topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
                 size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }

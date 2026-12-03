@@ -213,7 +213,7 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
                 for (i in 0 until Duel.HAND) {
                     val r = results.getOrNull(i)
                     Box(Modifier.size(12.dp).clip(CircleShape).background(when {
-                        r == null -> if (i == round && phase != DuelPhase.DONE) p.accent2 else Color(0x33FFFFFF)
+                        r == null -> if (i == round && phase != DuelPhase.DONE) p.accent2 else TextMain.copy(alpha = 0.2f)
                         r > 0 -> Color(0xFF4ADE80); r < 0 -> Color(0xFFF87171); else -> Muted
                     }))
                 }
@@ -256,7 +256,8 @@ private fun DuelTable(state: AppState, hand: List<Duel.Fighter>, rival: List<Due
 }
 
 @Composable
-private fun DuelCard(f: Duel.Fighter, width: Dp, highlight: Duel.Stat?, win: Boolean, lose: Boolean, onStat: ((Duel.Stat) -> Unit)?) {
+private fun DuelCard(f: Duel.Fighter, width: Dp, highlight: Duel.Stat?, win: Boolean, lose: Boolean, onStat: ((Duel.Stat) -> Unit)?) {    com.emotionalleaves.gamelibrary.ui.OverArt {   // a dark card: light text in every mode
+
     val r = Cards.rarity(f.game)
     val rc = Color(r.color)
     val shape = RoundedCornerShape(width * 0.07f)
@@ -295,6 +296,7 @@ private fun DuelCard(f: Duel.Fighter, width: Dp, highlight: Duel.Stat?, win: Boo
                 }
             }
         }
+    }
     }
 }
 

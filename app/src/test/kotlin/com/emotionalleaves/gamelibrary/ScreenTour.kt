@@ -37,6 +37,7 @@ import java.io.File
  * Opens every screen with a realistic library. In normal CI it is a smoke test (a screen that crashes while drawing
  * fails the build). With -Pgl.screens=<dir> it also saves a PNG of each screen for visual review.
  * Other screen sizes and text sizes: -Pgl.qualifiers=w360dp-h640dp-xhdpi and/or -Pgl.fontScale=1.3.
+ * Light or black mode: -Pgl.brightness=light (or amoled).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -224,6 +225,7 @@ class ScreenTour {
         val now = ProgressStore.now()
         db.set("steam_key", "test"); db.set("steamid", "76561197960287930"); db.set("persona", "DaffyDerp")
         db.set("last_sync", now); db.set("auto_update", false); db.set("sound", false); db.set("onboarded", true)
+        System.getProperty("gl.brightness")?.takeIf { it.isNotBlank() }?.let { db.set(com.emotionalleaves.gamelibrary.ui.Brightness.SETTING, it) }
         // Some achievements, so the achievements screen and game pages have something to show.
         val det = (1..12).joinToString(",", "[", "]") { i -> "{\"name\":\"Trophy $i\",\"achieved\":${i <= 7},\"icon\":\"\",\"at\":${now - i * 3600},\"desc\":\"Do thing $i\",\"pct\":${(95 - i * 7).coerceAtLeast(1)},\"api\":\"T$i\"}" }
         db.exec("INSERT OR REPLACE INTO achievements(appid,fetched_at,achieved,total,best_seen_pct,detail) VALUES(?,?,?,?,?,?)", 1145360, now, 7, 12, 58, det)

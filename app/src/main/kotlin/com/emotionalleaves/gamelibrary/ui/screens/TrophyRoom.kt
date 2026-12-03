@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,7 +80,11 @@ private enum class Wall(val top: Color, val bottom: Color, val grain: Color, val
 private val Serif = FontFamily.Serif
 
 @Composable
-fun TrophyRoomScreen(state: AppState) {
+fun TrophyRoomScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { TrophyRoomScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun TrophyRoomScreenBody(state: AppState) {
     val repo = state.repo
     val version by repo.version.collectAsState()
     val hall by rememberIO(version, null as Trophies.Hall?) {
@@ -609,7 +614,7 @@ private fun StarArt(emoji: String, tint: Color, size: Dp) {
         }
         star.close()
         val glow = Brush.radialGradient(listOf(tint.copy(alpha = 0.45f), Color.Transparent), c, ro * 1.3f)
-        val fill = Brush.radialGradient(listOf(Color(0xFFFFF4CC), Gold, Color(0xFFB45309)), c - Offset(ro * 0.25f, ro * 0.3f), ro * 1.3f)
+        val fill = Brush.radialGradient(listOf(Color(0xFFFFF4CC), GoldFill, Color(0xFFB45309)), c - Offset(ro * 0.25f, ro * 0.3f), ro * 1.3f)
         onDrawBehind {
             drawCircle(glow, ro * 1.3f, c)
             drawPath(star, fill)
@@ -634,7 +639,7 @@ private fun ChampionCell(c: Trophies.Champion, zone: ZoneId, modifier: Modifier,
 private fun ChampionArt(appid: Int, name: String, width: Dp) {
     Box(contentAlignment = Alignment.TopCenter) {
         Box(Modifier.padding(top = width * 0.22f).width(width).height(width * 1.5f).clip(RoundedCornerShape(6.dp))
-            .border(2.dp, Brush.linearGradient(listOf(Color(0xFFFFF1C1), Gold, BrassDeep)), RoundedCornerShape(6.dp))) {
+            .border(2.dp, Brush.linearGradient(listOf(Color(0xFFFFF1C1), GoldFill, BrassDeep)), RoundedCornerShape(6.dp))) {
             Cover(appid, name, Modifier.fillMaxSize(), radius = 6.dp)
         }
         Text("👑", fontSize = (width.value * 0.34f).sp)

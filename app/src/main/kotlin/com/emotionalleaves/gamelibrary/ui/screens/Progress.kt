@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import com.emotionalleaves.gamelibrary.ui.recordInto
@@ -246,7 +247,7 @@ private fun Explored(state: AppState, games: List<com.emotionalleaves.gamelibrar
             Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val sw = 10.dp.toPx()
-                    drawArc(Color.White.copy(alpha = 0.1f), 0f, 360f, false, style = Stroke(sw), topLeft = Offset(sw / 2, sw / 2), size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw))
+                    drawArc(p.text.copy(alpha = 0.1f), 0f, 360f, false, style = Stroke(sw), topLeft = Offset(sw / 2, sw / 2), size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw))
                     drawArc(Brush.sweepGradient(listOf(p.accent2, p.accent, p.accent2)), -90f, 360f * frac, false, style = Stroke(sw, cap = StrokeCap.Round),
                         topLeft = Offset(sw / 2, sw / 2), size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw))
                 }
@@ -276,7 +277,7 @@ private fun PlayCalendar(state: AppState) {
     val best = m.maxByOrNull { it.value }
     val activeDays = m.count { it.value > 0 }
     fun level(min: Int) = when { min <= 0 -> 0; min < 30 -> 1; min < 60 -> 2; min < 120 -> 3; else -> 4 }
-    val shades = listOf(Color(0x14FFFFFF), p.accent.copy(alpha = 0.35f), p.accent.copy(alpha = 0.6f), p.accent2.copy(alpha = 0.8f), Gold)
+    val shades = listOf(p.text.copy(alpha = 0.08f), p.accent.copy(alpha = 0.35f), p.accent.copy(alpha = 0.6f), p.accent2.copy(alpha = 0.8f), Gold)
     Glass {
         SectionTitle("Play calendar") { Text(Logic.fmtHours(total), color = Gold, style = MaterialTheme.typography.labelLarge) }
         if (total == 0) { Text("Fills in from Steam as you play (in or out of the app).", color = Muted); return@Glass }
@@ -340,7 +341,7 @@ private fun GenreDiscovery(games: List<com.emotionalleaves.gamelibrary.domain.Ga
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row { Text(g, color = TextMain, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("$tried/$total", color = Muted, style = MaterialTheme.typography.labelMedium) }
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.08f))) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(TextMain.copy(alpha = 0.08f))) {
                     Box(Modifier.fillMaxWidth(tried.toFloat() / total).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(Color(Genres.color(g))))
                 }
             }
@@ -356,7 +357,7 @@ private fun MoodLine(moods: List<Int>) {
         fun y(m: Int) = size.height - (m - 1) / 4f * (size.height - 12f) - 6f
         val path = Path().apply { moods.forEachIndexed { i, m -> if (i == 0) moveTo(0f, y(m)) else lineTo(i * stepX, y(m)) } }
         drawPath(path, Brush.horizontalGradient(listOf(p.accent, p.accent2)), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-        moods.forEachIndexed { i, m -> drawCircle(Gold, 3.5.dp.toPx(), Offset(i * stepX, y(m))) }
+        moods.forEachIndexed { i, m -> drawCircle(GoldFill, 3.5.dp.toPx(), Offset(i * stepX, y(m))) }
     }
 }
 
@@ -383,7 +384,7 @@ private fun BadgeDialog(b: Gamify.Badge, earnedAt: Long?, totals: Gamify.Totals,
 private fun ActionTile(emoji: String, label: String, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(p.cardHi, p.card)))
-        .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable(onClick).padding(vertical = 12.dp),
+        .border(1.dp, p.text.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).pressable(onClick).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
         Text(emoji, fontSize = 26.sp)
         FitText(label, Modifier.padding(horizontal = 4.dp), color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center)

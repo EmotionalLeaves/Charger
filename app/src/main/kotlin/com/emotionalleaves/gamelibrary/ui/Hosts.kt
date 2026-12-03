@@ -80,7 +80,7 @@ fun ToastHost(state: AppState) {
                 LaunchedEffect(g) { delay(3000); if (state.goldToast === g) state.goldToast = null }
                 Row(
                     Modifier.shadow(16.dp, RoundedCornerShape(20.dp), ambientColor = Gold, spotColor = Gold).clip(RoundedCornerShape(20.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFFFDE68A), Gold))).padding(horizontal = 16.dp, vertical = 10.dp),
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFFDE68A), GoldFill))).padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("✨", fontSize = 18.sp)
@@ -120,7 +120,7 @@ fun CelebrationHost(state: AppState) {
                     Box(
                         Modifier.size(120.dp).graphicsLayer { rotationY = spin.value; cameraDistance = 12f * density }
                             .shadow(28.dp, CircleShape, ambientColor = Gold, spotColor = Gold).clip(CircleShape)
-                            .background(Brush.radialGradient(listOf(Color(0xFFFDE68A), Gold, Color(0xFFD97706)))).holoFoil(true),
+                            .background(Brush.radialGradient(listOf(Color(0xFFFDE68A), GoldFill, Color(0xFFD97706)))).holoFoil(true),
                         contentAlignment = Alignment.Center,
                     ) { Text("${c.level.level}", style = MaterialTheme.typography.displayLarge, color = Color(0xFF1A1033)) }
                     Text(c.level.title, style = MaterialTheme.typography.headlineSmall, color = TextMain)
@@ -129,7 +129,7 @@ fun CelebrationHost(state: AppState) {
                     if (c.unlockedSkins.isNotEmpty()) Text("🃏 New card back: ${c.unlockedSkins.joinToString()} (Cards tab)", color = p.accent2, textAlign = TextAlign.Center)
                     // New colour themes, with a one-tap try-on.
                     THEMES.filter { it.name in c.unlockedThemes }.forEach { t ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x22FFFFFF)).pressable {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(TextMain.copy(alpha = 0.13f)).pressable {
                             state.themeName = t.name; state.repo.db.set("theme", t.name); state.sfx.play("sparkle", 0.5f)
                         }.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(Modifier.size(34.dp).clip(CircleShape).background(Brush.linearGradient(listOf(t.accent, t.accent2))))
@@ -139,7 +139,7 @@ fun CelebrationHost(state: AppState) {
                     }
                 }
                 is Celebration.Badge -> {
-                    Text("NEW TROPHY", style = MaterialTheme.typography.labelLarge, color = Color(c.badge.color))
+                    Text("NEW TROPHY", style = MaterialTheme.typography.labelLarge, color = readable(Color(c.badge.color)))
                     Medal(c.badge, true, 110)
                     Text(c.badge.name, style = MaterialTheme.typography.headlineSmall, color = TextMain)
                     Text(c.badge.desc, color = Muted, textAlign = TextAlign.Center)
@@ -208,7 +208,7 @@ fun Medal(b: com.emotionalleaves.gamelibrary.domain.Gamify.Badge, earned: Boolea
     val c = Color(b.color)
     Box(
         Modifier.size(size.dp).then(if (earned) Modifier.shadow(14.dp, CircleShape, ambientColor = c, spotColor = c) else Modifier).clip(CircleShape)
-            .background(if (earned) Brush.radialGradient(listOf(c, c.copy(alpha = 0.35f))) else Brush.radialGradient(listOf(Color.White.copy(0.08f), Color.White.copy(0.04f))))
+            .background(if (earned) Brush.radialGradient(listOf(c, c.copy(alpha = 0.35f))) else Brush.radialGradient(listOf(TextMain.copy(0.08f), TextMain.copy(0.04f))))
             .border(3.dp, if (earned) TIER_COLORS.getValue(b.tier) else Soft.copy(alpha = 0.3f), CircleShape)
             .then(if (earned && shine) Modifier.holoFoil(b.tier == "Gold") else Modifier),
         contentAlignment = Alignment.Center,
@@ -255,7 +255,7 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
         for (i in 1..c.level.title.length) { typed = i; kotlinx.coroutines.delay(35) }
         for (i in 1..lines.size) { kotlinx.coroutines.delay(220); shown = i }
     }
-    Dialog(onDismissRequest = { state.celebrations.removeAt(0) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { state.celebrations.removeAt(0) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { OverArt {   // a dark stage in every mode
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(Brush.radialGradient(listOf(p.accentDeep.copy(alpha = 0.92f), Color(0xF20D0A22)))),
             contentAlignment = Alignment.Center) {
             LightRays(Gold, Modifier.fillMaxSize(), intensity = 1.1f)
@@ -263,7 +263,7 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
                 val t = ring.value
                 if (t in 0.001f..0.999f) for (k in 0..1) {
                     val tk = ((t - k * 0.15f) / 0.85f).coerceIn(0f, 1f)
-                    if (tk > 0f) drawCircle(Gold.copy(alpha = (1f - tk) * 0.8f), size.maxDimension * 0.7f * tk, center, style = androidx.compose.ui.graphics.drawscope.Stroke((22f - 18f * tk) * density))
+                    if (tk > 0f) drawCircle(GoldFill.copy(alpha = (1f - tk) * 0.8f), size.maxDimension * 0.7f * tk, center, style = androidx.compose.ui.graphics.drawscope.Stroke((22f - 18f * tk) * density))
                 }
             }
             ScaleDownToFit(Modifier.systemBarsPadding()) {
@@ -273,7 +273,7 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
                 })
                 Box(Modifier.size(170.dp).graphicsLayer { scaleX = medal.value; scaleY = medal.value; rotationY = spin.value; cameraDistance = 12f * density }
                     .shadow(40.dp, CircleShape, ambientColor = Gold, spotColor = Gold).clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFFFDE68A), Gold, Color(0xFFB45309)))).holoFoil(true),
+                    .background(Brush.radialGradient(listOf(Color(0xFFFDE68A), GoldFill, Color(0xFFB45309)))).holoFoil(true),
                     contentAlignment = Alignment.Center) {
                     Text("${c.level.level}", style = MaterialTheme.typography.displayLarge, color = Color(0xFF1A1033), fontSize = 76.sp)
                 }
@@ -292,6 +292,6 @@ private fun LevelUpCinematic(state: AppState, c: Celebration.LevelUp) {
             }
             }
         }
-    }
+    } }
 }
 

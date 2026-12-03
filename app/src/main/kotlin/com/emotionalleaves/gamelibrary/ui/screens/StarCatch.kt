@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.TextMain
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,7 +44,11 @@ private class Spark(val at: Offset, val born: Float, val angle: Float)
  * companion, who hops. Missing one costs nothing. The day's first round earns a little XP.
  */
 @Composable
-fun StarCatchScreen(state: AppState) {
+fun StarCatchScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { StarCatchScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun StarCatchScreenBody(state: AppState) {
     val repo = state.repo
     val p = LocalPalette.current
     val pet by rememberIO(Unit, null as com.emotionalleaves.gamelibrary.data.Repo.PetState?) { repo.pet() }
@@ -134,7 +140,7 @@ fun StarCatchScreen(state: AppState) {
                 if (round > 0) {
                     val left = (1f - t / ROUND_SECONDS).coerceIn(0f, 1f)
                     drawRect(Color.White.copy(alpha = 0.1f), Offset.Zero, androidx.compose.ui.geometry.Size(w, 4.dp.toPx()))
-                    drawRect(Brush.horizontalGradient(listOf(p.accent2, Gold)), Offset.Zero, androidx.compose.ui.geometry.Size(w * left, 4.dp.toPx()))
+                    drawRect(Brush.horizontalGradient(listOf(p.accent2, GoldFill)), Offset.Zero, androidx.compose.ui.geometry.Size(w * left, 4.dp.toPx()))
                 }
             }
             pet?.let { pt ->

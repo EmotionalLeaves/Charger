@@ -1,5 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.TextMain
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -142,7 +144,7 @@ private fun VersusRow(a: GameView, b: GameView, onPick: (GameView) -> Unit) {
         }
         // The VS badge in the middle, with a little spark.
         Box(Modifier.size(56.dp).graphicsLayer { val e = enter.value; scaleX = e; scaleY = e; rotationZ = (1f - e) * 180f }
-            .clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFFFE08A), Gold, Color(0xFFD97706))))
+            .clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFFFE08A), GoldFill, Color(0xFFD97706))))
             .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape), contentAlignment = Alignment.Center) {
             Text("VS", color = Color(0xFF3B2300), style = MaterialTheme.typography.titleMedium)
         }
@@ -192,7 +194,7 @@ private fun BracketTree(b: Bracket, byId: Map<Int, GameView>) {
                     val y1 = centerY(c, i); val y2 = centerY(c + 1, i / 2)
                     val from = b.rounds.getOrNull(c)?.getOrNull(i)
                     val lit = from != null && b.rounds.getOrNull(c + 1)?.getOrNull(i / 2) == from
-                    val col = if (lit) Gold.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.12f)
+                    val col = if (lit) GoldFill.copy(alpha = 0.9f) else p.text.copy(alpha = 0.12f)
                     val mx = (x1 + x2) / 2
                     drawLine(col, Offset(x1, y1), Offset(mx, y1), 2.dp.toPx())
                     drawLine(col, Offset(mx, y1), Offset(mx, y2), 2.dp.toPx())
@@ -209,7 +211,7 @@ private fun BracketTree(b: Bracket, byId: Map<Int, GameView>) {
                             val out = id != null && c < b.rounds.size - 1 && b.rounds[c + 1].size > i / 2 && b.rounds[c + 1][i / 2] != id
                             val top = (slotH + gap) * (i * span) + ((slotH + gap) * span - gap - slotH) / 2
                             Box(Modifier.padding(top = top).fillMaxWidth(0.82f).height(slotH).clip(RoundedCornerShape(8.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
+                                .background(p.text.copy(alpha = 0.06f))
                                 .then(if (inMatch) Modifier.border(2.dp, p.accent2, RoundedCornerShape(8.dp)) else if (c == cols.lastIndex && id != null) Modifier.border(2.dp, Gold, RoundedCornerShape(8.dp)) else Modifier)
                                 .graphicsLayer { alpha = if (out) 0.35f else 1f }) {
                                 val g = id?.let { byId[it] }

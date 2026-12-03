@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -118,7 +119,7 @@ private val PLANK_FRONT = 24.dp
 /** How far behind the front edge the boxes stand. */
 private val STAND_IN = 5.dp
 
-private val STICKER = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to Gold, "Dropped" to Color(0xFF94A3B8), "Not for me" to Color(0xFF64748B))
+private val STICKER = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to GoldFill, "Dropped" to Color(0xFF94A3B8), "Not for me" to Color(0xFF64748B))
 private val BRASS = Brush.verticalGradient(listOf(Color(0xFFF6E3A1), Color(0xFFD9B060), Color(0xFFAE8134)))
 private val NO_TILT = { 0f }
 

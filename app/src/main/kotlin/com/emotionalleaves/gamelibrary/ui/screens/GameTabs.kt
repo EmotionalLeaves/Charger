@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import android.os.Build
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.background
@@ -365,8 +366,8 @@ private fun AchHeader(got: Int, total: Int, rarest: Achievement?, target: com.em
                 val ring = Brush.sweepGradient(listOf(p.accent2, p.accent, p.accent2))
                 val track = Stroke(sw); val arc = Stroke(sw, cap = StrokeCap.Round)
                 onDrawBehind {
-                    drawArc(Color.White.copy(alpha = 0.1f), 0f, 360f, false, tl, sz, style = track)
-                    drawArc(if (frac >= 1f) Brush.sweepGradient(listOf(Gold, Color(0xFFFDE68A), Gold)) else ring, -90f, 360f * grow.value, false, tl, sz, style = arc)
+                    drawArc(p.text.copy(alpha = 0.1f), 0f, 360f, false, tl, sz, style = track)
+                    drawArc(if (frac >= 1f) Brush.sweepGradient(listOf(GoldFill, Color(0xFFFDE68A), GoldFill)) else ring, -90f, 360f * grow.value, false, tl, sz, style = arc)
                 }
             }, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -541,8 +542,8 @@ private fun MoodHistory(moods: List<SessionRow>) {
                 val line = Brush.horizontalGradient(listOf(p.accent, p.accent2))
                 val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
                 onDrawBehind {
-                    for (k in 0..4) { val y = size.height - k / 4f * size.height * 0.84f - size.height * 0.08f; drawLine(Color.White.copy(alpha = 0.06f), Offset(0f, y), Offset(size.width, y)) }
-                    beforePts.forEach { drawCircle(Muted.copy(alpha = 0.35f), 3.dp.toPx(), it) }
+                    for (k in 0..4) { val y = size.height - k / 4f * size.height * 0.84f - size.height * 0.08f; drawLine(p.text.copy(alpha = 0.06f), Offset(0f, y), Offset(size.width, y)) }
+                    beforePts.forEach { drawCircle(p.textMuted.copy(alpha = 0.35f), 3.dp.toPx(), it) }
                     drawPath(after, line, style = stroke)
                     moods.forEachIndexed { i, m -> drawCircle(p.accent2, 4.dp.toPx(), pt(i, m.after!!)) }
                 }

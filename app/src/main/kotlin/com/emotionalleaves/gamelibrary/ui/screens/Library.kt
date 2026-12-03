@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.GoldFill
 import com.emotionalleaves.gamelibrary.ui.fadingHScroll
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -105,7 +106,7 @@ import com.emotionalleaves.gamelibrary.ui.openGame
 import com.emotionalleaves.gamelibrary.ui.holoFoil
 import kotlinx.coroutines.launch
 
-private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to Gold, "Dropped" to Color(0xFF94A3B8), "Not for me" to Color(0xFF64748B))
+private val STATUS_DOT = mapOf("Playing" to Color(0xFF22D3EE), "Finished" to GoldFill, "Dropped" to Color(0xFF94A3B8), "Not for me" to Color(0xFF64748B))
 
 /** A cover with its name underneath, the building block of every grid and shelf. */
 @Composable
@@ -473,7 +474,7 @@ private fun MapNode(state: AppState, n: MapLayout.Node, open: Boolean, onToggle:
             .border(1.5.dp, c, RoundedCornerShape(16.dp)).pressable { state.push(Screen.Group(n.root, null)) }.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(n.label.substringBefore(" &").substringBefore(","), color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${n.count}", color = c, style = MaterialTheme.typography.labelLarge)
+            Text("${n.count}", color = com.emotionalleaves.gamelibrary.ui.readable(c), style = MaterialTheme.typography.labelLarge)
         }
         "group" -> Row(m.shadow(if (open) 16.dp else 6.dp, RoundedCornerShape(28.dp), ambientColor = c, spotColor = c).clip(RoundedCornerShape(28.dp))
             .background(Brush.horizontalGradient(listOf(c.copy(alpha = if (open) 0.45f else 0.25f), p.card))).border(1.5.dp, c.copy(alpha = 0.8f), RoundedCornerShape(28.dp))
@@ -485,7 +486,7 @@ private fun MapNode(state: AppState, n: MapLayout.Node, open: Boolean, onToggle:
                 Text(n.label, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${n.count} game${if (n.count == 1) "" else "s"}", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
-            Text(if (open) "−" else "+", color = c, fontSize = 22.sp)
+            Text(if (open) "−" else "+", color = com.emotionalleaves.gamelibrary.ui.readable(c), fontSize = 22.sp)
         }
         else -> Row(m.clip(RoundedCornerShape(12.dp)).background(p.card).border(1.dp, c.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
             .pressable { state.openGame(n.appid, "map") }.padding(start = 4.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

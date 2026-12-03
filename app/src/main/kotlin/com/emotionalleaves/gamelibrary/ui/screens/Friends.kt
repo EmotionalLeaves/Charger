@@ -74,7 +74,7 @@ fun FriendsNowCard(state: AppState, playing: List<Friend>) {
             playing.take(12).forEach { f ->
                 val mine = f.gameId != null && f.gameId in owned
                 Column(
-                    Modifier.width(92.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x22FFFFFF))
+                    Modifier.width(92.dp).clip(RoundedCornerShape(14.dp)).background(TextMain.copy(alpha = 0.13f))
                         .pressable {
                             val id = f.gameId ?: return@pressable
                             if (mine) state.push(Screen.Game(id)) else state.openUrl("https://store.steampowered.com/app/$id/")

@@ -134,7 +134,7 @@ private fun Compare(state: AppState, f: Repo.FriendRow) {
 private fun Bar(who: String, minutes: Int, frac: Float, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(who, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(64.dp))
-        Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x22FFFFFF))) {
+        Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(TextMain.copy(alpha = 0.13f))) {
             Box(Modifier.fillMaxWidth(frac.coerceIn(0.01f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
         }
         Text(if (minutes > 0) Logic.fmtHours(minutes) else "—", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(52.dp))

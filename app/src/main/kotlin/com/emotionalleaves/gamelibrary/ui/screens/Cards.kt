@@ -129,7 +129,8 @@ private fun Modifier.staticFrame(c: Color): Modifier = this.drawWithCache {
 @Composable
 fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, copies: Int = 0, isNew: Boolean = false, width: Dp = 150.dp, tilt: Offset = Offset.Zero,
              /** Off in grids: no tilt, running frame or moving foil per card (dozens at once made scrolling stutter). */
-             lively: Boolean = true) {
+             lively: Boolean = true) {    com.emotionalleaves.gamelibrary.ui.OverArt {   // a dark card: light text in every mode
+
     val rarity = Cards.rarity(g)
     val rc = Color(rarity.color)
     val shiny = foil || rarity == Cards.Rarity.LEGENDARY
@@ -173,6 +174,7 @@ fun GameCard(g: GameView, modifier: Modifier = Modifier, foil: Boolean = false, 
             modifier = Modifier.align(Alignment.BottomStart).offset(width * 0.02f).clip(RoundedCornerShape(6.dp)).background(Color(0xCC000000)).padding(horizontal = 5.dp))
         if (lively) Box(Modifier.fillMaxSize().holoFoil(shiny, Offset(tilt.x / 250f, tilt.y / 250f)))
     }
+    }
 }
 
 private fun Modifier.offset(x: Dp) = this.then(Modifier.padding(start = x, bottom = x))
@@ -209,7 +211,11 @@ val LocalCardSkin = androidx.compose.runtime.staticCompositionLocalOf { CARD_SKI
 private enum class PackStage { SEALED, TEARING, REVEAL }
 
 @Composable
-fun PacksScreen(state: AppState) {
+fun PacksScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { PacksScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun PacksScreenBody(state: AppState) {
     val repo = state.repo
     val version by repo.version.collectAsState()
     val packs by rememberIO(version, 0) { repo.progress.packsAvailable() }
@@ -570,7 +576,8 @@ private fun CardDetail(state: AppState, g: GameView, card: Repo.OwnedCard?, onCl
 
 /** The back of a card: its stats, like a real trading card. */
 @Composable
-private fun CardStats(g: GameView, card: Repo.OwnedCard?, width: Dp) {
+private fun CardStats(g: GameView, card: Repo.OwnedCard?, width: Dp) {    com.emotionalleaves.gamelibrary.ui.OverArt {   // a dark card: light text in every mode
+
     val rarity = Cards.rarity(g)
     val rc = Color(rarity.color)
     val shape = RoundedCornerShape(width * 0.08f)
@@ -592,6 +599,7 @@ private fun CardStats(g: GameView, card: Repo.OwnedCard?, width: Dp) {
         Spacer(Modifier.weight(1f))
         Text(if (next != null && nextAt != null) "Evolves to ${next.label} at ${nextAt} h played." else "Maximum rarity reached ✨",
             color = Gold, style = MaterialTheme.typography.labelLarge)
+    }
     }
 }
 
@@ -650,8 +658,8 @@ private fun SetRow(state: AppState, s: Cards.SetProgress, owned: Map<Int, Repo.O
         Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             s.games.take(24).forEach { g ->
                 val have = g.appid in owned
-                Box(Modifier.width(52.dp).aspectRatio(0.69f).clip(RoundedCornerShape(6.dp)).background(if (have) c.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.05f))
-                    .border(1.5.dp, if (have) c else Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                Box(Modifier.width(52.dp).aspectRatio(0.69f).clip(RoundedCornerShape(6.dp)).background(if (have) c.copy(alpha = 0.3f) else TextMain.copy(alpha = 0.05f))
+                    .border(1.5.dp, if (have) c else TextMain.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
                     .pressable { if (have) onCard(g) else onMissing(g) }, contentAlignment = Alignment.Center) {
                     if (have) Cover(g.appid, g.name, Modifier.fillMaxSize(), radius = 6.dp) else Text("?", color = Muted, fontSize = 20.sp)
                 }
@@ -675,7 +683,7 @@ private fun CardBackPicker(state: AppState) {
                     if (!open) state.toast("${sk.name} unlocks at level ${sk.level}.")
                     else { state.cardSkin = sk.id; state.scope.launch(Dispatchers.IO) { state.repo.db.set("card_back", sk.id) }; state.sfx.play("flip", 0.5f) }
                 }) {
-                    Box(Modifier.graphicsLayer { alpha = if (open) 1f else 0.45f }.then(if (state.cardSkin == sk.id) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)) {
+                    Box(Modifier.graphicsLayer { alpha = if (open) 1f else 0.45f }.then(if (state.cardSkin == sk.id) Modifier.border(2.dp, TextMain, RoundedCornerShape(6.dp)) else Modifier)) {
                         CardBack(44.dp, Color(sk.border), sk)
                     }
                     Text(if (open) sk.name else "🔒 Lv ${sk.level}", color = if (open) TextMain else Muted, fontSize = 10.sp)

@@ -1,5 +1,6 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
+import com.emotionalleaves.gamelibrary.ui.TextMain
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -44,7 +45,11 @@ import kotlin.random.Random
  * Pinch to zoom, drag to look around, tap a star to see which game it is.
  */
 @Composable
-fun SkyScreen(state: AppState) {
+fun SkyScreen(state: AppState) = com.emotionalleaves.gamelibrary.ui.ForceDark { SkyScreenBody(state) }
+
+/** Dark by design: stays dark in the light mode too (see ForceDark). */
+@Composable
+private fun SkyScreenBody(state: AppState) {
     val games by state.repo.games.collectAsState()
     // Built off the main thread: a big library takes a moment to lay out.
     val sky by produceState(emptyList<Sky.Constellation>(), games) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Sky.build(games) } }
