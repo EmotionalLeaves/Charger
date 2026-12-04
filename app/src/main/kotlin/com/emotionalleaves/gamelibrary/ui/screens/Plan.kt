@@ -3,6 +3,7 @@ package com.emotionalleaves.gamelibrary.ui.screens
 import com.emotionalleaves.gamelibrary.ui.GoldFill
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -94,6 +95,7 @@ fun PlanScreen(state: AppState) {
     val slipped by rememberIO(version, null as Plan.Item?) { repo.plans.slipped(today) }
     var adding by remember { mutableStateOf<LocalDate?>(null) }
     var editing by remember { mutableStateOf<Plan.Item?>(null) }
+    var planning by remember { mutableStateOf(false) }
     val gm = remember(games) { games.associateBy { it.appid } }
     val p = LocalPalette.current
     ClaimKeptPlans(state)
@@ -115,9 +117,14 @@ fun PlanScreen(state: AppState) {
                     item("auto") {
                         val left = Plan.days(weekStart).count { d -> !d.isBefore(today) && v.items.none { it.date == d } }
                         Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (left > 0) PrimaryButton("✨ Plan my week for me", Modifier.fillMaxWidth()) {
+                            if (left > 0) PrimaryButton(if (planning) "Planning…" else "✨ Plan my week for me", Modifier.fillMaxWidth(), enabled = !planning) {
+                                // One at a time: a quick second tap found the days already filled and answered "Nothing to suggest yet".
+                                if (planning) return@PrimaryButton
+                                planning = true
                                 state.scope.launch {
-                                    val added = withContext(Dispatchers.IO) { repo.plans.autoPlan(weekStart, state.cloudFilter(repo.games.value), repo.snoozed(), today).also { repo.bump() } }
+                                    val added = try {
+                                        withContext(Dispatchers.IO) { repo.plans.autoPlan(weekStart, state.cloudFilter(repo.games.value), repo.snoozed(), today).also { repo.bump() } }
+                                    } finally { planning = false }
                                     if (added.isEmpty()) state.toast("Nothing to suggest yet. Once your library syncs, I can plan for you.")
                                     else {
                                         state.sfx.play("chime", 0.4f)
@@ -129,7 +136,7 @@ fun PlanScreen(state: AppState) {
                             }
                             Text(
                                 if (left > 0) "Fills a few evenings and the weekend, with rest days in between. Tap any plan to change it."
-                                else "Tap a plan to change its length, time or day. Hold one to move it.",
+                                else "Tap a plan to change its length, time or day.",
                                 color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                             )
                             Text("Plans are just ideas. If one doesn't happen, it simply slides off. 🌿", color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
@@ -161,6 +168,11 @@ private fun WeekHeader(v: PlanStore.View?, weekOffset: Int, today: LocalDate, on
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             SoftRing(w.frac, 84.dp) {
                 if (w.total == 0) Text("🌱", fontSize = 28.sp)
+                // A week that hasn't started can't have anything played yet: it shows what's lined up, not "0/3 played".
+                else if (weekOffset > 0) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${w.total}", color = TextMain, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("planned", color = Muted, style = MaterialTheme.typography.labelSmall, lineHeight = 10.sp)
+                }
                 else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("${w.kept}/${w.total}", color = TextMain, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("played", color = Muted, style = MaterialTheme.typography.labelSmall, lineHeight = 10.sp)
@@ -220,7 +232,10 @@ private fun SlipCard(state: AppState, item: Plan.Item, g: GameView, today: Local
                     state.toast(if (to != null) "Moved to ${Plan.dayPhrase(to, today)}." else "The next two weeks are full. That's a lot of fun planned!")
                 }
             }
-            SoftButton("Let it go", Modifier.weight(1f)) { state.scope.launch(Dispatchers.IO) { repo.plans.letGo(item); repo.bump() } }
+            SoftButton("Let it go", Modifier.weight(1f)) {
+                state.scope.launch(Dispatchers.IO) { repo.plans.letGo(item); repo.bump() }
+                state.toast("Let go. Plans are only ideas 🌿")
+            }
         }
     }
 }
@@ -251,7 +266,8 @@ private fun DayRow(d: LocalDate, today: LocalDate, items: List<Plan.Item>, gm: M
             items.forEach { i -> gm[i.appid]?.let { g -> PlanEntry(i, g, kept(i)) { onOpen(i) } } }
             when {
                 past && items.isEmpty() -> Text("🌙  A quiet day", color = Soft, style = MaterialTheme.typography.bodySmall)
-                !past && items.size < Plan.PER_DAY -> AddSlot(compact = items.isNotEmpty(), label = if (isToday && items.isEmpty()) "Add something for today" else null, onClick = onAdd)
+                !past && items.size < Plan.PER_DAY -> AddSlot(compact = items.isNotEmpty(), label = if (isToday && items.isEmpty()) "Add something for today" else null,
+                    day = Plan.dayPhrase(d, today), onClick = onAdd)
             }
         }
     }
@@ -282,18 +298,24 @@ private fun PlanEntry(i: Plan.Item, g: GameView, kept: Boolean, onClick: () -> U
 }
 
 @Composable
-private fun AddSlot(compact: Boolean, label: String?, onClick: () -> Unit) {
+private fun AddSlot(compact: Boolean, label: String?, day: String, onClick: () -> Unit) {
     val p = LocalPalette.current
     if (compact) {
-        // A second game is optional: just a small quiet pill, not another big empty box.
+        // A second game is optional: just a small quiet pill, not another big empty box (with a full-size touch area around it).
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            Text("+ another", color = Muted, style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(p.text.copy(alpha = 0.05f)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp))
+            Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).semantics(mergeDescendants = true) {
+                role = androidx.compose.ui.semantics.Role.Button; contentDescription = "Add another game to $day"
+            }.pressable(onClick), contentAlignment = Alignment.Center) {
+                Text("+ another", color = Muted, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(p.text.copy(alpha = 0.05f)).padding(horizontal = 14.dp, vertical = 8.dp))
+            }
         }
         return
     }
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 43.dp).clip(RoundedCornerShape(10.dp)).drawBehind {
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).semantics(mergeDescendants = true) {
+            role = androidx.compose.ui.semantics.Role.Button; contentDescription = "Add a game to $day"
+        }.drawBehind {
             drawRoundRect(p.line.copy(alpha = 0.7f), cornerRadius = CornerRadius(10.dp.toPx()),
                 style = Stroke(1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))))
         }.pressable(onClick),
@@ -305,6 +327,10 @@ private fun AddSlot(compact: Boolean, label: String?, onClick: () -> Unit) {
 }
 
 // ------------------------------------------------------------------ sheets
+
+/** A text link in a sheet: a full-height touch target that reads as a button, with a soft rounded press. */
+private fun Modifier.sheetLink(): Modifier = this.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+    .semantics { role = androidx.compose.ui.semantics.Role.Button }
 
 @Composable
 private fun Sheet(onClose: () -> Unit, tall: Boolean, content: @Composable ColumnScope.() -> Unit) {
@@ -375,7 +401,7 @@ private fun PickSheet(state: AppState, d: LocalDate, today: LocalDate, items: Li
         )
         val list = if (query.isBlank()) sugg else results.map { Suggestion("", it) }
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (query.isNotBlank() && list.isEmpty()) item { Text("No games match \"$query\".", color = Muted, modifier = Modifier.padding(8.dp)) }
+            if (query.isNotBlank() && list.isEmpty()) item(key = "none") { Text("No games match “${query.trim()}”.", color = Muted, modifier = Modifier.padding(8.dp)) }
             var lastTag = ""
             list.forEach { s ->
                 if (s.tag.isNotEmpty() && s.tag != lastTag) { val t = s.tag; item("h:$t") { Text(t, color = Muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp)) } }
@@ -384,7 +410,7 @@ private fun PickSheet(state: AppState, d: LocalDate, today: LocalDate, items: Li
                     val g = s.game
                     val on = g.appid in already
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable {
-                        if (on) { onClose(); return@pressable }
+                        if (on) { onClose(); state.toast("${g.name} is already planned for ${Plan.dayPhrase(d, today)} ✓"); return@pressable }
                         state.scope.launch {
                             val ok = withContext(Dispatchers.IO) { repo.plans.add(Plan.Item(d, g.appid, minutes, time)).also { repo.bump() } }
                             state.sfx.play("tick", 0.4f)
@@ -423,7 +449,8 @@ private fun EditSheet(state: AppState, item: Plan.Item, g: GameView, today: Loca
                 Text(if (kept) "✓ Played. Nice one." else Plan.dayLabel(item.date, today), color = if (kept) Green else Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
-        LengthAndTime(minutes, time, { save(it, time) }, { save(minutes, it) })
+        // A plan you've already played (or one from a past day) is done: no length or time left to change.
+        if (!kept && !item.date.isBefore(today)) LengthAndTime(minutes, time, { save(it, time) }, { save(minutes, it) })
         val items = view?.items.orEmpty()
         val days = (0L..13L).map { today.plusDays(it) }.filter { it != item.date && Plan.hasRoom(items, it) && items.none { x -> x.date == it && x.appid == item.appid } }
         if (days.isNotEmpty() && !kept) {
@@ -440,11 +467,12 @@ private fun EditSheet(state: AppState, item: Plan.Item, g: GameView, today: Loca
         }
         var invite by remember { mutableStateOf(false) }
         if (invite) InviteDialog(state, g, Plan.dayPhrase(item.date, today).replaceFirstChar { it.uppercase() } + " · " + Plan.describe(item)) { invite = false }
-        if (!kept) Text("💌 Invite someone to play with you", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.pressable { invite = true }.padding(vertical = 4.dp))
+        val upcoming = !kept && !item.date.isBefore(today)
+        if (upcoming) Text("💌 Invite someone to play with you", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.sheetLink().pressable { invite = true }.padding(horizontal = 4.dp, vertical = 12.dp))
         // Into your phone's calendar app (no permission: the calendar app shows the event to confirm).
-        if (!kept) Text("📅 Add to my calendar", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.pressable {
+        if (upcoming) Text("📅 Add to my calendar", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.sheetLink().pressable {
                 val (from, to) = Plan.calendarSlot(item)
                 val zone = java.time.ZoneId.systemDefault()
                 val intent = android.content.Intent(android.content.Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
@@ -454,7 +482,7 @@ private fun EditSheet(state: AppState, item: Plan.Item, g: GameView, today: Loca
                     .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, to.atZone(zone).toInstant().toEpochMilli())
                 state.launchingExternal()
                 runCatching { state.context.startActivity(intent) }.onFailure { state.externalPending = false; state.toast("No calendar app found on this phone.") }
-            }.padding(vertical = 4.dp))
+            }.padding(horizontal = 4.dp, vertical = 12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (item.date == today && !kept) PrimaryButton("Play now", Modifier.weight(1f)) { onClose(); state.push(Screen.Play(null, g.appid, item.minutes)) }
             SoftButton("Take it off", Modifier.weight(1f)) {
