@@ -25,7 +25,7 @@ class NewFeaturesTest {
     @Test fun showcaseShowsUnopenedMostHelpfulFirstAtMostSix() {
         val first = N.forShowcase(emptySet(), "", "2.82.0")
         assertEquals(N.MAX, first.size)
-        assertEquals(N.ALL.take(6).map { it.id }, first.map { it.id })
+        assertEquals(N.ALL.filter { !com.emotionalleaves.gamelibrary.domain.Changelog.newer(it.addedIn, "2.82.0") }.take(6).map { it.id }, first.map { it.id })
         val some = N.forShowcase(setOf("ask", "goals", "search"), "", "2.82.0")
         assertFalse(some.any { it.id == "ask" || it.id == "goals" || it.id == "search" })
         assertEquals("session", some.first().id)
