@@ -25,6 +25,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,6 +44,7 @@ import kotlinx.coroutines.withContext
  * Showdown: eight of your games face off two at a time. Tap the one you'd rather play; seven taps later there's a
  * champion, and it goes straight to the top of Up next. Leave halfway and it waits for you; undo any pick.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShowdownScreen(state: AppState) {
     val repo = state.repo
@@ -65,6 +69,7 @@ fun ShowdownScreen(state: AppState) {
         if (crowned) return@LaunchedEffect
         crowned = true
         state.sfx.play("legendary", 0.6f); state.confetti.burst(110)
+        com.emotionalleaves.gamelibrary.ui.Haptics.burst(state.context)   // the crowning lands in the hand too
         val r = withContext(Dispatchers.IO) { repo.showdownWon(c) }
         state.reward(r)
     }
@@ -90,8 +95,11 @@ fun ShowdownScreen(state: AppState) {
                     val a = byId[m.first]; val b = byId[m.second]
                     // Ignore a pick that lands after an undo or a new draw changed the bracket underneath it.
                     if (a != null && b != null) VersusRow(a, b) { winner -> if (history.lastOrNull() == bracket) history = history + bracket.pick(winner.appid) }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Pick ${bracket.picksMade + 1} of ${bracket.picksTotal}", color = Muted, style = MaterialTheme.typography.labelLarge)
+                    // Wraps onto a second line on a narrow phone or with large text, instead of squeezing the buttons.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                            Text("Pick ${bracket.picksMade + 1} of ${bracket.picksTotal}", color = Muted, style = MaterialTheme.typography.labelLarge)
+                        }
                         if (history.size > 1) TextButton({ history = history.dropLast(1) }) { Text("↶ Undo", color = p.accent2, style = MaterialTheme.typography.labelLarge) }
                         TextButton(::restart) { Text("🔀 New eight", color = Muted, style = MaterialTheme.typography.labelLarge) }
                     }
@@ -108,7 +116,7 @@ fun ShowdownScreen(state: AppState) {
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Cover(g.appid, g.name, Modifier.size(64.dp, 30.dp), wide = true, small = true, radius = 6.dp)
                         Text(g.name, color = TextMain, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text(if (g.lastPlayed > at) "played ✓" else "waiting", color = if (g.lastPlayed > at) Color(0xFF4ADE80) else Muted, style = MaterialTheme.typography.labelSmall)
+                        Text(if (g.lastPlayed > at) "played ✓" else "waiting", color = if (g.lastPlayed > at) Green else Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -137,10 +145,12 @@ private fun VersusRow(a: GameView, b: GameView, onPick: (GameView) -> Unit) {
             onPick(win)
         }
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    // Two cards side by side on any phone: on a narrow one they shrink a little rather than run off the edge.
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val card = ((maxWidth - 16.dp) / 2 - 8.dp).coerceIn(110.dp, 150.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            Contender(a, -1f, enter, left) { choose(a, true) }
-            Contender(b, 1f, enter, right) { choose(b, false) }
+            Contender(a, -1f, enter, left, card) { choose(a, true) }
+            Contender(b, 1f, enter, right, card) { choose(b, false) }
         }
         // The VS badge in the middle, with a little spark.
         Box(Modifier.size(56.dp).graphicsLayer { val e = enter.value; scaleX = e; scaleY = e; rotationZ = (1f - e) * 180f }
@@ -152,9 +162,16 @@ private fun VersusRow(a: GameView, b: GameView, onPick: (GameView) -> Unit) {
 }
 
 @Composable
-private fun Contender(g: GameView, side: Float, enter: Animatable<Float, *>, state: Animatable<Float, *>, onTap: () -> Unit) {
+private fun Contender(g: GameView, side: Float, enter: Animatable<Float, *>, state: Animatable<Float, *>, card: androidx.compose.ui.unit.Dp, onTap: () -> Unit) {
+    val sub = when {
+        g.status == "Playing" -> "You're playing this"
+        g.playtime == 0 -> "Never played"
+        else -> "${com.emotionalleaves.gamelibrary.domain.Logic.fmtHours(g.playtime)} so far"
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.width(158.dp).graphicsLayer {
+        modifier = Modifier.width(card + 8.dp).semantics(mergeDescendants = true) {
+            role = androidx.compose.ui.semantics.Role.Button; contentDescription = "Pick ${g.name}. $sub"
+        }.graphicsLayer {
             val e = enter.value; val s = state.value
             translationX = (1f - e) * side * 400f + (if (s < 0) -s * side * 60f else 0f)
             translationY = if (s < 0) -s * 120f else -s * 16f
@@ -163,13 +180,8 @@ private fun Contender(g: GameView, side: Float, enter: Animatable<Float, *>, sta
             rotationZ = (1f - e) * side * 20f + (if (s < 0) -s * side * 25f else 0f)
             alpha = if (s < 0) 1f + s else 1f
         }.pressable(onTap)) {
-        GameCard(g, width = 150.dp)
-        val sub = when {
-            g.status == "Playing" -> "You're playing this"
-            g.playtime == 0 -> "Never played"
-            else -> "${g.playtime / 60}h ${g.playtime % 60}m so far"
-        }
-        Text(sub, color = Muted, style = MaterialTheme.typography.bodySmall)
+        GameCard(g, width = card)
+        Text(sub, color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -239,7 +251,8 @@ private fun Champion(state: AppState, g: GameView?, onAgain: () -> Unit) {
     if (g != null) {
         Text(g.name, style = MaterialTheme.typography.headlineSmall, color = TextMain, textAlign = TextAlign.Center)
         Text("📌 Pinned to the top of Up next — it's your pick on Today.", color = Muted, textAlign = TextAlign.Center)
-        PrimaryButton("Play it now · 15 min", Modifier.fillMaxWidth()) { state.pop(); state.push(Screen.Play(null, g.appid)) }
+        // The button promises 15 minutes, so that's the plan it starts (not whatever length was chosen last time).
+        PrimaryButton("Play it now · 15 min", Modifier.fillMaxWidth()) { state.pop(); state.push(Screen.Play(null, g.appid, 15)) }
     }
     TextButton(onAgain) { Text("Another showdown", color = p.accent2) }
 }
