@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.86.0
+- Smooth trailers, faster start
+- Trailers play smoothly without slowing scrolling: they're drawn by the system directly now, wait until you've stopped scrolling, and pause when scrolled away. In the lab, Today's worst scroll hitches dropped by about two thirds.
+- Today shows your pick about a second sooner when you open the app.
+- New setting: "▶ Play trailers automatically" (Wi-Fi only / Off) under Calm & Today. If a trailer ever looks wrong on your phone, switch it off and tell me.
+
 ## 2.85.0
 - Memories
 - 📸 Memories: add screenshots or photos of the TV to any game, with an optional caption. They stay on this phone.

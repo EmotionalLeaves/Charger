@@ -1,4 +1,4 @@
-2.85.0
-📸 Memories: add screenshots or photos of the TV to any game, with an optional caption. They stay on this phone.
-See them on each game's Goals & notes tab, in a full-screen viewer (zoom, swipe, edit the caption, share, delete with Undo), in a new gallery grouped by month, and beside that day in your Play journal.
-"Add a photo of this moment" after a session, "A memory from this day" on Today, and Search finds your captions. The New for you showcase now introduces widgets too, and its Try it places the pick widget on your home screen.
+2.86.0
+Trailers play smoothly without slowing scrolling: they're drawn by the system directly now, wait until you've stopped scrolling, and pause when scrolled away. In the lab, Today's worst scroll hitches dropped by about two thirds.
+Today shows your pick about a second sooner when you open the app.
+New setting: "▶ Play trailers automatically" (Wi-Fi only / Off) under Calm & Today. If a trailer ever looks wrong on your phone, switch it off and tell me.
