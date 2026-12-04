@@ -639,8 +639,6 @@ class ScreenTour {
             scenario = it
             settle(); dismissPopups()
             try {
-                // ✨ New for you introduces it (from Discover features, before it's been opened).
-                runCatching { tap("Settings", last = true); tap("Discover features"); tap("Deal radar"); shot("30o_deals_new_for_you"); tap("Close", last = true); back() }
                 runCatching { tap("Progress", last = true); tap("Explore all"); tap("Deal radar"); shot("30a_deals_radar") }
                 runCatching {
                     rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; shot("30b_deals_radar_2")
