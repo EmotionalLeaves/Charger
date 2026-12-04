@@ -186,6 +186,8 @@ class MainActivity : ComponentActivity() {
                     "journey" -> state.push(Screen.Journey)
                     "plan" -> state.push(Screen.Plan)
                     "sale" -> state.push(Screen.SalePlan)
+                    // From the wishlist note: the Deal radar.
+                    "deals" -> state.push(Screen.DealRadar)
                     "search" -> state.push(Screen.Search())
                     "ask" -> state.push(Screen.Ask())
                     // From the Next step widget: every game's goals, or one game's Goals & notes ("goals:<appid>").
@@ -462,6 +464,7 @@ private fun NavScreen(state: AppState, app: GameLibraryApp, screen: Screen?) {
         Screen.Journey -> com.emotionalleaves.gamelibrary.ui.screens.JourneyScreen(state)
         Screen.Plan -> com.emotionalleaves.gamelibrary.ui.screens.PlanScreen(state)
         Screen.SalePlan -> com.emotionalleaves.gamelibrary.ui.screens.SalePlanScreen(state)
+        Screen.DealRadar -> com.emotionalleaves.gamelibrary.ui.screens.DealRadarScreen(state)
         Screen.News -> com.emotionalleaves.gamelibrary.ui.screens.NewsScreen(state)
         Screen.Insights -> com.emotionalleaves.gamelibrary.ui.screens.InsightsScreen(state)
         Screen.Goals -> com.emotionalleaves.gamelibrary.ui.screens.GoalsScreen(state)

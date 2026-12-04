@@ -87,9 +87,14 @@ fun SalePlanScreen(state: AppState) {
     val data by rememberIO(version to tick, null as SalePlanData?) { loadSalePlan(repo) }
     // Same quiet refresh the store screen does (at most daily, only with the store sign-in).
     LaunchedEffect(Unit) { if (repo.storeConnected) runCatching { repo.refreshWishlist() } }
-    val now = remember { Instant.now() }
+    val now = remember { com.emotionalleaves.gamelibrary.data.SaleClock.now() }
     val zone = remember { ZoneId.systemDefault() }
     val sale = remember(now) { SaleSeason.current(now) }
+    // While the sale is on, the wishlist section is the 📡 Deal radar's "what's on sale" list.
+    val live = sale != null && SaleSeason.phase(sale, now) == SaleSeason.Phase.LIVE
+    val radar by rememberIO(Triple(version, tick, live), null as com.emotionalleaves.gamelibrary.data.DealRadarData?) {
+        if (live) com.emotionalleaves.gamelibrary.data.loadDealRadar(repo) else null
+    }
     var priceFor by remember { mutableStateOf<StoreHit?>(null) }
     var showSuggestions by remember { mutableStateOf(false) }
     var budgetDialog by remember { mutableStateOf(false) }
@@ -143,11 +148,16 @@ fun SalePlanScreen(state: AppState) {
                 items(d.items, key = { "s${it.hit.appid}" }) { s ->
                     ShortlistRow(s, onPrice = { priceFor = s.hit }, onRemove = { toggle(s.hit, emptyList()) }) { InstantGamingPrice(state, s.hit, IgStyle.CHIP) }
                 }
-                item(key = "wish_title") { SectionTitle("💜 From your wishlist", Modifier.padding(top = 8.dp)) }
-                if (d.wishlist.isEmpty()) item(key = "wish_empty") { WishlistEmpty(state) }
                 val picked = d.items.map { it.hit.appid }.toSet()
-                items(d.wishlist, key = { "w${it.appid}" }) { h ->
-                    PickRow(h, h.appid in picked, onPrice = { priceFor = h }) { toggle(h, d.tagsFor[h.appid].orEmpty()) }
+                val r = radar
+                if (live && r != null && d.wishlist.isNotEmpty()) saleRadarItems(state, r, picked, onPrice = { priceFor = it }) { h -> toggle(h, d.tagsFor[h.appid].orEmpty()) }
+                else {
+                    item(key = "wish_title") { SectionTitle("💜 From your wishlist", Modifier.padding(top = 8.dp)) }
+                    if (d.wishlist.isEmpty()) item(key = "wish_empty") { WishlistEmpty(state) }
+                    else item(key = "radar_link") { DealRadarLink(state) }
+                    items(d.wishlist, key = { "w${it.appid}" }) { h ->
+                        PickRow(h, h.appid in picked, onPrice = { priceFor = h }) { toggle(h, d.tagsFor[h.appid].orEmpty()) }
+                    }
                 }
                 if (d.suggestions.isNotEmpty()) {
                     item(key = "sugg_toggle") {

@@ -50,6 +50,8 @@ sealed interface Screen {
     data object Journey : Screen
     data object Plan : Screen
     data object SalePlan : Screen
+    /** 📡 Your wishlist ranked by how good each price is right now. */
+    data object DealRadar : Screen
     data object News : Screen
     data object Insights : Screen
     /** 🎯 Every game's goals. */

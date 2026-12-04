@@ -160,6 +160,7 @@ internal suspend fun showcaseAfterUpdate(state: AppState, seenVersion: String, c
                 "smart" to (db.getJson(com.emotionalleaves.gamelibrary.data.SmartStore.KEY) != null),
                 "card" to (db.getJson(com.emotionalleaves.gamelibrary.domain.GamerCard.KEY) != null),
                 "sale" to (db.getJson(com.emotionalleaves.gamelibrary.data.SaleStore.KEY) != null),
+                "deals" to (db.getJson(com.emotionalleaves.gamelibrary.data.DealStore.KEY) != null),
                 "news" to db.strList(com.emotionalleaves.gamelibrary.data.NewsStore.SEEN).isNotEmpty(),
                 "search" to db.strList("search_recent").isNotEmpty(),
                 "light" to (db.str(Brightness.SETTING).let { it.isNotEmpty() && it != Brightness.DARK.key }),
@@ -389,6 +390,7 @@ private fun Preview(state: AppState, id: String, live: Boolean, height: androidx
             "light" -> LightPreview()
             "year" -> YearPreview(games, live)
             "sale" -> SalePreview(live)
+            "deals" -> DealsPreview()
             "discover" -> PricePreview()
             else -> Text(newFeature(id)?.emoji ?: "✨", fontSize = 56.sp, modifier = Modifier.align(Alignment.Center))
         }
