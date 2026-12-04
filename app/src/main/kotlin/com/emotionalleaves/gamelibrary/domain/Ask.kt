@@ -359,7 +359,7 @@ object Ask {
             Setup.TOGETHER -> add(Chip("setup", if (q.who != null) "👥 with ${q.who}" else "👥 together"))
         }
         q.energy?.let { add(Chip("energy", when (it) { Energy.GENTLE -> "🌙 gentle"; Energy.CHILL -> "🍃 chill"; Energy.HYPE -> "⚡ high energy"; Energy.FOCUSED -> "🧠 focused" })) }
-        if (q.cozy) add(Chip("cozy", "cozy"))
+        if (q.cozy) add(Chip("cozy", "☕ cozy"))   // an emoji like its neighbours (time, place, energy all have one)
         q.novelty?.let { add(Chip("novelty", when (it) {
             Novelty.NEW -> "✨ new to you"; Novelty.CONTINUE -> "↩ keep going"; Novelty.FINISH -> "🏁 one to finish"
             Novelty.KNOWN -> "💛 an old friend"; Novelty.REVISIT -> "🔁 not played in a while"
@@ -560,10 +560,10 @@ object Ask {
     }
 
     // ------------------------------------------------------------------ why it fits
-    /** "3 weeks", "2 months", "over a year". */
+    /** "3 weeks", "2 months", "over a year" (from six weeks on, in months: "8 weeks" is hard to picture). */
     fun ago(days: Int): String = when {
         days >= 365 -> "over a year"
-        days >= 60 -> "${days / 30} months"
+        days >= 45 -> "${((days + 15) / 30).coerceAtLeast(2)} months"
         days >= 14 -> "${days / 7} weeks"
         else -> "a week"
     }

@@ -160,15 +160,15 @@ class AskTest {
     // ------------------------------------------------------------------ saying it back
     @Test fun explainsAsChips() {
         val q = p("something cozy for 30 minutes on the sofa, not horror")
-        assertEquals("⏱ 30 min · 🛋 sofa · cozy · not horror", Ask.explain(q))
+        assertEquals("⏱ 30 min · 🛋 sofa · ☕ cozy · not horror", Ask.explain(q))
         assertEquals("⏱ 1.5 h · 👥 with Sam · ⚡ high energy · shooter", Ask.explain(p("hype shooter with Sam for an hour and a half")))
         assertEquals("⏱ all evening · 🔁 not played in a while · RPG", Ask.explain(p("an rpg I haven't played in ages, all evening")))
         assertEquals("like Hades · no cards", Ask.explain(p("like hades, no cards")))
         // Each chip takes its own piece away.
         val chips = Ask.chips(q)
         assertEquals(listOf("time", "setup", "cozy", "avoid:horror"), chips.map { it.id })
-        assertEquals("🛋 sofa · cozy · not horror", Ask.explain(Ask.without(q, "time")))
-        assertEquals("⏱ 30 min · 🛋 sofa · cozy", Ask.explain(Ask.without(q, "avoid:horror")))
+        assertEquals("🛋 sofa · ☕ cozy · not horror", Ask.explain(Ask.without(q, "time")))
+        assertEquals("⏱ 30 min · 🛋 sofa · ☕ cozy", Ask.explain(Ask.without(q, "avoid:horror")))
         var all = q; chips.forEach { all = Ask.without(all, it.id) }
         assertTrue(all.isEmpty)
         val l = p("like hades"); assertTrue(Ask.without(l, Ask.chips(l).single().id).isEmpty)
@@ -187,6 +187,7 @@ class AskTest {
         Logic.lengthHints = mapOf(8 to 2400)
         assertEquals("Strategy and you're 91% through", Ask.why(LIB.first { it.appid == 8 }, p("finish some strategy"), now))
         assertEquals("3 weeks", Ask.ago(21)); assertEquals("2 months", Ask.ago(70)); assertEquals("over a year", Ask.ago(400))
+        assertEquals("2 months", Ask.ago(56)); assertEquals("6 weeks", Ask.ago(44)); assertEquals("3 months", Ask.ago(80))
     }
 
     // ------------------------------------------------------------------ ranking
