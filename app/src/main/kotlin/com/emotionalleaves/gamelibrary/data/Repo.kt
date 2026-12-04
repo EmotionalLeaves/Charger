@@ -499,6 +499,8 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
         Logic.feelHints = db.query("SELECT appid, AVG(mood_after - mood_before), COUNT(*) FROM sessions WHERE mood_before IS NOT NULL AND mood_after IS NOT NULL GROUP BY appid") {
             Triple(it.getInt(0), it.getFloat(1), it.getInt(2))
         }.filter { it.third >= 2 && it.second > 0f }.associate { it.first to it.second }
+        // 🌤️ And the games that have reliably lifted you on low days (Today's "Feeling low" and Ask lean on them a little).
+        Logic.comfortHints = com.emotionalleaves.gamelibrary.domain.Feel.comfort(feelChecks(db)).map { it.appid }.toSet()
     }
 
     /** Median minutes most players spend in each game (only games we know about). */

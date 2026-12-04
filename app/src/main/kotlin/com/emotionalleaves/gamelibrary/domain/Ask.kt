@@ -463,7 +463,8 @@ object Ask {
             if (len in 1..(m * 6 / 5) && g.playtime < len / 2) s += 1.5
         }
         when (q.energy) {
-            Energy.GENTLE -> { if (cozy) s += 2.0; if (short) s += 0.5; if (g.playtime >= 120) s += 1.0; if (top.take(8).any { it in HARSH }) s -= 3.0; s += feel }
+            Energy.GENTLE -> { if (cozy) s += 2.0; if (short) s += 0.5; if (g.playtime >= 120) s += 1.0; if (top.take(8).any { it in HARSH }) s -= 3.0; s += feel
+                if (g.appid in Logic.comfortHints) s += 1.5 }   // 🌤️ it has lifted you on low days before
             Energy.CHILL -> { if (cozy) s += 2.0; s += minOf(2, topSet.count { it in CHILL_TAGS }) * 0.6; if (top.take(8).any { it in HARSH }) s -= 2.0 }
             Energy.HYPE -> { s += minOf(3.0, topSet.count { it in HYPE_TAGS } * 1.2); if (topSet.count { it in CALM_TAGS } >= 2) s -= 1.5 }
             Energy.FOCUSED -> { s += minOf(3.0, topSet.count { it in FOCUS_TAGS } * 1.2); if ("Idler" in topSet || "Casual" in top.take(3)) s -= 1.0 }
@@ -602,6 +603,7 @@ object Ask {
         val days = daysSince(g, now)
         val history = when {
             q.novelty == Novelty.FINISH && len > 0 && g.playtime in 1 until len -> "you're ${g.playtime * 100 / len}% through"
+            q.energy == Energy.GENTLE && g.appid in Logic.comfortHints -> "it's often lifted you before"
             g.playtime == 0 -> "you haven't touched it yet"
             g.recent > 0 && q.novelty != Novelty.REVISIT -> "you've been playing it lately"
             days in 7 until Int.MAX_VALUE -> "you haven't touched it in ${ago(days)}"

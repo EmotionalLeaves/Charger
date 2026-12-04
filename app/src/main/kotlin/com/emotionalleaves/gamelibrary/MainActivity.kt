@@ -468,6 +468,7 @@ private fun NavScreen(state: AppState, app: GameLibraryApp, screen: Screen?) {
         Screen.SalePlan -> com.emotionalleaves.gamelibrary.ui.screens.SalePlanScreen(state)
         Screen.News -> com.emotionalleaves.gamelibrary.ui.screens.NewsScreen(state)
         Screen.Insights -> com.emotionalleaves.gamelibrary.ui.screens.InsightsScreen(state)
+        Screen.Feel -> com.emotionalleaves.gamelibrary.ui.screens.FeelScreen(state)
         Screen.Goals -> com.emotionalleaves.gamelibrary.ui.screens.GoalsScreen(state)
         is Screen.Memories -> com.emotionalleaves.gamelibrary.ui.screens.MemoriesScreen(state, screen.appid)
         is Screen.MemoryView -> com.emotionalleaves.gamelibrary.ui.screens.MemoryViewer(state, screen.appid, screen.id)

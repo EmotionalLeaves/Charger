@@ -401,6 +401,7 @@ private fun Preview(state: AppState, id: String, live: Boolean, height: androidx
             "smart" -> SmartPreview(games, live)
             "setup" -> SetupPreview(games)
             "insights" -> InsightsPreview(live)
+            "feel" -> FeelPreview(name(1), name(0), wave(live, 3400, 1f))
             "gamepage" -> GamePagePreview(games.firstOrNull(), name(0))
             "card" -> CardPreview(state, games, live)
             "news" -> NewsPreview(name(0), name(1))
@@ -569,6 +570,30 @@ private fun InsightsPreview(live: Boolean) {
                 drawRoundRect(b, Offset(left + i * (bw + gap), size.height - hh), Size(bw, hh), CornerRadius(3.dp.toPx()))
             }
         }
+    }
+}
+
+/** 🌤️ One plain sentence and two before ○ → ● after lines (the after dots drift gently out and back). */
+@Composable
+private fun FeelPreview(a: String, b: String, t: State<Float>) {
+    val p = LocalPalette.current
+    val track = p.line; val soft = Muted; val lift = readable(p.accent2); val card = p.card
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("🌤️ $a usually leaves you feeling better — 5 of 6 times", color = TextMain, style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        listOf(Triple(a, 2.2f, 4.1f), Triple(b, 2.8f, 3.6f)).forEach { (n, before, after) ->
+            Label(n)
+            Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+                val r = 5.dp.toPx(); val left = r; val right = size.width - r; val cy = size.height / 2
+                fun x(v: Float) = left + (v - 1f) / 4f * (right - left)
+                drawLine(track.copy(alpha = 0.6f), Offset(left, cy), Offset(right, cy), 2.dp.toPx(), StrokeCap.Round)
+                val xb = x(before); val xa = xb + (x(after) - xb) * (0.75f + 0.25f * t.value)
+                drawLine(lift.copy(alpha = 0.55f), Offset(xb, cy), Offset(xa, cy), 3.dp.toPx(), StrokeCap.Round)
+                drawCircle(card, r, Offset(xb, cy)); drawCircle(soft, r - 1.dp.toPx(), Offset(xb, cy), style = Stroke(2.dp.toPx()))
+                drawCircle(lift, r, Offset(xa, cy))
+            }
+        }
+        Label("🛋️ Comfort games for low days")
     }
 }
 

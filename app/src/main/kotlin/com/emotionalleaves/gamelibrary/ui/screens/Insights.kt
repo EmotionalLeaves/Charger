@@ -164,6 +164,20 @@ fun InsightsScreen(state: AppState) {
                     item("flow") { FlowCard(d.flow, reveal(shown, "flow:${d.range}")) }
                     item("clock") { ClockCard(d, reveal(shown, "clock:${d.range}")) }
                     item("top") { TopCard(state, d.top, shown) }
+                    item("feel") {
+                        // 🌤️ The feelings side of the same mirror lives on its own page.
+                        val f = feature("feel")
+                        Glass(Modifier.fillMaxWidth(), padding = 14.dp, onClick = { f.open(state) }) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(f.emoji, fontSize = 26.sp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(f.name, color = TextMain, style = MaterialTheme.typography.titleMedium)
+                                    Text("Which games tend to leave you feeling better, from your own check-ins", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text("›", color = Muted, fontSize = 22.sp)
+                            }
+                        }
+                    }
                     item("foot") {
                         Text("How this works: Steam shares your total playtime at each sync, and the difference is spread evenly over the time in " +
                             "between, so days and hours are a fair estimate. Sessions you time in the app are exact. Nothing here is a score 💜",
