@@ -621,6 +621,7 @@ internal fun SessionAfter(state: AppState, g: GameView, sid: Long, clock: PlaySe
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), placeholder = { Text("Where did you leave off? (optional)", color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 singleLine = true, shape = RoundedCornerShape(14.dp), colors = sessionFieldColors(look))
             GoalCheckIn(state, g.appid)
+            MemoryCheckIn(state, g.appid)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 XpPill(Gamify.XP.getValue("session_done")); Text("+🃏 card pack", color = TextMain)
             }

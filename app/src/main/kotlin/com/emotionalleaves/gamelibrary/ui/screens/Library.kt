@@ -922,6 +922,8 @@ val FEATURES = listOf(
         "templates cozy short sofa unfinished", oldNames = listOf("Smart shelves")) { it.push(Screen.SmartCollections) },
     Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
     Feature("goals", "🎯", "Goals", "goals goal quest log todo to-do checklist next step steps remember objectives") { it.push(Screen.Goals) },
+    Feature("memories", "📸", "Memories", "memories memory photos photo pictures picture screenshots screenshot gallery album moments camera tv " +
+        "scrapbook keepsakes look back") { it.push(Screen.Memories()) },
     Feature("card", "🪪", "Your gamer card", "gamer card profile passport id player motto avatar share show off trading", oldNames = listOf("Profile card")) { it.push(Screen.GamerCard) },
 )
 

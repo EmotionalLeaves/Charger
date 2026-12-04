@@ -179,6 +179,7 @@ fun SearchEverythingScreen(state: AppState, initial: String = "") {
         when (d.kind) {
             Kind.GAME, Kind.NOTE, Kind.JOURNAL, Kind.ACH -> state.openGame(d.appid, "search:${d.key}")
             Kind.GOAL -> GoalNav.open(state, d.appid, "search:${d.key}")
+            Kind.MEMORY -> d.ref.removePrefix("memory:").toLongOrNull()?.let { state.push(Screen.MemoryView(d.appid, it)) }
             Kind.FEATURE -> FEATURES.firstOrNull { it.id == d.ref }?.open?.invoke(state)
             Kind.SETTING -> openSetting(state, d.ref)
             Kind.NEWS -> {
@@ -428,6 +429,9 @@ private fun Thumb(d: Doc, name: String) {
                 contentAlignment = Alignment.Center) {
                 Text(if (d.kind == Kind.COLLECTION) d.image.ifEmpty { "📁" } else d.image, fontSize = 22.sp)
             }
+        d.kind == Kind.MEMORY && d.image.isNotBlank() -> Box(Modifier.size(w).clip(RoundedCornerShape(10.dp)).background(p.cardHi)) {
+            coil3.compose.AsyncImage(java.io.File(d.image), d.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
         d.kind == Kind.ACH && d.image.isNotBlank() -> Box(Modifier.size(w).clip(RoundedCornerShape(10.dp)).background(p.cardHi)) {
             coil3.compose.AsyncImage(d.image, d.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }

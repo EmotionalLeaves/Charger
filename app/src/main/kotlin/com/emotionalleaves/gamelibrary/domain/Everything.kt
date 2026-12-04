@@ -29,6 +29,7 @@ object Everything {
         SETTING("Settings", "⚙️", listOf("settings", "setting")),
         NOTE("Your notes", "📝", listOf("notes", "note")),
         GOAL("Goals", "🎯", listOf("goals", "goal", "todo")),
+        MEMORY("Memories", "📸", listOf("memories", "memory", "photos", "photo")),
         JOURNAL("Play journal", "📔", listOf("journal", "diary", "session", "sessions")),
         ACH("Achievements", "🏅", listOf("ach", "achievement", "achievements")),
         NEWS("Game news", "📰", listOf("news")),
