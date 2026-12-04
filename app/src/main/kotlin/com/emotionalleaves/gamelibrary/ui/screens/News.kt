@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -88,6 +89,7 @@ fun NewsScreen(state: AppState) {
     // A quiet check while you're here (each game at most once a day, so usually nothing to do).
     LaunchedEffect(Unit) { state.scope.launch { runCatching { repo.refreshNews() } } }
     val now = remember { ProgressStore.now() }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Column(Modifier.fillMaxSize()) {
         ScreenBar(state, feature("news").title)
         val l = list
@@ -107,6 +109,7 @@ fun NewsScreen(state: AppState) {
                     item(key = "markall") {
                         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
                             if (unseen.isNotEmpty()) TextButton({
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 seenNow = seenNow + unseen.map { it.item.gid }
                                 state.scope.launch(Dispatchers.IO) { repo.news.markSeen(unseen.map { it.item.gid }); repo.bump() }
                             }) { Text("Mark all as seen", color = LocalPalette.current.accent2) }
@@ -123,7 +126,8 @@ fun NewsScreen(state: AppState) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun NewsRow(state: AppState, s: News.Surfaced, seen: Boolean, now: Long, onSeen: () -> Unit) {
-    Glass(padding = 12.dp, onClick = { onSeen(); openPost(state, s.item) }) {
+    // Read as one button ("Hades, new, Big update, 2 days ago, Patch 1.0.38…") rather than six loose pieces.
+    Glass(Modifier.semantics(mergeDescendants = true) { role = androidx.compose.ui.semantics.Role.Button }, padding = 12.dp, onClick = { onSeen(); openPost(state, s.item) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // A narrow phone gives the name and date more of the row.
             Cover(s.game.appid, s.game.name, Modifier.fillMaxWidth(0.32f).widthIn(max = 112.dp).aspectRatio(112f / 42f), wide = true, small = true, radius = 8.dp)
@@ -188,11 +192,14 @@ fun GameNews(state: AppState, appid: Int, modifier: Modifier = Modifier, expande
 @Composable
 private fun NewsPostCard(state: AppState, item: News.Item, now: Long) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.card).pressable { openPost(state, item) }.padding(12.dp),
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.card)
+        .semantics(mergeDescendants = true) { role = androidx.compose.ui.semantics.Role.Button }.pressable { openPost(state, item) }.padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KindPill(item.kind)
-            Text(News.ago(item.at, now), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            Text(News.ago(item.at, now), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = Modifier.weight(1f))
+            // Where a tap goes: the full post, on Steam.
+            Text("Read ↗", color = p.accent2, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
         Text(item.title, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (item.preview.isNotEmpty()) Text(item.preview, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
