@@ -442,6 +442,18 @@ private fun EditSheet(state: AppState, item: Plan.Item, g: GameView, today: Loca
         if (invite) InviteDialog(state, g, Plan.dayPhrase(item.date, today).replaceFirstChar { it.uppercase() } + " · " + Plan.describe(item)) { invite = false }
         if (!kept) Text("💌 Invite someone to play with you", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.pressable { invite = true }.padding(vertical = 4.dp))
+        // Into your phone's calendar app (no permission: the calendar app shows the event to confirm).
+        if (!kept) Text("📅 Add to my calendar", color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.pressable {
+                val (from, to) = Plan.calendarSlot(item)
+                val zone = java.time.ZoneId.systemDefault()
+                val intent = android.content.Intent(android.content.Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+                    .putExtra(android.provider.CalendarContract.Events.TITLE, "🎮 ${g.name}")
+                    .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, "${Plan.describe(item)} · planned in Game Library")
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, from.atZone(zone).toInstant().toEpochMilli())
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, to.atZone(zone).toInstant().toEpochMilli())
+                runCatching { state.context.startActivity(intent) }.onFailure { state.toast("No calendar app found on this phone.") }
+            }.padding(vertical = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (item.date == today && !kept) PrimaryButton("Play now", Modifier.weight(1f)) { onClose(); state.push(Screen.Play(null, g.appid, item.minutes)) }
             SoftButton("Take it off", Modifier.weight(1f)) {
