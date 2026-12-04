@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The circle you tap to tick a goal: reads on the light and the dark card (3:1 or more on both). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#1A8B5CF6" />
+    <stroke android:width="2.5dp" android:color="#FF8B5CF6" />
+</shape>

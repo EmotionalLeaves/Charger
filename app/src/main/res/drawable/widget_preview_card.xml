@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Next step preview's card: the dark widget look. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="315" android:startColor="#FF15112F" android:centerColor="#FF15112F" android:endColor="#FF2A1F5C" />
+    <corners android:radius="@dimen/widget_radius" />
+</shape>

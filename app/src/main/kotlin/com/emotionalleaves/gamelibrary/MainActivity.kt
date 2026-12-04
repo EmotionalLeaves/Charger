@@ -116,10 +116,13 @@ class MainActivity : ComponentActivity() {
     private val widgetPlay = androidx.compose.runtime.mutableIntStateOf(0)
     /** With [widgetPlay]: a session length to start with (a plan reminder's ▶ Play), or 0. */
     private val playMinutes = androidx.compose.runtime.mutableIntStateOf(0)
+    /** With [widgetPlay]: a widget's ▶ Play, which starts the session straight away. */
+    private var playStart = false
 
     private fun readPlay(i: android.content.Intent?) {
         widgetPlay.intValue = i?.getIntExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_APPID, 0) ?: 0
         playMinutes.intValue = i?.getIntExtra(com.emotionalleaves.gamelibrary.notify.EXTRA_PLAY_MINUTES, 0) ?: 0
+        playStart = i?.getBooleanExtra(com.emotionalleaves.gamelibrary.widget.EXTRA_PLAY_START, false) ?: false
         if (playMinutes.intValue > 0) runCatching {
             com.emotionalleaves.gamelibrary.notify.Reminders.dismissFor(this, (application as GameLibraryApp).repo.db, widgetPlay.intValue)
         }
@@ -170,7 +173,7 @@ class MainActivity : ComponentActivity() {
             val state = remember { android.os.Trace.beginSection("GL.AppState"); AppState(this, app.repo, scope).also { android.os.Trace.endSection() } }
             val play = widgetPlay.intValue
             LaunchedEffect(play) {
-                if (play != 0) { state.go(state.tab); state.push(Screen.Play(null, play, playMinutes.intValue.takeIf { it > 0 })); widgetPlay.intValue = 0; playMinutes.intValue = 0 }
+                if (play != 0) { state.go(state.tab); state.push(Screen.Play(null, play, playMinutes.intValue.takeIf { it > 0 }, go = playStart)); widgetPlay.intValue = 0; playMinutes.intValue = 0; playStart = false }
             }
             val sc = shortcut.value
             LaunchedEffect(sc) {
@@ -188,11 +191,14 @@ class MainActivity : ComponentActivity() {
                     "sale" -> state.push(Screen.SalePlan)
                     "search" -> state.push(Screen.Search())
                     "ask" -> state.push(Screen.Ask())
+                    // From the Next step widget: every game's goals, or one game's Goals & notes ("goals:<appid>").
+                    "goals" -> state.push(Screen.Goals)
                     // From the session's notification: back to it, or straight to its check-in ("Done").
                     com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN -> state.push(Screen.Play(null, null))
                     com.emotionalleaves.gamelibrary.notify.PlaySessions.OPEN_DONE -> {
                         com.emotionalleaves.gamelibrary.ui.screens.SessionNav.requestDone(); state.push(Screen.Play(null, null))
                     }
+                    else -> if (sc.startsWith("goals:")) sc.removePrefix("goals:").toIntOrNull()?.let { com.emotionalleaves.gamelibrary.ui.screens.GoalNav.open(state, it, "widget") }
                 }
                 shortcut.value = null
             }
@@ -261,7 +267,7 @@ fun App(state: AppState, app: GameLibraryApp) {
     LaunchedEffect(Unit) { startupWork(state, app) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeWork(state, app) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        state.scope.launch { com.emotionalleaves.gamelibrary.widget.PickWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.BingoWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.PetWidget.refresh(app); com.emotionalleaves.gamelibrary.widget.TodayWidget.refresh(app) }
+        com.emotionalleaves.gamelibrary.widget.Widgets.refreshAll(app, now = true)
         com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
         // A new app icon is applied once you've left (switching it while open can close the app); also repairs a bad state.
         state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.emotionalleaves.gamelibrary.ui.AppIcons.applyPendingOrRepair(app, state.repo.db) } }
@@ -439,7 +445,7 @@ private fun NavScreen(state: AppState, app: GameLibraryApp, screen: Screen?) {
         null -> Tabs(state, app)
         is Screen.Game -> GameScreen(state, screen.appid)
         is Screen.Group -> GroupScreen(state, screen.root, screen.group)
-        is Screen.Play -> PlayScreen(state, screen.mood, screen.appid, screen.minutes)
+        is Screen.Play -> PlayScreen(state, screen.mood, screen.appid, screen.minutes, screen.go)
         Screen.Packs -> PacksScreen(state)
         Screen.Binder -> BinderScreen(state)
         Screen.Setup -> SetupScreen(state, app)

@@ -132,6 +132,18 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/pet_widget_info" />
         </receiver>
+        <receiver android:name=".widget.NextStepWidgetReceiver" android:exported="true" android:label="@string/next_step_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/next_step_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.SessionWidgetReceiver" android:exported="true" android:label="@string/session_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/session_widget_info" />
+        </receiver>
         <receiver android:name=".widget.TodayWidgetReceiver" android:exported="true" android:label="Today board">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

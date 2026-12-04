@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.84.0
+- Widgets 2.0
+- 🎮 Today's pick widget, redesigned: the game's art fills it like the Today screen, with its name and why it was picked. ▶ Play starts your session straight away, and ↻ swaps in something else right on your home screen.
+- 🎯 New Next step widget: the next goal for the game you're playing. Tick it off right there (same XP as in the app, with Undo), or tap ＋ to open its Goals & notes.
+- ⏱️ New Play session widget: your time played counts up live with your plan, +15 min and Done. When nothing's running it says "Ready when you are" with today's pick. Long-press your home screen → Widgets → Game Library to add them.
+
 ## 2.83.0
 - New for you
 - ✨ New for you: after an update, swipeable cards show the features you haven't tried yet (most helpful first), each with a live mini-preview and a big Try it that takes you straight there. The full changelog is one tap away.

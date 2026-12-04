@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bright Play (and Done) pill, like the app's Play button on the Today stage. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#FFF8F7FC" />
+    <corners android:radius="20dp" />
+</shape>

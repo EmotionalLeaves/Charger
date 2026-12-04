@@ -37,6 +37,8 @@ class GameLibraryApp : Application(), SingletonImageLoader.Factory, androidx.wor
         android.os.Trace.beginSection("GL.channels")
         Notifier.channels(this)
         android.os.Trace.endSection()
+        // The home-screen widgets follow the app's data (debounced) and catch up the moment you leave the app.
+        com.emotionalleaves.gamelibrary.widget.Widgets.install(this)
         Thread({
             android.os.Trace.beginSection("GL.warmup")
             runCatching { repo.db.prewarm() }
