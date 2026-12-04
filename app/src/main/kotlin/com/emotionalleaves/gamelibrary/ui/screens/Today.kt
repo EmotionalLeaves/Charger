@@ -86,6 +86,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -329,7 +331,6 @@ fun TodayScreen(state: AppState) {
     }
     val onAnother = remember(state) { { reroll++; val r = reroll; state.scope.launch(Dispatchers.IO) { repo.db.set("reroll", r) }; Unit } }
     val onMood = remember(state) { { k: String -> mood = if (mood == k) null else k; val m = mood ?: ""; state.scope.launch(Dispatchers.IO) { repo.db.set("last_mood", m) }; Unit } }
-    val onMore = remember { { moreOpen = !moreOpen } }
     val onLittle = remember { { littleOpen = !littleOpen } }
     // Long-press any optional card → "Hide this card" (the same list as Settings → Choose Today's cards), with an undo.
     val onHide = remember(state) {
@@ -358,6 +359,25 @@ fun TodayScreen(state: AppState) {
         out.values.take(UP_NEXT_ROW)
     }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val motionOff = com.emotionalleaves.gamelibrary.ui.LocalMotion.current == com.emotionalleaves.gamelibrary.ui.MotionLevel.Off
+    // Opening "More for today" at the very bottom of the screen used to add the cards out of sight: the page now eases
+    // up just enough for the first of them to show (and stays put if there's already room).
+    val uiScope = androidx.compose.runtime.rememberCoroutineScope()   // has the frame clock the scroll animation needs
+    val onMore = remember(listState, density, motionOff) {
+        {
+            moreOpen = !moreOpen
+            if (moreOpen) uiScope.launch {
+                androidx.compose.runtime.withFrameNanos { }
+                val info = listState.layoutInfo
+                val row = info.visibleItemsInfo.firstOrNull { it.key == "more" } ?: return@launch
+                val room = info.viewportEndOffset - (row.offset + row.size)
+                val want = with(density) { 180.dp.toPx() }
+                if (room < want) { val by = want - room; if (motionOff) listState.scrollBy(by) else listState.animateScrollBy(by, tween(420, easing = FastOutSlowInEasing)) }
+            }
+            Unit
+        }
+    }
 
     // Stable keys (cards arriving, like a recap or a finished session, mustn't rebuild the hero and its trailer),
     // and each card is its own small composable with plain values, so a reload that changes one card leaves the rest alone.
