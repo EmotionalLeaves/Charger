@@ -50,6 +50,8 @@ fun JournalScreen(state: AppState) {
                 if (it.isNull(5)) null else it.getInt(5), if (it.isNull(6)) null else it.getInt(6), it.getString(7))
         }
     }
+    // 📸 Memories beside the day they're from.
+    val photos by rememberIO(version, emptyMap<java.time.LocalDate, List<com.emotionalleaves.gamelibrary.domain.Memory>>()) { memoriesByDay(state) }
     val zone = ZoneId.systemDefault()
     val dayFmt = DateTimeFormatter.ofPattern("EEEE d MMMM")
     val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
@@ -74,7 +76,10 @@ fun JournalScreen(state: AppState) {
                     var lastDay = ""
                     list.forEach { e ->
                         val day = Instant.ofEpochSecond(e.at).atZone(zone).format(dayFmt)
-                        if (day != lastDay) { lastDay = day; item(key = "d:$day:${e.id}") { Text(day, color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)) } }
+                        if (day != lastDay) {
+                            lastDay = day; item(key = "d:$day:${e.id}") { Text(day, color = TextMain, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)) }
+                            photos[Instant.ofEpochSecond(e.at).atZone(zone).toLocalDate()]?.let { ph -> item(key = "m:$day:${e.id}") { JournalMemories(state, ph) } }
+                        }
                         item(key = "s:${e.id}") {
                             Glass(padding = 10.dp, onClick = { state.push(Screen.Game(e.appid)) }) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

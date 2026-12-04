@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasScrollToIndexAction
 import android.graphics.Bitmap
+import coil3.request.allowHardware
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -430,6 +431,75 @@ class ScreenTour {
             runCatching { back(); back(); back(); tap("Today", last = true)
                 rule.onAllNodes(hasContentDescription("Search everything") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
                 rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("key"); shot("20l_goals_search") }
+        }
+    }
+
+    /** A picture to stand in for a screenshot or a photo of the TV: soft bands of colour, a sun and some hills. */
+    private fun fakePhoto(w: Int, h: Int, sky: Int, ground: Int): ByteArray {
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), sky, 0xFFF7D9A8.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        paint.shader = null; paint.color = 0xFFFFF1C4.toInt(); c.drawCircle(w * 0.7f, h * 0.35f, h * 0.12f, paint)
+        paint.color = ground; c.drawOval(-w * 0.2f, h * 0.62f, w * 0.7f, h * 1.3f, paint)
+        paint.color = (ground and 0x00FFFFFF) or 0xCC000000.toInt(); c.drawOval(w * 0.35f, h * 0.7f, w * 1.3f, h * 1.4f, paint)
+        return java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
+    /** 📸 A few memories: screenshots and a photo of the TV across three games, one from exactly a year ago today. */
+    private fun seedMemories() {
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        val s = app.repo.memories
+        val now = ProgressStore.now()
+        val zone = java.time.ZoneId.systemDefault()
+        val yearAgo = java.time.LocalDate.now().minusYears(1).atTime(20, 15).atZone(zone).toEpochSecond()
+        fun add(appid: Int, w: Int, h: Int, sky: Int, ground: Int, caption: String, at: Long) {
+            val bytes = fakePhoto(w, h, sky, ground)
+            s.add(appid, { bytes.inputStream() }, caption = caption, takenAt = at)
+        }
+        add(413150, 1600, 900, 0xFF7FB2E5.toInt(), 0xFF6FAE5B.toInt(), "Our first winter on the farm", yearAgo)
+        add(1145360, 1920, 1080, 0xFF3B1F4A.toInt(), 0xFFB23A48.toInt(), "Beat the Bone Hydra with the bow", now - 2 * 86400)
+        add(1145360, 900, 1200, 0xFF2A2340.toInt(), 0xFF8C3B3B.toInt(), "", now - 2 * 86400 + 600)
+        add(1145360, 1920, 1080, 0xFF552244.toInt(), 0xFFE0A040.toInt(), "Elysium at last", now - 40 * 86400)
+        add(413150, 1200, 1200, 0xFFA6D1F2.toInt(), 0xFF89C26C.toInt(), "Ancient fruit everywhere", now - 9 * 86400)
+        add(367520, 1920, 1080, 0xFF1C2A44.toInt(), 0xFF2F4D6B.toInt(), "The Mantis Lords!", now - 75 * 86400)
+        app.repo.bump()
+    }
+
+    /** 📸 Memories: Today's "a year ago today", the viewer, the gallery (all, then one game), a caption, and a game's strip. */
+    @Test fun memories() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed(); seedMemories()
+        // Robolectric can't run ImageDecoder (Coil's usual decoder for files): BitmapFactory draws the pictures here instead.
+        val ctx = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        coil3.SingletonImageLoader.setUnsafe(coil3.ImageLoader.Builder(ctx).components { add(coil3.decode.BitmapFactoryDecoder.Factory()) }
+            .allowHardware(false).build())
+        fun hubTab(label: String) = rule.onAllNodes(hasText(label) and hasClickAction() and
+            androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))[0]
+            .performSemanticsAction(SemanticsActions.OnClick)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle(); dismissPopups()
+            runCatching {
+                tap("More for today")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("A year ago today", substring = true))
+                shot("24a_memories_today")
+            }.onFailure { it.printStackTrace() }
+            runCatching { tap("A year ago today"); shot("24b_memories_viewer") }.onFailure { it.printStackTrace() }
+            runCatching { back(); rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0); settle() }
+            runCatching { tap("Progress", last = true); tap("Explore all"); tap("Memories"); shot("24c_memories_gallery") }.onFailure { it.printStackTrace() }
+            runCatching { tap("Hades"); shot("24d_memories_gallery_game") }.onFailure { it.printStackTrace() }
+            runCatching { tap("Beat the Bone Hydra"); shot("24e_memories_viewer_game") }.onFailure { it.printStackTrace() }
+            runCatching { tap("Beat the Bone Hydra"); shot("24f_memories_caption") }.onFailure { it.printStackTrace() }
+            runCatching {
+                rule.onAllNodes(hasText("Hades") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick); settle()
+                hubTab("Goals & notes"); settle()
+                val lists = rule.onAllNodes(hasScrollToIndexAction())
+                for (i in 0 until lists.fetchSemanticsNodes().size) if (runCatching { lists[i].performScrollToNode(hasText("📸 Memories")) }.isSuccess) break
+                settle(); shot("24g_memories_game_strip")
+            }.onFailure { it.printStackTrace() }
         }
     }
 

@@ -36,7 +36,7 @@ val EXPLORE_GROUPS: List<Pair<String, List<String>>> = listOf(
     "🎮 Help me pick a game" to listOf("ask", "wheel", "showdown", "plan", "goals", "triage", "smart", "discover", "sale", "deals"),
     "🐾 Your companion" to listOf("room", "starcatch"),
     "🃏 Collect & play" to listOf("packs", "duel", "journey", "advent", "world"),
-    LOOK_BACK to listOf("card", "insights", "week", "sky", "trophies", "achievements", "dna", "journal", "year"),
+    LOOK_BACK to listOf("card", "memories", "insights", "week", "sky", "trophies", "achievements", "dna", "journal", "year"),
     "👥 With friends" to listOf("friends"),
     "🗞️ From your games" to listOf("news"),
 )

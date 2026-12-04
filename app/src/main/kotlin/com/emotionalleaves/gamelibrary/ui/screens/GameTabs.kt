@@ -477,6 +477,7 @@ internal fun NotesTab(state: AppState, g: GameView, list: LazyListState, notes: 
     }
     TabList(list, gap = 10.dp) {
         item(key = "goals") { GoalsSection(state, g.appid, H) }
+        item(key = "memories") { MemoriesStrip(state, g.appid) }
         // The field is always the same item (and its text lives above the tabs), so nothing arriving later can reset it.
         item(key = "notes") {
             Column(H, verticalArrangement = Arrangement.spacedBy(8.dp)) {
