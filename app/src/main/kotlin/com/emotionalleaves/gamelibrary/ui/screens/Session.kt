@@ -82,8 +82,11 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -129,6 +132,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalTime
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -260,9 +264,11 @@ internal fun SessionView(
                 }
                 ThisSession(goal, ticked, look, still, onTick, onAddGoal = { t -> onJot(t, true) })
                 Box(Modifier.spotlightTarget("session_jot")) { Jot(look, onJot) }
+                // The two big answers land in the hand with a firm tap (the rest of the app's taps are lighter).
+                val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                 ButtonPair(
-                    { m -> SoftButton("+${PlaySession.EXTEND_MIN} min", m, Icons.Rounded.Add, onClick = onExtend) },
-                    { m -> PrimaryButton("I'm done", m, Icons.Rounded.Check, onClick = onDone) },
+                    { m -> SoftButton("+${PlaySession.EXTEND_MIN} min", m, Icons.Rounded.Add) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onExtend() } },
+                    { m -> PrimaryButton("I'm done", m, Icons.Rounded.Check) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onDone() } },
                     secondWeight = 1.3f,
                 )
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -344,7 +350,10 @@ private fun RingCenter(clock: PlaySession.Clock, nowS: Long, ring: Dp) {
     // "1:02:03" is two digits longer than "45:00": smaller, so it still fits inside the ring.
     val fs = if (time.length > 5) big * 0.7f else big
     val digits = MaterialTheme.typography.displayLarge.copy(fontSize = fs, fontWeight = FontWeight.Light, fontFeatureSettings = "tnum", lineHeight = fs * 1.1f)
-    Column(Modifier.fillMaxWidth(0.76f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+    // Read in words, to the minute ("12 minutes left of 45 min"), rather than "11:58" changing every second.
+    val said = if (over) "${PlaySession.duration(clock.minutes)} done. ${PlaySession.duration((clock.elapsed(nowS) / 60).toInt().coerceAtLeast(1))} played so far"
+        else "${((clock.left(nowS) + 59) / 60).let { if (it == 1L) "1 minute" else "$it minutes" }} left of ${PlaySession.duration(clock.minutes)}"
+    Column(Modifier.fillMaxWidth(0.76f).clearAndSetSemantics { contentDescription = said }, horizontalAlignment = Alignment.CenterHorizontally) {
         if (over) Text("✓ ${PlaySession.duration(clock.minutes)} done", color = Green, fontSize = small, maxLines = 1, style = MaterialTheme.typography.labelLarge)
         Text(time, style = digits, color = TextMain, maxLines = 1, softWrap = false)
         Text(if (over) "played so far" else "left of ${PlaySession.duration(clock.minutes)}", color = Muted, fontSize = small, maxLines = 1)
@@ -386,9 +395,10 @@ private fun ThisSession(goal: Goal?, ticked: List<String>, look: SessionLook, st
         }
         if (goal != null) key(goal.id) {
             var ticking by remember { mutableStateOf(false) }
+            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).semantics(mergeDescendants = true) {
                 role = Role.Checkbox; stateDescription = if (ticking) "Done" else "Not done"; contentDescription = "This session: ${goal.text}"
-            }.pressable { if (!ticking) ticking = true }.heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+            }.pressable { if (!ticking) { ticking = true; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) } }.heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TickRing(ticking, look, still) { onTick(goal) }
                 Column(Modifier.weight(1f)) {
@@ -456,14 +466,14 @@ private fun Jot(look: SessionLook, onJot: (String, Boolean) -> Unit) {
         val ok = text.isNotBlank()
         ButtonPair(
             { m -> Text("Save as note", color = if (ok) look.accent2 else Muted, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
-                modifier = m.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).semantics { role = Role.Button }
-                    .pressable { if (ok) { onJot(text.trim(), false); text = ""; open = false } }.heightIn(min = 44.dp).padding(12.dp)) },
+                modifier = m.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).semantics { role = Role.Button; if (!ok) disabled() }
+                    .pressable { if (ok) { onJot(text.trim(), false); text = ""; open = false } }.heightIn(min = 48.dp).padding(12.dp)) },
             { m -> Text("Make it a goal", color = if (ok) look.accent2 else Muted, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
-                modifier = m.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).semantics { role = Role.Button }
-                    .pressable { if (ok) { onJot(text.trim(), true); text = ""; open = false } }.heightIn(min = 44.dp).padding(12.dp)) },
+                modifier = m.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).semantics { role = Role.Button; if (!ok) disabled() }
+                    .pressable { if (ok) { onJot(text.trim(), true); text = ""; open = false } }.heightIn(min = 48.dp).padding(12.dp)) },
         )
         Text("Close", color = Muted, style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(10.dp)).semantics { role = Role.Button }.pressable { open = false }.heightIn(min = 40.dp).padding(10.dp))
+            modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(10.dp)).semantics { role = Role.Button }.pressable { open = false }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 14.dp))
     }
 }
 
@@ -499,7 +509,7 @@ internal fun NotifyAsk(onYes: () -> Unit, onNo: () -> Unit) {
         title = { Text("A quiet timer in your notifications?", color = TextMain) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("So you can put the phone down and play. Your session's time sits in the notification shade, with +15 min and Done right there.",
+                Text("So you can put the phone down and play. Your session's time sits in the notification shade, with +15 min and “I’m done” right there.",
                     color = Muted, style = MaterialTheme.typography.bodyMedium)
                 Text("When your time's up you'll get one soft note, and a water-and-stretch nudge only if a session runs very long. Nothing else, and you can turn them off.",
                     color = Muted, style = MaterialTheme.typography.bodyMedium)
@@ -526,6 +536,7 @@ internal fun SessionAfter(state: AppState, g: GameView, sid: Long, clock: PlaySe
     val look = rememberSessionLook(state, g, night, still)
     var note by remember { mutableStateOf("") }
     var claimed by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<Int?>(null) }
     var cardNew by remember { mutableStateOf<Boolean?>(null) }
     var newAch by remember { mutableStateOf<List<com.emotionalleaves.gamelibrary.data.Achievement>>(emptyList()) }
     var newAchXp by remember { mutableStateOf(0) }
@@ -602,7 +613,11 @@ internal fun SessionAfter(state: AppState, g: GameView, sid: Long, clock: PlaySe
                         coil3.compose.AsyncImage(a.icon, a.name, Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)))
                         Column(Modifier.weight(1f)) {
                             Text(a.name, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                            if (a.pct >= 0f) Text(if (a.pct < 10f) "💎 Only ${"%.1f".format(a.pct)}% of players have this" else "${a.pct.toInt()}% of players have this",
+                            if (a.pct >= 0f) Text(when {
+                                a.pct < 0.1f -> "💎 Fewer than 0.1% of players have this"
+                                a.pct < 10f -> "💎 Only ${"%.1f".format(a.pct)}% of players have this"
+                                else -> "${a.pct.roundToInt()}% of players have this"
+                            },
                                 color = Muted, style = MaterialTheme.typography.labelSmall)
                         }
                     }
@@ -610,11 +625,21 @@ internal fun SessionAfter(state: AppState, g: GameView, sid: Long, clock: PlaySe
             }
             Glass(padding = 12.dp, color = Color.Black.copy(alpha = 0.25f)) {
                 Text("How do you feel now? Tap to collect (+5 XP)", color = Muted, style = MaterialTheme.typography.bodySmall)
-                // Five equal places, so all five faces fit on a narrow phone or with large text.
+                // Five equal places, so all five faces fit on a narrow phone or with large text. The one you tap lights up
+                // (the others fade) with a firm tap in the hand, so the answer is seen before the screen closes.
+                val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                 Row(Modifier.fillMaxWidth()) {
                     Logic.MOOD_FACES.forEachIndexed { i, f ->
-                        Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape).semantics { contentDescription = "Felt ${MOOD_WORDS[i]}" }
-                            .pressable { complete(i + 1) { state.pop() } }, contentAlignment = Alignment.Center) { Text(f, fontSize = 30.sp, maxLines = 1, softWrap = false) }
+                        val picked = chosen == i + 1
+                        Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
+                            .background(if (picked) look.accent2.copy(alpha = 0.30f) else Color.Transparent)
+                            .graphicsLayer { alpha = if (chosen != null && !picked) 0.4f else 1f }
+                            .semantics { contentDescription = "Felt ${MOOD_WORDS[i]}"; role = Role.Button; selected = picked }
+                            .pressable {
+                                if (claimed) return@pressable
+                                chosen = i + 1; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                complete(i + 1) { state.pop() }
+                            }, contentAlignment = Alignment.Center) { Text(f, fontSize = 30.sp, maxLines = 1, softWrap = false) }
                     }
                 }
             }
@@ -623,7 +648,7 @@ internal fun SessionAfter(state: AppState, g: GameView, sid: Long, clock: PlaySe
             GoalCheckIn(state, g.appid)
             MemoryCheckIn(state, g.appid)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                XpPill(Gamify.XP.getValue("session_done")); Text("+🃏 card pack", color = TextMain)
+                XpPill(Gamify.XP.getValue("session_done")); Text("+🃏 card pack", color = TextMain, modifier = Modifier.semantics { contentDescription = "and a card pack" })
             }
             ButtonPair(
                 { m -> SoftButton("Keep playing", m) { complete(null) { state.launchGame(g.appid); state.pop() } } },

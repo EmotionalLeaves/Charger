@@ -118,8 +118,8 @@ object PlaySession {
     data class Shade(val title: String, val text: String, val whenMs: Long, val countDown: Boolean)
 
     fun shade(now: Long, c: Clock, game: String, goal: String?): Shade =
-        if (!c.overtime(now)) Shade("Playing $game", goal?.let { "This session: $it" } ?: "Enjoy it. Your phone can rest here.", c.endsAt * 1000, true)
-        else Shade("$game · ${duration(c.minutes)} done ✓", "Time played so far. Tap Done whenever you're ready.", c.startedAt * 1000, false)
+        if (!c.overtime(now)) Shade("Playing $game", goal?.let { "This session: $it" } ?: "Enjoy it. Put the phone down; the time is kept here.", c.endsAt * 1000, true)
+        else Shade("$game · ${duration(c.minutes)} done ✓", "Time played so far. Tap I'm done whenever you're ready.", c.startedAt * 1000, false)
 
     @Immutable
     data class Copy(val title: String, val text: String)
