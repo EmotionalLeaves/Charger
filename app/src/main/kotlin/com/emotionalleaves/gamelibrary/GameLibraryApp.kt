@@ -41,6 +41,7 @@ class GameLibraryApp : Application(), SingletonImageLoader.Factory, androidx.wor
             android.os.Trace.beginSection("GL.warmup")
             runCatching { repo.db.prewarm() }
             android.os.Trace.endSection()
+            runCatching { Notifier.dropOldChannels(this) }
             android.os.Trace.beginSection("GL.preloadGames")
             runCatching { repo.preloadGames() }
             android.os.Trace.endSection()

@@ -77,14 +77,18 @@ object PlaySessions {
 
     fun channels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Play session", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "A quiet timer in the shade while you play"; setShowBadge(false)
-        })
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_CARE, "Gentle check-ins", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Time's up, and one water-and-stretch moment on long sessions"; setShowBadge(false)
-        })
+        ctx.getSystemService(NotificationManager::class.java).createNotificationChannels(channelList())
     }
+
+    @androidx.annotation.RequiresApi(26)
+    internal fun channelList(): List<NotificationChannel> = listOf(
+        NotificationChannel(CHANNEL, "Play session", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "A quiet timer in the shade while you play"; setShowBadge(false)
+        },
+        NotificationChannel(CHANNEL_CARE, "Gentle check-ins", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Time's up, and one water-and-stretch moment on long sessions"; setShowBadge(false)
+        },
+    )
 
     // ------------------------------------------------------------------ what the app calls
 
