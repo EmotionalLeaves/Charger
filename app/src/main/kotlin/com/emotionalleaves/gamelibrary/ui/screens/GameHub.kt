@@ -79,7 +79,9 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -120,6 +122,8 @@ import kotlin.math.roundToInt
 internal data class GameHubData(
     val g: GameView, val ex: GameExtras?, val ach: Repo.AchState?, val target: Repo.AchTarget?, val length: Int, val reviews: StoreHit?,
     val media: Media?, val inColls: List<String>, val similar: List<GameView>, val autoplay: Boolean, val lowEnergy: Boolean,
+    /** Steam couldn't be asked for achievements (offline, busy or a private profile) and none were saved. */
+    val achFailed: Boolean = false,
 )
 
 /** The page's pop-ups and small counters, kept together so the tabs can open them. */
@@ -133,6 +137,8 @@ internal class GameHubCtl {
     var playTrailer by mutableStateOf(false)
     var collTick by mutableIntStateOf(0)
     var achTick by mutableIntStateOf(0)
+    /** Bumped by "Try again" when achievements couldn't be fetched. */
+    var achRetry by mutableIntStateOf(0)
 }
 
 internal enum class HubTab(val label: String) { Overview("Overview"), Achievements("Achievements"), News("News"), Notes("Goals & notes") }
@@ -168,7 +174,7 @@ private val BAR = 56.dp
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun GameHub(state: AppState, ctl: GameHubCtl, d: GameHubData, notes: String, notesReady: Boolean, onNotes: (String) -> Unit) {
+internal fun GameHub(state: AppState, ctl: GameHubCtl, d: GameHubData, notes: String, notesReady: Boolean, notesSaved: Boolean = true, onNotes: (String) -> Unit) {
     val g = d.g
     val p = LocalPalette.current
     val hub = remember(g.appid) { HubScroll() }
@@ -211,10 +217,14 @@ internal fun GameHub(state: AppState, ctl: GameHubCtl, d: GameHubData, notes: St
                 {
                     HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
                         when (tabs[page]) {
-                            HubTab.Overview -> OverviewTab(state, ctl, d, lists[page], onGoals = { openTab(HubTab.Notes.ordinal) }) { openTab(HubTab.Achievements.ordinal) }
+                            HubTab.Overview -> OverviewTab(state, ctl, d, lists[page], onGoals = { openTab(HubTab.Notes.ordinal) }, onTrailer = {
+                                // Asked for from further down: the art unfolds so you can see it play.
+                                ctl.playTrailer = true
+                                scope.launch { lists[page].animateScrollToItem(0); Animatable(hub.offset).animateTo(0f, tween(350)) { hub.offset = value } }
+                            }) { openTab(HubTab.Achievements.ordinal) }
                             HubTab.Achievements -> AchievementsTab(state, ctl, d, lists[page])
                             HubTab.News -> NewsTab(state, g, lists[page])
-                            HubTab.Notes -> NotesTab(state, g, lists[page], notes, notesReady, onNotes) {
+                            HubTab.Notes -> NotesTab(state, g, lists[page], notes, notesReady, onNotes, notesSaved) {
                                 // Typing a note folds the art away, so the field sits above the keyboard.
                                 scope.launch { Animatable(hub.offset).animateTo(-hub.range, tween(300)) { hub.offset = value } }
                             }
@@ -263,7 +273,7 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
             // The art goes over the trailer (which plays underneath the window, see TrailerLayer) and fades away to show it.
             val curtain = remember(g.appid) { TrailerCurtain() }
             KenBurns(Modifier.fillMaxSize().zIndex(1f).graphicsLayer { alpha = curtain.alpha }, still = d.autoplay || d.lowEnergy) { m -> HeroArt(g, m) }
-            d.media?.trailers?.firstOrNull()?.let { tr -> if (d.autoplay && !folded) androidx.compose.runtime.key(g.appid) { TrailerLayer(tr.third, Modifier.fillMaxSize(), curtain) } }
+            d.media?.trailers?.firstOrNull()?.let { tr -> if (d.autoplay && !folded) androidx.compose.runtime.key(g.appid) { TrailerLayer(tr.third, Modifier.fillMaxSize(), curtain, requested = ctl.playTrailer) } }
         }
         // Scrims: dark at the top for the status bar and back button, melting into the page at the bottom,
         // with a wash of the game's own colours rising from below.
@@ -278,7 +288,7 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
         // Group chip (tap to move it), top right, clear of the back button.
         Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 8.dp, end = 10.dp, start = 72.dp)
             .heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x8C000000))
-            .semantics { contentDescription = "Group: ${g.group}. Tap to move it" }.pressable { ctl.picker = true }.padding(horizontal = 12.dp, vertical = 6.dp),
+            .pressable { ctl.picker = true }.clearAndSetSemantics { contentDescription = "Group: ${g.group}. Tap to move it"; role = Role.Button }.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Dot(Color(Genres.color(g.group)), 8.dp)
             Text(g.group, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -293,14 +303,20 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val r = Cards.rarity(g)
                 HeroPill("${"★".repeat(r.stars)} ${r.label}${if (d.ex?.card != null) " · in your binder" else ""}", Color(r.color))
-                HeroPill(if (g.playtime > 0) "${Logic.fmtHours(g.playtime)} played" else "Not played yet", Color.White)
+                HeroPill(if (g.playtime > 0) "${Logic.fmtHours(g.playtime)} ${if (g.root == Genres.ROOT_TOOLS) "used" else "played"}"
+                    else if (g.root == Genres.ROOT_TOOLS) "Not opened yet" else "Not played yet", Color.White)
+                // Demos and tools say what they are, so the page doesn't treat them like any other game.
+                if (g.root == Genres.ROOT_DEMOS) HeroPill("🎟️ Demo", Color.White) else if (g.root == Genres.ROOT_TOOLS) HeroPill("🧰 Tool", Color.White)
                 d.reviews?.takeIf { it.reviews > 0 }?.let { HeroPill("👍 ${it.reviewPct}%", Color.White) }
-                // Not on Wi-Fi (or low-energy): the trailer waits for a tap.
-                d.media?.trailers?.firstOrNull()?.let { if (!d.autoplay && !calm) HeroPill("▶ Trailer", p.accent2) { ctl.playTrailer = true } }
+                // Not on Wi-Fi, low-energy or calm visuals: the trailer waits for a tap.
+                d.media?.trailers?.firstOrNull()?.let { if (trailerWaits(ctl, d, calm)) HeroPill("▶ Trailer", p.accent2) { ctl.playTrailer = true } }
             }
         }
     }
 }
+
+/** The trailer isn't playing by itself (no Wi-Fi, low-energy or calm visuals) and hasn't been asked for yet: ▶ Trailer is offered. */
+internal fun trailerWaits(ctl: GameHubCtl, d: GameHubData, calm: Boolean) = !ctl.playTrailer && (!d.autoplay || calm)
 
 @Composable
 private fun HeroPill(text: String, color: Color, onClick: (() -> Unit)? = null) {
@@ -320,8 +336,11 @@ private fun HeroPill(text: String, color: Color, onClick: (() -> Unit)? = null) 
 private fun HubActions(state: AppState, ctl: GameHubCtl, d: GameHubData, onGoals: () -> Unit) {
     val appid = d.g.appid
     val pinned = appid in state.repo.db.intList("up_next")
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PrimaryButton("Play for ${state.repo.db.int("session_minutes", DURATION_DEFAULT)} minutes", Modifier.fillMaxWidth().padding(horizontal = 16.dp), Icons.Rounded.PlayArrow) {
+        // A tool isn't "played" and a demo is a try: the one big button says what it'll actually be.
+        val verb = when (d.g.root) { Genres.ROOT_TOOLS -> "Open"; Genres.ROOT_DEMOS -> "Try"; else -> "Play" }
+        PrimaryButton("$verb for ${state.repo.db.int("session_minutes", DURATION_DEFAULT)} minutes", Modifier.fillMaxWidth().padding(horizontal = 16.dp), Icons.Rounded.PlayArrow) {
             state.push(Screen.Play(null, appid))
         }
         NextStepLine(state, appid, Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 0.dp), onGoals)
@@ -329,7 +348,12 @@ private fun HubActions(state: AppState, ctl: GameHubCtl, d: GameHubData, onGoals
             HubAction("Open in Steam", Icons.Rounded.SportsEsports) { state.launchGame(appid) }
             if (appid in state.gfn) HubAction("GeForce NOW", emoji = "☁️") { state.openUrl(CloudParse.gfnPlayUrl(state.gfn[appid] ?: 0)) }
             if (appid in state.boost) HubAction("Boosteroid", emoji = "☁️") { state.openUrl(CloudParse.BOOSTEROID_URL) }
-            HubAction(if (pinned) "Pinned" else "Up next", if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin, on = pinned) { toggleUpNext(state, appid) }
+            HubAction(if (pinned) "Pinned" else "Up next", if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin, on = pinned,
+                state = if (pinned) "Pinned to Up next" else "Not pinned") {
+                // Pinning is a small decision made: a firmer tick than an ordinary tap.
+                if (!pinned) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                toggleUpNext(state, appid)
+            }
             HubAction(if (d.inColls.isEmpty()) "Collection" else "In ${d.inColls.size} collection${if (d.inColls.size > 1) "s" else ""}", emoji = "📁", on = d.inColls.isNotEmpty()) { ctl.colls = true }
             HubAction("Store", Icons.Rounded.Storefront) { state.openUrl(SteamUrls.store(appid)) }
             HubAction("Theme from this game", emoji = "🎨") { ctl.artPreview = true }
@@ -339,15 +363,17 @@ private fun HubActions(state: AppState, ctl: GameHubCtl, d: GameHubData, onGoals
 }
 
 @Composable
-private fun HubAction(label: String, icon: ImageVector? = null, emoji: String? = null, on: Boolean = false, onClick: () -> Unit) {
+private fun HubAction(label: String, icon: ImageVector? = null, emoji: String? = null, on: Boolean = false, state: String? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(16.dp)
-    Row(Modifier.heightIn(min = 44.dp).clip(shape).background(if (on) p.accent.copy(alpha = 0.32f) else p.card.copy(alpha = 0.85f))
+    // 48dp tall like every other touch target here; the emoji is decoration, so a screen reader hears just the label.
+    Row(Modifier.heightIn(min = 48.dp).clip(shape).background(if (on) p.accent.copy(alpha = 0.32f) else p.card.copy(alpha = 0.85f))
         .border(1.dp, if (on) p.accent.copy(alpha = 0.8f) else p.line.copy(alpha = 0.45f), shape)
-        .semantics { role = Role.Button }.pressable(onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        .semantics(mergeDescendants = true) { role = Role.Button; if (state != null) stateDescription = state }
+        .pressable(onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         if (icon != null) Icon(icon, null, tint = if (on) TextMain else p.accent2, modifier = Modifier.size(19.dp))
-        else if (emoji != null) Text(emoji, fontSize = 16.sp)
+        else if (emoji != null) Text(emoji, fontSize = 16.sp, modifier = Modifier.clearAndSetSemantics {})
         Text(label, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
@@ -404,7 +430,8 @@ private fun HubTopBar(state: AppState, g: GameView, hub: HubScroll) {
     val showArt by remember(hub) { derivedStateOf { hub.progress > 0.02f } }
     val showPlay by remember(hub) { derivedStateOf { hub.progress > 0.7f } }
     Box(Modifier.fillMaxWidth()) {
-        if (showArt) Box(Modifier.matchParentSize().graphicsLayer { alpha = hub.progress }.clipToBounds()) {
+        // Solid well before the buttons slide under it (half-folded, "Play for 15 minutes" showed through the bar's name).
+        if (showArt) Box(Modifier.matchParentSize().graphicsLayer { alpha = (hub.progress * 1.6f).coerceAtMost(1f) }.clipToBounds()) {
             HeroArt(g, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.3f; scaleY = 1.3f })
             Box(Modifier.fillMaxSize().drawBehind {
                 drawRect(Brush.verticalGradient(listOf(p.bg.copy(alpha = 0.55f), p.bg.copy(alpha = 0.9f))))
