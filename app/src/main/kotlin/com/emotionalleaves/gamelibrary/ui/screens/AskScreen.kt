@@ -158,6 +158,7 @@ fun AskScreen(state: AppState, initial: String = "") {
 
     // Voice: the phone's own speech recogniser (it asks for the microphone itself, so this app needs no permission).
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        state.externalPending = false
         res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { submit(it) }
     }
     val listen: () -> Unit = {
@@ -166,9 +167,9 @@ fun AskScreen(state: AppState, initial: String = "") {
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "What are you in the mood for?")
-        try { speech.launch(i) }
-        catch (e: ActivityNotFoundException) { state.toast("This phone has no voice typing here. Your keyboard's mic works too.") }
-        catch (e: SecurityException) { state.toast("Voice typing isn't available right now. Typing works just as well.") }
+        try { state.launchingExternal(); speech.launch(i) }
+        catch (e: ActivityNotFoundException) { state.externalPending = false; state.toast("This phone has no voice typing here. Your keyboard's mic works too.") }
+        catch (e: SecurityException) { state.externalPending = false; state.toast("Voice typing isn't available right now. Typing works just as well.") }
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {

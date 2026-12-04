@@ -50,9 +50,12 @@ fun JournalScreen(state: AppState) {
                 if (it.isNull(5)) null else it.getInt(5), if (it.isNull(6)) null else it.getInt(6), it.getString(7))
         }
     }
-    // 📸 Memories beside the day they're from.
-    val photos by rememberIO(version, emptyMap<java.time.LocalDate, List<com.emotionalleaves.gamelibrary.domain.Memory>>()) { memoriesByDay(state) }
     val zone = ZoneId.systemDefault()
+    // 📸 Memories beside the day they're from: only the days shown are looked up.
+    val photos by rememberIO(version to entries, emptyMap<java.time.LocalDate, List<com.emotionalleaves.gamelibrary.domain.Memory>>()) {
+        val days = entries.orEmpty().mapTo(HashSet()) { Instant.ofEpochSecond(it.at).atZone(zone).toLocalDate() }
+        memoriesByDay(state, days)
+    }
     val dayFmt = DateTimeFormatter.ofPattern("EEEE d MMMM")
     val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
     Column(Modifier.fillMaxSize()) {

@@ -182,6 +182,7 @@ internal fun shareCard(state: AppState, layer: androidx.compose.ui.graphics.laye
         }
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/png").putExtra(android.content.Intent.EXTRA_STREAM, uri)
             .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        state.launchingExternal()
         state.context.startActivity(android.content.Intent.createChooser(send, "Share your Game Library card").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

@@ -51,9 +51,32 @@ class MemoryStore(private val db: Db, private val root: () -> File) {
     /** How many there are (rows; the pictures aren't checked). */
     fun count(): Long = db.long("SELECT COUNT(*) FROM memories")
 
-    /** Today's "on this day" memory, if there's one. */
+    /**
+     * Today's "on this day" memory, if there's one. The database finds the few rows from about this day of the month
+     * (in local time); only those are checked exactly, and only theirs have their picture looked for.
+     */
     fun onThisDay(today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): Memories.Pick? =
-        Memories.onThisDay(all(), today, zone)
+        Memories.onThisDay(onThisDayRows(today, zone).filter { Memories.monthsAgoToday(it, today, zone) != null }.filter(::present), today, zone)
+
+    /** Rows from about this day of the month, before today (pictures not checked): see [onThisDay]. */
+    internal fun onThisDayRows(today: LocalDate, zone: ZoneId): List<Memory> {
+        val days = Memories.onThisDayDays(today).joinToString(",")
+        val before = today.plusDays(1).atStartOfDay(zone).toEpochSecond()
+        return db.query("SELECT $COLS FROM memories WHERE taken_at < ? AND " +
+            "CAST(strftime('%d', taken_at, 'unixepoch', 'localtime') AS INTEGER) IN ($days) ORDER BY taken_at DESC, id DESC", before, row = ::row)
+    }
+
+    /** The memories from [days] (local dates), by day; only those days' pictures are looked for (the play journal). */
+    fun onDays(days: Set<LocalDate>, zone: ZoneId = ZoneId.systemDefault()): Map<LocalDate, List<Memory>> {
+        if (days.isEmpty()) return emptyMap()
+        val from = days.min().atStartOfDay(zone).toEpochSecond()
+        val to = days.max().plusDays(1).atStartOfDay(zone).toEpochSecond()
+        return db.query("SELECT $COLS FROM memories WHERE taken_at >= ? AND taken_at < ? ORDER BY taken_at DESC, id DESC", from, to, row = ::row)
+            .groupBy { java.time.Instant.ofEpochSecond(it.takenAt).atZone(zone).toLocalDate() }
+            .filterKeys { it in days }
+            .mapValues { (_, l) -> l.filter(::present) }
+            .filterValues { it.isNotEmpty() }
+    }
 
     /**
      * Copies a picture in for [appid]. [open] opens the picked picture afresh each time it's called (it's read three
@@ -123,6 +146,7 @@ class MemoryStore(private val db: Db, private val root: () -> File) {
     /**
      * A backup's row: the same memory (same picture file) is updated; anything else comes in under a new id, so it
      * never replaces a different memory here. Its picture may not be on this phone; then it stays hidden.
+     * A backup without a caption never wipes the one written here since.
      */
     internal fun importRow(cols: List<String>, vals: List<Any?>) {
         val row = cols.zip(vals).toMap().toMutableMap()
@@ -131,7 +155,7 @@ class MemoryStore(private val db: Db, private val root: () -> File) {
         val same = db.one("SELECT id FROM memories WHERE file=?", f) { it.getLong(0) }
         row.remove("id")
         if (same != null) {
-            db.exec("UPDATE memories SET caption=?, taken_at=COALESCE(?, taken_at) WHERE id=?", row["caption"], row["taken_at"], same)
+            db.exec("UPDATE memories SET caption=COALESCE(NULLIF(?, ''), caption), taken_at=COALESCE(?, taken_at) WHERE id=?", row["caption"], row["taken_at"], same)
         } else {
             val c = row.keys.filter { it in IMPORT_COLS }
             db.exec("INSERT INTO memories(${c.joinToString(",")}) VALUES(${c.joinToString(",") { "?" }})", *c.map { row[it] }.toTypedArray())
@@ -161,10 +185,9 @@ internal object MemoryImages {
         val orientation = exif?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) ?: ExifInterface.ORIENTATION_NORMAL
         val taken = Memories.exifTime(exif?.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL), zone, now)
             ?: Memories.exifTime(exif?.getAttribute(ExifInterface.TAG_DATETIME), zone, now)
-        val opts = BitmapFactory.Options().apply { inSampleSize = Memories.sampleSize(bounds.outWidth, bounds.outHeight, Memories.MAX_EDGE) }
-        val raw = (open() ?: return null).use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
-        val big = transform(raw, orientation, Memories.MAX_EDGE)
-        if (big !== raw) raw.recycle()
+        val bytes = if (android.os.Build.VERSION.SDK_INT >= 28) readUpTo(open, Memories.DECODE_BUDGET) else null
+        val big = (if (bytes != null && android.os.Build.VERSION.SDK_INT >= 28) decodeFitted(bytes) else null)
+            ?: decodeSampled(open, bounds, orientation) ?: return null
         val small = transform(big, ExifInterface.ORIENTATION_NORMAL, Memories.THUMB_EDGE)
         try {
             write(big, full); write(small, thumb)
@@ -173,6 +196,48 @@ internal object MemoryImages {
             if (small !== big) small.recycle()
             big.recycle()
         }
+    }
+
+    /** The picture's file as it is (still compressed), or null when it's bigger than [max] bytes (or can't be read). */
+    private fun readUpTo(open: () -> InputStream?, max: Long): ByteArray? = runCatching {
+        (open() ?: return null).use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > max) return null
+            }
+            out.toByteArray()
+        }
+    }.getOrNull()
+
+    /**
+     * Android 9+: decoded straight to its saved size ([Memories.MAX_EDGE] on the long edge, never larger), so a big
+     * photo is never held whole (only its compressed file, a few MB). ImageDecoder turns it upright for its EXIF
+     * orientation itself, so there's no turning afterwards.
+     */
+    @androidx.annotation.RequiresApi(28)
+    private fun decodeFitted(bytes: ByteArray): Bitmap? = runCatching {
+        android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))) { dec, info, _ ->
+            dec.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            val (tw, th) = Memories.fit(info.size.width, info.size.height, Memories.MAX_EDGE)
+            if (tw > 0 && th > 0 && (tw != info.size.width || th != info.size.height)) dec.setTargetSize(tw, th)
+        }
+    }.getOrNull()
+
+    /** Android 8 (or a file too big to hold): the decoder can only halve, within [Memories.DECODE_BUDGET] (see [Memories.decodePlan]); turned upright and shrunk after. */
+    private fun decodeSampled(open: () -> InputStream?, bounds: BitmapFactory.Options, orientation: Int): Bitmap? {
+        val plan = Memories.decodePlan(bounds.outWidth, bounds.outHeight, opaque = bounds.outMimeType == "image/jpeg")
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = plan.sample
+            inPreferredConfig = if (plan.rgb565) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
+        }
+        val raw = (open() ?: return null).use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
+        val big = transform(raw, orientation, Memories.MAX_EDGE)
+        if (big !== raw) raw.recycle()
+        return big
     }
 
     /** [src] turned upright for its EXIF [orientation] and shrunk so its long edge is at most [max]. */

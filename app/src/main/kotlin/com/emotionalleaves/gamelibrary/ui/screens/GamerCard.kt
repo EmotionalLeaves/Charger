@@ -713,6 +713,7 @@ private fun shareGamerCard(state: AppState, layer: GraphicsLayer, graphics: andr
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_TEXT, text)
         if (uri != null) send.setType("image/png").putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         else send.setType("text/plain")
+        state.launchingExternal()
         state.context.startActivity(android.content.Intent.createChooser(send, "Share your gamer card").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

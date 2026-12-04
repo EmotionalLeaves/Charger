@@ -107,6 +107,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
     fun db() = repo.db.also { tick }
     val ctx = state.context
     val csvDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        state.externalPending = false
         uri ?: return@rememberLauncherForActivityResult
         state.scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(Backup.csv(repo).toByteArray()) } }.isSuccess }
@@ -114,6 +115,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
         }
     }
     val exportDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        state.externalPending = false
         uri ?: return@rememberLauncherForActivityResult
         state.scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(Backup.export(repo.db).toByteArray()) } }.isSuccess }
@@ -122,6 +124,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
     }
     // Restoring is the one big change here, so: ask first, keep a copy of how things were, and offer an undo.
     val importDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        state.externalPending = false
         uri ?: return@rememberLauncherForActivityResult
         state.scope.launch {
             val n = withContext(Dispatchers.IO) {
@@ -144,7 +147,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
     if (confirmRestore) androidx.compose.material3.AlertDialog({ confirmRestore = false }, containerColor = p.surface,
         title = { Text("Restore from a backup?", color = TextMain) },
         text = { Text("What's in the file comes back on top of what's here now. A copy of how things are right now is saved first, so you can undo it.", color = Muted) },
-        confirmButton = { androidx.compose.material3.TextButton({ confirmRestore = false; importDoc.launch(arrayOf("application/json", "text/*", "*/*")) }) { Text("Choose the file", color = p.accent2) } },
+        confirmButton = { androidx.compose.material3.TextButton({ confirmRestore = false; state.launchingExternal(); importDoc.launch(arrayOf("application/json", "text/*", "*/*")) }) { Text("Choose the file", color = p.accent2) } },
         dismissButton = { androidx.compose.material3.TextButton({ confirmRestore = false }) { Text("Not now", color = Muted) } })
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -281,7 +284,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                 if (it) state.scope.launch { if (withContext(Dispatchers.IO) { com.emotionalleaves.gamelibrary.data.AutoBackup.write(ctx, repo.db) }) state.toast("Backed up to Downloads/Game Library.") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SoftButton("Save backup", Modifier.weight(1f)) { exportDoc.launch("game-library-backup.json") }
+                SoftButton("Save backup", Modifier.weight(1f)) { state.launchingExternal(); exportDoc.launch("game-library-backup.json") }
                 SoftButton("Restore", Modifier.weight(1f)) { confirmRestore = true }
             }
             val canUndo by rememberIO(tick to version, false) { Backup.hasBeforeRestore(ctx) }
@@ -292,7 +295,7 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
                 text = { Text("Everything goes back to just before you restored. Play, XP and cards logged since then go too.", color = Muted) },
                 confirmButton = { androidx.compose.material3.TextButton({ confirmUndo = false; undoRestore(state) { tick++ } }) { Text("Undo restore", color = p.accent2) } },
                 dismissButton = { androidx.compose.material3.TextButton({ confirmUndo = false }) { Text("Keep things as they are", color = Muted) } })
-            SoftButton("📊 Export library as a spreadsheet (CSV)", Modifier.fillMaxWidth()) { csvDoc.launch("game-library.csv") }
+            SoftButton("📊 Export library as a spreadsheet (CSV)", Modifier.fillMaxWidth()) { state.launchingExternal(); csvDoc.launch("game-library.csv") }
         }
 
         Glass {

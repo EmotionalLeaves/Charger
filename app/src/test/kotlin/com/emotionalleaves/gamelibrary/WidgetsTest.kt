@@ -35,6 +35,7 @@ import com.emotionalleaves.gamelibrary.widget.WidgetLook
 import com.emotionalleaves.gamelibrary.widget.WidgetPicks
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -261,6 +262,32 @@ class WidgetsTest {
         val (_, empty) = draw("next_empty", DpSize(250.dp, 110.dp)) { NextStepContent(ctx, NextStepWidget.Card(appid = 1, game = "Hades"), looks.getValue("light")) }
         assertTrue(empty.contains("No next step yet"))
         assertTrue(empty.contains("Tap ＋ to add one for Hades"))
+        // The last step just ticked: "All done here", and Undo at every size (2×2 too).
+        val done = NextStepWidget.Card(appid = 1145360, game = "Hades", ticked = NextStepPick.Ticked(ProgressStore.now(), 1145360, 10, listOf(3L), null, null, "Beat the Hydra"))
+        for ((s, size) in mapOf("small" to NextStepWidget.SMALL, "medium" to DpSize(250.dp, 110.dp))) {
+            val (_, texts) = draw("next_done_$s", size) { NextStepContent(ctx, done, looks.getValue("dark")) }
+            assertTrue("$s: $texts", texts.contains("All done here ✨"))
+            assertTrue("$s: Undo in $texts", texts.contains("Undo"))
+        }
+    }
+
+    @Test fun gamesWithoutLibraryArtAreRememberedForTheDay() {
+        val m = com.emotionalleaves.gamelibrary.widget.NoHeroMemory()
+        var stored = 20000L to listOf(620)
+        var saves = 0
+        val load = { stored }
+        val save = { d: Long, ids: List<Int> -> stored = d to ids; saves += 1 }
+        assertTrue("read back after a restart (same day)", m.has(620, 20000, load))
+        assertFalse(m.has(1145360, 20000, load))
+        m.add(1145360, 20000, load, save)
+        assertTrue(m.has(1145360, 20000, load))
+        assertEquals(20000L to listOf(620, 1145360), stored)
+        m.add(1145360, 20000, load, save)
+        assertEquals("already known: no write", 1, saves)
+        // A new day: art can turn up, so everything is tried again.
+        assertFalse(m.has(620, 20001, load)); assertFalse(m.has(1145360, 20001, load))
+        m.add(413150, 20001, load, save)
+        assertEquals(20001L to listOf(413150), stored)
     }
 
     @Test fun sessionDrawsRunningAndReady() = runBlocking {

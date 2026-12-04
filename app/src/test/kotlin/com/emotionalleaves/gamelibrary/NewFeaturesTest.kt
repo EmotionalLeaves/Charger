@@ -55,6 +55,24 @@ class NewFeaturesTest {
         assertFalse("nothing new since the last one", N.showcaseDue("2.81.0", "2.81.1", "2.81.0", emptySet()))
     }
 
+    @Test fun showcaseWaitsForARunningSessionOrLowEnergy() {
+        assertEquals(NewFeatures.ShowcaseNow.SHOW, N.showcaseNow("2.80.1", "2.82.0", "", emptySet(), sessionOpen = false, lowEnergy = false))
+        assertEquals("a session is running", NewFeatures.ShowcaseNow.HOLD, N.showcaseNow("2.80.1", "2.82.0", "", emptySet(), sessionOpen = true, lowEnergy = false))
+        assertEquals("Low-energy: no pop-ups", NewFeatures.ShowcaseNow.HOLD, N.showcaseNow("2.80.1", "2.82.0", "", emptySet(), sessionOpen = false, lowEnergy = true))
+        assertEquals("not due: nothing to hold", NewFeatures.ShowcaseNow.NONE, N.showcaseNow("2.82.0", "2.82.0", "", emptySet(), sessionOpen = true, lowEnergy = true))
+        assertEquals(NewFeatures.ShowcaseNow.NONE, N.showcaseNow(null, "2.82.0", "", emptySet(), sessionOpen = false, lowEnergy = false))
+        assertEquals("everything tried meanwhile", NewFeatures.ShowcaseNow.NONE, N.showcaseNow("2.80.1", "2.82.0", "", N.ALL.map { it.id }.toSet(), false, false))
+        // Held on 2.82.0's first launch (seen_version is written anyway): a later ordinary launch still finds it.
+        assertEquals("2.80.1", N.showcaseFrom(seenVersion = "2.82.0", current = "2.82.0", pending = "2.80.1"))
+        assertEquals(NewFeatures.ShowcaseNow.SHOW, N.showcaseNow(N.showcaseFrom("2.82.0", "2.82.0", "2.80.1"), "2.82.0", "", emptySet(), false, false))
+        // Another update since: the held one still covers everything from where you were.
+        assertEquals("2.80.1", N.showcaseFrom(seenVersion = "2.82.0", current = "2.83.0", pending = "2.80.1"))
+        // Nothing held: only right after an update.
+        assertEquals("2.80.1", N.showcaseFrom("2.80.1", "2.82.0", ""))
+        assertNull(N.showcaseFrom("2.82.0", "2.82.0", ""))
+        assertNull("fresh install", N.showcaseFrom("", "2.82.0", ""))
+    }
+
     @Test fun inferredFromYourOwnThings() {
         assertEquals(setOf("goals", "light"), N.inferOpened(mapOf("goals" to true, "light" to true, "smart" to false, "nonsense" to true)))
     }

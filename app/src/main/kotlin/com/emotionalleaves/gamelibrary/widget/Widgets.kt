@@ -103,17 +103,21 @@ object Widgets {
         for (w in all()) runCatching { w.updateAll(ctx) }
     }
 
+    /** A change was held back while the app was on screen, or one is still on its way. */
+    private fun hasWaiting(): Boolean = synchronized(this) { dirty || pending?.isActive == true }
+
     private fun appOnScreen(): Boolean =
         runCatching { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }.getOrDefault(false)
 
     /**
      * Called once from [GameLibraryApp.onCreate] (main thread): every repo bump refreshes the widgets (debounced), and
-     * leaving the app refreshes them at once, so the home screen is up to date the moment you see it.
+     * leaving the app refreshes them at once if a change was held back (or is still waiting), so the home screen is up
+     * to date the moment you see it. Nothing changed: nothing to redraw.
      */
     fun install(app: GameLibraryApp) {
         runCatching {
             ProcessLifecycleOwner.get().lifecycle.addObserver(LifecycleEventObserver { _, e ->
-                if (e == Lifecycle.Event.ON_STOP) refreshAll(app, now = true)
+                if (e == Lifecycle.Event.ON_STOP && hasWaiting()) refreshAll(app, now = true)
             })
         }
         scope.launch { runCatching { app.repo.version.drop(1).collect { refreshAll(app) } } }
@@ -180,11 +184,56 @@ object WidgetArt {
         .size(WidgetArtCrop.W, WidgetArtCrop.H).scale(Scale.FILL).precision(Precision.INEXACT)
         .transformations(Crop).build()
 
+    /** Games found today to have no library art (a failed fetch is never cached, so it would be asked for on every refresh). */
+    private val noHero = NoHeroMemory()
+
     suspend fun load(ctx: Context, appid: Int): Bitmap? = withContext(Dispatchers.IO) {
-        for (url in listOf(SteamUrls.hero(appid), SteamUrls.header(appid))) {
-            val bmp = runCatching { (SingletonImageLoader.get(ctx).execute(request(ctx, url)) as? SuccessResult)?.image?.toBitmap() }.getOrNull()
-            if (bmp != null && bmp.width > 0 && bmp.height > 0) return@withContext bmp
+        val db = (ctx.applicationContext as? GameLibraryApp)?.repo?.db
+        val today = java.time.LocalDate.now().toEpochDay()
+        val store = { db?.let { it.lng(NoHeroMemory.DAY, -1L) to it.intList(NoHeroMemory.IDS) } ?: (-1L to emptyList<Int>()) }
+        val skipHero = runCatching { noHero.has(appid, today, store) }.getOrDefault(false)
+        if (!skipHero) {
+            val (bmp, missing) = fetch(ctx, SteamUrls.hero(appid))
+            if (bmp != null) return@withContext bmp
+            // The server said it isn't there: straight to the header from now on (today).
+            if (missing) runCatching { noHero.add(appid, today, store) { day, ids -> db?.run { set(NoHeroMemory.DAY, day); setInts(NoHeroMemory.IDS, ids) } } }
         }
-        null
+        fetch(ctx, SteamUrls.header(appid)).first
+    }
+
+    /** The picture (or null), and whether the server answered that it isn't there (a 4xx, not a network failure). */
+    private suspend fun fetch(ctx: Context, url: String): Pair<Bitmap?, Boolean> {
+        val res = runCatching { SingletonImageLoader.get(ctx).execute(request(ctx, url)) }.getOrNull()
+        val bmp = runCatching { (res as? SuccessResult)?.image?.toBitmap() }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
+        val code = ((res as? coil3.request.ErrorResult)?.throwable as? coil3.network.HttpException)?.response?.code
+        return bmp to (code != null && code in 400..499)
+    }
+}
+
+/**
+ * The games with no library art (hero), remembered for the day: in memory, and through [has]/[add]'s settings
+ * (day + ids) across a process restart. A new day starts empty, so art that turns up later is found again.
+ */
+internal class NoHeroMemory {
+    private val ids = HashSet<Int>()
+    private var day = Long.MIN_VALUE
+
+    private fun load(today: Long, stored: () -> Pair<Long, List<Int>>) {
+        if (day == today) return
+        ids.clear(); day = today
+        val (d, list) = stored()
+        if (d == today) ids += list
+    }
+
+    @Synchronized fun has(appid: Int, today: Long, stored: () -> Pair<Long, List<Int>>): Boolean { load(today, stored); return appid in ids }
+
+    @Synchronized fun add(appid: Int, today: Long, stored: () -> Pair<Long, List<Int>>, save: (Long, List<Int>) -> Unit) {
+        load(today, stored)
+        if (ids.add(appid)) save(today, ids.sorted())
+    }
+
+    companion object {
+        const val DAY = "widget_no_hero_day"
+        const val IDS = "widget_no_hero"
     }
 }
