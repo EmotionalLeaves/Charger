@@ -44,7 +44,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,7 +84,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -260,6 +267,10 @@ private fun GameChooser(state: AppState, onPick: (Int) -> Unit, onDismiss: () ->
                 OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Find a game", color = Muted, maxLines = 1) },
                     shape = RoundedCornerShape(14.dp), colors = memoryFieldColors())
                 LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (shown.isEmpty()) item(key = "none") {
+                        Text(if (q.isBlank()) "Your games will show here once your library syncs." else "No games match “${q.trim()}”.",
+                            color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp))
+                    }
                     items(shown, key = { it.appid }) { g ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).pressable { onPick(g.appid) }.padding(horizontal = 6.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -279,8 +290,20 @@ private fun GameChooser(state: AppState, onPick: (Int) -> Unit, onDismiss: () ->
 @Composable
 internal fun MemoryImage(state: AppState, m: Memory, modifier: Modifier = Modifier, full: Boolean = false) {
     val f = remember(m.thumb, m.file, full) { state.memoryFile(if (full) m.file else m.thumb) }
-    AsyncImage(f, m.caption.ifEmpty { "A memory from ${dayOf(m.takenAt)}" }, if (full) modifier else modifier.background(LocalPalette.current.cardHi),
-        contentScale = if (full) ContentScale.Fit else ContentScale.Crop)
+    // A picture whose file has gone (cleared storage, a half-restored backup) shows a soft placeholder, not a blank hole.
+    var missing by remember(f) { mutableStateOf(false) }
+    Box(if (full) modifier else modifier.background(LocalPalette.current.cardHi), contentAlignment = Alignment.Center) {
+        AsyncImage(f, m.caption.ifEmpty { "A memory from ${dayOf(m.takenAt)}" }, Modifier.matchParentSize(),
+            contentScale = if (full) ContentScale.Fit else ContentScale.Crop,
+            onState = { missing = it is coil3.compose.AsyncImagePainter.State.Error })
+        if (missing) {
+            if (full) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(32.dp)) {
+                Text("📸", fontSize = 40.sp)
+                Text("This picture isn't on this phone any more.", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                Text("Its caption and date are still here.", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            } else Text("📸", fontSize = 20.sp, modifier = Modifier.graphicsLayer { alpha = 0.5f })
+        }
+    }
 }
 
 /** The first tile of a strip: add a picture. */
@@ -425,8 +448,12 @@ fun MemoriesScreen(state: AppState, appid: Int? = null) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalItemSpacing = 8.dp) {
                 months.forEach { (month, list) ->
                     item(key = "m:$month", span = StaggeredGridItemSpan.FullLine, contentType = "month") {
-                        Row(Modifier.padding(top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
-                            Text(Memories.monthTitle(month), color = TextMain, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        // One heading for TalkBack ("December 2026, 12 memories") instead of a month and a bare number.
+                        val title = Memories.monthTitle(month)
+                        Row(Modifier.padding(top = 10.dp, bottom = 2.dp).clearAndSetSemantics {
+                            heading(); contentDescription = "$title, ${list.size} ${if (list.size == 1) "memory" else "memories"}"
+                        }, verticalAlignment = Alignment.Bottom) {
+                            Text(title, color = TextMain, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text("${list.size}", color = Muted, style = MaterialTheme.typography.labelMedium)
                         }
                     }
@@ -483,20 +510,20 @@ private fun ViewerPager(state: AppState, list: List<Memory>, start: Int) {
             val scrim = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent))
             onDrawBehind { drawRect(scrim) }
         }.statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTap("Back", onClick = { state.pop() }) { Text("←", color = Color.White, fontSize = 22.sp) }
+            IconTap("Back", onClick = { state.pop() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = Color.White) }
             Column(Modifier.weight(1f)) {
                 Text(state.gameName(cur.appid), color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable { state.openGame(cur.appid, "memory") })
                 Text("${pager.currentPage + 1} of ${list.size}", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
             }
-            IconTap("Share this memory", onClick = { shareMemory(state, cur) }) { Text("⤴", color = Color.White, fontSize = 22.sp) }
+            IconTap("Share this memory", onClick = { shareMemory(state, cur) }) { Icon(Icons.Rounded.Share, null, tint = Color.White) }
             IconTap("Delete this memory", onClick = {
                 state.scope.launch {
                     val gone = withContext(Dispatchers.IO) { state.repo.memories.delete(cur.id) } ?: return@launch
                     state.repo.bump()
                     state.toast("🗑️ Memory deleted") { state.scope.launch(Dispatchers.IO) { state.repo.memories.restore(gone); state.repo.bump() } }
                 }
-            }) { Text("🗑", color = Color.White, fontSize = 20.sp) }
+            }) { Icon(Icons.Rounded.DeleteOutline, null, tint = Color.White) }
         }
         // Bottom: the caption (tap to write one) and when it was.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { alpha = chromeAlpha.value }.drawWithCache {
