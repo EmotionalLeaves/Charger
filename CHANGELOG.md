@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.86.1
+- Steadier
+- Updates never install while you're picking a photo, sharing, using voice typing or adding to your calendar. Undoing a restore keeps photos you added since, and restoring an old backup keeps your captions.
+- Adding photos uses far less memory (big photos no longer fail), "On this day" and the journal load faster, and widgets refresh once when you leave the app without re-downloading missing art.
+- 📅 Add a planned session to your phone's calendar. New for you waits until you're not mid-session, tips never hide under dialogs, and the small Next step widget can Undo.
+
 ## 2.86.0
 - Smooth trailers, faster start
 - Trailers play smoothly without slowing scrolling: they're drawn by the system directly now, wait until you've stopped scrolling, and pause when scrolled away. In the lab, Today's worst scroll hitches dropped by about two thirds.
