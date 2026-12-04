@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -109,12 +110,14 @@ private const val VISIBLE_TO_PLAY = 0.6f
  * is on screen.
  *
  * Without a curtain (a trailer you tapped in a small card) it's drawn as a TextureView, fading in by itself.
+ * [requested]: you tapped ▶ Trailer, so it plays even with calm visuals on.
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun TrailerLayer(url: String, modifier: Modifier = Modifier, curtain: TrailerCurtain? = null) {
+fun TrailerLayer(url: String, modifier: Modifier = Modifier, curtain: TrailerCurtain? = null, requested: Boolean = false) {
     val ctx = LocalContext.current
-    if (LocalCalm.current || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("ambient") || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("video")) return
+    // Calm visuals never start one by themselves, but a trailer you asked for (▶ Trailer) still plays.
+    if ((LocalCalm.current && !requested) || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("ambient") || com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("video")) return
     // The measurement switch "surface" puts back the way it was before (TextureView, a fixed start delay).
     val surface = curtain != null && !onEmulator && !com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("surface")
     var ready by remember(url) { mutableStateOf(false) }
@@ -333,12 +336,21 @@ fun ScreenshotStrip(shots: List<Pair<String, String>>, modifier: Modifier = Modi
     open?.let { start ->
         Dialog({ open = null }, DialogProperties(usePlatformDefaultWidth = false)) {
             val pager = rememberPagerState(start) { shots.size }
+            // While a picture is zoomed in, a drag moves around it rather than flipping to the next one.
+            var zoomed by remember { mutableStateOf(false) }
             Box(Modifier.fillMaxSize().background(Color(0xF0000000))) {
-                HorizontalPager(pager, Modifier.fillMaxSize()) { i ->
+                HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { i ->
                     var scale by remember { mutableFloatStateOf(1f) }
                     var pan by remember { mutableStateOf(Offset.Zero) }
+                    // Leaving a page puts it back to its normal size (so swiping back never lands on a zoomed corner).
+                    LaunchedEffect(pager.currentPage) { if (pager.currentPage != i) { scale = 1f; pan = Offset.Zero } }
                     Box(Modifier.fillMaxSize().pointerInput(Unit) {
-                        detectTransformGestures { _, p, z, _ -> scale = (scale * z).coerceIn(1f, 4f); pan = if (scale > 1f) pan + p else Offset.Zero }
+                        detectTransformGestures { _, p, z, _ -> scale = (scale * z).coerceIn(1f, 4f); pan = if (scale > 1f) pan + p else Offset.Zero; zoomed = scale > 1f }
+                    }.pointerInput(Unit) {
+                        // Double-tap: a closer look, and again to come back out.
+                        detectTapGestures(onDoubleTap = {
+                            scale = if (scale > 1f) 1f else 2.5f; pan = Offset.Zero; zoomed = scale > 1f
+                        })
                     }, contentAlignment = Alignment.Center) {
                         AsyncImage(shots[i].second, "Screenshot ${i + 1}", contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale; translationX = pan.x; translationY = pan.y })
