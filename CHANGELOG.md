@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.85.0
+- Memories
+- 📸 Memories: add screenshots or photos of the TV to any game, with an optional caption. They stay on this phone.
+- See them on each game's Goals & notes tab, in a full-screen viewer (zoom, swipe, edit the caption, share, delete with Undo), in a new gallery grouped by month, and beside that day in your Play journal.
+- "Add a photo of this moment" after a session, "A memory from this day" on Today, and Search finds your captions. The New for you showcase now introduces widgets too, and its Try it places the pick widget on your home screen.
+
 ## 2.84.0
 - Widgets 2.0
 - 🎮 Today's pick widget, redesigned: the game's art fills it like the Today screen, with its name and why it was picked. ▶ Play starts your session straight away, and ↻ swaps in something else right on your home screen.
