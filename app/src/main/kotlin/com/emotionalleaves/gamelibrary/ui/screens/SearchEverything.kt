@@ -331,6 +331,8 @@ private fun StartPage(recent: List<String>, index: Everything.Index?, onPick: (S
             Text("Try", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.semantics { heading() })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ideas.forEach { s -> Chip(s, false) { onPick(s) } }
+                // "?" asks for a pick in your own words (💬 Ask) instead of searching.
+                Chip("💬 ? something cozy for 30 min", false) { onPick("? something cozy for 30 min") }
             }
         }
         // Each kind on its own: "notes:" lists every note, "notes: boss" only those about bosses.
@@ -341,7 +343,7 @@ private fun StartPage(recent: List<String>, index: Everything.Index?, onPick: (S
                     Chip("${k.emoji} ${k.title}", false) { onOp(k) }
                 }
             }
-            Text("Tip: type “notes:”, “ach:” or “news:” before a word to look only there.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Tip: type “notes:”, “ach:” or “news:” before a word to look only there, or start with “?” to ask for a pick.", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
