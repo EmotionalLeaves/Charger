@@ -262,7 +262,7 @@ fun AskScreen(state: AppState, initial: String = "") {
                             .border(1.dp, p.line.copy(alpha = if (p.light) 0.8f else 0.45f), RoundedCornerShape(24.dp))
                             .semantics(mergeDescendants = true) { role = Role.Button }
                             .pressable { asked = ""; field = TextFieldValue(""); refocus++ }, contentAlignment = Alignment.Center) {
-                            Text("Ask something else", color = p.accent2, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            Text("Ask something else", color = homeLink(p), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         }
                     }
                 }

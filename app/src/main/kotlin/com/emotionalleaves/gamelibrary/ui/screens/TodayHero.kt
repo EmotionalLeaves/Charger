@@ -377,7 +377,7 @@ internal fun greetingLine(name: String, hour: Int): String {
 internal fun HomeSection(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = HomeType.section, color = TextMain, modifier = Modifier.weight(1f).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (action != null && onAction != null) Text(action, color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+        if (action != null && onAction != null) Text(action, color = homeLink(LocalPalette.current), style = MaterialTheme.typography.labelLarge, maxLines = 1,
             modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).semantics { role = Role.Button }.pressable(onAction)
                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp))
     }

@@ -747,9 +747,9 @@ private fun MoreToggle(open: Boolean, count: Int, onToggle: () -> Unit) {
             stateDescription = if (open) "Open" else "Folded"
         }.pressable(onToggle).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Text(if (open) "Show less" else "More for today ($count)", color = p.accent2, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(if (open) "Show less" else "More for today ($count)", color = homeLink(p), style = MaterialTheme.typography.labelLarge, maxLines = 1)
         Spacer(Modifier.width(4.dp))
-        FoldChevron(open, p.accent2, 20.dp)
+        FoldChevron(open, homeLink(p), 20.dp)
     }
 }
 
@@ -761,7 +761,7 @@ private fun ShowEverything(onSimple: (Boolean) -> Unit) {
         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).border(1.dp, p.line.copy(alpha = if (p.light) 0.8f else 0.45f), RoundedCornerShape(24.dp))
         .semantics { role = androidx.compose.ui.semantics.Role.Button }.pressable { onSimple(true) }, contentAlignment = Alignment.Center) {
-        Text("Show everything", color = p.accent2, style = MaterialTheme.typography.labelLarge)
+        Text("Show everything", color = homeLink(p), style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -865,7 +865,7 @@ private fun LittleThingsCard(labels: List<String>, open: Boolean, onToggle: () -
                 Text(labels.joinToString(" · ").replaceFirstChar { it.uppercase() } + ". Whenever you like.", color = Muted,
                     style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            FoldChevron(open, p.accent2, 22.dp)
+            FoldChevron(open, homeLink(p), 22.dp)
         }
     }
 }
