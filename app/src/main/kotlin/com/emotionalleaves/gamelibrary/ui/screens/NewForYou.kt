@@ -111,7 +111,19 @@ private val EXTRAS: Map<String, Feature> = listOf(
     Feature("session", "⏱️", "Session mode", "session timer", inExplore = false) { s -> s.push(Screen.Play(null, bestGame(s)?.appid)) },
     Feature("gamepage", "🎬", "The new game page", "game page", inExplore = false) { s -> bestGame(s)?.let { s.push(Screen.Game(it.appid)) } ?: s.go(1) },
     Feature("light", "☀️", "Light mode", "light bright", inExplore = false) { s -> tryLight(s) },
+    Feature("widgets", "📱", "Home-screen widgets", "widget home screen", inExplore = false) { s -> tryWidget(s) },
 ).associateBy { it.id }
+
+/** "Try it" for widgets: ask the launcher to place today's pick on the home screen (Android 8+), or say where to find them. */
+private fun tryWidget(state: AppState) {
+    val ctx = state.context
+    val mgr = android.appwidget.AppWidgetManager.getInstance(ctx)
+    val pinned = runCatching {
+        mgr.isRequestPinAppWidgetSupported &&
+            mgr.requestPinAppWidget(android.content.ComponentName(ctx, com.emotionalleaves.gamelibrary.widget.PickWidgetReceiver::class.java), null, null)
+    }.getOrDefault(false)
+    state.toast(if (pinned) "📱 Your home screen will ask where to put it." else "📱 Long-press your home screen → Widgets → Game Library.")
+}
 
 /** A new feature's name, emoji and way in: from [FEATURES], or one of the few that live inside other screens. */
 internal fun newFeature(id: String): Feature? = FEATURES.firstOrNull { it.id == id } ?: EXTRAS[id]
@@ -157,6 +169,7 @@ internal suspend fun showcaseAfterUpdate(state: AppState, seenVersion: String, c
         val found = if (db.bool(NewFeatures.KEY_INFERRED)) emptySet() else runCatching {
             NewFeatures.inferOpened(mapOf(
                 "goals" to state.repo.goals.all().isNotEmpty(),
+                "memories" to (state.repo.memories.count() > 0),
                 "smart" to (db.getJson(com.emotionalleaves.gamelibrary.data.SmartStore.KEY) != null),
                 "card" to (db.getJson(com.emotionalleaves.gamelibrary.domain.GamerCard.KEY) != null),
                 "sale" to (db.getJson(com.emotionalleaves.gamelibrary.data.SaleStore.KEY) != null),
@@ -164,6 +177,10 @@ internal suspend fun showcaseAfterUpdate(state: AppState, seenVersion: String, c
                 "search" to db.strList("search_recent").isNotEmpty(),
                 "light" to (db.str(Brightness.SETTING).let { it.isNotEmpty() && it != Brightness.DARK.key }),
                 "setup" to db.str("play_setup").isNotEmpty(),
+                "widgets" to runCatching {
+                    val mgr = android.appwidget.AppWidgetManager.getInstance(state.context)
+                    mgr.installedProviders.filter { it.provider.packageName == state.context.packageName }.any { mgr.getAppWidgetIds(it.provider).isNotEmpty() }
+                }.getOrDefault(false),
             ))
         }.getOrDefault(emptySet())
         db.set(NewFeatures.KEY_INFERRED, true)
@@ -378,6 +395,7 @@ private fun Preview(state: AppState, id: String, live: Boolean, height: androidx
             "ask" -> AskPreview(remember(games) { val calm = setOf("Cozy", "Relaxing", "Farming Sim", "Life Sim", "Casual")
                 state.repo.games.value.firstOrNull { g -> g.tags.any { it in calm } } ?: games.firstOrNull() }, live)
             "goals" -> GoalsPreview(name(0), live)
+            "memories" -> MemoriesPreview(games, wave(live, 3200, 0.5f))
             "session" -> SessionPreview(name(0), live)
             "search" -> SearchPreview(name(0), name(1), live)
             "smart" -> SmartPreview(games, live)
@@ -387,6 +405,7 @@ private fun Preview(state: AppState, id: String, live: Boolean, height: androidx
             "card" -> CardPreview(state, games, live)
             "news" -> NewsPreview(name(0), name(1))
             "light" -> LightPreview()
+            "widgets" -> WidgetsPreview(games.firstOrNull(), name(0))
             "year" -> YearPreview(games, live)
             "sale" -> SalePreview(live)
             "discover" -> PricePreview()
@@ -635,6 +654,35 @@ private fun LightPreview() {
                     repeat(3) { i -> Box(Modifier.fillMaxWidth(if (i == 2) 0.6f else 1f).height(18.dp).clip(RoundedCornerShape(6.dp)).background(card)) }
                 }
             }
+    }
+}
+
+@Composable
+private fun WidgetsPreview(game: GameView?, name: String) {
+    val p = LocalPalette.current
+    // A little home screen: the pick widget (art-coloured), and the next-step widget beside it.
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.weight(1.4f).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(p.accent.copy(alpha = 0.9f), p.accent2.copy(alpha = 0.7f), Color(0xFF120E2A)))).padding(10.dp)) {
+            Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FitText(game?.name ?: name, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Box(Modifier.clip(CircleShape).background(Color.White).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text("▶ Play", color = Color(0xFF120E2A), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.surface).border(1.dp, p.line.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Label("🎯 Next step")
+                Text("☐ Find the 3rd key", color = TextMain, style = MaterialTheme.typography.labelMedium, maxLines = 2)
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.surface).border(1.dp, p.line.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Label("⏱️ Session")
+                Text("24:10", color = TextMain, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            }
+        }
     }
 }
 

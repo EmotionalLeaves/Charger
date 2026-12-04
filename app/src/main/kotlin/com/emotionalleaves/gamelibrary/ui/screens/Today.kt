@@ -286,6 +286,7 @@ fun TodayScreen(state: AppState) {
     val rediscover = remember(games, setup) { Logic.rediscovery(Setup.filter(games, setup), ProgressStore.now()) }   // not reshuffled on every rebuild
     val friendsPlaying = rememberFriendsPlaying(state)
     val memory by rememberIO(LocalDate.now(), null as Triple<String, GameView, Int>?) { repo.onThisDay() }
+    val photo by rememberIO(LocalDate.now() to version, null as com.emotionalleaves.gamelibrary.domain.Memories.Pick?) { repo.memories.onThisDay() }
     // Sale season: a one-line countdown from two weeks before a big Steam sale until it ends (settings reads only).
     val saleCard by rememberIO(version to LocalDate.now(), null as com.emotionalleaves.gamelibrary.data.SaleCard?) { com.emotionalleaves.gamelibrary.data.saleCard(repo) }
     val target = snap?.target
@@ -404,6 +405,7 @@ fun TodayScreen(state: AppState) {
             if (friendsPlaying.isNotEmpty()) extra("friends")
             if (newsPick != null) extra("x:news")
             if (targetIdea != null) extra("x:targetidea")
+            if (photo != null) extra("x:photo")
             if (memory != null) extra("x:memory")
             if (games.size >= 4) extra("x:showdown")
             if (d.next != null) extra("x:trophy")
@@ -469,6 +471,7 @@ fun TodayScreen(state: AppState) {
                         "quests" -> QuestsCard(state, quests, d?.canSwap == true)
                         "bingo" -> snap?.bingo?.let { BingoCard(state, it) }
                         "x:targetidea" -> targetIdea?.let { TargetIdeaCard(state, it) }
+                        "x:photo" -> photo?.let { MemoryTodayCard(state, it) }
                         "x:memory" -> memory?.let { (label, g, mins) -> MemoryCard(state, label, g, mins) }
                         "x:treasure" -> TreasureCard(state)
                         "x:wrapped" -> WrappedTeaser(state)
@@ -711,7 +714,7 @@ internal val TODAY_CARDS: List<Pair<String, List<String>>> get() = listOf(
     "🎴 Daily draw" to listOf("draw"), "${feature("packs").emoji} Card packs waiting" to listOf("packs"), "📜 Quests" to listOf("quests"),
     "🎯 Weekly Bingo" to listOf("bingo"), "${feature("advent").emoji} Advent calendar" to listOf("advent"),
     "${feature("journey").emoji} Journey" to listOf("journey"), "${feature("world").emoji} Treasure on your map" to listOf("x:treasure"),
-    "🐾 Companion" to listOf("pet"), "👥 Friends playing now" to listOf("friends"), "📸 On this day" to listOf("x:memory"),
+    "🐾 Companion" to listOf("pet"), "👥 Friends playing now" to listOf("friends"), "📸 A memory from this day" to listOf("x:photo"), "📅 On this day" to listOf("x:memory"),
     "${feature("news").emoji} ${feature("news").name}" to listOf("x:news"),
     "🏆 Next trophy" to listOf("x:trophy"), "🏅 Nearly there" to listOf("x:nearly"),
     "${feature("showdown").emoji} Showdown prompt" to listOf("x:showdown"), "🛒 Games you might like" to listOf("x:rec"),

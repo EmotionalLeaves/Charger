@@ -51,6 +51,8 @@ class Repo(val db: Db, steamClient: SteamClient? = null) {
     val plans = PlanStore(db, progress)
     val news = NewsStore(db)
     val goals = GoalStore(db, progress)
+    /** 📸 Memories (pictures you added to your games, kept on this phone). */
+    val memories = MemoryStore(db) { java.io.File(db.appContext.filesDir, MemoryStore.FOLDER) }
     /** ✨ Smart collections (shelves that fill themselves from rules). */
     val smart = SmartStore(this)
 

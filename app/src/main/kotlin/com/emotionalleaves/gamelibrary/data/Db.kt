@@ -22,6 +22,8 @@ import java.io.File
  * Migrations are forward-only; never edit an old one.
  */
 class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, name, null, MIGRATIONS.size) {
+    /** The app's context (for files that live beside the database, like 📸 Memories' pictures). */
+    val appContext: Context = context.applicationContext ?: context
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
@@ -211,7 +213,7 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
         private val WRITE_TARGET = Regex("^\\s*(?:INSERT(?:\\s+OR\\s+\\w+)?\\s+INTO|REPLACE\\s+INTO|UPDATE(?:\\s+OR\\s+\\w+)?|DELETE\\s+FROM)\\s+(\\w+)",
             RegexOption.IGNORE_CASE)
         /** Tables behind the search index (settings: only a restore writes those with SQL, and it may change anything). */
-        private val INDEXED_TABLES = setOf("games", "user_game", "sessions", "achievements", "news", "settings", "goals")
+        private val INDEXED_TABLES = setOf("games", "user_game", "sessions", "achievements", "news", "settings", "goals", "memories")
         /** Settings behind the search index. */
         private val INDEXED_SETTINGS = setOf("collections", SmartStore.KEY, "wishlist_items", "recs")
 
@@ -308,6 +310,14 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
             CREATE TABLE IF NOT EXISTS goals (id INTEGER PRIMARY KEY AUTOINCREMENT, appid INTEGER NOT NULL, parent_id INTEGER, text TEXT NOT NULL,
                 pos INTEGER NOT NULL DEFAULT 0, done_at INTEGER, next INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
             CREATE INDEX IF NOT EXISTS goals_app ON goals(appid, parent_id, pos)
+            """,
+            // 16: 📸 Memories, pictures you added to a game (the files live in filesDir/memories; a row holds where, the
+            // caption and the moment). AUTOINCREMENT: an id is never reused, so Undo can put a memory back as it was.
+            """
+            CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY AUTOINCREMENT, appid INTEGER NOT NULL, file TEXT NOT NULL, thumb TEXT NOT NULL,
+                caption TEXT, taken_at INTEGER NOT NULL, added_at INTEGER NOT NULL, w INTEGER NOT NULL DEFAULT 0, h INTEGER NOT NULL DEFAULT 0);
+            CREATE INDEX IF NOT EXISTS memories_app ON memories(appid, taken_at);
+            CREATE INDEX IF NOT EXISTS memories_at ON memories(taken_at)
             """,
         )
 

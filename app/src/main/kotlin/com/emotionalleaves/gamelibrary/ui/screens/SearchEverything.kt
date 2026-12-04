@@ -179,6 +179,7 @@ fun SearchEverythingScreen(state: AppState, initial: String = "") {
         when (d.kind) {
             Kind.GAME, Kind.NOTE, Kind.JOURNAL, Kind.ACH -> state.openGame(d.appid, "search:${d.key}")
             Kind.GOAL -> GoalNav.open(state, d.appid, "search:${d.key}")
+            Kind.MEMORY -> d.ref.removePrefix("memory:").toLongOrNull()?.let { state.push(Screen.MemoryView(d.appid, it)) }
             Kind.FEATURE -> FEATURES.firstOrNull { it.id == d.ref }?.open?.invoke(state)
             Kind.SETTING -> openSetting(state, d.ref)
             Kind.NEWS -> {
@@ -331,6 +332,8 @@ private fun StartPage(recent: List<String>, index: Everything.Index?, onPick: (S
             Text("Try", style = MaterialTheme.typography.titleMedium, color = TextMain, modifier = Modifier.semantics { heading() })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ideas.forEach { s -> Chip(s, false) { onPick(s) } }
+                // "?" asks for a pick in your own words (💬 Ask) instead of searching.
+                Chip("💬 ? something cozy for 30 min", false) { onPick("? something cozy for 30 min") }
             }
         }
         // Each kind on its own: "notes:" lists every note, "notes: boss" only those about bosses.
@@ -341,7 +344,7 @@ private fun StartPage(recent: List<String>, index: Everything.Index?, onPick: (S
                     Chip("${k.emoji} ${k.title}", false) { onOp(k) }
                 }
             }
-            Text("Tip: type “notes:”, “ach:” or “news:” before a word to look only there.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Tip: type “notes:”, “ach:” or “news:” before a word to look only there, or start with “?” to ask for a pick.", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -426,6 +429,9 @@ private fun Thumb(d: Doc, name: String) {
                 contentAlignment = Alignment.Center) {
                 Text(if (d.kind == Kind.COLLECTION) d.image.ifEmpty { "📁" } else d.image, fontSize = 22.sp)
             }
+        d.kind == Kind.MEMORY && d.image.isNotBlank() -> Box(Modifier.size(w).clip(RoundedCornerShape(10.dp)).background(p.cardHi)) {
+            coil3.compose.AsyncImage(java.io.File(d.image), d.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
         d.kind == Kind.ACH && d.image.isNotBlank() -> Box(Modifier.size(w).clip(RoundedCornerShape(10.dp)).background(p.cardHi)) {
             coil3.compose.AsyncImage(d.image, d.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }

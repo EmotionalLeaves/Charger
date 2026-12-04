@@ -54,6 +54,10 @@ sealed interface Screen {
     data object Insights : Screen
     /** 🎯 Every game's goals. */
     data object Goals : Screen
+    /** 📸 Every memory, by month ([appid]: start filtered to one game). */
+    data class Memories(val appid: Int? = null) : Screen
+    /** 📸 A memory full screen, swiping through [appid]'s memories (null: all of them), starting at [id]. */
+    data class MemoryView(val appid: Int?, val id: Long) : Screen
     /** 🪪 Your gamer card and profile. */
     data object GamerCard : Screen
     /** ✨ Smart collections: yours and the ready-made ones. */

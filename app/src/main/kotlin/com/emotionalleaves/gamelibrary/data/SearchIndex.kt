@@ -117,6 +117,14 @@ object SearchIndex {
             }
         }
 
+        // 📸 Memories you gave a caption (the picture is the result's thumbnail).
+        runCatching { repo.memories.all() }.getOrDefault(emptyList()).forEach { m ->
+            if (m.caption.isBlank()) return@forEach
+            val g = byId[m.appid] ?: return@forEach
+            docs += Doc(Kind.MEMORY, m.caption, "${g.name} · ${day(m.takenAt)}", g.name, m.appid, m.takenAt, "memory:${m.id}",
+                image = repo.memories.file(m.thumb).path)
+        }
+
         // Play journal: sessions where you wrote where you left off.
         runCatching {
             db.query("SELECT id, appid, started_at, note FROM sessions WHERE note IS NOT NULL AND TRIM(note) != '' ORDER BY started_at DESC LIMIT 5000") {

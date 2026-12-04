@@ -13,11 +13,12 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Your own data as one JSON file: statuses, notes, feelings, sessions, XP, trophies, cards and settings.
  * Never includes the Steam key or the store sign-in (those are secrets and easy to set up again).
+ * 📸 Memories come as their rows (caption, game, moment), never the pictures: those stay on this phone.
  */
 object Backup {
     const val FORMAT = "game-library-backup"
     /** Tables that hold things only you made. Steam data (games, tags, details) comes back by itself on sync. */
-    val TABLES = listOf("user_game", "sessions", "xp_events", "activity", "badges", "cards", "pack_log", "world", "dlc_names", "goals")
+    val TABLES = listOf("user_game", "sessions", "xp_events", "activity", "badges", "cards", "pack_log", "world", "dlc_names", "goals", "memories")
     private val SECRET_SETTINGS = setOf("steam_key", "store_owned", "store_connected", "store_owned_at")
 
     fun export(db: Db): String {
@@ -63,6 +64,8 @@ object Backup {
                         // Goals are written by you, and a fresh install reuses their ids: a merge never replaces a different goal
                         // you have here. The same goal (same id, game and text) is updated; anything else comes in under a new id.
                         if (t == "goals") AutoBackup.importGoal(db, cols, vals, goalIds)
+                        // 📸 Rows only (the pictures stay on the phone they were taken on): a different memory is never replaced.
+                        else if (t == "memories") MemoryStore(db) { java.io.File(db.appContext.filesDir, MemoryStore.FOLDER) }.importRow(cols, vals)
                         else db.exec("INSERT OR REPLACE INTO $t(${cols.joinToString(",")}) VALUES(${cols.joinToString(",") { "?" }})", *vals.toTypedArray())
                         n++
                     }

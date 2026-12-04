@@ -276,7 +276,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
 
         Glass {
             SectionTitle("💾 Backup")
-            Text("Save your statuses, notes, feelings, moods, XP, trophies and cards to a file (no Steam key inside).", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Save your statuses, notes, goals, feelings, moods, XP, trophies and cards to a file (no Steam key inside). " +
+                "📸 Memories keep their captions and dates; photos stay on this phone.", color = Muted, style = MaterialTheme.typography.bodySmall)
             SwitchRow("Weekly backup to Downloads", "A copy in Downloads/Game Library, kept up to date once a week. It survives uninstalling.", db().bool("auto_backup", true)) {
                 repo.db.set("auto_backup", it); tick++
                 if (it) state.scope.launch { if (withContext(Dispatchers.IO) { com.emotionalleaves.gamelibrary.data.AutoBackup.write(ctx, repo.db) }) state.toast("Backed up to Downloads/Game Library.") }
