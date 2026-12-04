@@ -159,8 +159,10 @@ fun openDiscoverFeatures(state: AppState) {
 }
 
 /**
- * After an update: queues the showcase if there are new features you haven't opened (true), so the changelog card
- * isn't shown on top of it. People who used features before this was tracked are credited from what they've made.
+ * After an update (from [seenVersion]): queues the showcase if there are new features you haven't opened (true), so
+ * the changelog card isn't shown on top of it. People who used features before this was tracked are credited from
+ * what they've made. While a play session is running (a cold start from its notification or widget) or in Low-energy
+ * mode it's held instead (also true: nothing else pops up), and shown on a later ordinary launch (see [startupWork]).
  */
 internal suspend fun showcaseAfterUpdate(state: AppState, seenVersion: String, changes: List<Changelog.Entry>): Boolean {
     val db = state.repo.db
@@ -189,10 +191,18 @@ internal suspend fun showcaseAfterUpdate(state: AppState, seenVersion: String, c
     }
     state.discovery.addAll(inferred)
     val opened = inferred + state.discovery.opened
-    if (!NewFeatures.showcaseDue(seenVersion.ifEmpty { "0" }, current, last, opened)) return false
+    val (sessionOpen, lowEnergy) = withContext(Dispatchers.IO) {
+        (runCatching { com.emotionalleaves.gamelibrary.notify.PlaySessions.open(db) }.getOrNull() != null) to db.bool("simple_mode")
+    }
+    val from = seenVersion.ifEmpty { "0" }
+    when (NewFeatures.showcaseNow(from, current, last, opened, sessionOpen, lowEnergy)) {
+        NewFeatures.ShowcaseNow.NONE -> { withContext(Dispatchers.IO) { db.remove(NewFeatures.KEY_SHOWCASE_PENDING) }; return false }
+        NewFeatures.ShowcaseNow.HOLD -> { withContext(Dispatchers.IO) { db.set(NewFeatures.KEY_SHOWCASE_PENDING, from) }; return true }
+        NewFeatures.ShowcaseNow.SHOW -> {}
+    }
     val ids = NewFeatures.forShowcase(opened, last, current).map { it.id }.filter { newFeature(it) != null }
-    if (ids.isEmpty()) return false
-    withContext(Dispatchers.IO) { db.set(NewFeatures.KEY_SHOWCASE, current) }
+    if (ids.isEmpty()) { withContext(Dispatchers.IO) { db.remove(NewFeatures.KEY_SHOWCASE_PENDING) }; return false }
+    withContext(Dispatchers.IO) { db.set(NewFeatures.KEY_SHOWCASE, current); db.remove(NewFeatures.KEY_SHOWCASE_PENDING) }
     state.celebrations += Celebration.Showcase(ids, changes = changes)
     return true
 }

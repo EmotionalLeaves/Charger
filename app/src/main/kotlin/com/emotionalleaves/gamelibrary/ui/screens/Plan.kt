@@ -452,7 +452,8 @@ private fun EditSheet(state: AppState, item: Plan.Item, g: GameView, today: Loca
                     .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, "${Plan.describe(item)} · planned in Game Library")
                     .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, from.atZone(zone).toInstant().toEpochMilli())
                     .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, to.atZone(zone).toInstant().toEpochMilli())
-                runCatching { state.context.startActivity(intent) }.onFailure { state.toast("No calendar app found on this phone.") }
+                state.launchingExternal()
+                runCatching { state.context.startActivity(intent) }.onFailure { state.externalPending = false; state.toast("No calendar app found on this phone.") }
             }.padding(vertical = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (item.date == today && !kept) PrimaryButton("Play now", Modifier.weight(1f)) { onClose(); state.push(Screen.Play(null, g.appid, item.minutes)) }

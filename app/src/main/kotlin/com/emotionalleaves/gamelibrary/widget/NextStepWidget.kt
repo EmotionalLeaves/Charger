@@ -183,7 +183,13 @@ internal fun NextStepContent(context: Context, c: NextStepWidget.Card, look: Wid
         if (goal == null || tick == null) {
             Text(if (c.ticked != null) "All done here ✨" else "No next step yet", maxLines = 1,
                 style = TextStyle(color = look.text, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-            Text(if (c.game.isNotEmpty()) "Tap ＋ to add one for ${c.game}" else "Tap ＋ to add one", maxLines = 2,
+            val t = c.ticked
+            // 2×2 has no room for the tick on the top line: its Undo goes here, so ticking the last step can still be taken back.
+            if (narrow && t != null) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("✓ +${t.xp} XP", maxLines = 1, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = look.good, fontSize = 11.sp, fontWeight = FontWeight.Medium))
+                UndoLink(look)
+            }
+            Text(if (c.game.isNotEmpty()) "Tap ＋ to add one for ${c.game}" else "Tap ＋ to add one", maxLines = if (narrow && t != null) 1 else 2,
                 style = TextStyle(color = look.muted, fontSize = 12.sp))
             return@Column
         }

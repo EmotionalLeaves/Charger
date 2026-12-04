@@ -161,6 +161,14 @@ class AppState(val context: Context, val repo: Repo, val scope: CoroutineScope) 
         val (g, b) = withContext(Dispatchers.IO) { repo.gfnIds() to repo.boosteroidIds() }
         gfn = g; boost = b; cloudLoaded = true
     }
+    /**
+     * One of the app's own outside screens (photo picker, share sheet, voice typing, a file picker) is about to cover
+     * it: that isn't leaving the app, so a ready update mustn't install then (it would close the app mid-pick, see
+     * installWhenAway). Cleared when its result comes back and whenever the app is back on screen.
+     */
+    @Volatile var externalPending = false
+    /** Call just before launching one of those outside screens (see [externalPending]). */
+    fun launchingExternal() { externalPending = true }
     /** The game whose long-press menu is open (shown above everything). */
     var quickGame by mutableStateOf<com.emotionalleaves.gamelibrary.domain.GameView?>(null)
     var cardSkin by mutableStateOf(repo.db.str("card_back", "classic").ifEmpty { "classic" })

@@ -156,6 +156,7 @@ internal fun rememberMemoryAdder(state: AppState, ask: Boolean = true, onAdded: 
     var pending by remember { mutableStateOf<List<Memory>?>(null) }
     val resolver = state.context.contentResolver
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(Memories.PICK_MAX)) { uris ->
+        state.externalPending = false
         val appid = target ?: return@rememberLauncherForActivityResult
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         state.scope.launch {
@@ -174,7 +175,7 @@ internal fun rememberMemoryAdder(state: AppState, ask: Boolean = true, onAdded: 
         }
     }
     pending?.let { list -> AddedDialog(state, list) { pending = null } }
-    return remember(picker) { { appid: Int -> target = appid; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
+    return remember(picker) { { appid: Int -> target = appid; state.launchingExternal(); picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
 }
 
 /** Just added: a caption (one line, optional) and, for one picture, when the moment was. Dismissing keeps them as they are. */
@@ -361,11 +362,9 @@ internal fun JournalMemories(state: AppState, list: List<Memory>) {
     }
 }
 
-/** Every memory by the day it's from (for the play journal). */
-internal fun memoriesByDay(state: AppState): Map<LocalDate, List<Memory>> {
-    val zone = ZoneId.systemDefault()
-    return state.repo.memories.all().groupBy { Instant.ofEpochSecond(it.takenAt).atZone(zone).toLocalDate() }
-}
+/** The memories from [days] by the day they're from (for the play journal: only the days it shows). */
+internal fun memoriesByDay(state: AppState, days: Set<LocalDate>): Map<LocalDate, List<Memory>> =
+    state.repo.memories.onDays(days, ZoneId.systemDefault())
 
 // ------------------------------------------------------------------ Today
 
@@ -595,6 +594,7 @@ private fun shareMemory(state: AppState, m: Memory) {
             ?: return@launch
         val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (m.caption.isNotBlank()) send.putExtra(Intent.EXTRA_TEXT, m.caption)
+        state.launchingExternal()
         runCatching { state.context.startActivity(Intent.createChooser(send, "Share this memory").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }

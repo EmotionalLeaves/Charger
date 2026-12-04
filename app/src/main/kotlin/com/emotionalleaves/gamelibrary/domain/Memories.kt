@@ -47,16 +47,42 @@ object Memories {
         return if (w >= h) max to (h * s).roundToInt().coerceAtLeast(1) else (w * s).roundToInt().coerceAtLeast(1) to max
     }
 
+    /** The most a decoded picture may take in memory before it's shrunk to [MAX_EDGE] (a 12 MP photo whole is 48 MB). */
+    const val DECODE_BUDGET = 32L * 1024 * 1024
+
     /**
-     * The decoder's sample size: the biggest power of two that still leaves the long edge at least [max] (so the
-     * final step only ever shrinks, and a 12-megapixel photo never has to be held in memory whole).
+     * The decoder's sample size (where the decoder can only halve): the biggest power of two that still leaves the long
+     * edge at least [max] (so the final step only ever shrinks; it ends up under 2×[max]), halved further while the
+     * decoded picture would still take more than [budget] at [bytesPerPixel]. A 12-megapixel photo isn't sampled at
+     * all by the first rule, so the budget is what keeps it from being held whole.
      */
-    fun sampleSize(w: Int, h: Int, max: Int): Int {
+    fun sampleSize(w: Int, h: Int, max: Int, bytesPerPixel: Int = 4, budget: Long = DECODE_BUDGET): Int {
         val long = maxOf(w, h)
         if (long <= 0 || max <= 0) return 1
         var s = 1
         while (long / (s * 2) >= max) s *= 2
+        while (decodedBytes(w, h, s, bytesPerPixel) > budget && long / s > 1) s *= 2
         return s
+    }
+
+    /** Roughly what a [w]×[h] picture decoded at [sample] takes in memory. */
+    fun decodedBytes(w: Int, h: Int, sample: Int, bytesPerPixel: Int): Long =
+        ceilDiv(w, sample).toLong() * ceilDiv(h, sample) * bytesPerPixel
+
+    private fun ceilDiv(a: Int, b: Int) = (a + b - 1) / b
+
+    /** How to decode a picture where the decoder can only halve: its [sample] size, and whether to use 2 bytes a pixel. */
+    data class DecodePlan(val sample: Int, val rgb565: Boolean)
+
+    /**
+     * Full colour when that fits in [budget] at the sample [max] needs anyway; an [opaque] picture (a JPEG has no
+     * transparency) drops to 2 bytes a pixel rather than lose detail to a further halving; anything else is halved.
+     */
+    fun decodePlan(w: Int, h: Int, opaque: Boolean, max: Int = MAX_EDGE, budget: Long = DECODE_BUDGET): DecodePlan {
+        val full = sampleSize(w, h, max, 4, budget)
+        if (!opaque) return DecodePlan(full, false)
+        val half = sampleSize(w, h, max, 2, budget)
+        return if (half < full) DecodePlan(half, true) else DecodePlan(full, false)
     }
 
     /** How far an EXIF orientation (1–8) turns the picture, clockwise. */
@@ -91,20 +117,32 @@ object Memories {
      * month, the days it doesn't have count too (so the 31st is remembered on the 30th). Null when there's none.
      */
     fun onThisDay(all: List<Memory>, today: LocalDate, zone: ZoneId): Pick? {
-        val lastDay = today.dayOfMonth == today.lengthOfMonth()
-        val found = all.mapNotNull { m ->
-            val d = Instant.ofEpochSecond(m.takenAt).atZone(zone).toLocalDate()
-            if (!d.isBefore(today)) return@mapNotNull null
-            if (d.dayOfMonth != today.dayOfMonth && !(lastDay && d.dayOfMonth > today.dayOfMonth)) return@mapNotNull null
-            val months = (today.year - d.year) * 12 + (today.monthValue - d.monthValue)
-            if (months < 1) null else m to months
-        }
+        val found = all.mapNotNull { m -> monthsAgoToday(m, today, zone)?.let { m to it } }
         if (found.isEmpty()) return null
         val pool = found.filter { it.second % 12 == 0 }.ifEmpty { found }
         val longest = pool.maxOf { it.second }
         val same = pool.filter { it.second == longest }.sortedBy { it.first.id }
         val (m, n) = same[Math.floorMod(today.toEpochDay(), same.size.toLong()).toInt()]
         return Pick(m, ago(n))
+    }
+
+    /** How many months before [today] [m] is from, when it's "on this day" (see [onThisDay]); null when it isn't. */
+    fun monthsAgoToday(m: Memory, today: LocalDate, zone: ZoneId): Int? {
+        val d = Instant.ofEpochSecond(m.takenAt).atZone(zone).toLocalDate()
+        if (!d.isBefore(today)) return null
+        val lastDay = today.dayOfMonth == today.lengthOfMonth()
+        if (d.dayOfMonth != today.dayOfMonth && !(lastDay && d.dayOfMonth > today.dayOfMonth)) return null
+        val months = (today.year - d.year) * 12 + (today.monthValue - d.monthValue)
+        return if (months < 1) null else months
+    }
+
+    /**
+     * The days of the month a database search for [today]'s "on this day" looks at: the ones that can count, and the
+     * day either side (so a database clock in another time zone can't lose one; [monthsAgoToday] then decides).
+     */
+    fun onThisDayDays(today: LocalDate): Set<Int> {
+        val exact = if (today.dayOfMonth == today.lengthOfMonth()) today.dayOfMonth..31 else today.dayOfMonth..today.dayOfMonth
+        return exact.flatMap { listOf(it - 1, it, it + 1) }.flatMap { if (it < 1) (28..31).toList() else if (it > 31) listOf(1) else listOf(it) }.toSet()
     }
 
     /** "A year ago today", "3 years ago today", "A month ago today", "5 months ago today". */

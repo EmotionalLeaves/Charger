@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -192,6 +193,8 @@ fun SpotlightHost(state: AppState) {
     }.collectAsState(null)
     val lowEnergy = flags?.first ?: true
     val tipsOff = flags?.second
+    // A dialog or date picker (its own window) has the focus: that's a pop-up too, and a tip would fire unseen under it.
+    val window = LocalWindowInfo.current
     LaunchedEffect(tipsOff) {
         if (tipsOff == null) return@LaunchedEffect
         book = withContext(Dispatchers.IO) {
@@ -216,9 +219,9 @@ fun SpotlightHost(state: AppState) {
         if (lowEnergy || b0.off) return@LaunchedEffect
         snapshotFlow {
             val b = book
-            if (b == null || showing != null || state.celebrations.isNotEmpty() || state.quickGame != null || ambient?.holding == true) null
+            if (b == null || showing != null || state.celebrations.isNotEmpty() || state.quickGame != null || ambient?.holding == true || !window.isWindowFocused) null
             else {
-                val on = Spotlight.targets.values.filter { it.visible }
+                val on = Spotlight.targets.values.filter { it.visible && !heldNow(it.id) }
                 val tip = NewFeatures.pickTip(on.map { it.id }, b, java.time.LocalDate.now().toEpochDay(), lowEnergy, shownIn == visit, Spotlight.requested)
                 tip?.let { t -> t.id to Spotlight.targets[t.id]?.bounds }
             }
@@ -229,6 +232,8 @@ fun SpotlightHost(state: AppState) {
             // Still settling (a fling, the page's own scroll): look again in a moment.
             while (ambient?.busy() == true) kotlinx.coroutines.delay(250)
             val id = c.first
+            // Covered or held meanwhile (a dialog opened, the session started): not shown, so not counted either.
+            if (!window.isWindowFocused || heldNow(id)) return@collectLatest
             val today = java.time.LocalDate.now().toEpochDay()
             val b = (book ?: return@collectLatest).after(id, today)
             book = b; shownIn = visit; showing = id
@@ -243,7 +248,7 @@ fun SpotlightHost(state: AppState) {
     val id = showing ?: return
     val target = Spotlight.targets[id]
     val tip = NewFeatures.tip(id)
-    if (target == null || tip == null || !target.visible || state.celebrations.isNotEmpty()) return
+    if (target == null || tip == null || !target.visible || state.celebrations.isNotEmpty() || !window.isWindowFocused || heldNow(id)) return
     SpotlightOverlay(target, tip.text, animate = motion == MotionLevel.Full, onGotIt = { showing = null }, onNoMore = {
         showing = null
         book = book?.copy(off = true)
@@ -251,6 +256,12 @@ fun SpotlightHost(state: AppState) {
         state.toast("Okay, no more tips. Settings → ✨ Discover features shows everything that's new.")
     })
 }
+
+/**
+ * A tip that waits for now: the session's "jot" tip while the session itself is on screen (a running session isn't
+ * dimmed, and a tap on the dim, which means "Got it", mustn't swallow one meant for "I'm done").
+ */
+private fun heldNow(id: String): Boolean = id == "session_jot" && com.emotionalleaves.gamelibrary.ui.screens.SessionNav.visible
 
 /** The window around a target: [pad] bigger all round, kept [edge] inside the screen (a full-width bar stays framed). */
 private fun spotRect(b: Rect, size: androidx.compose.ui.geometry.Size, pad: Float, edge: Float): Rect {

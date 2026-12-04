@@ -265,10 +265,11 @@ private fun rememberMotionLevel(state: AppState): MotionLevel {
 @Composable
 fun App(state: AppState, app: GameLibraryApp) {
     LaunchedEffect(Unit) { startupWork(state, app) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeWork(state, app) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state.externalPending = false; resumeWork(state, app) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        com.emotionalleaves.gamelibrary.widget.Widgets.refreshAll(app, now = true)
-        com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
+        // (The widgets refresh themselves when the app is left, see Widgets.install.)
+        // Our own picker / share sheet / voice typing covering the app isn't leaving it: no install mid-pick.
+        if (!state.externalPending) com.emotionalleaves.gamelibrary.ui.screens.installWhenAway(app)
         // A new app icon is applied once you've left (switching it while open can close the app); also repairs a bad state.
         state.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.emotionalleaves.gamelibrary.ui.AppIcons.applyPendingOrRepair(app, state.repo.db) } }
         com.emotionalleaves.gamelibrary.notify.Reminders.left(app)

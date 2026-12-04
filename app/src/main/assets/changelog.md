@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.86.1
+- Steadier
+- Updates never install while you're picking a photo, sharing, using voice typing or adding to your calendar. Undoing a restore keeps photos you added since, and restoring an old backup keeps your captions.
+- Adding photos uses far less memory (big photos no longer fail), "On this day" and the journal load faster, and widgets refresh once when you leave the app without re-downloading missing art.
+- 📅 Add a planned session to your phone's calendar. New for you waits until you're not mid-session, tips never hide under dialogs, and the small Next step widget can Undo.
+
 ## 2.86.0
 - Smooth trailers, faster start
 - Trailers play smoothly without slowing scrolling: they're drawn by the system directly now, wait until you've stopped scrolling, and pause when scrolled away. In the lab, Today's worst scroll hitches dropped by about two thirds.
@@ -68,9 +74,3 @@
 - Below: a greeting, your moods and "How are you playing?", an Up next poster row, then at most three cards for today. Low-energy mode still shows just the pick.
 - 📚 The Library is a wall of big posters, with a Continue playing row of large landscape cards on top. Search stays at the top while you scroll.
 - Views (Shelves, Grid, Cases, Map) live behind one button and filters behind another, with active filters shown as pills you can tap to clear. Collections and Picked for you shelves have their own look. Nothing was removed.
-
-## 2.76.0
-- Goals
-- 🎯 Goals: a short to-do list for each game ("Find the 3rd key"), with up to 5 steps per goal. Drag to reorder, star, edit or delete with Undo, and tick goals off with a calm check. Finished ones fold under Done.
-- Your ★ Next up goal shows under Play on the game page and as "Your next step" on Today's pick, so you always know where you left off. After a session, "Anything to remember for next time?" turns your answer into the next step in one tap.
-- Finishing a goal gives a little XP (once only). A new Goals screen in Explore lists every game's next step, and Search everything finds goals (try "goals:").

@@ -47,12 +47,34 @@ class MemoriesTest {
         assertEquals(400 to 225, Memories.fit(2048, 1152, 400))      // its thumbnail
         assertEquals(2048 to 1, Memories.fit(20000, 3, 2048))        // a sliver still has a pixel
         assertEquals(0 to 0, Memories.fit(0, 100, 2048))
-        // The decoder halves while the long edge stays at least the target.
+        // The decoder halves while the long edge stays at least the target...
         assertEquals(1, Memories.sampleSize(1920, 1080, 2048))
-        assertEquals(1, Memories.sampleSize(4000, 3000, 2048))
         assertEquals(2, Memories.sampleSize(4096, 3000, 2048))
         assertEquals(4, Memories.sampleSize(8192, 6144, 2048))
         assertEquals(1, Memories.sampleSize(0, 0, 2048))
+        // ...and further while it would take more than the memory budget: a 12 MP photo whole is 48 MB in full colour.
+        assertEquals(2, Memories.sampleSize(4000, 3000, 2048))
+        assertEquals(1, Memories.sampleSize(4000, 3000, 2048, bytesPerPixel = 2))
+        assertEquals(8, Memories.sampleSize(20000, 3, 2048))   // a sliver: 2500 px long, a few KB
+    }
+
+    @Test fun decodingStaysWithinTheMemoryBudget() {
+        fun check(w: Int, h: Int, opaque: Boolean) {
+            val p = Memories.decodePlan(w, h, opaque)
+            val long = maxOf(w, h)
+            assertTrue("$w×$h within budget", Memories.decodedBytes(w, h, p.sample, if (p.rgb565) 2 else 4) <= Memories.DECODE_BUDGET)
+            assertTrue("$w×$h at most twice the saved size", (long + p.sample - 1) / p.sample <= 2 * Memories.MAX_EDGE)
+            assertTrue("$w×$h only 2 bytes a pixel without transparency", opaque || !p.rgb565)
+        }
+        for ((w, h) in listOf(640 to 480, 1920 to 1080, 4000 to 3000, 4032 to 3024, 4096 to 3072, 6000 to 4000, 8000 to 6000, 8192 to 6144,
+                12000 to 9000, 20000 to 3, 3 to 20000)) { check(w, h, true); check(w, h, false) }
+        // A 12 MP JPEG keeps its detail at 2 bytes a pixel rather than being halved below the saved size.
+        assertEquals(Memories.DecodePlan(1, true), Memories.decodePlan(4032, 3024, opaque = true))
+        // A 12 MP PNG (it may be transparent) is halved instead: 2016 px, 16 MB.
+        assertEquals(Memories.DecodePlan(2, false), Memories.decodePlan(4032, 3024, opaque = false))
+        // Small enough already: full colour, untouched.
+        assertEquals(Memories.DecodePlan(1, false), Memories.decodePlan(1920, 1080, opaque = true))
+        assertEquals(Memories.DecodePlan(2, false), Memories.decodePlan(4096, 3072, opaque = true))
     }
 
     @Test fun exifOrientationTurnsAndMirrors() {
@@ -213,6 +235,59 @@ class MemoriesTest {
         val evil = text.replace(a.file, "../../databases/gamelibrary.db")
         val third = repo(); Backup.import(third.db, evil)
         assertEquals(0L, third.memories.count())
+    }
+
+    @Test fun onThisDayIsNarrowedByTheDatabase() {
+        assertEquals(setOf(2, 3, 4), Memories.onThisDayDays(LocalDate.of(2026, 12, 3)))
+        assertEquals(setOf(28, 29, 30, 31, 1, 2), Memories.onThisDayDays(LocalDate.of(2026, 12, 1)))
+        assertEquals(setOf(27, 28, 29, 30, 31, 1), Memories.onThisDayDays(LocalDate.of(2026, 2, 28)))
+        val r = repo(); val s = r.memories
+        val z = ZoneId.systemDefault()
+        fun at(d: LocalDate) = d.atTime(15, 0).atZone(z).toEpochSecond()
+        fun add(d: LocalDate) = s.add(1145360, { png(64, 48).inputStream() }, takenAt = at(d))!!
+        val today = LocalDate.of(2026, 12, 3)
+        val yearAgo = add(LocalDate.of(2025, 12, 3))
+        val otherDay = add(LocalDate.of(2025, 12, 17))
+        add(today)
+        val rows = s.onThisDayRows(today, z).map { it.id }
+        assertTrue(yearAgo.id in rows); assertFalse("another day isn't even read", otherDay.id in rows)
+        assertEquals(yearAgo.id, s.onThisDay(today, z)!!.memory.id)
+        assertEquals("A year ago today", s.onThisDay(today, z)!!.label)
+        // The last day of a short month still finds the days it lacks.
+        val jan31 = add(LocalDate.of(2026, 1, 31))
+        assertEquals(jan31.id, s.onThisDay(LocalDate.of(2026, 2, 28), z)!!.memory.id)
+        // Its picture gone: not shown.
+        s.file(yearAgo.file).delete()
+        assertNull(s.onThisDay(today, z))
+        // The journal asks for just the days it shows.
+        val byDay = s.onDays(setOf(LocalDate.of(2025, 12, 17), LocalDate.of(2026, 1, 31), LocalDate.of(2026, 5, 5)), z)
+        assertEquals(mapOf(LocalDate.of(2025, 12, 17) to listOf(otherDay.id), LocalDate.of(2026, 1, 31) to listOf(jan31.id)), byDay.mapValues { (_, l) -> l.map { it.id } })
+        assertTrue(s.onDays(emptySet(), z).isEmpty())
+    }
+
+    @Test fun aBackupWithoutACaptionKeepsTheOneWrittenSince() {
+        val r = repo(); val s = r.memories
+        val a = s.add(1145360, { png(400, 300).inputStream() })!!
+        val text = Backup.export(r.db)   // no caption yet
+        s.setCaption(a.id, "Written after the backup")
+        assertNotNull(Backup.import(r.db, text))
+        assertEquals("Written after the backup", s.get(a.id)!!.caption)
+        assertEquals(1L, s.count())
+    }
+
+    @Test fun undoingARestoreKeepsPicturesAddedSince() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val r = repo(); val s = r.memories
+        val before = s.add(1145360, { png(400, 300).inputStream() }, caption = "Before")!!
+        Backup.saveBeforeRestore(ctx, r.db)
+        assertNotNull(Backup.import(r.db, Backup.export(repo().db)))
+        val since = s.add(413150, { png(400, 300).inputStream() }, caption = "Since")!!
+        assertTrue(Backup.undoRestore(ctx, r.db))
+        // The picture added after the restore keeps its row (no orphaned file), and nothing is doubled.
+        assertEquals(setOf(before.id, since.id), s.all().map { it.id }.toSet())
+        assertEquals(2L, s.count())
+        assertEquals("Since", s.get(since.id)!!.caption)
+        assertTrue(s.file(since.file).isFile)
     }
 
     @Test fun searchFindsCaptions() {

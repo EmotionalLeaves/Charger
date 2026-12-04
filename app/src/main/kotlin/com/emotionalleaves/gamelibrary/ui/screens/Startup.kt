@@ -31,13 +31,19 @@ suspend fun startupWork(state: AppState, app: GameLibraryApp) {
     }
     // After an update: one calm "what's new" card (never on a fresh install).
     val seenVersion = repo.db.str("seen_version")
+    // A showcase held back on an earlier launch (a session was running, or Low-energy was on): its "updated from".
+    val held = repo.db.str(com.emotionalleaves.gamelibrary.domain.NewFeatures.KEY_SHOWCASE_PENDING)
+    // Everything new since [from] (a few updates may have arrived at once).
+    suspend fun changesSince(from: String) = withContext(Dispatchers.IO) {
+        val log = runCatching { state.context.assets.open("changelog.md").bufferedReader().readText() }.getOrDefault("")
+        com.emotionalleaves.gamelibrary.domain.Changelog.since(com.emotionalleaves.gamelibrary.domain.Changelog.parse(log), from)
+    }
     if (seenVersion != com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME) {
         if (seenVersion.isNotEmpty() || repo.db.bool("imported_v1_seen")) {
-            // Everything new since you last opened the app (a few updates may have arrived at once).
-            val log = withContext(Dispatchers.IO) { runCatching { state.context.assets.open("changelog.md").bufferedReader().readText() }.getOrDefault("") }
-            val fresh = com.emotionalleaves.gamelibrary.domain.Changelog.since(com.emotionalleaves.gamelibrary.domain.Changelog.parse(log), seenVersion)
+            val from = com.emotionalleaves.gamelibrary.domain.NewFeatures.showcaseFrom(seenVersion, com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME, held) ?: seenVersion
+            val fresh = changesSince(from)
             // ✨ New for you (features you haven't tried, to see and try) takes the changelog's place; it links to it.
-            if (showcaseAfterUpdate(state, seenVersion, fresh)) { /* the showcase links to the changelog */ }
+            if (showcaseAfterUpdate(state, from, fresh)) { /* the showcase links to the changelog (or waits, with it, for a later launch) */ }
             else if (fresh.isNotEmpty()) state.celebrations += Celebration.WhatsNew(fresh)
             else {
                 val notes = runCatching { state.context.assets.open("whatsnew.txt").bufferedReader().readLines() }.getOrDefault(emptyList())
@@ -46,6 +52,9 @@ suspend fun startupWork(state: AppState, app: GameLibraryApp) {
             }
         } else withContext(Dispatchers.IO) { showcaseBaseline(state) }
         repo.db.set("seen_version", com.emotionalleaves.gamelibrary.BuildConfig.VERSION_NAME)
+    } else if (held.isNotEmpty()) {
+        // seen_version was written when it was held, so only the held flag brings it back now.
+        showcaseAfterUpdate(state, held, changesSince(held))
     }
     if (repo.hasAccount) {
         withContext(Dispatchers.IO) { repo.starterPacks() }

@@ -82,13 +82,15 @@ object Backup {
     /**
      * Puts your own data back exactly as [text] had it (to undo a restore, which only ever adds): your rows are cleared
      * first, then [text] goes in. Steam data, secrets and pack receipts are left alone. Null if [text] isn't a backup.
+     * 📸 Memories aren't cleared: a picture added since the restore keeps its row (clearing it would leave the picture
+     * orphaned on the phone), and [text]'s own rows merge back in by picture file without doubling up.
      */
     fun replaceWith(db: Db, text: String): Int? {
         if (!isBackup(text)) return null
         var n: Int? = null
         try {
             db.tx {
-                for (t in TABLES) db.exec("DELETE FROM $t")
+                for (t in TABLES) if (t != "memories") db.exec("DELETE FROM $t")
                 db.exec("DELETE FROM settings WHERE key NOT IN (${SECRET_SETTINGS.joinToString(",") { "?" }}) AND key NOT LIKE 'packref:%'", *SECRET_SETTINGS.toTypedArray())
                 // What was already sent stays sent: undoing never brings back a nudge or a sale alert you've had.
                 val kept = KEEP_ON_UNDO.associateWith { k -> db.one("SELECT value FROM settings WHERE key=?", k) { it.getStringOrNull(0) } }

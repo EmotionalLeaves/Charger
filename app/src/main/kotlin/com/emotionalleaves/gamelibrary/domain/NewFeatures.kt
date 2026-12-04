@@ -39,6 +39,8 @@ object NewFeatures {
     const val KEY_OPENED = "feat_opened"
     const val KEY_SHOWCASE = "feat_showcase_for"
     const val KEY_INFERRED = "feat_inferred"
+    /** The version you updated from, for a showcase held back (a session was running, or Low-energy was on). */
+    const val KEY_SHOWCASE_PENDING = "feat_showcase_pending"
     const val KEY_TIPS_SEEN = "tips_seen"
     const val KEY_TIPS_DAY = "tips_day"
     const val KEY_TIPS_TODAY = "tips_today"
@@ -61,6 +63,28 @@ object NewFeatures {
      */
     fun showcaseDue(seenVersion: String, current: String, lastShowcase: String, opened: Set<String>): Boolean =
         seenVersion.isNotEmpty() && seenVersion != current && lastShowcase != current && forShowcase(opened, lastShowcase, current).isNotEmpty()
+
+    /**
+     * The version a launch treats as "updated from" for the showcase: a held-back one ([pending], it covers everything
+     * since) or else [seenVersion] when it isn't [current]. Null: not after an update, nothing held.
+     */
+    fun showcaseFrom(seenVersion: String, current: String, pending: String): String? = when {
+        pending.isNotEmpty() && pending != current -> pending
+        seenVersion.isNotEmpty() && seenVersion != current -> seenVersion
+        else -> null
+    }
+
+    enum class ShowcaseNow { SHOW, HOLD, NONE }
+
+    /**
+     * What a launch does with the showcase: [ShowcaseNow.SHOW] it; [ShowcaseNow.HOLD] it for a later ordinary launch
+     * (it would cover a running session, or Low-energy mode is on: no pop-ups); or [ShowcaseNow.NONE] (not due).
+     */
+    fun showcaseNow(from: String?, current: String, lastShowcase: String, opened: Set<String>, sessionOpen: Boolean, lowEnergy: Boolean): ShowcaseNow = when {
+        from == null || !showcaseDue(from, current, lastShowcase, opened) -> ShowcaseNow.NONE
+        sessionOpen || lowEnergy -> ShowcaseNow.HOLD
+        else -> ShowcaseNow.SHOW
+    }
 
     /**
      * For people who used a feature before it was tracked: what they've already made says they found it (a goal, a
