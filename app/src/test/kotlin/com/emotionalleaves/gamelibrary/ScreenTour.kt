@@ -676,6 +676,74 @@ class ScreenTour {
         }
     }
 
+    /** The 📡 Deal radar's wishlist: every chip, a target, a cheaper key, a game too new to judge, and Instant Gaming answers remembered. */
+    private fun seedDeals() {
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        val db = app.repo.db; val now = ProgressStore.now()
+        fun wish(id: Int, name: String, cents: Int, off: Int) = kotlinx.serialization.json.JsonObject(mapOf("appid" to JsonPrimitive(id), "name" to JsonPrimitive(name),
+            "pct" to JsonPrimitive(95), "reviews" to JsonPrimitive(50000), "cents" to JsonPrimitive(cents), "discount" to JsonPrimitive(off), "price" to JsonPrimitive("$%d.%02d".format(cents / 100, cents % 100))))
+        db.setJson("wishlist_items", JsonArray(listOf(wish(1868140, "DAVE THE DIVER", 1299, 35), wish(2358720, "Black Myth: Wukong", 4799, 20),
+            wish(1158310, "Crusader Kings III", 2499, 50), wish(2379780, "Balatro", 1199, 20), wish(1942280, "Brotato", 499, 0), wish(1030300, "Hollow Knight: Silksong", 1999, 0))))
+        db.setInts("store_wishlist", listOf(1868140, 2358720, 1158310, 2379780, 1942280, 1030300)); db.set("wishlist_at", now)
+        // Balatro and Brotato already have history from seed(); the rest get theirs here.
+        listOf(1868140 to listOf(200 to (1999 to 0), 150 to (1499 to 25), 140 to (1999 to 0)),
+            2358720 to listOf(300 to (5999 to 0), 160 to (3599 to 40), 150 to (5999 to 0)),
+            1158310 to listOf(300 to (4999 to 0), 180 to (2399 to 52), 170 to (4999 to 0))).forEach { (a, pts) ->
+            pts.forEach { (d, pr) -> db.exec("INSERT INTO prices(appid, at, price, discount) VALUES(?,?,?,?)", a, now - d * 86400L, pr.first, pr.second) }
+        }
+        com.emotionalleaves.gamelibrary.data.InstantGamingStore(db).save(1030300, InstantGaming.Result(InstantGaming.Status.NOT_FOUND, null, now))
+        com.emotionalleaves.gamelibrary.data.DealStore(db).setTarget(2379780, 1200)
+        com.emotionalleaves.gamelibrary.data.DealStore(db).setTarget(2358720, 3999)
+        app.repo.bump()
+    }
+
+    /**
+     * 📡 Deal radar: opened from Explore, its three sorts, a game's price sheet with the 🎯 editor (a suggestion picked,
+     * then saved), one tap onto the sale shortlist, the link to the Sale plan, and the Sale plan while the sale is on.
+     */
+    @Test fun dealRadar() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed(); seedDeals()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle(); dismissPopups()
+            try {
+                runCatching { tap("Progress", last = true); tap("Explore all"); tap("Deal radar"); shot("30a_deals_radar") }
+                runCatching {
+                    rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; shot("30b_deals_radar_2")
+                    rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; shot("30c_deals_radar_3")
+                    rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0); settle()
+                }
+                runCatching { tap("Biggest discount"); shot("30d_deals_discount") }
+                runCatching { tap("Closest to target"); shot("30e_deals_target"); tap("Best deal") }
+                runCatching {
+                    tap("DAVE THE DIVER"); shot("30f_deals_sheet")
+                    tap("Tell me under"); shot("30g_deals_target_editor")
+                    tap("25% off"); tap("Save", last = true); shot("30h_deals_target_saved")
+                    tap("Close", last = true)
+                }
+                runCatching { tap("Shortlist"); shot("30i_deals_shortlisted") }
+                runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0); tap("Your Sale plan"); shot("30j_deals_to_sale_plan"); back() }
+                // The Winter Sale is on: the Sale plan's wishlist section is the radar's "what's on sale".
+                com.emotionalleaves.gamelibrary.data.SaleClock.testNow = java.time.Instant.parse("2026-12-20T18:00:00Z")
+                runCatching {
+                    back(); tap("Sale plan")
+                    rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("What's on sale from your wishlist", substring = true)); shot("30k_sale_plan_live")
+                    rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }; shot("30l_sale_plan_live_2")
+                    back()
+                }
+                runCatching { tap("Deal radar"); shot("30m_deals_radar_live"); back() }
+                runCatching {
+                    tap("Games you might like"); dismissPopups()
+                    rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Deal radar", substring = true)); shot("30n_discover_link"); back()
+                }
+            } finally {
+                com.emotionalleaves.gamelibrary.data.SaleClock.testNow = null
+            }
+        }
+    }
+
     @Test fun tour() {
         System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
         System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }

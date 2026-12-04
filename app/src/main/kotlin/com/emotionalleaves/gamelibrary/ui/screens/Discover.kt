@@ -145,7 +145,7 @@ fun DiscoverScreen(state: AppState) {
                     if (friendFavs.isNotEmpty()) StoreRow(state, "👥 Popular with your friends", friendFavs.map { it.first }) { h ->
                         friendFavs.firstOrNull { it.first.appid == h.appid }?.second?.let { "$it friends" } ?: ""
                     }
-                    if (wish.isNotEmpty()) WishlistRow(state, wish, verdicts) { priceFor = it }
+                    if (wish.isNotEmpty()) { WishlistRow(state, wish, verdicts) { priceFor = it }; DealRadarLink(state) }
                     else {
                         // Without a wishlist there's still something to be told about: free-to-keep games.
                         var on by remember { mutableStateOf(repo.db.bool("sale_alerts")) }

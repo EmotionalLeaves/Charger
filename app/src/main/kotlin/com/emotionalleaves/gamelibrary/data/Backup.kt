@@ -111,7 +111,7 @@ object Backup {
     private fun beforeFile(ctx: android.content.Context) = java.io.File(ctx.filesDir, BEFORE_RESTORE)
 
     /** Notification bookkeeping that an undo keeps as it is now. */
-    val KEEP_ON_UNDO = listOf("remind_sent", "remind_day", "sale_season_told", "sale_alerted", "free_alerted", "remind_last_appid")
+    val KEEP_ON_UNDO = listOf("remind_sent", "remind_day", "sale_season_told", "sale_alerted", "free_alerted", "remind_last_appid", DealStore.TOLD)
 
     /**
      * The copy of how things are now, written to a side file first. It only becomes the undo point ([commitBeforeRestore])

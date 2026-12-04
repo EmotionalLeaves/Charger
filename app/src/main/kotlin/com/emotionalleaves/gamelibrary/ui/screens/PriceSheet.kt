@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -94,6 +96,8 @@ fun PriceSheet(state: AppState, hit: StoreHit, onClose: () -> Unit) {
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.surface)
                     .border(1.dp, p.line.copy(alpha = 0.5f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .clickable(remember { MutableInteractionSource() }, null) {}
+                    // Scrolls when it can't fit (a narrow phone with large text and the 🎯 editor open).
+                    .verticalScroll(rememberScrollState())
                     .navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -110,6 +114,7 @@ fun PriceSheet(state: AppState, hit: StoreHit, onClose: () -> Unit) {
                         color = Muted, style = MaterialTheme.typography.bodyMedium)
                     else -> PriceDetails(h, hit, now)
                 }
+                PriceTarget(state, hit, h)
                 InstantGamingPrice(state, hit, IgStyle.ROW)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryButton("Store page", Modifier.weight(1f)) { state.openUrl(SteamUrls.store(hit.appid)) }

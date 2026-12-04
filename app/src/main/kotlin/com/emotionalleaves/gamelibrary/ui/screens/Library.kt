@@ -905,6 +905,7 @@ val FEATURES = listOf(
     Feature("world", "🗺️", "Your world", "world map treasure islands", oldNames = listOf("World map")) { it.push(Screen.World) },
     Feature("discover", "🛒", "Games you might like", "store shop discover buy sale wishlist free keys", oldNames = listOf("Instant Gaming")) { it.push(Screen.Discover) },
     Feature("sale", "🏷️", "Sale plan", "sale season steam winter spring summer shortlist budget wishlist deals") { it.push(Screen.SalePlan) },
+    Feature("deals", "📡", "Deal radar", "deal deals radar price prices target cheaper cheapest lowest discount wishlist alert under keys") { it.push(Screen.DealRadar) },
     Feature("packs", "🃏", "Card packs", "packs cards open rip", oldNames = listOf("Open packs")) { it.push(Screen.Packs) },
     Feature("duel", "🤺", "Card duel", "duel battle boss cards fight") { it.push(Screen.Duel) },
     Feature("plan", "🗓️", "Play plan", "plan planner schedule week calendar") { it.push(Screen.Plan) },

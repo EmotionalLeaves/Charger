@@ -121,6 +121,7 @@ class Discovery(private val db: Db, private val scope: CoroutineScope) {
             Screen.News -> "news"
             Screen.Wrapped -> "year"
             Screen.SalePlan -> "sale"
+            Screen.DealRadar -> "deals"
             Screen.Discover -> "discover"
             else -> null
         }
