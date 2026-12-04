@@ -28,6 +28,19 @@ object Plan {
     /** When each planned game was last played, per day (unix seconds). */
     // (typealias declared at file level below)
     /** [madeAt]: when the plan was made (unix seconds; 0 = before this was recorded). Only play after that counts. */
+    /**
+     * When a plan sits in a calendar: the time of day's usual start (morning 10:00, afternoon 15:00, evening 19:30;
+     * "any time" also 19:30, the app's usual evening) and its length. Local date-time pair for the calendar insert.
+     */
+    fun calendarSlot(item: Item): Pair<java.time.LocalDateTime, java.time.LocalDateTime> {
+        val start = when (Time.of(item.time)) {
+            Time.MORNING -> java.time.LocalTime.of(10, 0)
+            Time.AFTERNOON -> java.time.LocalTime.of(15, 0)
+            else -> java.time.LocalTime.of(19, 30)
+        }.atDate(item.date)
+        return start to start.plusMinutes(item.minutes.coerceAtLeast(15).toLong())
+    }
+
     data class Item(val date: LocalDate, val appid: Int, val minutes: Int = 30, val time: String? = null, val madeAt: Long = 0) {
         val key: String get() = "$date:$appid"
         /** Morning, afternoon, evening, then "any time". */

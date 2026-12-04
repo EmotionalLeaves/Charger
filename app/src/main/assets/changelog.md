@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.86.0
+- Smooth trailers, faster start
+- Trailers play smoothly without slowing scrolling: they're drawn by the system directly now, wait until you've stopped scrolling, and pause when scrolled away. In the lab, Today's worst scroll hitches dropped by about two thirds.
+- Today shows your pick about a second sooner when you open the app.
+- New setting: "▶ Play trailers automatically" (Wi-Fi only / Off) under Calm & Today. If a trailer ever looks wrong on your phone, switch it off and tell me.
+
 ## 2.85.0
 - Memories
 - 📸 Memories: add screenshots or photos of the TV to any game, with an optional caption. They stay on this phone.
@@ -68,9 +74,3 @@
 - 🎯 Goals: a short to-do list for each game ("Find the 3rd key"), with up to 5 steps per goal. Drag to reorder, star, edit or delete with Undo, and tick goals off with a calm check. Finished ones fold under Done.
 - Your ★ Next up goal shows under Play on the game page and as "Your next step" on Today's pick, so you always know where you left off. After a session, "Anything to remember for next time?" turns your answer into the next step in one tap.
 - Finishing a goal gives a little XP (once only). A new Goals screen in Explore lists every game's next step, and Search everything finds goals (try "goals:").
-
-## 2.75.0
-- Polished in every mode
-- Light mode reads properly everywhere: the game page's facts, Insights charts, search highlights, Instant Gaming prices and price charts are all clear on white.
-- Narrow phones and large text: no more cut-off library buttons, clipped tiles or cover titles split mid-word.
-- Cards and tiles share the same edges, panels and dimmed backgrounds across old and new screens, in Dark, Light and Black.
