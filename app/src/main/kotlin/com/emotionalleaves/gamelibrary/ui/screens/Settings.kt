@@ -156,6 +156,8 @@ fun SettingsScreen(state: AppState, app: GameLibraryApp) {
             SwitchRow("🧘 $LOW_ENERGY", "Today shows just your pick. The 🧘 on Today flips it too.", db().bool("simple_mode")) { repo.db.set("simple_mode", it); repo.bump(); tick++ }
             SwitchRow("Calm visuals", "Fewer moving effects: smoother on older phones and easier on the battery. Turns on by itself in battery saver.",
                 state.calm) { repo.db.set("calm_visuals", it); state.calm = it; tick++ }
+            SwitchRow("▶ Play trailers automatically", "Muted, and only on Wi-Fi. Off: a game's trailer waits for you to tap ▶ Trailer on its page.",
+                db().bool(TRAILER_AUTOPLAY, true)) { repo.db.set(TRAILER_AUTOPLAY, it); tick++ }
             var cardsOpen by remember { mutableStateOf(false) }
             SoftButton("🧩 Choose Today's cards", Modifier.fillMaxWidth()) { cardsOpen = true }
             if (cardsOpen) TodayCardsDialog(state) { cardsOpen = false }
