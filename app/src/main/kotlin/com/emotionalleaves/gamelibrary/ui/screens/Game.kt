@@ -143,7 +143,7 @@ fun GameScreen(state: AppState, appid: Int) {
     val media by androidx.compose.runtime.produceState(null as com.emotionalleaves.gamelibrary.data.Media?, appid) { value = repo.media(appid) }
     val target by rememberIO(ctl.achTick to appid, null as Repo.AchTarget?) { repo.target() }
     val inColls by rememberIO(Triple(version, ctl.collTick, appid), emptyList<String>()) { repo.collections().filter { appid in it.value }.keys.toList() + smartHolding(state, appid).map { "✨ ${it.name}" } }
-    val autoplayOk = remember { trailerAutoplayOk(state.context) }
+    val autoplayOk = remember { trailerAutoplayOk(state.context, repo.db) }
     // Low-energy mode (and calm visuals) hold the art still and leave the trailer for when you ask for it.
     val lowEnergy = repo.db.bool("simple_mode")
 

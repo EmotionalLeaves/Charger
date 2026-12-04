@@ -28,12 +28,19 @@ object Notifier {
     fun channels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_INVITE, "Daily invitation", NotificationManager.IMPORTANCE_DEFAULT))
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_SALES, "Wishlist sales", NotificationManager.IMPORTANCE_DEFAULT))
-        nm.createNotificationChannel(NotificationChannel(Reminders.CHANNEL, "Plan reminders", NotificationManager.IMPORTANCE_DEFAULT))
-        // The old timer's channels go: session mode has its own ("Play session", "Gentle check-ins").
+        // One call to the system for all of them (this runs before the first frame: each call was a round trip).
+        nm.createNotificationChannels(listOf(
+            NotificationChannel(CHANNEL_INVITE, "Daily invitation", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL_SALES, "Wishlist sales", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(Reminders.CHANNEL, "Plan reminders", NotificationManager.IMPORTANCE_DEFAULT),
+        ) + PlaySessions.channelList())
+    }
+
+    /** The old timer's channels go (session mode has its own: "Play session", "Gentle check-ins"). Off the main thread. */
+    fun dropOldChannels(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.deleteNotificationChannel(CHANNEL_RUNNING); nm.deleteNotificationChannel(CHANNEL_TIMER)
-        PlaySessions.channels(ctx)
     }
 
     private fun pending(ctx: Context, kind: String, req: Int): PendingIntent =

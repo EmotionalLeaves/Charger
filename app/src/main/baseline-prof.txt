@@ -10,3 +10,11 @@ HSPLcoil3/**->**(**)**
 Lcoil3/**;
 HSPLkotlinx/coroutines/**->**(**)**
 Lkotlinx/coroutines/**;
+# Trailers (Media3 ships no profile of its own): the player is built and started on the main thread as Today and a
+# game's page settle, and its playback thread runs while you scroll. OkHttp: every cover and Steam call.
+HSPLandroidx/media3/**->**(**)**
+Landroidx/media3/**;
+HSPLokhttp3/**->**(**)**
+Lokhttp3/**;
+HSPLokio/**->**(**)**
+Lokio/**;

@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        android.os.Trace.beginSection("GL.activity.onCreate")
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as GameLibraryApp
@@ -164,10 +165,12 @@ class MainActivity : ComponentActivity() {
         // A system call that needn't hold up the first frame.
         kotlin.concurrent.thread(name = "gl-shortcuts") { publishShortcuts() }
         // The page's own colour (saved theme and light setting) from the first frame on: no dark flash in light mode.
+        android.os.Trace.beginSection("GL.paintWindow")
         paintWindow(app.repo.db)
+        android.os.Trace.endSection()
         setContent {
             val scope = rememberCoroutineScope()
-            val state = remember { AppState(this, app.repo, scope) }
+            val state = remember { android.os.Trace.beginSection("GL.AppState"); AppState(this, app.repo, scope).also { android.os.Trace.endSection() } }
             val play = widgetPlay.intValue
             LaunchedEffect(play) {
                 if (play != 0) { state.go(state.tab); state.push(Screen.Play(null, play, playMinutes.intValue.takeIf { it > 0 }, go = playStart)); widgetPlay.intValue = 0; playMinutes.intValue = 0; playStart = false }
@@ -202,6 +205,7 @@ class MainActivity : ComponentActivity() {
             App(state, app)
         }
         if (com.emotionalleaves.gamelibrary.ui.PerfKnobs.off("winbg")) window.decorView.post { window.setBackgroundDrawable(null) }
+        android.os.Trace.endSection()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

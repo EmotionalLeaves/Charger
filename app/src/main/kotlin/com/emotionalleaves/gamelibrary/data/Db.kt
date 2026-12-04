@@ -98,10 +98,20 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
     // Settings are read constantly by the UI (often on the main thread), so they're cached in memory after the first read.
     private val settingsCache = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val NONE = "\u0000none"
-    fun clearSettingsCache() = settingsCache.clear()
+    fun clearSettingsCache() { snapshotLongKeys = null; settingsCache.clear() }
+
+    /**
+     * After [prewarm]: the keys whose values were too long to read then. Any other key not in the cache isn't in the
+     * database at all, so reading it needs no query (at launch such a query waited behind the warm-up thread's work on
+     * the one connection: up to 170 ms on the main thread before the first frame, measured on the emulator).
+     */
+    @Volatile private var snapshotLongKeys: Set<String>? = null
 
     fun getJson(key: String): JsonElement? {
-        val raw = settingsCache.getOrPut(key) { one("SELECT value FROM settings WHERE key=?", key) { it.getStringOrNull(0) } ?: NONE }
+        val raw = settingsCache.getOrPut(key) {
+            val long = snapshotLongKeys
+            if (long != null && key !in long) NONE else one("SELECT value FROM settings WHERE key=?", key) { it.getStringOrNull(0) } ?: NONE
+        }
             .takeIf { it != NONE } ?: return null
         // Parsed once per value, not on every read (screens read settings constantly while building).
         val cached = parsedCache[key]
@@ -124,7 +134,7 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
         settingsCache[key] = v
         noteSetting(key)
         fun write(text: String) = w.insertWithOnConflict("settings", null, ContentValues().apply { put("key", key); put("value", text) }, SQLiteDatabase.CONFLICT_REPLACE)
-        if (write(v) == -1L) { if (settingsLatest[key] == seq) settingsCache.remove(key); return }
+        if (write(v) == -1L) { snapshotLongKeys = null; if (settingsLatest[key] == seq) settingsCache.remove(key); return }
         // A newer write for this key started meanwhile; if it finished first, ours just overwrote it — put the newest back.
         if (settingsLatest[key] != seq) settingsCache[key]?.let { write(it) }
     }
@@ -165,6 +175,7 @@ class Db(context: Context, name: String? = DB_NAME) : SQLiteOpenHelper(context, 
     fun prewarm() {
         val rows = query("SELECT key, value FROM settings WHERE length(value) <= $PREWARM_MAX_CHARS OR value IS NULL") { it.getString(0) to it.getStringOrNull(1) }
         for ((k, v) in rows) settingsCache.compute(k) { _, cur -> cur ?: if (settingsLatest.containsKey(k)) null else (v ?: NONE) }
+        snapshotLongKeys = query("SELECT key FROM settings WHERE length(value) > $PREWARM_MAX_CHARS") { it.getString(0) }.toHashSet()
     }
 
     // ------------------------------------------------------------------ per-game user state

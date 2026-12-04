@@ -59,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -259,8 +260,10 @@ private fun HubHero(state: AppState, ctl: GameHubCtl, d: GameHubData, hub: HubSc
             translationX = -tilt.value.x * 22.dp.toPx()
             scaleX = 1.1f; scaleY = 1.1f
         }) {
-            KenBurns(Modifier.fillMaxSize(), still = d.autoplay || d.lowEnergy) { m -> HeroArt(g, m) }
-            d.media?.trailers?.firstOrNull()?.let { tr -> if (d.autoplay && !folded) androidx.compose.runtime.key(g.appid) { TrailerLayer(tr.third, Modifier.fillMaxSize()) } }
+            // The art goes over the trailer (which plays underneath the window, see TrailerLayer) and fades away to show it.
+            val curtain = remember(g.appid) { TrailerCurtain() }
+            KenBurns(Modifier.fillMaxSize().zIndex(1f).graphicsLayer { alpha = curtain.alpha }, still = d.autoplay || d.lowEnergy) { m -> HeroArt(g, m) }
+            d.media?.trailers?.firstOrNull()?.let { tr -> if (d.autoplay && !folded) androidx.compose.runtime.key(g.appid) { TrailerLayer(tr.third, Modifier.fillMaxSize(), curtain) } }
         }
         // Scrims: dark at the top for the status bar and back button, melting into the page at the bottom,
         // with a wash of the game's own colours rising from below.
