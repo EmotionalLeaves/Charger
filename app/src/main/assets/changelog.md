@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.87.0
+- Deal radar
+- 📡 Deal radar: your wishlist ranked by how good each price is right now, with Steam's price, the lowest seen, a cheaper Instant Gaming key when known, and a calm chip (Lowest we've seen, Good deal, Wait, Target met 🎯). Sort by best deal, biggest discount or closest to target.
+- 🎯 "Tell me under $X" on any wishlist game's price sheet, with suggested prices and a slider. When it gets there, it's included in the one combined wishlist note (at most one nudge a day, never twice for the same drop).
+- One tap adds a game to your Sale plan shortlist, and while a Steam sale is on, the radar becomes the Sale plan's "What's on sale from your wishlist" section.
+
 ## 2.86.1
 - Steadier
 - Updates never install while you're picking a photo, sharing, using voice typing or adding to your calendar. Undoing a restore keeps photos you added since, and restoring an old backup keeps your captions.
@@ -67,10 +73,3 @@
 - ✨ Smart collections: shelves that fill themselves. Combine rules like genre, store tag, status, hours played, last played, recently added, achievements, sofa/phone/together, cloud, Up next, notes or open goals.
 - Seven ready-made ones in one tap: Short & sweet, Unfinished business, Cozy corner, Sofa night, Play together, Fresh arrivals and Almost there, each showing how many games it would hold.
 - A friendly editor that reads like a sentence ("Games tagged Roguelike and never played"), with a live count and covers, a name, an emoji and an order (including shuffled daily). They sit in the Library with a ✨, show up in Search everything, can be spun on the wheel, and are kept in backups.
-
-## 2.77.0
-- A new Today and Library
-- 🌅 Today opens on your pick, edge to edge: its art and trailer on a dark stage, its logo, one big Play button, and "Something else" or "Not this week" beside it. The whole page takes on the colours of the game's art.
-- Below: a greeting, your moods and "How are you playing?", an Up next poster row, then at most three cards for today. Low-energy mode still shows just the pick.
-- 📚 The Library is a wall of big posters, with a Continue playing row of large landscape cards on top. Search stays at the top while you scroll.
-- Views (Shelves, Grid, Cases, Map) live behind one button and filters behind another, with active filters shown as pills you can tap to clear. Collections and Picked for you shelves have their own look. Nothing was removed.

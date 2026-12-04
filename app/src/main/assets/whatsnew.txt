@@ -1,4 +1,4 @@
-2.86.1
-Updates never install while you're picking a photo, sharing, using voice typing or adding to your calendar. Undoing a restore keeps photos you added since, and restoring an old backup keeps your captions.
-Adding photos uses far less memory (big photos no longer fail), "On this day" and the journal load faster, and widgets refresh once when you leave the app without re-downloading missing art.
-📅 Add a planned session to your phone's calendar. New for you waits until you're not mid-session, tips never hide under dialogs, and the small Next step widget can Undo.
+2.87.0
+📡 Deal radar: your wishlist ranked by how good each price is right now, with Steam's price, the lowest seen, a cheaper Instant Gaming key when known, and a calm chip (Lowest we've seen, Good deal, Wait, Target met 🎯). Sort by best deal, biggest discount or closest to target.
+🎯 "Tell me under $X" on any wishlist game's price sheet, with suggested prices and a slider. When it gets there, it's included in the one combined wishlist note (at most one nudge a day, never twice for the same drop).
+One tap adds a game to your Sale plan shortlist, and while a Steam sale is on, the radar becomes the Sale plan's "What's on sale from your wishlist" section.
