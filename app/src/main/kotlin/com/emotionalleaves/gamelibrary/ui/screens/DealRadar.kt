@@ -222,16 +222,17 @@ private fun DealRow(state: AppState, d: Deals.Deal, hit: StoreHit, shortlisted: 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(d.priceText.ifEmpty { if (d.cents > 0) Prices.money(d.cents) else "Price not known yet" }, color = if (d.discount > 0) Green else Gold,
                         style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    // Beside the price when there's room; a narrow phone with large text gives it a second line.
                     if (d.lowest != null && d.lowest < d.cents) Text("lowest ${Prices.money(d.lowest)}", color = Muted, style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        maxLines = 2, modifier = Modifier.weight(1f, fill = false))
                 }
                 d.chip?.let { DealChip(it) }
                 Deals.targetLine(d)?.let { Text(it, color = if (d.targetMet) readable(p.accent2) else Muted, style = MaterialTheme.typography.labelMedium, maxLines = 2) }
                 InstantGamingPrice(state, hit, IgStyle.CHIP, fetch = fetchKey)
-                Text(if (shortlisted) "✓ On your sale shortlist" else "＋ Sale shortlist", color = if (shortlisted) Green else p.accent2,
-                    style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(if (shortlisted) "✓ Shortlisted" else "＋ Shortlist", color = if (shortlisted) Green else p.accent2,
+                    style = MaterialTheme.typography.labelMedium, maxLines = 1,
                     modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(12.dp)).background((if (shortlisted) Green else p.accent2).copy(alpha = 0.12f))
-                        .semantics { role = Role.Button; stateDescription = if (shortlisted) "On your shortlist" else "Not on your shortlist" }
+                        .semantics { role = Role.Button; stateDescription = if (shortlisted) "On your sale shortlist" else "Not on your sale shortlist" }
                         .pressable(onShortlist).heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 11.dp))
             }
         }

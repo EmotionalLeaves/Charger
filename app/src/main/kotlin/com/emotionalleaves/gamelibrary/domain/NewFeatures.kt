@@ -10,6 +10,7 @@ object NewFeatures {
 
     /** Most helpful first: the order the showcase uses. */
     val ALL: List<Pitch> = listOf(
+        Pitch("deals", "2.86.0", "Your wishlist ranked by how good each price really is, and a quiet note when one reaches your price."),
         Pitch("memories", "2.85.0", "Keep the moments, not just the minutes: screenshots and photos on each game, and on this day."),
         Pitch("widgets", "2.84.0", "Today's pick, your next step and a live session timer, right on your home screen."),
         Pitch("ask", "2.82.0", "Say what you're in the mood for, in your own words, and get one game that fits, with why."),
@@ -24,7 +25,6 @@ object NewFeatures {
         Pitch("news", "2.66.0", "Big updates for the games you care about, in one quiet list. Never a notification."),
         Pitch("light", "2.73.0", "Prefer bright pages? Light and Black modes, or let the app follow your phone."),
         Pitch("year", "2.64.0", "Your year in games, told as a short story you can flip through."),
-        Pitch("deals", "2.86.0", "Your wishlist ranked by how good each price really is, and a quiet note when one reaches your price."),
         Pitch("sale", "2.63.0", "A shortlist and a budget for the next Steam sale, so you only buy what you'll play."),
         Pitch("discover", "2.71.0", "Instant Gaming's price next to Steam's, shown only when it's really cheaper."),
     )

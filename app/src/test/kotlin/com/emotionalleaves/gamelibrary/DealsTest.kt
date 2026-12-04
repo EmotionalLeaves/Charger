@@ -137,6 +137,12 @@ class DealsTest {
         assertEquals(mapOf(3 to 900), Deals.check(mapOf(1 to 1499, 3 to 900), mapOf(3 to 1000), first.told).keep)
     }
 
+    @Test fun newForYouIntroducesItIn2_86() {
+        val N = com.emotionalleaves.gamelibrary.domain.NewFeatures
+        assertEquals(listOf("deals"), N.forShowcase(emptySet(), "2.85.0", "2.86.0").map { it.id })
+        assertFalse("deals" in N.unopened(emptySet(), "2.85.0").map { it.id })
+    }
+
     @Test fun theOneNoteLeadsWithYourPriceAndStaysCalm() {
         val W = SaleWorker.Companion
         val (t, x) = W.alertCopy(SaleWorker.Companion.Sale("Celeste", 50, "$9.99", false), 2, listOf("Portal"), listOf(SaleWorker.Companion.Met("Hades", "$12.49", "$15.00")))

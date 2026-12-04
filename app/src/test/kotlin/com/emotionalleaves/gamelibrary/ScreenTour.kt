@@ -723,7 +723,7 @@ class ScreenTour {
                     tap("25% off"); tap("Save", last = true); shot("30h_deals_target_saved")
                     tap("Close", last = true)
                 }
-                runCatching { tap("Sale shortlist"); shot("30i_deals_shortlisted") }
+                runCatching { tap("Shortlist"); shot("30i_deals_shortlisted") }
                 runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0); tap("Your Sale plan"); shot("30j_deals_to_sale_plan"); back() }
                 // The Winter Sale is on: the Sale plan's wishlist section is the radar's "what's on sale".
                 com.emotionalleaves.gamelibrary.data.SaleClock.testNow = java.time.Instant.parse("2026-12-20T18:00:00Z")
