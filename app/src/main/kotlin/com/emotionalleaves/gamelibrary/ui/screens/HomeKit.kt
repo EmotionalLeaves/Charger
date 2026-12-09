@@ -71,6 +71,12 @@ internal object HomeType {
     val button = TextStyle(fontFamily = Jakarta, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp)
 }
 
+/**
+ * The colour of a text link on the home screens ("Library", "More for today", "Ask something else"): the page's second
+ * accent, pulled toward the text colour in Light mode, where a pale art accent on a pale page read at about 3:1.
+ */
+internal fun homeLink(p: com.emotionalleaves.gamelibrary.ui.Palette): Color = if (p.light) lerp(p.accent2, p.text, 0.45f) else p.accent2
+
 /** A game's genre colour, the base of its placeholder art. */
 internal fun tintOf(g: GameView): Color = Color(Genres.color(g.group))
 
@@ -93,18 +99,24 @@ internal fun PosterPlaceholder(name: String, tint: Color, modifier: Modifier = M
         var k = 1f
         var title = measurer.measure(name, titleStyle, overflow = TextOverflow.Ellipsis, maxLines = 4, constraints = Constraints(maxWidth = w))
         fun word(c: Char) = c.isLetterOrDigit() || c == '\'' || c == '’'
-        while (k > 0.62f && (title.hasVisualOverflow || (1 until title.lineCount).any { i -> val at = title.getLineStart(i); at in 1..name.lastIndex && word(name[at - 1]) && word(name[at]) })) {
+        fun split(t: androidx.compose.ui.text.TextLayoutResult) = (1 until t.lineCount).any { i -> val at = t.getLineStart(i); at in 1..name.lastIndex && word(name[at - 1]) && word(name[at]) }
+        fun broken(t: androidx.compose.ui.text.TextLayoutResult) = t.hasVisualOverflow || split(t)
+        // A tiny poster (Ask's alternates, 48dp wide) may shrink further; if a word still won't fit whole, the name is
+        // left off and the big initial carries it, never "Starde / w / Valley".
+        val floor = if (big) 0.62f else 0.4f
+        while (k > floor && broken(title)) {
             k -= 0.08f
             title = measurer.measure(name, titleStyle.copy(fontSize = titleStyle.fontSize * k, lineHeight = titleStyle.lineHeight * k), overflow = TextOverflow.Ellipsis,
                 maxLines = 4, constraints = Constraints(maxWidth = w))
         }
+        val drawTitle = showTitle && (big || !split(title))
         val letter = name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•"
         val initial = measurer.measure(letter, initialStyle.copy(fontSize = (size.height * 0.62f).toSp(), lineHeight = (size.height * 0.62f).toSp()))
         onDrawBehind {
             drawRect(ground); drawRect(shine)
             drawText(initial, topLeft = Offset(size.width - initial.size.width * 0.78f, -initial.size.height * 0.08f))
             // Small posters keep the bottom edge clear for their badges and progress bar.
-            if (showTitle) drawText(title, topLeft = Offset(pad, size.height - pad - (if (big) 0f else 16.dp.toPx()) - title.size.height))
+            if (drawTitle) drawText(title, topLeft = Offset(pad, size.height - pad - (if (big) 0f else 16.dp.toPx()) - title.size.height))
         }
     })
 }

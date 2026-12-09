@@ -37,8 +37,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -60,6 +64,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,6 +105,9 @@ import java.time.LocalDate
 private const val ASK_RECENT = "ask_recent"
 private const val ASK_RECENT_MAX = 3
 
+/** [Ask.answer]'s note for an empty library. */
+private const val NOTHING_YET = "Nothing to pick from yet."
+
 /** One answer, with what it was the answer to (so a slow one can't land on a newer question). */
 private class AskResult(val asked: String, val query: Ask.Query, val answer: Ask.Answer)
 
@@ -134,6 +142,11 @@ fun AskScreen(state: AppState, initial: String = "") {
     // Every way of saying each game's name ("like Hades"), worked out once per library, off the main thread.
     val names = remember(games) { lazy { Ask.Names(games) } }
     val keyboard = LocalSoftwareKeyboardController.current
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    // "Ask something else" puts the cursor straight back in the box (with the keyboard up), ready to type.
+    var refocus by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(refocus) { if (refocus > 0) { runCatching { focus.requestFocus() }; keyboard?.show() } }
 
     val result by produceState(null as AskResult?, asked, removed, turn, prefer, skip, snoozed, pool) {
         if (asked.isBlank()) { value = null; return@produceState }
@@ -174,10 +187,10 @@ fun AskScreen(state: AppState, initial: String = "") {
 
     Column(Modifier.fillMaxSize().imePadding()) {
         ScreenBar(state, "💬 Ask")
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = PAGE, end = PAGE, top = 4.dp, bottom = 32.dp),
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = PAGE, end = PAGE, top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item(key = "field") {
-                OutlinedTextField(field, { field = it }, Modifier.fillMaxWidth(),
+                OutlinedTextField(field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus),
                     placeholder = { Text("Type or say it", color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = {
                         if (field.text.isNotBlank()) IconTap("Ask", onClick = { submit(field.text) }) { Icon(Icons.AutoMirrored.Rounded.Send, null, tint = p.accent2) }
@@ -195,14 +208,25 @@ fun AskScreen(state: AppState, initial: String = "") {
                 asked.isBlank() -> item(key = "hello") {
                     AskHello(recent, onExample = { submit(it) }, onMic = listen)
                 }
-                r == null -> item(key = "loading") { Placeholder(360.dp, radius = 28.dp) }
+                // The size of the pick card that's coming (art at 16:10 plus its words and buttons), so nothing jumps when it lands.
+                r == null -> item(key = "loading") {
+                    val w = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - PAGE * 2
+                    Placeholder(w * 10f / 16f + 220.dp, radius = 28.dp)
+                }
                 else -> {
                     item(key = "chips") {
                         AskChips(Ask.chips(r.query)) { id -> removed = removed + id + "\n"; turn = 0; prefer = null }
                     }
                     val pick = r.answer.pick
                     if (pick == null) item(key = "none") {
-                        EmptyNote("🤔", r.answer.notes.firstOrNull()?.let { "$it Try tapping a chip away." } ?: "Nothing fits all of that. Try tapping a chip away.")
+                        // Only suggest tapping a chip away when there's a chip to tap (an empty library isn't fixed that way).
+                        val hasChips = Ask.chips(r.query).isNotEmpty()
+                        val note = r.answer.notes.firstOrNull() ?: "Nothing fits all of that."
+                        EmptyNote("🤔", when {
+                            note == NOTHING_YET -> "$note Once your library syncs, ask again."
+                            hasChips -> "$note Try tapping a chip away."
+                            else -> note
+                        })
                     } else {
                         item(key = "pick") {
                             val motion = LocalMotion.current
@@ -221,18 +245,26 @@ fun AskScreen(state: AppState, initial: String = "") {
                                     })
                             }
                         }
-                        r.answer.notes.forEachIndexed { i, n -> item(key = "note$i") { Text(n, color = Muted, style = HomeType.meta, modifier = Modifier.padding(horizontal = 4.dp)) } }
+                        r.answer.notes.forEachIndexed { i, n -> item(key = "note$i") { Text(n, color = Muted, style = HomeType.meta) } }
                         if (r.answer.alternates.isNotEmpty()) {
                             item(key = "or") { HomeSection("Or maybe") }
                             r.answer.alternates.forEach { a ->
-                                item(key = "alt:${a.game.appid}") { AskAlternate(state, a) { prefer = a.game.appid } }
+                                item(key = "alt:${a.game.appid}") { AskAlternate(state, a) {
+                                    prefer = a.game.appid
+                                    // The new pick is up at the top: go and show it (it used to change out of sight).
+                                    state.scope.launch { list.animateScrollToItem(0) }
+                                } }
                             }
                         }
                     }
                     item(key = "again") {
-                        Text("Ask something else", color = p.accent2, style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).semantics { role = Role.Button }
-                                .pressable { asked = ""; field = TextFieldValue("") }.padding(horizontal = 8.dp, vertical = 12.dp))
+                        // The same quiet hairline pill as Today's "More for today", full width (it used to sit 8dp off the page's edge).
+                        Box(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+                            .border(1.dp, p.line.copy(alpha = if (p.light) 0.8f else 0.45f), RoundedCornerShape(24.dp))
+                            .semantics(mergeDescendants = true) { role = Role.Button }
+                            .pressable { asked = ""; field = TextFieldValue(""); refocus++ }, contentAlignment = Alignment.Center) {
+                            Text("Ask something else", color = homeLink(p), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -257,7 +289,7 @@ private fun AskHello(recent: List<String>, onExample: (String) -> Unit, onMic: (
         if (recent.isNotEmpty()) {
             Text("You asked lately", color = Muted, style = HomeType.meta, modifier = Modifier.padding(top = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                recent.forEach { r -> AskPill("↺ $r", "Ask again: $r") { onExample(r) } }
+                recent.forEach { r -> AskPill(r, "Ask again: $r", Icons.Rounded.History) { onExample(r) } }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
@@ -273,12 +305,15 @@ private fun AskHello(recent: List<String>, onExample: (String) -> Unit, onMic: (
 
 /** A soft tappable pill (examples, recent asks). */
 @Composable
-private fun AskPill(text: String, description: String, onClick: () -> Unit) {
+private fun AskPill(text: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(p.card)
+    Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(p.card)
         .border(1.dp, p.line.copy(alpha = if (p.light) 0.8f else 0.5f), RoundedCornerShape(20.dp))
         .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = description }.pressable(onClick)
-        .padding(horizontal = 14.dp, vertical = 9.dp), contentAlignment = Alignment.CenterStart) {
+        .padding(start = if (icon != null) 10.dp else 14.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Recent asks get a small clock-back icon (the "↺" glyph sat low and small next to the words).
+        if (icon != null) Icon(icon, null, tint = Muted, modifier = Modifier.size(16.dp))
         Text(text, color = TextMain, style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -289,17 +324,20 @@ private fun AskPill(text: String, description: String, onClick: () -> Unit) {
 private fun AskChips(chips: List<Ask.Chip>, onRemove: (String) -> Unit) {
     val p = LocalPalette.current
     if (chips.isEmpty()) {
-        Text("Nothing specific there, so here's a good all-rounder.", color = Muted, style = HomeType.meta, modifier = Modifier.padding(horizontal = 4.dp))
+        Text("Nothing specific there, so here's a good all-rounder.", color = Muted, style = HomeType.meta)
         return
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.forEach { c ->
-            Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(p.accent.copy(alpha = if (p.light) 0.14f else 0.24f))
-                .border(1.dp, p.accent.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+            // What you said no to looks different from what you asked for: plain card and hairline, not the accent.
+            val no = c.id.startsWith("avoid:")
+            Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp))
+                .background(if (no) p.card else p.accent.copy(alpha = if (p.light) 0.14f else 0.24f))
+                .border(1.dp, if (no) p.line.copy(alpha = if (p.light) 0.8f else 0.5f) else p.accent.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
                 .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "${c.label}. Tap to remove" }
                 .pressable { onRemove(c.id) }.padding(start = 14.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(c.label, color = TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(c.label, color = if (no) Muted else TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 Text("✕", color = Muted, fontSize = 12.sp)
             }
         }
@@ -322,7 +360,8 @@ private fun AskPickCard(state: AppState, r: Ask.Ranked, minutes: Int, onPlay: ()
                     .clickable(interactionSource = null, indication = null) { state.openGame(g.appid, "ask") }) {
                     Landscape(g.appid, g.name, tintOf(g), Modifier.fillMaxSize(), showName = false)
                     Box(Modifier.fillMaxSize().drawWithCache {
-                        val bottom = Brush.verticalGradient(0.35f to Color.Transparent, 0.82f to stage.ground.copy(alpha = 0.8f), 1f to stage.ground)
+                        // Darkens from a little higher, so the genre line over bright art (Portal's white lab) stays readable.
+                        val bottom = Brush.verticalGradient(0.25f to Color.Transparent, 0.62f to stage.ground.copy(alpha = 0.55f), 0.82f to stage.ground.copy(alpha = 0.86f), 1f to stage.ground)
                         val wash = Brush.radialGradient(listOf(stage.glow.copy(alpha = 0.3f), Color.Transparent), Offset(size.width * 0.1f, size.height), size.width * 0.8f)
                         onDrawBehind { drawRect(wash); drawRect(bottom) }
                     })
@@ -336,24 +375,18 @@ private fun AskPickCard(state: AppState, r: Ask.Ranked, minutes: Int, onPlay: ()
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(r.why, color = Color.White.copy(alpha = 0.86f), style = HomeType.body, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    PlayPill("Play", "$minutes min", "Play ${g.name} for $minutes minutes", Modifier.fillMaxWidth(), onPlay)
+                    Text(r.why, color = Color.White.copy(alpha = 0.86f), style = HomeType.body.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    PlayPill("Play", "$minutes min", "Play ${g.name} for $minutes minutes", Modifier.fillMaxWidth(), onClick = onPlay)
                     // Side by side, or stacked on a narrow phone with large text (instead of "Not this o…").
-                    com.emotionalleaves.gamelibrary.ui.ButtonPair({ m -> AskQuiet("↻  Another", m, onAnother) }, { m -> AskQuiet("💤  Not this one", m, onNotThis) })
+                    com.emotionalleaves.gamelibrary.ui.ButtonPair({ m -> QuietAction("Another", Icons.Rounded.Refresh, m, fill = true, description = "Another instead of ${g.name}", onClick = onAnother) },
+                        { m -> QuietAction("Not this one", Icons.Rounded.Bedtime, m, fill = true, description = "Not this one: let ${g.name} rest for a week", onClick = onNotThis) })
                 }
             }
         }
     }
 }
 
-/** A quiet text button on the stage: 44dp tall, no fill until pressed. */
-@Composable
-private fun AskQuiet(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.06f)).semantics { role = Role.Button }
-        .pressable(onClick).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-        FitText(text, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.88f), minScale = 0.7f)
-    }
-}
 
 /** A small alternate: its poster, name and why. Tap: make it the pick (long-press: quick actions). */
 @Composable
@@ -370,6 +403,6 @@ private fun AskAlternate(state: AppState, a: Ask.Ranked, onPick: () -> Unit) {
             Text(g.name, color = TextMain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(a.why, color = Muted, style = HomeType.meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Text("›", color = Muted, fontSize = 22.sp)
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Muted, modifier = Modifier.size(22.dp))
     }
 }

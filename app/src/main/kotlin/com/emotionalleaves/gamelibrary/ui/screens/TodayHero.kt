@@ -1,6 +1,7 @@
 package com.emotionalleaves.gamelibrary.ui.screens
 
 import com.emotionalleaves.gamelibrary.ui.spotlightTarget
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +27,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material3.Icon
@@ -34,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -56,6 +61,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -102,6 +108,7 @@ private val ART_OVERLAP = 96.dp
 internal fun TodayHero(
     state: AppState, pick: GameView?, reason: String?, mood: String?, level: Gamify.Level, running: RunningSession?, simple: Boolean,
     setupEmpty: Boolean, setup: String, onSimple: (Boolean) -> Unit, onAnother: () -> Unit, onSetup: (String) -> Unit, list: LazyListState,
+    libraryEmpty: Boolean = true,
 ) {
     val stage = LocalStage.current
     val shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
@@ -125,8 +132,20 @@ internal fun TodayHero(
                 Column(Modifier.fillMaxWidth().padding(start = PAGE, end = PAGE, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when {
                         setupEmpty -> SetupEmptyStage(setup, onSetup)
-                        g == null -> StageWaiting()
-                        else -> PickOnStage(state, g, reason.orEmpty(), mood, onAnother)
+                        g == null && libraryEmpty -> StageWaiting(state)
+                        g == null -> StageResting(state)
+                        // "Something else" fades the old pick's words into the new one's (a reload of the same game doesn't).
+                        else -> {
+                            val motionOff = com.emotionalleaves.gamelibrary.ui.LocalMotion.current == com.emotionalleaves.gamelibrary.ui.MotionLevel.Off
+                            androidx.compose.animation.AnimatedContent(g to reason.orEmpty(), contentKey = { it.first.appid }, label = "pick",
+                                transitionSpec = {
+                                    (if (motionOff) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                                    else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280, delayMillis = 60)) togetherWith
+                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140))).using(null)
+                                }) { (shown, why) ->
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { PickOnStage(state, shown, why, mood, onAnother) }
+                            }
+                        }
                     }
                 }
             }
@@ -202,7 +221,10 @@ private fun StageTopBar(state: AppState, level: Gamify.Level, simple: Boolean, o
         SmokeButton(LOW_ENERGY, Modifier.semantics { selected = simple }, selected = simple, onClick = { onSimple(simple) }) {
             Icon(Icons.Rounded.SelfImprovement, null, tint = if (simple) stage.ground else Color.White, modifier = Modifier.size(22.dp))
         }
-        SmokeButton("Ask for a game", onClick = { state.push(Screen.Ask()) }) { Text("💬", fontSize = 20.sp) }
+        // A white line icon like its two neighbours (the colourful 💬 emoji stood out from them).
+        SmokeButton("Ask for a game", onClick = { state.push(Screen.Ask()) }) {
+            Icon(Icons.Rounded.ChatBubbleOutline, null, tint = Color.White, modifier = Modifier.size(21.dp))
+        }
         SmokeButton("Search everything", onClick = { state.push(Screen.Search("")) }) {
             Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
@@ -243,7 +265,9 @@ private fun PickOnStage(state: AppState, g: GameView, reason: String, mood: Stri
         Text(if (pinned) "${g.group}  ·  Up next" else g.group, color = Color.White.copy(alpha = 0.82f), style = HomeType.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     com.emotionalleaves.gamelibrary.ui.GameLogo(g.appid, g.name, Modifier.fillMaxWidth(), maxHeight = 92.dp, textStyle = HomeType.display)
-    if (reason.isNotEmpty()) Text(reason, color = Color.White.copy(alpha = 0.78f), style = HomeType.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // Balanced lines, so the why never leaves one word ("most") alone on the second line.
+    if (reason.isNotEmpty()) Text(reason, color = Color.White.copy(alpha = 0.78f), style = HomeType.body.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
+        maxLines = 2, overflow = TextOverflow.Ellipsis)
     // Your next step in this game (Goals), if you've set one: in the art's own bright accent, which reads on the stage in every mode.
     val p = LocalPalette.current
     CompositionLocalProvider(LocalPalette provides p.copy(accent2 = LocalStage.current.glow2)) {
@@ -255,9 +279,9 @@ private fun PickOnStage(state: AppState, g: GameView, reason: String, mood: Stri
         SmokeButton("Spin the wheel", diameter = 56.dp, onClick = { state.push(Screen.Play(mood, null)) }) { Text("🎡", fontSize = 24.sp) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QuietAction("↻  Something else", Modifier.weight(1f), onAnother)
+        QuietAction("Something else", Icons.Rounded.Refresh, Modifier.weight(1f), description = "Something else instead of ${g.name}", onClick = onAnother)
         // Not feeling it? Snooze it for a week, no guilt: it just won't be picked.
-        QuietAction("💤  Not this week", Modifier.weight(1f)) {
+        QuietAction("Not this week", Icons.Rounded.Bedtime, Modifier.weight(1f), description = "Not this week: let ${g.name} rest for a week") {
             state.scope.launch(Dispatchers.IO) { state.repo.snooze(g.appid) }
             state.toast("Okay, ${g.name} rests for a week.") { state.scope.launch(Dispatchers.IO) { state.repo.unsnooze(g.appid) } }
         }
@@ -266,25 +290,38 @@ private fun PickOnStage(state: AppState, g: GameView, reason: String, mood: Stri
 
 /** The one big button: bright on the dark stage, ink in the stage's own colour. */
 @Composable
-internal fun PlayPill(label: String, detail: String?, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun PlayPill(label: String, detail: String?, description: String, modifier: Modifier = Modifier,
+                      icon: androidx.compose.ui.graphics.vector.ImageVector? = Icons.Rounded.PlayArrow, onClick: () -> Unit) {
     val stage = LocalStage.current
     val ink = lerp(stage.ground, Color.Black, 0.35f)
     Row(modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFFF8F7FC))
         .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = description }.pressable(onClick).padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.PlayArrow, null, tint = ink, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(4.dp))
+        // A ▶ only where it plays: "Show everything" and "Open your library" go somewhere instead.
+        if (icon != null) { Icon(icon, null, tint = ink, modifier = Modifier.size(28.dp)); Spacer(Modifier.width(4.dp)) }
         FitText(label, style = HomeType.button, color = ink, minScale = 0.7f)
         if (detail != null) { Spacer(Modifier.width(8.dp)); FitText(detail, style = HomeType.meta.copy(fontSize = 14.sp), color = ink.copy(alpha = 0.6f), minScale = 0.7f) }
     }
 }
 
-/** A quiet text button on the stage: 44dp tall, no fill until pressed. */
+/**
+ * A quiet text button on the stage: 44dp tall, no fill until pressed, with a small line icon in the same white (the
+ * old "↻" glyph and "💤" emoji came out at two different sizes and colours).
+ */
 @Composable
-private fun QuietAction(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).semantics { role = Role.Button }.pressable(onClick).padding(horizontal = 8.dp),
+internal fun QuietAction(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, fill: Boolean = false,
+                         description: String? = null, onClick: () -> Unit) {
+    val ink = Color.White.copy(alpha = 0.88f)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+        .then(if (fill) Modifier.background(Color.White.copy(alpha = 0.06f)) else Modifier)
+        .semantics(mergeDescendants = true) { role = Role.Button; if (description != null) contentDescription = description }.pressable(onClick).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center) {
-        FitText(text, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.86f), minScale = 0.7f)
+        // On a narrow phone with large text the words keep the room ("Something el…" otherwise); the icon steps aside.
+        val roomy = maxWidth / LocalDensity.current.fontScale >= 140.dp
+        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (roomy) { Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
+            FitText(text, style = MaterialTheme.typography.labelLarge, color = ink, minScale = 0.7f)
+        }
     }
 }
 
@@ -294,24 +331,48 @@ private fun SetupEmptyStage(setup: String, onSetup: (String) -> Unit) {
     val m = Setup.mode(setup)
     Text(m.emoji, fontSize = 40.sp)
     Text(m.empty, color = Color.White, style = HomeType.body)
-    PlayPill("Show everything", null, "Show everything", Modifier.fillMaxWidth()) { onSetup(Setup.DESK) }
+    PlayPill("Show everything", null, "Show everything", Modifier.fillMaxWidth(), icon = null) { onSetup(Setup.DESK) }
 }
 
+/** No games yet: says whether they're on their way (a sync is running) or how to bring them in (offline, or a first run). */
 @Composable
-private fun StageWaiting() {
+private fun StageWaiting(state: AppState) {
+    val syncing by state.repo.syncing.collectAsState()
     Text("🎮", fontSize = 40.sp)
-    Text("Once your library syncs, your pick shows up here.", color = Color.White.copy(alpha = 0.82f), style = HomeType.body)
+    Text(if (syncing) "Fetching your games from Steam. Your pick shows up here in a moment."
+        else "Once your library syncs, your pick shows up here. Pull down to sync now.",
+        color = Color.White.copy(alpha = 0.82f), style = HomeType.body)
     Spacer(Modifier.height(24.dp))
+}
+
+/** Games, but none to pick (all finished, resting or snoozed): a kind line and one way on, not "once your library syncs". */
+@Composable
+private fun StageResting(state: AppState) {
+    Text("🌙", fontSize = 40.sp)
+    Text("Everything is finished or resting for now. That's allowed. Your whole library is a tap away.",
+        color = Color.White.copy(alpha = 0.82f), style = HomeType.body)
+    PlayPill("Open your library", null, "Open your library", Modifier.fillMaxWidth(), icon = null) { state.tab = 1 }
 }
 
 /** "Evening, Jade": the page's one big line under the pick, and the date. */
 @Composable
-internal fun Greeting(name: String) {
-    val part = when (LocalTime.now().hour) { in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..23 -> "Evening"; else -> "Late night" }
-    val date = remember { LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM")) }
-    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        FitText(if (name.isBlank()) "Good ${part.lowercase()}" else "$part, $name", style = HomeType.display, color = TextMain, maxLines = 2, minScale = 0.7f)
+internal fun Greeting(name: String, day: LocalDate = LocalDate.now(), hour: Int = LocalTime.now().hour) {
+    // Read again whenever Today rebuilds (the day and hour are passed in), so a phone left open overnight isn't stuck on yesterday.
+    val line = greetingLine(name, hour)
+    val date = remember(day) { day.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM")) }
+    Column(Modifier.padding(top = 6.dp).semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        FitText(line, style = HomeType.display, color = TextMain, maxLines = 2, minScale = 0.7f)
         Text(date, color = Muted, style = HomeType.meta)
+    }
+}
+
+/** "Evening, Jade"; without a name, "Good evening" (and, after midnight, a softer "Hello, night owl" instead of "Good late night"). */
+internal fun greetingLine(name: String, hour: Int): String {
+    val part = when (hour) { in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..23 -> "Evening"; else -> null }
+    return when {
+        name.isNotBlank() -> "${part ?: "Late night"}, ${name.trim()}"
+        part == null -> "Hello, night owl"
+        else -> "Good ${part.lowercase()}"
     }
 }
 
@@ -319,8 +380,8 @@ internal fun Greeting(name: String) {
 @Composable
 internal fun HomeSection(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = HomeType.section, color = TextMain, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (action != null && onAction != null) Text(action, color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+        Text(text, style = HomeType.section, color = TextMain, modifier = Modifier.weight(1f).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (action != null && onAction != null) Text(action, color = homeLink(LocalPalette.current), style = MaterialTheme.typography.labelLarge, maxLines = 1,
             modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).semantics { role = Role.Button }.pressable(onAction)
                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp))
     }
@@ -332,7 +393,10 @@ internal fun UpNextRow(state: AppState, list: List<Pair<GameView, String>>) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HomeSection("Up next", Modifier.padding(horizontal = PAGE), "Library") { state.tab = 1 }
         CompositionLocalProvider(LocalCoverSlot provides "today-upnext") {
-            LazyRow(contentPadding = PaddingValues(horizontal = PAGE), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Flings settle with a poster at the page's edge, never half a poster cut off.
+            val row = androidx.compose.foundation.lazy.rememberLazyListState()
+            LazyRow(state = row, contentPadding = PaddingValues(horizontal = PAGE), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(row)) {
                 items(list, key = { it.first.appid }, contentType = { "poster" }) { (g, label) -> PosterCard(state, g, label, 112.dp) }
             }
         }
