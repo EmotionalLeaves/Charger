@@ -312,12 +312,16 @@ internal fun PlayPill(label: String, detail: String?, description: String, modif
 internal fun QuietAction(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, fill: Boolean = false,
                          description: String? = null, onClick: () -> Unit) {
     val ink = Color.White.copy(alpha = 0.88f)
-    Row(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).then(if (fill) Modifier.background(Color.White.copy(alpha = 0.06f)) else Modifier)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+        .then(if (fill) Modifier.background(Color.White.copy(alpha = 0.06f)) else Modifier)
         .semantics(mergeDescendants = true) { role = Role.Button; if (description != null) contentDescription = description }.pressable(onClick).padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        FitText(text, style = MaterialTheme.typography.labelLarge, color = ink, minScale = 0.7f)
+        contentAlignment = Alignment.Center) {
+        // On a narrow phone with large text the words keep the room ("Something el…" otherwise); the icon steps aside.
+        val roomy = maxWidth / LocalDensity.current.fontScale >= 140.dp
+        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (roomy) { Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
+            FitText(text, style = MaterialTheme.typography.labelLarge, color = ink, minScale = 0.7f)
+        }
     }
 }
 

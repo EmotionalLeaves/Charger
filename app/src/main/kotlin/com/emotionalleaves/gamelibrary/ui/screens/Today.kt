@@ -862,8 +862,9 @@ private fun LittleThingsCard(labels: List<String>, open: Boolean, onToggle: () -
             Text("🎁", fontSize = 26.sp)
             Column(Modifier.weight(1f)) {
                 Text(if (n == 1) "A little thing waiting" else "A few little things waiting", style = MaterialTheme.typography.titleSmall, color = TextMain)
+                // Three lines, so large text on a narrow phone still shows everything that's waiting ("4 card packs · a…").
                 Text(labels.joinToString(" · ").replaceFirstChar { it.uppercase() } + ". Whenever you like.", color = Muted,
-                    style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             FoldChevron(open, homeLink(p), 22.dp)
         }
