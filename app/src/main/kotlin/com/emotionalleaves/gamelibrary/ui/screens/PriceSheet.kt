@@ -11,6 +11,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,11 +91,20 @@ fun PriceSheet(state: AppState, hit: StoreHit, onClose: () -> Unit) {
     val history by rememberIO(hit.appid, null as List<Prices.Point>?) { state.repo.priceHistory(hit.appid) }
     val now = remember(hit.appid) { ProgressStore.now() }
     val shown = remember { MutableTransitionState(calm).apply { targetState = true } }
+    // The handle works: pull the sheet down to put it away (it springs back if you don't pull far).
+    var pull by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val dragState = androidx.compose.foundation.gestures.rememberDraggableState { d -> pull = (pull + d).coerceAtLeast(0f) }
+    val away = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
     Box(Modifier.fillMaxSize().background(p.scrim).clickable(remember { MutableInteractionSource() }, null) { onClose() }) {
         AnimatedVisibility(shown, Modifier.align(Alignment.BottomCenter),
             enter = if (calm) EnterTransition.None else slideInVertically { it / 3 } + fadeIn()) {
             Column(
                 Modifier.fillMaxWidth()
+                    .graphicsLayer { translationY = pull }
+                    .draggable(dragState, androidx.compose.foundation.gestures.Orientation.Vertical, onDragStopped = { v ->
+                        if (pull > away || v > 2500f) onClose()
+                        else androidx.compose.animation.core.animate(pull, 0f, animationSpec = androidx.compose.animation.core.spring(stiffness = 600f)) { x, _ -> pull = x }
+                    })
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.surface)
                     .border(1.dp, p.line.copy(alpha = 0.5f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .clickable(remember { MutableInteractionSource() }, null) {}
@@ -102,14 +114,23 @@ fun PriceSheet(state: AppState, hit: StoreHit, onClose: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 4.dp).clip(CircleShape).background(Soft.copy(alpha = 0.6f)))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(hit.name, style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text(hit.priceText.ifEmpty { "—" } + if (hit.discount > 0) "  -${hit.discount}%" else "",
-                        color = if (hit.discount > 0) Green else Gold, style = MaterialTheme.typography.titleMedium)
+                val free = hit.priceText.contains("Free", ignoreCase = true)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // A long name gets two lines rather than being cut to "Warhammer 40,000: Da…".
+                    Text(hit.name, style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(when {
+                        hit.priceText.isEmpty() -> "No price"
+                        free -> "Free"
+                        else -> hit.priceText + if (hit.discount > 0) "  -${hit.discount}%" else ""
+                    }, color = when { hit.priceText.isEmpty() -> Muted; hit.discount > 0 || free -> Green; else -> Gold },
+                        style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 }
                 val h = history
                 when {
-                    h == null -> Text("Looking at what we've seen…", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    // Nothing to watch: free games don't go on sale.
+                    free -> Text("It's free to play, so there's no price to keep an eye on. Enjoy!", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    // Still reading: a quiet block about the size of the chart, so the sheet doesn't jump when it lands.
+                    h == null -> com.emotionalleaves.gamelibrary.ui.Placeholder(150.dp, radius = 16.dp)
                     h.isEmpty() -> Text("No price history yet. I note prices down whenever your wishlist and suggestions refresh, so check back in a while.",
                         color = Muted, style = MaterialTheme.typography.bodyMedium)
                     else -> PriceDetails(h, hit, now)
@@ -135,10 +156,12 @@ private fun PriceDetails(h: List<Prices.Point>, hit: StoreHit, now: Long) {
         else "Nothing special about this price right now.", color = Muted, style = MaterialTheme.typography.bodyMedium)
     PriceChart(h, now, Modifier.fillMaxWidth().height(110.dp)
         .semantics { contentDescription = "Price over time, lowest ${Prices.money(stats.lowest)}" })
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Lowest ${Prices.money(stats.lowest)}", color = Gold, style = MaterialTheme.typography.labelMedium)
-        if (stats.regular > stats.lowest) Text("  ·  usually ${Prices.money(stats.regular)}", color = Muted, style = MaterialTheme.typography.labelMedium)
-    }
+    // One line of text (it wraps as a sentence on a narrow phone or with large text, instead of squeezing the second half).
+    val gold = Gold; val muted = Muted
+    Text(androidx.compose.ui.text.buildAnnotatedString {
+        pushStyle(androidx.compose.ui.text.SpanStyle(color = gold)); append("Lowest ${Prices.money(stats.lowest)}"); pop()
+        if (stats.regular > stats.lowest) { pushStyle(androidx.compose.ui.text.SpanStyle(color = muted)); append("  ·  usually ${Prices.money(stats.regular)}"); pop() }
+    }, style = MaterialTheme.typography.labelMedium)
     Text(Prices.watchingLine(stats, now) + ". " + Prices.summary(stats), color = Muted, style = MaterialTheme.typography.bodySmall)
 }
 

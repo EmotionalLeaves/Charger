@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,7 +112,8 @@ private val H = Modifier.padding(horizontal = 16.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun OverviewTab(state: AppState, ctl: GameHubCtl, d: GameHubData, list: LazyListState, onGoals: () -> Unit = {}, onAchievements: () -> Unit) {
+internal fun OverviewTab(state: AppState, ctl: GameHubCtl, d: GameHubData, list: LazyListState, onGoals: () -> Unit = {}, onTrailer: () -> Unit = {},
+                         onAchievements: () -> Unit) {
     val g = d.g
     val ex = d.ex
     val p = LocalPalette.current
@@ -128,7 +131,8 @@ internal fun OverviewTab(state: AppState, ctl: GameHubCtl, d: GameHubData, list:
                 }
             }
         } }
-        item(key = "goals") { GoalsPeek(state, g.appid, H.padding(top = if (ex?.lastNote == null) 14.dp else 0.dp), onGoals) }
+        // With no "where you left off" card above, its empty slot already brings the list's gap: no extra padding on top of it.
+        item(key = "goals") { GoalsPeek(state, g.appid, H, onGoals) }
         item(key = "stats") {
             Column(H, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -137,7 +141,7 @@ internal fun OverviewTab(state: AppState, ctl: GameHubCtl, d: GameHubData, list:
                     val a = d.ach
                     if (a != null && a.total > 0) AchRingStat(a.achieved, a.total, Modifier.weight(1f), onAchievements)
                     else if (g.recent > 0) StatTile("🔥", "2 weeks", Logic.fmtHours(g.recent), Modifier.weight(1f))
-                    else StatTile("🎮", "Sessions", "${ex?.sessions ?: 0}", Modifier.weight(1f))
+                    else StatTile("🎮", "Sessions", (ex?.sessions ?: 0).let { if (it == 0) "None yet" else "$it" }, Modifier.weight(1f))
                 }
                 if (d.length > 0) LengthBar(g, d.length)
                 Logic.feelHints[g.appid]?.takeIf { it >= 0.5f }?.let { Text("🙂 You usually feel better after playing this", color = Muted, style = MaterialTheme.typography.bodySmall) }
@@ -168,8 +172,9 @@ internal fun OverviewTab(state: AppState, ctl: GameHubCtl, d: GameHubData, list:
         d.media?.shots?.takeIf { it.isNotEmpty() }?.let { shots -> item(key = "shots") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Screenshots", H) {
-                    d.media.trailers.firstOrNull()?.let { if (!d.autoplay) Text("▶ Watch trailer", color = p.accent2, style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable { ctl.playTrailer = true }.padding(8.dp)) }
+                    d.media.trailers.firstOrNull()?.let { if (trailerWaits(ctl, d, LocalCalm.current)) Text("▶ Watch trailer", color = p.accent2, style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).semantics { role = Role.Button }.pressable(onTrailer)
+                            .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp)) }
                 }
                 ScreenshotStrip(shots, H)
             }
@@ -223,7 +228,7 @@ private fun LengthBar(g: GameView, length: Int) {
         XpBar(frac, Modifier.fillMaxWidth(), height = 8.dp)
         Text(when {
             g.playtime <= 0 -> "Whenever you're ready. There's no clock on it."
-            g.playtime < length -> "You're ${g.playtime * 100 / length}% of the way"
+            g.playtime < length -> "You're ${g.playtime * 100 / length}% of the way there"
             g.playtime < length * 2 -> "You've gone past that"
             else -> "You've played ${"%.0f".format(g.playtime.toFloat() / length)}× that 💜"
         }, color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -281,18 +286,24 @@ private fun CollectionsCard(ctl: GameHubCtl, inColls: List<String>) {
 @Composable
 private fun PriceCard(ctl: GameHubCtl, h: com.emotionalleaves.gamelibrary.data.StoreHit) {
     val p = LocalPalette.current
+    val free = h.priceText.contains("Free", ignoreCase = true)
     Glass(H.fillMaxWidth(), padding = 14.dp, onClick = { ctl.priceFor = h }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("🏷️  On Steam", color = TextMain, style = MaterialTheme.typography.titleSmall)
                 if (h.reviews > 0) Text("👍 ${h.reviewPct}% positive across ${"%,d".format(h.reviews)} reviews", color = Muted, style = MaterialTheme.typography.bodySmall)
+                else Text("Not enough reviews yet to say", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(h.priceText.ifEmpty { "—" }, color = if (h.discount > 0) Green else TextMain, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                // No price from the store (not sold, or not in your region): said in words rather than a lone dash.
+                if (h.priceText.isEmpty()) Text("No price", color = Muted, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                else Text(if (free) "Free" else h.priceText, color = if (h.discount > 0 || free) Green else TextMain,
+                    style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 if (h.discount > 0) Text("-${h.discount}% now", color = Green, style = MaterialTheme.typography.labelSmall)
             }
         }
-        Text("Price history ›", color = p.accent2, style = MaterialTheme.typography.labelLarge)
+        // A free game has no price to follow: the card opens its store page instead.
+        Text(if (free) "Free to play · more ›" else "Price history ›", color = p.accent2, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -318,6 +329,10 @@ internal fun AchievementsTab(state: AppState, ctl: GameHubCtl, d: GameHubData, l
     TabList(list, gap = 10.dp) {
         when {
             ach == null -> item(key = "ach_loading") { Column(H, verticalArrangement = Arrangement.spacedBy(10.dp)) { Placeholder(150.dp); Placeholder(64.dp); Placeholder(64.dp) } }
+            ach.total == 0 && d.achFailed -> item(key = "ach_failed") {
+                EmptyNote("📡", "Steam didn't send achievements just now. If your Steam profile keeps game details private, they stay hidden here too.",
+                    H, "Try again") { ctl.achRetry++ }
+            }
             ach.total == 0 -> item(key = "ach_none") { EmptyNote("🎈", "No achievements to show for this one. Just play it your way.", H) }
             else -> {
                 item(key = "ach_head") { AchHeader(ach.achieved, ach.total, lists.rarest, d.target?.takeIf { it.appid == appid }) }
@@ -329,7 +344,8 @@ internal fun AchievementsTab(state: AppState, ctl: GameHubCtl, d: GameHubData, l
                         }
                     }
                     val shown = if (allNext) lists.next else lists.next.take(6)
-                    itemsIndexed(shown, key = { i, a -> "n:${a.api.ifEmpty { a.name }}:$i" }) { _, a ->
+                    // Keyed by Steam's own id (stable when the list grows or reorders); only id-less ones fall back to their place.
+                    itemsIndexed(shown, key = { i, a -> if (a.api.isNotEmpty()) "n:${a.api}" else "n:${a.name}:$i" }) { _, a ->
                         AchRow(a, H, state, appid, isT(a)) { ctl.achTick++ }
                     }
                     if (lists.next.size > 6 && !allNext) item(key = "next_more") { MoreLink("Show all ${lists.next.size} still to get ›") { allNext = true } }
@@ -337,7 +353,7 @@ internal fun AchievementsTab(state: AppState, ctl: GameHubCtl, d: GameHubData, l
                 if (lists.got.isNotEmpty()) {
                     item(key = "got_title") { SectionTitle("Unlocked · ${lists.got.size}", H.padding(top = 12.dp)) }
                     val shown = if (allGot) lists.got else lists.got.take(5)
-                    itemsIndexed(shown, key = { i, a -> "g:${a.api.ifEmpty { a.name }}:$i" }) { _, a -> AchRow(a, H) }
+                    itemsIndexed(shown, key = { i, a -> if (a.api.isNotEmpty()) "g:${a.api}" else "g:${a.name}:$i" }) { _, a -> AchRow(a, H) }
                     if (lists.got.size > 5 && !allGot) item(key = "got_more") { MoreLink("Show all ${lists.got.size} unlocked ›") { allGot = true } }
                 }
             }
@@ -348,7 +364,8 @@ internal fun AchievementsTab(state: AppState, ctl: GameHubCtl, d: GameHubData, l
 @Composable
 private fun MoreLink(text: String, onClick: () -> Unit) {
     Text(text, color = LocalPalette.current.accent2, style = MaterialTheme.typography.labelLarge,
-        modifier = H.clip(RoundedCornerShape(12.dp)).semantics { role = Role.Button }.pressable(onClick).padding(vertical = 12.dp, horizontal = 4.dp))
+        // Its text lines up with the cards' edge above it (the tap area still reaches past the words).
+        modifier = H.clip(RoundedCornerShape(12.dp)).semantics { role = Role.Button }.pressable(onClick).heightIn(min = 48.dp).wrapContentHeight())
 }
 
 /** The big ring: how much of the game you've collected, your rarest one and your current target. */
@@ -402,16 +419,22 @@ private fun AchRow(a: Achievement, modifier: Modifier, state: AppState? = null, 
     var peek by remember(a.api, a.name) { mutableStateOf(false) }
     val veiled = hidden && !peek
     val canTarget = state != null && !a.achieved && a.api.isNotEmpty()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
         .background(if (isTarget) Gold.copy(alpha = 0.14f) else p.card.copy(alpha = if (a.achieved) 0.85f else 0.55f))
         .border(1.dp, if (isTarget) Gold.copy(alpha = 0.7f) else p.line.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-        .then(if (veiled) Modifier.semantics { contentDescription = "Hidden achievement. Tap to peek" }.pressable { peek = true }
-        else if (canTarget) Modifier.pressable {
+        .then(if (veiled) Modifier.semantics { contentDescription = "Hidden achievement. Tap to peek"; role = Role.Button }.pressable { peek = true }
+        else if (canTarget) Modifier.semantics(mergeDescendants = true) {
+            role = Role.Button
+            stateDescription = if (isTarget) "Your target. Tap to clear it" else "Tap to make it your target"
+        }.pressable {
             state!!.scope.launch {
                 val on = withContext(Dispatchers.IO) { state.repo.toggleTarget(appid, a) }; onTarget()
-                state.toast(if (on) "🎯 Target set: ${a.name}. It's on Today, with +$TARGET_XP XP and a pack when you get it." else "Target cleared.")
+                // A firmer tick when it becomes your target: it's a small promise to yourself.
+                if (on) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                state.toast(if (on) "🎯 Target set: ${a.name}. It's on Today, with +$TARGET_XP XP and a pack when you get it." else "Target cleared. No pressure.")
             }
-        } else Modifier).padding(10.dp),
+        } else Modifier.semantics(mergeDescendants = true) {}).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val soft = if (veiled) Modifier.blur(8.dp) else Modifier
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(p.cardHi)) {
@@ -422,7 +445,7 @@ private fun AchRow(a: Achievement, modifier: Modifier, state: AppState? = null, 
             // Where blur isn't available (older Android), the words are simply kept back until you peek.
             val blurOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             Text(if (veiled && !blurOk) "Hidden achievement" else a.name, color = if (a.achieved) TextMain else TextMain.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = soft)
+                style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = soft)
             val sub = when {
                 veiled -> "Hidden · tap to peek"
                 a.desc.isNotEmpty() -> a.desc
@@ -433,7 +456,7 @@ private fun AchRow(a: Achievement, modifier: Modifier, state: AppState? = null, 
         if (isTarget) Text("🎯", fontSize = 18.sp)
         if (a.pct >= 0f) Column(horizontalAlignment = Alignment.End) {
             Text(if (a.pct < 5f) "💎 ${"%.1f".format(a.pct)}%" else "${a.pct.toInt()}%", color = if (a.pct < 5f) Gold else TextMain, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Text("of players", color = Muted, fontSize = 10.sp, maxLines = 1)
+            Text("of players", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }
@@ -464,7 +487,8 @@ internal fun NewsTab(state: AppState, g: GameView, list: LazyListState) {
 private data class SessionRow(val id: Long, val at: Long, val minutes: Int?, val before: Int?, val after: Int?, val note: String?)
 
 @Composable
-internal fun NotesTab(state: AppState, g: GameView, list: LazyListState, notes: String, ready: Boolean, onNotes: (String) -> Unit, onFocus: () -> Unit = {}) {
+internal fun NotesTab(state: AppState, g: GameView, list: LazyListState, notes: String, ready: Boolean, onNotes: (String) -> Unit, saved: Boolean = true,
+                      onFocus: () -> Unit = {}) {
     val p = LocalPalette.current
     val version by state.repo.version.collectAsState()
     val sessions by rememberIO(version to g.appid, null as List<SessionRow>?) {
@@ -480,16 +504,19 @@ internal fun NotesTab(state: AppState, g: GameView, list: LazyListState, notes: 
         item(key = "memories") { MemoriesStrip(state, g.appid) }
         // The field is always the same item (and its text lives above the tabs), so nothing arriving later can reset it.
         item(key = "notes") {
-            Column(H, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            var edited by remember(g.appid) { mutableStateOf(false) }
+            Column(H.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionTitle("Notes for future you")
                 if (!ready) Placeholder(110.dp, radius = 16.dp)
-                else OutlinedTextField(notes, onNotes, Modifier.fillMaxWidth().heightIn(min = 110.dp)
+                else OutlinedTextField(notes, { edited = true; onNotes(it) }, Modifier.fillMaxWidth().heightIn(min = 110.dp)
                     .onFocusChanged { if (it.isFocused) onFocus() },
                     placeholder = { Text("Where you are, what to try next, a code to remember…", color = Muted) },
                     shape = RoundedCornerShape(16.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextMain, unfocusedTextColor = TextMain,
                         focusedContainerColor = p.card, unfocusedContainerColor = p.card, focusedBorderColor = p.accent, unfocusedBorderColor = p.line.copy(alpha = 0.6f),
                         cursorColor = p.accent2))
-                Text("Saved as you type.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                // Once you've typed, it says when it's safely kept (a quiet reassurance, no button to remember).
+                Text(when { !edited -> "Saved as you type."; !saved -> "Saving…"; else -> "Saved ✓" },
+                    color = if (edited && saved) p.accent2 else Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
         val s = sessions
@@ -513,9 +540,10 @@ private val DAY = DateTimeFormatter.ofPattern("EEE d MMM")
 @Composable
 private fun SessionCard(e: SessionRow) {
     val p = LocalPalette.current
-    Row(H.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.card.copy(alpha = 0.8f)).border(1.dp, p.line.copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(12.dp),
+    // The accent bar is as tall as what's written (a session without a note no longer has a bar poking out below it).
+    Row(H.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(16.dp)).background(p.card.copy(alpha = 0.8f)).border(1.dp, p.line.copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.width(3.dp).height(40.dp).clip(RoundedCornerShape(2.dp)).background(Brush.verticalGradient(listOf(p.accent2, p.accent))))
+        Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Brush.verticalGradient(listOf(p.accent2, p.accent))))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(DAY.format(Instant.ofEpochSecond(e.at).atZone(ZoneId.systemDefault())), color = TextMain, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))

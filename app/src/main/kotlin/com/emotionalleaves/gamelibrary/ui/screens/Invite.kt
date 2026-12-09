@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 fun InviteDialog(state: AppState, g: GameView, whenText: String?, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val c = Color(Genres.color(g.group))
     val line = whenText?.let { "$it · want to join? 🎮" } ?: "Want to play together sometime? 🎮"
     AlertDialog(onDismiss, containerColor = p.surface,
@@ -52,7 +53,11 @@ fun InviteDialog(state: AppState, g: GameView, whenText: String?, onDismiss: () 
             }
         },
         confirmButton = {
-            TextButton({ shareInvite(state, layer, g, line, onDismiss) }) { Text("Share", color = p.accent2) }
+            TextButton({
+                // A little "sent off" tick as the invitation leaves.
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                shareInvite(state, layer, g, line, onDismiss)
+            }) { Text("Share", color = p.accent2) }
         },
         dismissButton = { TextButton(onDismiss) { Text("Not now", color = Muted) } })
 }

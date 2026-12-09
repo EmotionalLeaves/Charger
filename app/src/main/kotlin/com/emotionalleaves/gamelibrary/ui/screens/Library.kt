@@ -828,6 +828,7 @@ fun GroupScreen(state: AppState, root: String?, group: String?) {
 
 
 /** Long-press menu for a game tile. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun QuickActions(state: AppState, g: GameView, onClose: () -> Unit) {
     val repo = state.repo
@@ -838,17 +839,15 @@ internal fun QuickActions(state: AppState, g: GameView, onClose: () -> Unit) {
         Column(Modifier.clip(RoundedCornerShape(24.dp)).background(LocalPalette.current.surface).verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(g.name, style = MaterialTheme.typography.titleLarge, color = TextMain, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Where it stands, at a glance, before you choose.
+            Text(listOfNotNull(if (g.playtime > 0) "${Logic.fmtHours(g.playtime)} played" else "Not played yet", g.status ?: "Backlog").joinToString(" · "),
+                color = Muted, style = MaterialTheme.typography.bodySmall)
             PrimaryButton("▶ Play now", Modifier.fillMaxWidth()) { onClose(); state.push(Screen.Play(null, g.appid)) }
-            SoftButton(if (pinned) "Unpin from Up next" else "📌 Pin to Up next", Modifier.fillMaxWidth()) {
-                state.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    val lst = repo.db.intList("up_next").toMutableList()
-                    if (g.appid in lst) lst.remove(g.appid) else lst.add(0, g.appid)
-                    repo.db.setInts("up_next", lst.take(UP_NEXT_MAX)); repo.bump()
-                }
-                state.toast(if (pinned) "Unpinned." else "Pinned. It'll be your pick on Today."); onClose()
-            }
+            // The same pin as the game page (and the same honest toast when the short queue makes room).
+            SoftButton(if (pinned) "Unpin from Up next" else "📌 Pin to Up next", Modifier.fillMaxWidth()) { toggleUpNext(state, g.appid); onClose() }
             SoftButton("📁 Add to a collection", Modifier.fillMaxWidth()) { colls = true }
-            Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // All four fit (wrapping on a narrow phone or with large text) rather than "Not for me" hiding off the edge.
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Playing", "Finished", "Dropped", "Not for me").forEach { st ->
                     Chip(st, g.status == st) { setGameStatus(state, g, if (g.status == st) "Backlog" else st); onClose() }
                 }
