@@ -440,8 +440,17 @@ private fun HubTopBar(state: AppState, g: GameView, hub: HubScroll) {
             })
         }
         Row(Modifier.fillMaxWidth().statusBarsPadding().height(BAR).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0x80000000)).semantics { role = Role.Button }.pressable { state.pop() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
+            // Over the art: a smoky disc with a white arrow. In the light look, once the bar has folded light, the disc melts
+            // away and the arrow turns ink (a dark blob on a pale bar looked heavy). Faded while drawing only.
+            val light = p.light
+            Box(Modifier.size(48.dp).clip(CircleShape).drawBehind {
+                val k = if (light) (hub.progress * 1.6f).coerceAtMost(1f) else 0f
+                drawRect(Color.Black.copy(alpha = 0.5f * (1f - k)))
+            }.semantics { role = Role.Button }.pressable { state.pop() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White,
+                    modifier = if (light) Modifier.graphicsLayer { alpha = 1f - (hub.progress * 1.6f).coerceAtMost(1f) } else Modifier)
+                if (light) Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = TextMain,
+                    modifier = Modifier.graphicsLayer { alpha = (hub.progress * 1.6f).coerceAtMost(1f) })
             }
             Spacer(Modifier.width(10.dp))
             FitText(g.name, Modifier.weight(1f).graphicsLayer { alpha = ((hub.progress - 0.45f) * 2.2f).coerceIn(0f, 1f) },
