@@ -79,6 +79,11 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -278,7 +283,10 @@ fun PlayScreen(state: AppState, mood: String?, appid: Int?, planned: Int? = null
                     io { PlaySessions.extend(ctx, repo, l.id, now) }
                     state.toast("Another ${PlaySession.EXTEND_MIN} minutes. Enjoy ✨")
                 },
-                onSnooze = { care = care.copy(snoozed = true); io { PlaySessions.snooze(ctx, repo, l.id) } },
+                onSnooze = {
+                    care = care.copy(snoozed = true); io { PlaySessions.snooze(ctx, repo, l.id) }
+                    state.toast("Lovely. No more check-ins this session 🌿")
+                },
                 onCare = { on -> care = care.copy(on = on); io { PlaySessions.setCare(ctx, repo, on) } },
                 onKeepOn = { on -> keepOn = on; io { repo.db.set(PlaySessions.KEEP_ON, on) } },
                 onTick = { gl ->
@@ -363,13 +371,19 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
             }
         }
     }
-    val fx = rememberInfiniteTransition(label = "bulbs")
-    val clock by fx.animateFloat(0f, 1000f, infiniteRepeatable(tween(1_000_000, easing = LinearEasing)), label = "clock")
+    // Calm visuals / Low-energy: the rim's bulbs and the winner's glow hold still (the spin itself still turns).
+    val still = com.emotionalleaves.gamelibrary.ui.LocalMotion.current != com.emotionalleaves.gamelibrary.ui.MotionLevel.Full
+    val clockState = if (still) null else rememberInfiniteTransition(label = "bulbs")
+        .animateFloat(0f, 1000f, infiniteRepeatable(tween(1_000_000, easing = LinearEasing)), label = "clock")
     Row(Modifier.fadingHScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip("Anything", wMood == null) { if (!spinning) wMood = null }
         Logic.MOODS.forEach { (k, v) -> Chip(v, wMood == k) { if (!spinning) wMood = if (wMood == k) null else k } }
     }
-    if (slices.isEmpty()) { Text("Nothing to spin yet.", color = Muted); return }
+    if (slices.isEmpty()) {
+        com.emotionalleaves.gamelibrary.ui.EmptyNote("🎡", "Nothing to spin yet. Once your games arrive from Steam, they'll be on the wheel.",
+            action = "Open your library") { state.go(1) }
+        return
+    }
     val ctx = state.context
     val typeface = remember { ResourcesCompat.getFont(ctx, R.font.jakarta_bold) }
     val paint = remember {
@@ -385,6 +399,7 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
             rotationX = 16f + tilt.value.y * 8f; rotationY = tilt.value.x * 10f; cameraDistance = 18f * density
         }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = rot.value }) {
+                val clock = clockState?.value ?: 0f
                 val r = size.minDimension / 2
                 val c = center
                 val speed = kotlin.math.abs(rot.velocity)
@@ -396,7 +411,7 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
                     val col = WHEEL_COLORS[i % WHEEL_COLORS.size]
                     drawArc(Brush.radialGradient(listOf(col.copy(alpha = 0.7f), col, col.copy(red = col.red * 0.7f, green = col.green * 0.7f, blue = col.blue * 0.7f)), c, r), start, sweep, true)
                     if (i == landed) {
-                        val pulse = 0.35f + 0.35f * sin(clock * 9f)
+                        val pulse = if (still) 0.45f else 0.35f + 0.35f * sin(clock * 9f)
                         drawArc(Color.White.copy(alpha = pulse), start, sweep, true)
                     }
                     drawArc(Color(0xFF0D0A22), start, sweep, true, style = Stroke(3.dp.toPx()))
@@ -442,7 +457,11 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
             drawCircle(Color.White.copy(alpha = 0.8f), 3.dp.toPx(), Offset(size.width / 2, size.height * 0.22f))
         }
     }
-    PrimaryButton(if (spinning) "Spinning…" else "Spin!", Modifier.fillMaxWidth(), Icons.Rounded.Casino, enabled = !spinning) {
+    // Held until the winner's card opens: a tap in the moment between landing and the pick page started a second spin
+    // that the first one's page then cut short.
+    PrimaryButton(if (spinning) "Spinning…" else if (landed >= 0) "🎉 ${slices.getOrNull(landed)?.name ?: ""}" else "Spin!", Modifier.fillMaxWidth(),
+        if (landed >= 0) null else Icons.Rounded.Casino, enabled = !spinning && landed < 0) {
+        if (spinning || landedIdx.intValue >= 0) return@PrimaryButton
         spinning = true
         landedIdx.intValue = -1
         val idx = Random.nextInt(slices.size)
@@ -462,7 +481,10 @@ private fun Wheel(state: AppState, mood: String?, onLanded: (GameView) -> Unit) 
             onLanded(g)
         }
     }
-    Text("${slices.size} games from your backlog are on the wheel. Pick a mood to change them.", color = Muted,
+    // Says where the games came from: a collection's own shelf, or your backlog (and only offers moods when they apply).
+    val fromShelf = collIds != null && games.count { it.appid in collIds } >= 2
+    Text(if (fromShelf) "${slices.size} games from this collection are on the wheel."
+        else "${slices.size} games from your backlog are on the wheel. Pick a mood to change them.", color = Muted,
         style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     // Rather choose than leave it to chance?
     TextButton({ state.push(com.emotionalleaves.gamelibrary.ui.Screen.Showdown) }) { Text("⚔️ Rather choose yourself? Try a Showdown", color = LocalPalette.current.accent2, textAlign = TextAlign.Center) }
@@ -497,13 +519,15 @@ private fun PickView(state: AppState, g: GameView, landed: Boolean, minutes: Int
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         DURATIONS.forEach { m -> Chip("$m min", minutes == m) { onMinutes(m) } }
         Spacer(Modifier.weight(1f))
-        XpPill(Gamify.XP.getValue("session_start") + Gamify.XP.getValue("session_done")); Text("+🃏", color = TextMain)
+        XpPill(Gamify.XP.getValue("session_start") + Gamify.XP.getValue("session_done"))
+        Text("+🃏", color = TextMain, modifier = Modifier.semantics { contentDescription = "and a card pack" })
     }
     Glass(padding = 12.dp) {
         Text("Mood right now? Optional, +5 XP", color = Muted, style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Logic.MOOD_FACES.forEachIndexed { i, f ->
                 Text(f, fontSize = 28.sp, modifier = Modifier.clip(CircleShape).background(if (moodBefore == i + 1) LocalPalette.current.accent.copy(alpha = 0.35f) else Color.Transparent)
+                    .semantics { contentDescription = "Feeling ${MOOD_WORDS[i]}"; role = Role.Button; selected = moodBefore == i + 1 }
                     .pressable { onMood(i + 1) }.padding(8.dp))
             }
         }

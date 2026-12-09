@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -70,10 +71,18 @@ fun triagePool(games: List<GameView>, skipped: Set<Int>): List<GameView> = games
 @Composable
 fun TriageScreen(state: AppState) {
     val repo = state.repo
-    val skipped = remember { repo.db.intList("triage_skipped").toMutableSet() }
+    val skipped = remember { mutableSetOf<Int>() }
     val decided = remember { mutableSetOf<Int>() }
     var busy by remember { mutableStateOf(false) }
-    val deck = remember { mutableStateListOf<GameView>().apply { addAll(triagePool(repo.games.value, skipped).take(TRIAGE_ROUND)) } }
+    val deck = remember { mutableStateListOf<GameView>() }
+    // The first deck is dealt once "maybe later" is read (off the main thread); until then nothing shows, not "Round done!".
+    var dealt by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val sk = withContext(Dispatchers.IO) { repo.db.intList("triage_skipped") }
+        skipped += sk
+        deck.addAll(triagePool(repo.games.value, skipped).take(TRIAGE_ROUND))
+        dealt = true
+    }
     var want by remember { mutableIntStateOf(0) }
     var nope by remember { mutableIntStateOf(0) }
     var later by remember { mutableIntStateOf(0) }
@@ -85,8 +94,8 @@ fun TriageScreen(state: AppState) {
 
     fun decide(choice: String) {
         if (busy || offset.isRunning) return   // a second tap mid-swipe would decide the same card twice and skip the next
-        busy = true
         val g = deck.firstOrNull() ?: return
+        busy = true
         decided += g.appid
         scope.launch {
             val target = when (choice) { "want" -> Offset(1400f, 0f); "nope" -> Offset(-1400f, 0f); else -> Offset(0f, -1800f) }
@@ -95,11 +104,13 @@ fun TriageScreen(state: AppState) {
             deck.removeAt(0); offset.snapTo(Offset.Zero); busy = false
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             last = g to choice
+            when (choice) { "want" -> want++; "nope" -> nope++; else -> { later++; skipped += g.appid } }
+            val sk = skipped.toList()
             withContext(Dispatchers.IO) {
                 when (choice) {
-                    "want" -> { want++; val l = repo.db.intList("up_next"); if (g.appid !in l && l.size < UP_NEXT_MAX) repo.db.setInts("up_next", l + g.appid) }   // never pushes out your own pins
-                    "nope" -> { nope++; repo.db.updateUserGame(g.appid, status = "Not for me") }
-                    else -> { later++; skipped += g.appid; repo.db.setInts("triage_skipped", skipped.toList()) }
+                    "want" -> { val l = repo.db.intList("up_next"); if (g.appid !in l && l.size < UP_NEXT_MAX) repo.db.setInts("up_next", l + g.appid) }   // never pushes out your own pins
+                    "nope" -> repo.db.updateUserGame(g.appid, status = "Not for me")
+                    else -> repo.db.setInts("triage_skipped", sk)
                 }
             }
             if (choice != "later") state.record("organize", g.appid, "triage:${g.appid}", label = "Sorted your library")
@@ -110,11 +121,14 @@ fun TriageScreen(state: AppState) {
         val (g, choice) = last ?: return
         last = null
         scope.launch {
+            when (choice) { "want" -> want--; "nope" -> nope--; else -> { later--; skipped -= g.appid } }
+            decided -= g.appid
+            val sk = skipped.toList()
             withContext(Dispatchers.IO) {
                 when (choice) {
-                    "want" -> { want--; repo.db.setInts("up_next", repo.db.intList("up_next") - g.appid) }
-                    "nope" -> { nope--; repo.db.updateUserGame(g.appid, status = null) }
-                    else -> { later--; skipped -= g.appid; repo.db.setInts("triage_skipped", skipped.toList()) }
+                    "want" -> repo.db.setInts("up_next", repo.db.intList("up_next") - g.appid)
+                    "nope" -> repo.db.updateUserGame(g.appid, status = null)
+                    else -> repo.db.setInts("triage_skipped", sk)
                 }
             }
             deck.add(0, g); repo.reload()
@@ -127,19 +141,28 @@ fun TriageScreen(state: AppState) {
             modifier = Modifier.padding(horizontal = 16.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
             val top = deck.firstOrNull()
-            if (top == null) {
+            if (top == null && dealt) {
+                // Leave out everything decided this session and everything already in Up next (read off the main thread).
+                val sorted = want + nope + later
+                val next by rememberIO(sorted, null as List<GameView>?) {
+                    triagePool(repo.games.value, skipped + decided + repo.db.intList("up_next")).take(TRIAGE_ROUND)
+                }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("✨", fontSize = 56.sp)
-                    Text("Round done!", style = MaterialTheme.typography.headlineMedium, color = TextMain)
-                    Text("$want to play · $nope not for you · $later for later", color = Muted, textAlign = TextAlign.Center)
-                    Text("Your choices make Pick-for-me smarter.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    // Leave out everything decided this session and everything already in Up next.
-                    val seen = skipped + decided + repo.db.intList("up_next")
-                    val more = triagePool(repo.games.value, seen).isNotEmpty()
-                    if (more) PrimaryButton("Another round") { deck.addAll(triagePool(repo.games.value, seen).take(TRIAGE_ROUND)) }
-                    else PrimaryButton("Done") { state.pop() }
+                    if (sorted == 0) {
+                        // Opened with nothing to sort: say so kindly instead of "Round done! 0 · 0 · 0".
+                        Text("All sorted", style = MaterialTheme.typography.headlineMedium, color = TextMain)
+                        Text("Every unplayed game already has a place. Nothing to do here today.", color = Muted, textAlign = TextAlign.Center)
+                    } else {
+                        Text("Round done!", style = MaterialTheme.typography.headlineMedium, color = TextMain)
+                        Text("$want to play · $nope not for you · $later for later", color = Muted, textAlign = TextAlign.Center)
+                        Text("Your choices make Pick-for-me smarter.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    val more = next
+                    if (!more.isNullOrEmpty() && sorted > 0) PrimaryButton("Another round") { deck.addAll(more.filter { g -> deck.none { it.appid == g.appid } }) }
+                    else if (more != null) PrimaryButton("Done") { state.pop() }
                 }
-            } else {
+            } else if (top != null) {
                 val o0 = offset.value
                 // The light behind the deck takes the colour of where you're about to throw the card.
                 val glow = when { o0.x > 80 -> Green; o0.x < -80 -> Color(0xFF94A3B8); o0.y < -100 -> Gold; else -> p.accent }

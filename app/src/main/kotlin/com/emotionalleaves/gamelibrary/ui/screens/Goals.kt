@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
@@ -276,8 +277,11 @@ private fun GoalRow(state: AppState, g: Goal, isNext: Boolean, sub: String?, han
 @Composable
 private fun Tick(state: AppState, g: Goal, size: Dp, reload: () -> Unit) {
     var ticking by remember(g.id) { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     CheckCircle(g.done || ticking, size, g.text, onLanded = { if (ticking && !g.done) GoalDo.complete(state, g, reload) }) {
-        if (g.done) GoalDo.reopen(state, g, reload) else if (!ticking) { ticking = true; state.sfx.play("tick", 0.4f) }
+        // A firm tap in the hand as the check draws in; reopening one is a lighter, plain tap.
+        if (g.done) GoalDo.reopen(state, g, reload)
+        else if (!ticking) { ticking = true; state.sfx.play("tick", 0.4f); haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) }
     }
 }
 
@@ -412,7 +416,7 @@ internal fun NextStepLine(state: AppState, appid: Int, modifier: Modifier = Modi
     val gg = rememberGoals(state, appid)
     val next = remember(gg.all) { gg.all?.let { Goals.nextUp(it) } } ?: return
     val p = LocalPalette.current
-    Row(modifier.clip(RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) { role = Role.Button }.pressable(onOpen)
+    Row(modifier.clip(RoundedCornerShape(14.dp)).clearAndSetSemantics { role = Role.Button; contentDescription = "Next step: ${next.text}. Open goals" }.pressable(onOpen)
         .heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("🎯", fontSize = 16.sp)
@@ -429,7 +433,8 @@ internal fun PickNextStep(state: AppState, appid: Int, modifier: Modifier = Modi
     val next = remember(gg.all) { gg.all?.let { Goals.nextUp(it) } } ?: return
     Text("🎯 Your next step: ${next.text}", color = LocalPalette.current.accent2, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
         overflow = TextOverflow.Ellipsis, modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .semantics { role = Role.Button }.pressable { GoalNav.open(state, appid, "today-hero") }.padding(horizontal = 14.dp, vertical = 6.dp))
+            .semantics { role = Role.Button; contentDescription = "Your next step: ${next.text}. Open goals" }.pressable { GoalNav.open(state, appid, "today-hero") }
+            .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 10.dp))
 }
 
 /**
@@ -455,7 +460,8 @@ internal fun GoalsPeek(state: AppState, appid: Int, modifier: Modifier = Modifie
                 }
             }
             Text("All goals ›", color = p.accent2, style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).semantics { role = Role.Button }.pressable(onOpen).padding(horizontal = 6.dp, vertical = 10.dp))
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).semantics { role = Role.Button; contentDescription = "All goals" }.pressable(onOpen)
+                    .heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 14.dp))
         }
     }
 }
@@ -481,7 +487,8 @@ internal fun GoalCheckIn(state: AppState, appid: Int, modifier: Modifier = Modif
     DisposableEffect(appid) { onDispose { val (t, s) = latest; if (s == null && t.isNotBlank()) keep(t, quietly = true) } }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val s = saved
-        if (s != null) Text("🎯 Next time: $s. It's on the game's page and on Today.", color = Green, style = MaterialTheme.typography.bodySmall)
+        // Quoted, so a goal that ends in "?" or "." doesn't get a second full stop.
+        if (s != null) Text("🎯 Kept for next time: “$s” (on the game's page and on Today)", color = Green, style = MaterialTheme.typography.bodySmall)
         else {
             Text("🎯 Anything to remember for next time?", color = TextMain, style = MaterialTheme.typography.labelLarge)
             OutlinedTextField(text, { text = it.take(Goals.MAX_TEXT) }, Modifier.fillMaxWidth(), singleLine = true,
@@ -533,7 +540,10 @@ fun GoalsScreen(state: AppState) {
             if (d != null && d.recent.isNotEmpty()) {
                 item(key = "recent_title") { SectionTitle("✓ Done lately", Modifier.padding(top = 8.dp)) }
                 items(d.recent, key = { "d:${it.second.id}" }) { (name, g) ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Tap: that game's goals (to undo a tick, or add the next one).
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).semantics(mergeDescendants = true) { role = Role.Button }
+                        .pressable { GoalNav.open(state, g.appid, "goals") }.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("✓", color = Green, style = MaterialTheme.typography.titleMedium)
                         Column(Modifier.weight(1f)) {
                             Text(g.text, color = TextMain, style = MaterialTheme.typography.bodyMedium)

@@ -151,8 +151,11 @@ object PlaySessions {
         PlaySession.due(now, live.clock, st)?.let { k ->
             st = PlaySession.given(k, live.clock, st)
             saveCare(repo.db, live.id, st)
-            // Looking at the session already? Its own card says it; a notification over it would only startle.
-            if (!com.emotionalleaves.gamelibrary.ui.screens.SessionNav.visible) postCare(ctx, repo, live, k, now)
+            // Looking at the session already? Its own card says it; a notification over it would only startle. "Looking"
+            // means the session view is showing *and* the app is in front: it stays composed while you're off in your game,
+            // which is exactly when the time's-up note is needed.
+            val looking = com.emotionalleaves.gamelibrary.ui.screens.SessionNav.visible && Reminders.inApp
+            if (!looking) postCare(ctx, repo, live, k, now)
             repo.bump()
         }
         showOngoing(ctx, repo, live, now)
@@ -199,7 +202,7 @@ object PlaySessions {
             .setOngoing(true).setSilent(true).setOnlyAlertOnce(true).setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setContentIntent(activity(ctx, ID_ONGOING, OPEN))
             .addAction(0, "+${PlaySession.EXTEND_MIN} min", broadcast(ctx, ID_ONGOING + 10, ACTION_EXTEND, live.id))
-            .addAction(0, "Done", activity(ctx, ID_ONGOING + 11, OPEN_DONE, live.id))
+            .addAction(0, "I'm done", activity(ctx, ID_ONGOING + 11, OPEN_DONE, live.id))
             // Never left behind in the shade: gone by itself once the session is no longer live.
             .setTimeoutAfter(maxOf(60_000L, (live.clock.endsAt + PlaySession.LIVE_AFTER_S - now) * 1000))
             .build()
@@ -214,7 +217,8 @@ object PlaySessions {
             .setContentTitle(c.title).setContentText(c.text).setAutoCancel(true).setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(activity(ctx, ID_CARE, OPEN))
-            .addAction(0, "I'm still happily playing", broadcast(ctx, ID_CARE + 10, ACTION_SNOOZE, live.id))
+            // Short enough that the shade never cuts it to "I'M STILL HAPPILY PLA…".
+            .addAction(0, "Still playing 🙂", broadcast(ctx, ID_CARE + 10, ACTION_SNOOZE, live.id))
             .addAction(0, "I'm done", activity(ctx, ID_CARE + 11, OPEN_DONE, live.id))
             .setTimeoutAfter(30 * 60_000L)
             .build()
