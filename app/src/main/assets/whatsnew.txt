@@ -1,4 +1,3 @@
-2.87.0
-📡 Deal radar: your wishlist ranked by how good each price is right now, with Steam's price, the lowest seen, a cheaper Instant Gaming key when known, and a calm chip (Lowest we've seen, Good deal, Wait, Target met 🎯). Sort by best deal, biggest discount or closest to target.
-🎯 "Tell me under $X" on any wishlist game's price sheet, with suggested prices and a slider. When it gets there, it's included in the one combined wishlist note (at most one nudge a day, never twice for the same drop).
-One tap adds a game to your Sale plan shortlist, and while a Steam sale is on, the radar becomes the Sale plan's "What's on sale from your wishlist" section.
+2.88.0
+🌤️ What lifts you: a gentle mirror of how play makes you feel, from your own session check-ins. Which games usually leave you feeling better, the session length and time of day that feel best, and comfort games for low days. When you pick a low mood, those get a small nudge. It only reflects your check-ins; it's not advice.
+141 polish passes across Today, Ask, the game page, prices, sessions, goals, plans, journal and memories: things fit small screens and large text, read well in Light and Black, have clearer wording, friendlier empty states, better screen-reader labels and touch targets, gentle haptics on key actions, and many small bugs fixed.

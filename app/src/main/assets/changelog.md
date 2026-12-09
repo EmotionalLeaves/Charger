@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.88.0
+- What lifts you + 141 polish passes
+- 🌤️ What lifts you: a gentle mirror of how play makes you feel, from your own session check-ins. Which games usually leave you feeling better, the session length and time of day that feel best, and comfort games for low days. When you pick a low mood, those get a small nudge. It only reflects your check-ins; it's not advice.
+- 141 polish passes across Today, Ask, the game page, prices, sessions, goals, plans, journal and memories: things fit small screens and large text, read well in Light and Black, have clearer wording, friendlier empty states, better screen-reader labels and touch targets, gentle haptics on key actions, and many small bugs fixed.
+
 ## 2.87.0
 - Deal radar
 - 📡 Deal radar: your wishlist ranked by how good each price is right now, with Steam's price, the lowest seen, a cheaper Instant Gaming key when known, and a calm chip (Lowest we've seen, Good deal, Wait, Target met 🎯). Sort by best deal, biggest discount or closest to target.
@@ -67,9 +72,3 @@
 - A quiet timer sits in your notifications with +15 min and Done, so you can put the phone down and play.
 - 🌿 Gentle check-ins (on by default, switch in Settings → Notifications): one "time's up, finish your moment, then stretch?", and only if you're still going long past your plan, one "water and a stretch?". "I'm still happily playing" quiets the rest.
 - The end-of-session check-in has the same look with a tiny summary, like "45 min of Hades · ticked 'Beat the Hydra' · +60 XP".
-
-## 2.78.0
-- Smart collections
-- ✨ Smart collections: shelves that fill themselves. Combine rules like genre, store tag, status, hours played, last played, recently added, achievements, sofa/phone/together, cloud, Up next, notes or open goals.
-- Seven ready-made ones in one tap: Short & sweet, Unfinished business, Cozy corner, Sofa night, Play together, Fresh arrivals and Almost there, each showing how many games it would hold.
-- A friendly editor that reads like a sentence ("Games tagged Roguelike and never played"), with a live count and covers, a name, an emoji and an order (including shuffled daily). They sit in the Library with a ✨, show up in Search everything, can be spun on the wheel, and are kept in backups.

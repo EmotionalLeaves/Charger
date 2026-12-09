@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.88.0
+- What lifts you + 141 polish passes
+- 🌤️ What lifts you: a gentle mirror of how play makes you feel, from your own session check-ins. Which games usually leave you feeling better, the session length and time of day that feel best, and comfort games for low days. When you pick a low mood, those get a small nudge. It only reflects your check-ins; it's not advice.
+- 141 polish passes across Today, Ask, the game page, prices, sessions, goals, plans, journal and memories: things fit small screens and large text, read well in Light and Black, have clearer wording, friendlier empty states, better screen-reader labels and touch targets, gentle haptics on key actions, and many small bugs fixed.
+
 ## 2.87.0
 - Deal radar
 - 📡 Deal radar: your wishlist ranked by how good each price is right now, with Steam's price, the lowest seen, a cheaper Instant Gaming key when known, and a calm chip (Lowest we've seen, Good deal, Wait, Target met 🎯). Sort by best deal, biggest discount or closest to target.
