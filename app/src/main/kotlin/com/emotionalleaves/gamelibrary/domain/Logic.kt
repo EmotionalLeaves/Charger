@@ -28,7 +28,7 @@ data class GameView(
 object Logic {
     val STATUSES = listOf("Backlog", "Playing", "Finished", "Dropped", "Not for me")
     private val ACTIVE = setOf(null, "Backlog", "Playing")
-    val MOODS = linkedMapOf("cozy" to "Cozy", "short" to "Short", "known" to "I already know", "new" to "New")
+    val MOODS = linkedMapOf("cozy" to "Cozy", "short" to "Short", "known" to "I already know", "new" to "New", "low" to "Feeling low")
     val MOOD_FACES = listOf("😞", "🙁", "😐", "🙂", "😄")
 
     private val COZY_GROUPS = setOf("Farming & Life Sims", "Puzzle & Platformers", "Arcade & Casual", "Idle & Incremental", "City/Colony & Management")
@@ -48,6 +48,9 @@ object Logic {
 
     /** How much better you tend to feel after each game (average mood after minus before, from 2+ check-ins). Set by the repo. */
     @Volatile var feelHints: Map<Int, Float> = emptyMap()
+
+    /** 🌤️ Comfort games: the ones that have reliably lifted you when you started low (see [Feel.comfort]). Set by the repo. */
+    @Volatile var comfortHints: Set<Int> = emptySet()
 
     /** Median minutes players spend per game (from SteamSpy), when known. Set by the repo; empty in tests. */
     @Volatile var lengthHints: Map<Int, Int> = emptyMap()
@@ -69,6 +72,8 @@ object Logic {
             "short" -> pool.filter(::isShort)
             "known" -> pool.filter { it.playtime >= 120 }
             "new" -> pool.filter { it.playtime < 30 }
+            // A low day: something cozy, or a game that has lifted you before.
+            "low" -> pool.filter { isCozy(it) || it.appid in comfortHints }
             else -> pool
         }
     }
@@ -79,7 +84,8 @@ object Logic {
         if (avoid.isNotEmpty()) pool = pool.filter { it.appid !in avoid }.ifEmpty { pool }
         if (pool.isEmpty()) return null
         // Games you usually feel better after get a gentle nudge up (never a guarantee: variety still matters).
-        val weights = pool.map { g -> 1.0 + (if (g.status == "Playing") 1.0 else 0.0) + (if (g.playtime in 1..599) 0.5 else 0.0) + (feelHints[g.appid]?.coerceIn(0f, 1f) ?: 0f) }
+        val weights = pool.map { g -> 1.0 + (if (g.status == "Playing") 1.0 else 0.0) + (if (g.playtime in 1..599) 0.5 else 0.0) + (feelHints[g.appid]?.coerceIn(0f, 1f) ?: 0f) +
+            (if (mood == "low" && g.appid in comfortHints) 1.5 else 0.0) }
         var r = rng.nextDouble() * weights.sum()
         for ((i, w) in weights.withIndex()) { r -= w; if (r <= 0) return pool[i] }
         return pool.last()
@@ -174,11 +180,13 @@ object Logic {
     }
 
     fun pickReason(g: GameView, mood: String?, lastNote: String? = null): String { val len = lengthHints[g.appid] ?: 0; return when {
+        mood == "low" && g.appid in comfortHints -> "It's often lifted you before 🌤️"
         !lastNote.isNullOrBlank() -> "Last time: $lastNote"
         (feelHints[g.appid] ?: 0f) >= 0.75f -> "You usually feel better after this one 🙂"
         g.recent > 0 -> "You've been playing this lately"
         g.playtime == 0 -> "Never played · +40 XP discovery bonus" + (if (len > 0) " · about ${fmtHours(len).replace(' ', '\u00A0')} for most" else "")
         mood == "cozy" -> "Cozy and low-key"
+        mood == "low" -> "Something gentle for today"
         mood == "short" -> "Good for a short session"
         // Close to the usual finish line: worth saying so.
         len >= 120 && g.playtime in (len * 7 / 10) until len -> "You're ${g.playtime * 100 / len}% through a typical playthrough"

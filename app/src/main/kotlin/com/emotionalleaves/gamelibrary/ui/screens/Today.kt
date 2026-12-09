@@ -200,6 +200,7 @@ internal fun loadToday(state: AppState): TodaySnapshot {
     val level = repo.progress.level()
     // Remembered for the next cold start, so the hero's level chip opens on your level instead of flashing "Level 1".
     if (repo.db.int(HERO_XP, -1) != level.xp) repo.db.set(HERO_XP, level.xp)
+    runCatching { repo.refreshFeelHints() }   // a check-in since last time may have found a comfort game
     val data = TodayData(
         level, repo.progress.questStates(gm, today, week), repo.progress.canSwap(), repo.progress.nextBadge(gm),
         repo.progress.packsAvailable(), runningSession(state), followupSession(state),
@@ -894,7 +895,7 @@ private fun todaysPick(state: AppState, games: List<GameView>, mood: String?, re
     val sn = state.repo.snoozed()
     val pinned = state.repo.db.intList("up_next").mapNotNull { a -> chosen.firstOrNull { it.appid == a } }.filter { Logic.eligible(it) && it.appid !in sn }
     if (pinned.isNotEmpty() && mood == null && reroll % (pinned.size + 1) < pinned.size) return pinned[reroll % (pinned.size + 1)]
-    val effective = mood ?: if (recentMood != null && recentMood <= 2.3) "cozy" else null
+    val effective = mood ?: if (recentMood != null && recentMood <= 2.3) "low" else null
     return Logic.pick(games, effective, Random("${LocalDate.now()}|$mood|$reroll".hashCode()), state.lastPick + sn)
 }
 

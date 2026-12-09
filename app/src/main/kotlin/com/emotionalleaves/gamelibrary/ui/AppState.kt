@@ -54,6 +54,8 @@ sealed interface Screen {
     data object DealRadar : Screen
     data object News : Screen
     data object Insights : Screen
+    /** 🌤️ What lifts you: how play tends to leave you feeling, from your own check-ins. */
+    data object Feel : Screen
     /** 🎯 Every game's goals. */
     data object Goals : Screen
     /** 📸 Every memory, by month ([appid]: start filtered to one game). */

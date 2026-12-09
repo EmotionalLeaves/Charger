@@ -503,6 +503,70 @@ class ScreenTour {
         }
     }
 
+    /**
+     * 🌤️ A dozen check-ins (with the two from [seed]): Stardew Valley lifts you on low days, Slay the Spire on short
+     * evenings, Factorio keeps you about the same, and mornings are flatter than evenings.
+     */
+    private fun seedFeel() {
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        val zone = java.time.ZoneId.systemDefault()
+        fun at(daysAgo: Long, hour: Int) = java.time.LocalDate.now().minusDays(daysAgo).atTime(hour, 10).atZone(zone).toEpochSecond()
+        listOf(
+            Triple(413150, 2 to 4, Triple(3L, 20, 35)), Triple(413150, 1 to 3, Triple(5L, 21, 40)), Triple(413150, 2 to 4, Triple(8L, 19, 30)),
+            Triple(413150, 3 to 4, Triple(10L, 9, 25)), Triple(413150, 4 to 4, Triple(12L, 20, 30)),
+            Triple(646570, 3 to 4, Triple(4L, 20, 25)), Triple(646570, 2 to 4, Triple(6L, 21, 30)), Triple(646570, 3 to 5, Triple(9L, 18, 20)),
+            Triple(427520, 3 to 3, Triple(7L, 9, 120)), Triple(427520, 4 to 3, Triple(11L, 8, 150)), Triple(427520, 3 to 3, Triple(13L, 10, 100)),
+            Triple(1145360, 3 to 4, Triple(14L, 9, 50)),
+        ).forEach { (appid, faces, w) ->
+            val start = at(w.first, w.second)
+            app.repo.db.exec("INSERT INTO sessions(appid,started_at,planned_min,mood_before,mood_after,ended_at) VALUES(?,?,?,?,?,?)",
+                appid, start, 30, faces.first, faces.second, start + w.third * 60L)
+        }
+        app.repo.bump()
+    }
+
+    /** 🌤️ What lifts you: Today on a low day, the page (its note, words, chart and comfort games), Insights' link, Ask, and the empty page. */
+    @Test fun feel() {
+        System.getProperty("gl.qualifiers")?.takeIf { it.isNotBlank() }?.let { org.robolectric.RuntimeEnvironment.setQualifiers(it) }
+        System.getProperty("gl.fontScale")?.toFloatOrNull()?.let { org.robolectric.RuntimeEnvironment.setFontScale(it) }
+        seed(); seedFeel()
+        val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            settle(); dismissPopups()
+            runCatching { tap("Feeling low"); shot("25a_feel_today_low") }.onFailure { it.printStackTrace() }
+            runCatching { tap("Feeling low") }
+            runCatching { tap("Progress", last = true); tap("Explore all"); tap("What lifts you"); shot("25b_feel_page") }.onFailure { it.printStackTrace() }
+            runCatching {
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Comfort games for low days")); settle()
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.3f) }
+                shot("25c_feel_comfort")
+                rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0); settle()
+            }.onFailure { it.printStackTrace() }
+            runCatching { tap("Okay"); shot("25d_feel_note_read") }.onFailure { it.printStackTrace() }
+            runCatching {
+                runCatching { rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasContentDescription("Play Stardew Valley", substring = true)); settle() }
+                rule.onAllNodes(hasContentDescription("Play Stardew Valley", substring = true) and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                shot("25e_feel_play"); back()
+            }.onFailure { it.printStackTrace() }
+            runCatching {
+                back(); tap("Insights")
+                rule.onAllNodes(hasScrollToIndexAction()).let { n -> n[n.fetchSemanticsNodes().size - 1] }.performScrollToNode(hasText("What lifts you")); settle()
+                shot("25f_feel_insights_link"); back()
+            }.onFailure { it.printStackTrace() }
+            runCatching {
+                back(); tap("Today", last = true); tapDesc("Ask for a game")
+                rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("I'm sad"); settle()
+                rule.onAllNodes(hasContentDescription("Ask") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+                shot("25g_feel_ask_sad"); back()
+            }.onFailure { it.printStackTrace() }
+            runCatching {
+                app.repo.db.exec("UPDATE sessions SET mood_after=NULL"); app.repo.bump(); settle()
+                tap("Progress", last = true); tap("Explore all"); tap("What lifts you"); shot("25h_feel_empty")
+            }.onFailure { it.printStackTrace() }
+        }
+    }
+
     /** Moves the open session's start back to [minAgo] minutes ago (to show its later moments), and tells the screens. */
     private fun sessionStartedAgo(minAgo: Int) {
         val app = ApplicationProvider.getApplicationContext<GameLibraryApp>()

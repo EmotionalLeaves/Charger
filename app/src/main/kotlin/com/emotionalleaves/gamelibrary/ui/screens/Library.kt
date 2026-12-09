@@ -921,6 +921,8 @@ val FEATURES = listOf(
     Feature("smart", "🪄", "Smart collections", "smart collections collection shelves shelf rules automatic auto filter lists playlists folders " +
         "templates cozy short sofa unfinished", oldNames = listOf("Smart shelves")) { it.push(Screen.SmartCollections) },
     Feature("insights", "📊", "Insights", "insights stats statistics charts dashboard calendar heatmap hours genres trends") { it.push(Screen.Insights) },
+    Feature("feel", "🌤️", "What lifts you", "feel feelings feeling mood moods lift lifts better happy sad low down comfort check-in check-ins faces " +
+        "wellbeing cheer cheer up") { it.push(Screen.Feel) },
     Feature("goals", "🎯", "Goals", "goals goal quest log todo to-do checklist next step steps remember objectives") { it.push(Screen.Goals) },
     Feature("memories", "📸", "Memories", "memories memory photos photo pictures picture screenshots screenshot gallery album moments camera tv " +
         "scrapbook keepsakes look back") { it.push(Screen.Memories()) },

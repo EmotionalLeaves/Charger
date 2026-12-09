@@ -116,6 +116,7 @@ class Discovery(private val db: Db, private val scope: CoroutineScope) {
             is Screen.Search -> "search"
             Screen.SmartCollections, is Screen.SmartCollection, is Screen.SmartEdit -> "smart"
             Screen.Insights -> "insights"
+            Screen.Feel -> "feel"
             is Screen.Game -> "gamepage"
             Screen.GamerCard -> "card"
             Screen.News -> "news"
